@@ -1,0 +1,2367 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=5" />
+<meta name="theme-color" content="#0f172a" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="SOPPulse" />
+<title>SOPPulse v11 — Live SOP Leaderboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  html, body { overflow-x: hidden; max-width: 100vw; }
+  body { font-family: 'Inter', sans-serif; word-break: break-word; padding-bottom: env(safe-area-inset-bottom); padding-top: env(safe-area-inset-top); }
+  body.guest-only > header,
+  body.guest-only > #employee-readonly-banner,
+  body.guest-only > section:not(#guest-app):not(#role-landing),
+  body.guest-only main > *:not(#toast-container) { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  button, input, select, textarea { touch-action: manipulation; }
+  .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+  .custom-scroll::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 8px; }
+  .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+  @keyframes pulseGlow { 0%,100%{opacity:1} 50%{opacity:.45} }
+  .live-indicator { animation: pulseGlow 2s infinite; }
+  .modal-backdrop { backdrop-filter: blur(4px); }
+  .shake { animation: shake .35s; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+  @media (max-width: 380px) { .role-btn-title { font-size: 15px !important; } }
+</style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
+
+<!-- LANDING -->
+<section id="role-landing" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950 px-3 py-6 overflow-y-auto">
+  <div class="w-full max-w-sm sm:max-w-md">
+    <div class="text-center mb-6">
+      <div class="mx-auto mb-3 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-emerald-400 flex items-center justify-center text-xl sm:text-2xl font-black text-white shadow-xl">SP</div>
+      <p class="text-[10px] sm:text-xs font-bold tracking-[.25em] text-indigo-300 uppercase">SOPPulse v11</p>
+      <h1 class="mt-1.5 text-2xl sm:text-3xl font-black text-white">Pilih peran kamu</h1>
+      <p class="mt-2 text-xs sm:text-sm text-slate-400">Masuk sesuai akses yang kamu miliki.</p>
+    </div>
+    <div class="grid gap-2.5">
+      <button type="button" onclick="enterAsEmployee()" class="w-full rounded-xl bg-white hover:bg-indigo-50 p-3.5 text-left flex items-center gap-3 shadow-lg transition active:scale-[.98]">
+        <span class="w-10 h-10 rounded-xl bg-sky-100 flex items-center justify-center text-xl shrink-0">👤</span>
+        <span class="min-w-0 flex-1"><strong class="role-btn-title block text-slate-900 text-base">Karyawan</strong><small class="text-slate-500 text-[11px] block">ID + password</small></span>
+        <span class="ml-auto text-slate-400 text-lg shrink-0">›</span>
+      </button>
+      <button type="button" onclick="enterAsSpv()" class="w-full rounded-xl bg-white hover:bg-indigo-50 p-3.5 text-left flex items-center gap-3 shadow-lg transition active:scale-[.98]">
+        <span class="w-10 h-10 rounded-xl bg-indigo-100 flex items-center justify-center text-xl shrink-0">🛡️</span>
+        <span class="min-w-0 flex-1"><strong class="role-btn-title block text-slate-900 text-base">SPV</strong><small class="text-slate-500 text-[11px] block">PIN supervisor + nama</small></span>
+        <span class="ml-auto text-slate-400 text-lg shrink-0">›</span>
+      </button>
+    </div>
+    <p class="text-center text-[10px] text-slate-500 mt-4">SOPPulse v11 • PIN demo SPV: 1234</p>
+  </div>
+</section>
+
+<!-- GUEST APP -->
+<section id="guest-app" class="hidden min-h-screen bg-slate-50">
+  <div class="max-w-xl mx-auto px-4 py-6">
+    <div class="flex items-center gap-3 mb-5">
+      <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center font-extrabold text-white shadow">SP</div>
+      <div><h1 class="text-xl font-black text-slate-900">Leaderboard Pengunjung</h1><p class="text-xs text-slate-500">SOPPulse • peringkat pengunjung</p></div>
+    </div>
+    <div id="guest-gate" class="p-5 rounded-2xl bg-white border border-slate-200 text-center text-sm text-slate-600">Memverifikasi QR…</div>
+    <div id="guest-content" class="hidden space-y-4">
+      <div class="grid grid-cols-2 gap-3">
+        <div class="p-3 rounded-2xl bg-white border border-slate-200"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pengunjung hari ini</p><p id="guest-stat-count" class="text-2xl font-black text-slate-900">0</p></div>
+        <div class="p-3 rounded-2xl bg-white border border-slate-200"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Posisimu</p><p id="guest-stat-me" class="text-lg font-black text-indigo-700">Belum absen</p></div>
+      </div>
+      <button id="guest-checkin-btn" type="button" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow">⏱️ Absen (+100)</button>
+      <div id="guest-leaderboard" class="space-y-2"></div>
+    </div>
+  </div>
+</section>
+
+<!-- EMP GATE -->
+<section id="emp-gate" class="hidden fixed inset-0 z-[90] overflow-y-auto bg-slate-50">
+  <div class="max-w-md mx-auto px-4 py-10">
+    <div class="flex items-center gap-3 mb-6">
+      <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center font-extrabold text-white shadow">SP</div>
+      <div><h1 class="text-xl font-black text-slate-900">Masuk Karyawan</h1><p class="text-xs text-slate-500">SOPPulse • absensi & leaderboard</p></div>
+    </div>
+    <div id="emp-gate-msg" class="p-4 rounded-2xl bg-white border border-slate-200 text-sm text-slate-600 text-center">Menghubungkan…</div>
+    <div id="emp-gate-form" class="hidden mt-4 p-5 rounded-2xl bg-white border border-slate-200 space-y-3">
+      <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">ID Karyawan</label>
+      <input id="emp-id-input" type="text" autocomplete="off" autocapitalize="characters" placeholder="contoh: EMP-001" onkeydown="if(event.key==='Enter')document.getElementById('emp-pw-input').focus()" class="w-full px-3 py-3 text-base rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none font-mono uppercase" />
+      <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Password</label>
+      <input id="emp-pw-input" type="password" autocomplete="current-password" placeholder="Password karyawan" onkeydown="if(event.key==='Enter')submitEmployeeId()" class="w-full px-3 py-3 text-base rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none font-mono tracking-widest" />
+      <button id="emp-id-btn" type="button" onclick="submitEmployeeId()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold">Sign In</button>
+      <div class="pt-3 border-t border-slate-200 text-center">
+        <p class="text-xs text-slate-500 mb-2">Belum punya data?</p>
+        <button type="button" onclick="showEmpSignup(true)" class="w-full py-2.5 rounded-xl border border-indigo-300 text-indigo-700 hover:bg-indigo-50 text-sm font-bold">Sign Up</button>
+      </div>
+    </div>
+    <div id="emp-signup-form" class="hidden mt-4 p-5 rounded-2xl bg-white border border-slate-200 space-y-3">
+      <h2 class="text-sm font-extrabold text-slate-900">Sign Up Karyawan</h2>
+      <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Nama</label>
+      <input id="su-name" type="text" maxlength="60" placeholder="Nama lengkap" class="w-full px-3 py-3 text-base rounded-xl border border-slate-300 outline-none" />
+      <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Divisi</label>
+      <select id="su-division" class="w-full px-3 py-3 text-base rounded-xl border border-slate-300 bg-white outline-none"><option>Kasir</option><option>Display</option><option>Gudang</option><option>Admin</option><option>Layanan</option></select>
+      <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Nomor ID</label>
+      <input id="su-id" type="text" maxlength="20" placeholder="3-20 karakter: huruf, angka, - atau _" class="w-full px-3 py-3 text-base rounded-xl border border-slate-300 outline-none font-mono uppercase" />
+      <label class="block text-xs font-bold uppercase tracking-wider text-slate-500">Password</label>
+      <input id="su-pw" type="password" placeholder="Minimal 6 karakter" onkeydown="if(event.key==='Enter')submitEmployeeSignup()" class="w-full px-3 py-3 text-base rounded-xl border border-slate-300 outline-none font-mono" />
+      <button id="emp-signup-btn" type="button" onclick="submitEmployeeSignup()" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">Sign Up</button>
+      <button type="button" onclick="showEmpSignup(false)" class="w-full py-2 text-xs font-semibold text-slate-500 hover:text-slate-700">← Kembali ke Sign In</button>
+    </div>
+    <button type="button" onclick="showRoleLanding(true)" class="mt-5 w-full text-xs font-semibold text-slate-400 hover:text-slate-600">← Kembali ke pilihan peran</button>
+  </div>
+</section>
+
+<!-- HEADER -->
+<header class="bg-slate-900 text-white shadow-lg sticky top-0 z-40">
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2 sm:gap-3">
+      <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center font-extrabold text-base sm:text-lg shadow-md shrink-0">SP</div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <h1 class="font-bold text-sm sm:text-lg tracking-tight">SOPPulse <span class="text-[10px] font-normal text-slate-400">v11</span></h1>
+          <span class="px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 live-indicator"></span> LIVE
+          </span>
+        </div>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <div id="role-badge-container" class="flex items-center gap-1.5"></div>
+      <div id="auth-bar" class="flex items-center gap-2">
+        <button type="button" id="btn-login" onclick="openLoginModal()" class="hidden px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">🔐 Login</button>
+        <button type="button" id="btn-logout" onclick="doLogout()" class="hidden px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold">🚪 Logout</button>
+      </div>
+      <nav id="spv-main-nav" class="bg-slate-800 p-0.5 sm:p-1 rounded-xl flex items-center gap-0.5 sm:gap-1 border border-slate-700 overflow-x-auto max-w-full">
+        <button onclick="setMode('leaderboard')" id="tab-leaderboard" class="px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-sm font-semibold whitespace-nowrap">🏆<span class="hidden sm:inline"> Leaderboard</span></button>
+        <button onclick="setMode('spv')" id="tab-spv" class="px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-sm font-semibold whitespace-nowrap">📋<span class="hidden sm:inline"> SPV</span></button>
+        <button onclick="setMode('split')" id="tab-split" class="px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-sm font-semibold whitespace-nowrap">⚡<span class="hidden sm:inline"> Split</span></button>
+        <button onclick="setMode('monthly')" id="tab-monthly" class="px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-sm font-semibold whitespace-nowrap">🗓️<span class="hidden sm:inline"> Bulanan</span></button>
+        <button onclick="setMode('roster')" id="tab-roster" class="px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-sm font-semibold whitespace-nowrap">👥<span class="hidden sm:inline"> Roster</span></button>
+        <button onclick="setMode('analytics')" id="tab-analytics" class="px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-sm font-semibold whitespace-nowrap">📊<span class="hidden sm:inline"> Analitik</span></button>
+      </nav>
+      <button onclick="openShareEmployeeModal()" class="px-2 sm:px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] sm:text-xs font-bold">🔗</button>
+    </div>
+  </div>
+</header>
+
+<div id="employee-readonly-banner" class="hidden bg-indigo-950 text-indigo-100 border-b border-indigo-800/80">
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+    <div class="flex items-center gap-2"><span class="px-2 py-0.5 rounded-md bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-bold">📱 KARYAWAN</span><span>Klik Absen Masuk untuk +100 poin.</span></div>
+    <button onclick="copyEmployeeLink()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold">🔗 Salin Link</button>
+  </div>
+</div>
+
+<section class="bg-white border-b border-slate-200">
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
+    <div class="bg-slate-50 rounded-xl p-2.5 sm:p-3 border border-slate-200/80 flex items-center justify-between">
+      <div class="min-w-0"><p class="text-[10px] sm:text-xs font-medium text-slate-500">Karyawan Aktif</p><p id="kpi-total-emp" class="text-base sm:text-xl font-extrabold text-slate-900 mt-0.5">0</p></div>
+      <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold text-xs shrink-0">👥</div>
+    </div>
+    <div class="bg-slate-50 rounded-xl p-2.5 sm:p-3 border border-slate-200/80 flex items-center justify-between">
+      <div class="min-w-0"><p class="text-[10px] sm:text-xs font-medium text-slate-500">Rata-rata Skor</p><p id="kpi-avg-score" class="text-base sm:text-xl font-extrabold text-indigo-600 mt-0.5">—</p></div>
+      <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold text-xs shrink-0">📈</div>
+    </div>
+    <div class="bg-slate-50 rounded-xl p-2.5 sm:p-3 border border-slate-200/80 flex items-center justify-between">
+      <div class="min-w-0"><p class="text-[10px] sm:text-xs font-medium text-slate-500">Log Hari Ini</p><p id="kpi-audit-count" class="text-base sm:text-xl font-extrabold text-slate-900 mt-0.5">0</p></div>
+      <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center font-bold text-xs shrink-0">⚡</div>
+    </div>
+    <div class="bg-slate-50 rounded-xl p-2.5 sm:p-3 border border-slate-200/80 flex items-center justify-between">
+      <div class="min-w-0"><p class="text-[10px] sm:text-xs font-medium text-slate-500">Status</p><p id="kpi-closing-label" class="text-xs sm:text-base font-bold text-emerald-600 mt-0.5">Berjalan</p></div>
+      <button id="btn-open-employee-preview" onclick="openEmployeeTabDemo()" class="px-2 py-1.5 text-[10px] sm:text-xs font-semibold bg-indigo-100 hover:bg-indigo-200 text-indigo-700 rounded-lg">👁️</button>
+    </div>
+  </div>
+</section>
+
+<main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-5">
+  <div id="toast-container" class="fixed bottom-5 right-3 sm:right-5 z-[200] flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-24px)]"></div>
+  <div id="view-switch" class="mb-3 sm:mb-4 flex flex-wrap items-center gap-2">
+    <button type="button" id="vs-att" onclick="setView('att')" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold border">📱 Absensi Saya</button>
+    <button type="button" id="vs-daily" onclick="setView('daily')" class="px-3 py-1.5 rounded-xl text-xs font-bold border">📆 Harian</button>
+    <button type="button" id="vs-monthly" onclick="setView('monthly')" class="px-3 py-1.5 rounded-xl text-xs font-bold border">🗓️ Bulanan</button>
+  </div>
+
+  <div id="workspace-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
+
+    <!-- PANEL SPV -->
+    <section id="panel-spv" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hidden">
+      <div class="bg-gradient-to-r from-slate-900 to-indigo-950 text-white p-3 sm:p-5">
+        <div class="flex items-center justify-between gap-2">
+          <div><span class="text-[10px] font-bold uppercase tracking-wider text-indigo-300">Floor-Walk Audit</span><h2 class="text-base sm:text-lg font-bold mt-0.5">Panel Ceklis SPV</h2></div>
+          <span id="store-badge-spv" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">🟢 BUKA</span>
+        </div>
+        <p class="text-[11px] text-slate-300 mt-1">SPV: <strong id="spv-name-display">—</strong></p>
+      </div>
+      <div class="p-3 sm:p-5 space-y-3 sm:space-y-4">
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">1. Pilih Karyawan</label>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-2">
+            <input type="text" id="spv-search-input" oninput="renderSpvEmployeeList()" placeholder="Cari nama / ID..." class="sm:col-span-2 w-full px-3 py-2 text-sm rounded-xl border border-slate-300 outline-none" />
+            <select id="spv-dept-filter" onchange="renderSpvEmployeeList()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white outline-none">
+              <option value="ALL">Semua Divisi</option><option>Kasir</option><option>Display</option><option>Gudang</option><option>Admin</option><option>Layanan</option>
+            </select>
+          </div>
+          <div id="spv-employee-pills" class="max-h-36 overflow-y-auto custom-scroll grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-1.5 bg-slate-50 rounded-xl border border-slate-200"></div>
+        </div>
+        <div id="spv-selected-card" class="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-3 sm:p-4"></div>
+        <div id="spv-approval-queue" class="p-3 rounded-xl border border-amber-200 bg-amber-50/60 space-y-2">
+          <div class="flex items-center justify-between"><p class="text-[11px] font-bold text-amber-800">📋 Approval Pengajuan</p><span id="approval-count" class="text-[11px] font-bold text-amber-700"></span></div>
+          <div id="approval-list" class="space-y-2 max-h-48 overflow-y-auto custom-scroll"></div>
+        </div>
+        <div id="spv-signup-queue" class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/60 space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <p class="text-[11px] font-bold text-emerald-800">🆕 Pendaftaran Baru</p>
+            <span id="signup-count" class="text-[11px] font-bold text-emerald-700"></span>
+          </div>
+          <div class="flex gap-1.5 flex-wrap">
+            <input id="signup-search" type="text" oninput="renderSignupQueue()" placeholder="Cari..." class="flex-1 min-w-[120px] px-2 py-1.5 text-[11px] rounded-lg border border-emerald-300 outline-none" />
+            <button type="button" onclick="approveAllSignups()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">✓ Semua</button>
+          </div>
+          <div id="signup-list" class="space-y-2 max-h-48 overflow-y-auto custom-scroll"></div>
+        </div>
+        <div class="p-3 rounded-xl border border-indigo-200 bg-indigo-50/60 space-y-2">
+          <p class="text-[11px] font-bold text-indigo-800">🔗 QR Akses Cepat</p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="openGuestShareModal()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">🟡 QR Pengunjung</button>
+            <button type="button" onclick="openShareEmployeeModal()" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">👤 QR Karyawan</button>
+          </div>
+        </div>
+        <div id="spv-checklist-controls" class="space-y-3">
+          <div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">2. Ceklis Kejadian SOP</span><span class="text-[11px] text-slate-400">Dasar = 100</span></div>
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
+            <p class="text-[11px] font-bold text-slate-700">⏰ Disiplin Kehadiran</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200 hover:border-rose-300 cursor-pointer">
+                <div class="flex items-center gap-2"><input type="checkbox" id="chk-late-minor" onchange="toggleChecklistRule('lateMinor')" class="w-4 h-4 rounded text-rose-600" /><span class="text-xs font-semibold">Telat 1–10 mnt</span></div>
+                <span class="text-xs font-extrabold text-rose-600">-10</span>
+              </label>
+              <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200 hover:border-rose-300 cursor-pointer">
+                <div class="flex items-center gap-2"><input type="checkbox" id="chk-late-major" onchange="toggleChecklistRule('lateMajor')" class="w-4 h-4 rounded text-rose-600" /><span class="text-xs font-semibold">Telat &gt;10 mnt</span></div>
+                <span class="text-xs font-extrabold text-rose-600">-25</span>
+              </label>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
+            <div class="flex items-center justify-between"><p class="text-[11px] font-bold text-slate-700">🧹 Keliling Area</p><span class="text-[11px] text-slate-500">Temuan</span></div>
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200">
+              <div><p class="text-xs font-semibold">Area Kotor / Tidak Rapi</p><p class="text-[10px] text-slate-500">-10 per temuan</p></div>
+              <div class="flex items-center gap-2">
+                <button onclick="adjustDirtyCount(-1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">−</button>
+                <span id="val-dirty-count" class="w-6 text-center font-extrabold text-sm text-rose-600">0</span>
+                <button onclick="adjustDirtyCount(1)" class="w-8 h-8 rounded-lg bg-rose-100 hover:bg-rose-200 font-bold text-rose-700">+</button>
+              </div>
+            </div>
+            <label id="wrap-remedial" class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200 hover:border-emerald-300 cursor-pointer">
+              <div class="flex items-center gap-2">
+                <input type="checkbox" id="chk-remedial" onchange="toggleChecklistRule('remedialFixed')" class="w-4 h-4 rounded text-emerald-600" />
+                <div><span class="text-xs font-semibold block">Dirapikan &lt; 15 mnt</span><span class="text-[10px] text-slate-500">Poin remedial</span></div>
+              </div>
+              <span class="text-xs font-extrabold text-emerald-600">+5</span>
+            </label>
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
+            <div class="flex items-center justify-between"><p class="text-[11px] font-bold text-slate-700">🎯 Pop-Quiz SOP</p><span class="text-[11px] text-slate-500">Manual SPV</span></div>
+            <textarea id="pop-quiz-question" rows="2" maxlength="300" oninput="updateQuizQuestion()" placeholder="Tulis pertanyaan..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white outline-none resize-y"></textarea>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                <p class="text-xs font-bold text-emerald-800">✓ Tepat</p><p class="text-[10px] text-emerald-700 mb-2">+5/klik</p>
+                <div class="flex items-center justify-center gap-2">
+                  <button type="button" onclick="adjustQuizPassCount(-1)" class="px-4 py-2 rounded-lg bg-white border-2 border-emerald-300 text-emerald-700 font-black text-lg">−</button>
+                  <span id="val-quiz-pass-count" class="text-xl font-black text-emerald-700 min-w-[1.5rem] text-center">0</span>
+                  <button type="button" onclick="adjustQuizPassCount(1)" class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-black text-lg">+</button>
+                </div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200">
+                <p class="text-xs font-bold text-rose-800">✗ Gagal</p><p class="text-[10px] text-rose-700 mb-2">-5/klik</p>
+                <div class="flex items-center justify-center gap-2">
+                  <button type="button" onclick="adjustQuizFailCount(-1)" class="px-4 py-2 rounded-lg bg-white border-2 border-rose-300 text-rose-700 font-black text-lg">−</button>
+                  <span id="val-quiz-fail-count" class="text-xl font-black text-rose-700 min-w-[1.5rem] text-center">0</span>
+                  <button type="button" onclick="adjustQuizFailCount(1)" class="px-4 py-2 rounded-lg bg-rose-600 text-white font-black text-lg">+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="pt-2 border-t border-slate-200 space-y-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-close-store" onclick="toggleStoreClosing()" class="flex-1 py-2.5 px-3 rounded-xl font-bold text-xs text-white bg-emerald-600 hover:bg-emerald-700">🔒 Tutup Toko</button>
+            <button onclick="simulateBatchEvents()" class="py-2.5 px-2.5 rounded-xl font-semibold text-[11px] bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200">🧪 Demo</button>
+          </div>
+          <div class="flex flex-wrap items-center justify-between text-[11px] text-slate-500 gap-2">
+            <button onclick="resetAllDayData()" class="text-rose-600 hover:underline font-medium">↺ Hari Baru</button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="exportArchivesJson()" class="text-slate-600 hover:underline font-medium">🗂️ Arsip</button>
+              <button onclick="exportLeaderboardCsv()" class="text-slate-700 hover:underline font-medium">📥 Rekap</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL LEADERBOARD -->
+    <section id="panel-leaderboard" class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-3 sm:p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">🏆 Leaderboard SOP</h2>
+            <span id="lb-status-pill" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-800">Live</span>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-0.5">Klik nama untuk rincian poin.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <input type="text" id="lb-search-input" oninput="lbPage=1;renderLeaderboard()" placeholder="Cari nama..." class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 outline-none flex-1 sm:w-40" />
+          <select id="lb-dept-filter" onchange="lbPage=1;renderLeaderboard()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white font-medium text-slate-700 outline-none">
+            <option value="ALL">Semua</option><option>Kasir</option><option>Display</option><option>Gudang</option><option>Admin</option><option>Layanan</option>
+          </select>
+        </div>
+      </div>
+      <div class="p-3 sm:p-5 bg-gradient-to-b from-slate-50 to-white border-b border-slate-200">
+        <div id="podium-container" class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3"></div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead><tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <th class="py-2.5 px-3 w-12">Rank</th><th class="py-2.5 px-2">Karyawan</th><th class="py-2.5 px-2 hidden md:table-cell">Poin</th><th class="py-2.5 px-3 text-right">Skor</th>
+          </tr></thead>
+          <tbody id="leaderboard-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+        </table>
+      </div>
+      <div class="px-3 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+        <span id="lb-pagination-info">—</span>
+        <div class="flex items-center gap-1.5">
+          <button onclick="changeLbPage(-1)" id="btn-prev-page" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold">←</button>
+          <button onclick="changeLbPage(1)" id="btn-next-page" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold">→</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABSENSI SAYA -->
+    <section id="panel-employee-att" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-3 sm:p-5 border-b border-slate-200"><h2 class="text-base sm:text-lg font-extrabold text-slate-900">📱 Absensi Saya</h2><p class="text-[11px] text-slate-500 mt-0.5">Klik Absen Masuk untuk +100 poin.</p></div>
+      <div class="p-3 sm:p-5 space-y-3 sm:space-y-4">
+        <div id="emp-self-card" class="p-3 sm:p-4 rounded-2xl bg-sky-50 border border-sky-200"></div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="selfCheckIn()" class="px-3 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">⏱️ Masuk</button>
+          <button type="button" onclick="selfCheckOut()" class="px-3 py-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold">🏁 Pulang</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button type="button" onclick="submitSelfRequest('permit')" class="px-2 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-[11px] font-bold">📝 Izin</button>
+          <button type="button" onclick="submitSelfRequest('sick')" class="px-2 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-800 text-[11px] font-bold">🤒 Sakit</button>
+          <button type="button" onclick="submitSelfRequest('leave')" class="px-2 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-800 text-[11px] font-bold">🏖️ Cuti</button>
+          <button type="button" onclick="submitSelfRequest('late-fix')" class="px-2 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 text-indigo-800 text-[11px] font-bold">⏰ Koreksi</button>
+        </div>
+        <div><p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Riwayat Pengajuan</p><div id="emp-self-requests" class="space-y-2 max-h-64 overflow-y-auto custom-scroll"></div></div>
+      </div>
+    </section>
+
+    <!-- MONTHLY -->
+    <section id="panel-monthly" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-3 sm:p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">🗓️ Leaderboard Bulanan</h2>
+            <span id="monthly-status-pill" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-800">Berjalan</span>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-0.5">Rata-rata skor harian bulan ini.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <select id="monthly-select" onchange="changeMonth()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white font-semibold outline-none"></select>
+          <input type="text" id="monthly-search" oninput="monthlyPage=1;renderMonthly()" placeholder="Cari..." class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 outline-none flex-1 sm:w-40" />
+          <select id="monthly-dept" onchange="monthlyPage=1;renderMonthly()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white outline-none"><option value="ALL">Semua</option><option>Kasir</option><option>Display</option><option>Gudang</option><option>Admin</option><option>Layanan</option></select>
+          <button type="button" onclick="exportMonthlyCsv()" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">📥</button>
+        </div>
+      </div>
+      <div id="monthly-spv-actions" class="hidden px-3 sm:px-5 py-2.5 bg-slate-50 border-b border-slate-200">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="closeMonth()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">🔒 Tutup Bulan</button>
+          <button type="button" onclick="generateDemoMonthly()" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold">🧪 Demo</button>
+          <button type="button" onclick="clearDemoMonthly()" class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold">🧹 Hapus Demo</button>
+        </div>
+      </div>
+      <div id="monthly-podium" class="p-3 sm:p-5 grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 bg-gradient-to-b from-slate-50 to-white border-b border-slate-200"></div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead><tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <th class="py-2.5 px-3 w-12">Rank</th><th class="py-2.5 px-2">Karyawan</th><th class="py-2.5 px-2 hidden md:table-cell">Hari</th><th class="py-2.5 px-3 text-right">Rata-rata</th>
+          </tr></thead>
+          <tbody id="monthly-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+        </table>
+      </div>
+      <div class="px-3 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+        <span id="monthly-pagination-info">—</span>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="changeMonthlyPage(-1)" id="btn-monthly-prev" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold">←</button>
+          <button type="button" onclick="changeMonthlyPage(1)" id="btn-monthly-next" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold">→</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROSTER -->
+    <section id="panel-roster" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-3 sm:p-5 border-b border-slate-200">
+        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">👥 Karyawan & Absensi Hari Ini</h2>
+        <p class="text-[11px] text-slate-500 mt-0.5">Atur shift, status, jam masuk/pulang.</p>
+        <div id="roster-summary" class="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-bold"></div>
+      </div>
+      <div class="p-3 sm:p-5 border-b border-slate-200 flex flex-wrap items-center gap-2">
+        <input type="text" id="roster-search" oninput="renderRoster()" placeholder="Cari..." class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 outline-none flex-1 sm:flex-none sm:w-40" />
+        <select id="roster-dept" onchange="renderRoster()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white outline-none"><option value="ALL">Semua Divisi</option><option>Kasir</option><option>Display</option><option>Gudang</option><option>Admin</option><option>Layanan</option></select>
+        <select id="roster-status-filter" onchange="renderRoster()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white outline-none">
+          <option value="ALL">Semua Status</option><option value="unchecked">Belum absen</option><option value="present">Hadir</option><option value="permit">Izin</option><option value="leave">Cuti</option><option value="sick">Sakit</option><option value="absent">Alpa</option><option value="off">Libur</option>
+        </select>
+      </div>
+      <div class="overflow-x-auto max-h-[480px] overflow-y-auto custom-scroll">
+        <table class="w-full text-left border-collapse">
+          <thead class="sticky top-0 bg-slate-50 z-10"><tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <th class="py-2.5 px-3">Karyawan</th><th class="py-2.5 px-2">Shift</th><th class="py-2.5 px-2">Status</th><th class="py-2.5 px-2">Masuk</th><th class="py-2.5 px-2">Pulang</th>
+          </tr></thead>
+          <tbody id="roster-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ANALYTICS -->
+    <section id="panel-analytics" class="lg:col-span-12 hidden space-y-4 sm:space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+          <div class="min-w-0"><h2 class="text-base sm:text-lg font-extrabold text-slate-900">📊 Evaluasi Operasional</h2><p class="text-[11px] text-slate-500 mt-0.5">Keputusan briefing/training.</p></div>
+          <button onclick="simulateBatchEvents()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">⚡ Audit Acak</button>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 mt-4">
+          <div class="bg-slate-50 rounded-2xl p-3 sm:p-4 border border-slate-200"><h3 class="font-bold text-xs sm:text-sm text-slate-800 mb-1">Rata-rata per Divisi</h3><div id="chart-dept-scores" class="space-y-2 sm:space-y-3 mt-3"></div></div>
+          <div class="bg-slate-50 rounded-2xl p-3 sm:p-4 border border-slate-200">
+            <h3 class="font-bold text-xs sm:text-sm text-slate-800 mb-1">Deviasi SOP</h3>
+            <div id="chart-sop-deviations" class="space-y-2 sm:space-y-3 mt-3"></div>
+            <div id="management-recommendation" class="mt-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900"></div>
+          </div>
+        </div>
+        <div class="mt-4 sm:mt-6 bg-white rounded-2xl p-3 sm:p-5 border-2 border-indigo-100">
+          <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-200">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-700">CLOUD SYNC</span>
+                <span id="firebase-badge-status" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">Lokal</span>
+              </div>
+              <h3 class="font-extrabold text-sm sm:text-base text-slate-900 mt-1.5">Firebase Realtime Database</h3>
+              <p class="text-[11px] text-slate-500 mt-1">Struktur: <code class="bg-slate-100 px-1 rounded">employees/{id}</code>, <code class="bg-slate-100 px-1 rounded">logs/{day}</code>, <code class="bg-slate-100 px-1 rounded">meta</code>.</p>
+            </div>
+            <button onclick="openShareEmployeeModal()" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold">📱 QR</button>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 mt-3">
+            <div class="lg:col-span-7 space-y-2 sm:space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
+                <div><label class="block text-[11px] font-bold text-slate-700 mb-1">API Key</label><input type="text" id="fb-api-key" placeholder="AIzaSy..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /></div>
+                <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Project ID</label><input type="text" id="fb-project-id" placeholder="my-project" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /></div>
+              </div>
+              <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Database URL</label><input type="text" id="fb-db-url" placeholder="https://xxx-default-rtdb.asia-southeast1.firebasedatabase.app" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /></div>
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <button onclick="saveFirebaseConfig()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">☁️ Hubungkan</button>
+                <button onclick="copySpvLink()" class="px-3 py-1.5 rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold">📋 Link SPV</button>
+                <button onclick="clearFirebaseConfig()" class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold">Putuskan</button>
+              </div>
+            </div>
+            <div class="lg:col-span-5 bg-slate-900 text-slate-200 rounded-xl p-3 sm:p-4 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">🔒 Rules</span>
+                  <button onclick="copyFirebaseRules()" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-semibold text-slate-200 border border-slate-700">Salin</button>
+                </div>
+                <pre id="firebase-rules-code" class="text-[9px] font-mono text-emerald-300 bg-slate-950/70 p-2 rounded-lg overflow-x-auto leading-relaxed max-h-48 sm:max-h-72"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- MODALS -->
+<div id="employee-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 modal-backdrop p-4">
+  <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] overflow-y-auto">
+    <div id="modal-content" class="p-4 sm:p-6"></div>
+  </div>
+</div>
+
+<div id="spv-pin-modal" class="fixed inset-0 z-[150] hidden items-center justify-center bg-slate-900/70 modal-backdrop p-4">
+  <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 p-5 sm:p-6 space-y-3">
+    <div class="flex items-start justify-between">
+      <div><span class="px-2 py-0.5 text-[11px] font-bold rounded bg-amber-100 text-amber-800">OTORISASI SPV</span><h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">Masukkan PIN & Nama</h3><p class="text-[11px] text-slate-500 mt-0.5">PIN demo: <strong>1234</strong></p></div>
+      <button onclick="closePinModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold shrink-0">✕</button>
+    </div>
+    <input type="text" id="spv-name-input" maxlength="40" placeholder="Nama SPV" class="w-full px-3.5 py-3 text-sm rounded-xl border border-slate-300 outline-none" />
+    <input type="password" id="spv-pin-input" maxlength="8" onkeydown="if(event.key==='Enter')verifySpvPin()" placeholder="PIN" class="w-full px-3.5 py-3 text-center tracking-widest font-mono text-base font-bold rounded-xl border border-slate-300 outline-none" />
+    <div id="spv-fb-fields" class="hidden space-y-2 pt-1">
+      <p class="text-[11px] font-bold text-slate-500 text-center">Login Firebase SPV (opsional)</p>
+      <input type="email" id="spv-fb-email" placeholder="Email SPV" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
+      <input type="password" id="spv-fb-pass" placeholder="Password" onkeydown="if(event.key==='Enter')verifySpvPin()" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
+    </div>
+    <div id="spv-pin-lock-msg" class="text-[11px] text-rose-600 text-center hidden"></div>
+    <div class="flex items-center gap-2">
+      <button onclick="closePinModal()" class="flex-1 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700">Batal</button>
+      <button onclick="verifySpvPin()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Buka</button>
+    </div>
+  </div>
+</div>
+
+<div id="login-modal" class="fixed inset-0 z-[150] hidden items-center justify-center bg-slate-900/70 modal-backdrop p-4">
+  <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 p-5 sm:p-6 space-y-3">
+    <div class="flex items-start justify-between">
+      <div><span class="px-2 py-0.5 text-[11px] font-bold rounded bg-indigo-100 text-indigo-800">LOGIN SPV</span><h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">Email & Password</h3></div>
+      <button onclick="closeLoginModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold shrink-0">✕</button>
+    </div>
+    <input type="email" id="login-email" placeholder="spv@toko.id" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
+    <input type="password" id="login-password" placeholder="Password" onkeydown="if(event.key==='Enter')doLogin()" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
+    <div id="login-error" class="text-[11px] text-rose-600 hidden"></div>
+    <div class="flex items-center gap-2">
+      <button onclick="closeLoginModal()" class="flex-1 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700">Batal</button>
+      <button onclick="doLogin()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Login</button>
+    </div>
+  </div>
+</div>
+
+<div id="confirm-modal" class="fixed inset-0 z-[150] hidden items-center justify-center bg-slate-900/70 modal-backdrop p-4">
+  <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 p-5 sm:p-6 space-y-3">
+    <div><h3 class="text-sm sm:text-base font-extrabold text-slate-900" id="confirm-title">Konfirmasi</h3><p class="text-xs text-slate-500 mt-1" id="confirm-text"></p></div>
+    <div class="flex items-center gap-2">
+      <button onclick="closeConfirm(false)" class="flex-1 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700">Batal</button>
+      <button onclick="closeConfirm(true)" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Ya</button>
+    </div>
+  </div>
+</div>
+
+<div id="share-employee-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 modal-backdrop p-4">
+  <div class="bg-white rounded-2xl max-w-md w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 p-4 sm:p-6 space-y-3">
+    <div class="flex items-start justify-between gap-2">
+      <div><span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-700">AKSES KARYAWAN</span><h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">QR Karyawan</h3><p class="text-[11px] text-slate-500">Scan → pilih Karyawan → isi ID + password.</p></div>
+      <button onclick="closeShareEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold shrink-0">✕</button>
+    </div>
+    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex flex-col items-center text-center">
+      <div class="bg-white p-2.5 rounded-xl border border-slate-200"><img id="employee-qr-img" alt="QR Karyawan" class="w-40 h-40 sm:w-52 sm:h-52 object-contain" /></div>
+      <p id="employee-qr-status" class="text-[11px] text-slate-500 mt-2">Menyiapkan…</p>
+    </div>
+    <div class="grid grid-cols-2 gap-2">
+      <button onclick="printEmpQr()" class="px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">🖨️ Cetak</button>
+      <button onclick="regenerateEmpQr()" class="px-3 py-2.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">♻️ Baru</button>
+    </div>
+    <div>
+      <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tautan Karyawan</label>
+      <div class="flex items-center gap-2">
+        <input type="text" id="employee-share-url" readonly class="flex-1 min-w-0 px-3 py-2 text-[11px] font-mono bg-slate-100 border border-slate-300 rounded-xl text-slate-700 outline-none" />
+        <button onclick="copyEmployeeLink()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">📋</button>
+      </div>
+    </div>
+    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+      <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Reset perangkat</p>
+      <div class="flex gap-2">
+        <input id="emp-reset-id" type="text" placeholder="EMP-005" autocapitalize="characters" class="flex-1 min-w-0 px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono uppercase" />
+        <button onclick="resetEmpDevice()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shrink-0">Reset</button>
+      </div>
+    </div>
+    <div class="flex justify-end pt-2 border-t border-slate-100">
+      <button onclick="closeShareEmployeeModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Selesai</button>
+    </div>
+  </div>
+</div>
+
+<div id="share-guest-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 modal-backdrop p-4">
+  <div class="bg-white rounded-2xl max-w-md w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 p-4 sm:p-6 space-y-3">
+    <div class="flex items-start justify-between gap-2">
+      <div><span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-700">AKSES PENGUNJUNG</span><h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">QR Pengunjung</h3></div>
+      <button onclick="closeGuestShareModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold shrink-0">✕</button>
+    </div>
+    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex flex-col items-center text-center">
+      <div class="bg-white p-2.5 rounded-xl border border-slate-200"><img id="guest-qr-img" alt="QR Pengunjung" class="w-40 h-40 sm:w-52 sm:h-52 object-contain" /></div>
+      <p id="guest-qr-status" class="text-[11px] text-slate-500 mt-2">Menyiapkan…</p>
+    </div>
+    <div class="grid grid-cols-2 gap-2">
+      <button onclick="printGuestQr()" class="px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">🖨️ Cetak</button>
+      <button onclick="regenerateGuestQr()" class="px-3 py-2.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">♻️ Baru</button>
+    </div>
+    <div>
+      <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tautan Pengunjung</label>
+      <div class="flex items-center gap-2">
+        <input type="text" id="guest-share-url" readonly class="flex-1 min-w-0 px-3 py-2 text-[11px] font-mono bg-slate-100 border border-slate-300 rounded-xl text-slate-700 outline-none" />
+        <button onclick="copyGuestLink()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shrink-0">📋</button>
+      </div>
+    </div>
+    <div class="flex justify-end pt-2 border-t border-slate-100">
+      <button onclick="closeGuestShareModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Selesai</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================================
+   SOPPulse v11 — full self-contained
+   ========================================================================== */
+(() => {
+'use strict';
+
+/* ---------- storage keys ---------- */
+const LS = 'soppulse_v11_';
+const LS_META = LS + 'meta';
+const LS_EMP = id => LS + 'emp_' + id;
+const LS_LOGS = day => LS + 'logs_' + day;
+const LS_ARCHIVES = day => LS + 'arch_' + day;
+const LS_MONTH = mon => LS + 'month_' + mon;
+const LS_REQUESTS = day => LS + 'req_' + day;
+const LS_APPEALS = day => LS + 'appeal_' + day;
+const LS_SHIFTS = LS + 'shifts';
+const LS_SPV_AUTH = LS + 'spv_authed';
+const LS_PIN_ATTEMPTS = LS + 'pin_attempts';
+const LS_PIN_LOCK = LS + 'pin_lock';
+const LS_EMP_TOKEN = LS + 'emp_token_';
+const LS_EMP_IDENTITY = LS + 'emp_identity';
+const LS_FB_CONFIG = LS + 'fb_config';
+const LS_EMP_HASH = id => LS + 'hash_' + id;
+const LS_EMP_IDS = LS + 'employee_ids';
+
+/* ---------- Firebase paths ---------- */
+const ROOT = 'soppulse_v11';
+const P_META = ROOT + '/meta';
+const P_EMP = ROOT + '/employees';
+const P_LOGS = ROOT + '/logs';
+const P_REQUESTS = ROOT + '/requests';
+const P_APPEALS = ROOT + '/appeals';
+const P_MONTHS = ROOT + '/months';
+const P_ADMINS = 'soppulse_admins';
+const P_PENDING = 'soppulse_pending_v11';
+const P_MEMBERS = 'soppulse_members_v11';
+const EMP_EMAIL_DOMAIN = 'karyawan.soppulse.app';
+
+/* ---------- constants ---------- */
+const DEFAULT_SPV_PIN = '1234';
+const SPV_PIN_MAX_ATTEMPTS = 5;
+const SPV_PIN_LOCK_MS = 60000;
+const LB_PER_PAGE = 20;
+const MONTHLY_PER_PAGE = 20;
+const DEPARTMENTS = ['Kasir','Display','Gudang','Admin','Layanan'];
+const ATT_STATUS = ['present','permit','leave','sick','absent','off'];
+const ATT_LABEL = { present:'Hadir', permit:'Izin', leave:'Cuti', sick:'Sakit', absent:'Alpa', off:'Libur' };
+const DEFAULT_SHIFTS = { Pagi:{start:'07:00',end:'15:00',grace:0}, Siang:{start:'15:00',end:'23:00',grace:0}, Malam:{start:'23:00',end:'07:00',grace:0} };
+
+const FIREBASE_RULES = `{
+  "rules": {
+    "soppulse_admins": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": false } },
+    "soppulse_v11": {
+      "meta":     { ".read": "auth != null", ".write": "auth != null" },
+      "employees":{ ".read": "auth != null", "$id": { ".read": "auth != null", ".write": "auth != null" }},
+      "logs":     { ".read": "auth != null", "$day": { ".write": "auth != null" }},
+      "requests": { ".read": "auth != null", "$day": { "$id": { ".write": "auth != null" }}},
+      "appeals":  { ".read": "auth != null", "$day": { "$id": { ".write": "auth != null" }}}
+    },
+    "soppulse_pending_v11": {
+      ".read": "auth != null", "$emp": { ".write": "auth != null" }
+    },
+    "soppulse_members_v11": {
+      ".read": "auth != null", "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null" }
+    }
+  }
+}`;
+
+/* ---------- utils ---------- */
+const $ = id => document.getElementById(id);
+const nowTime = () => new Date().toLocaleTimeString('id-ID', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const nowHHMM = () => { const d=new Date(); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+const todayKey = () => new Date().toLocaleDateString('en-CA');
+const thisMonth = () => todayKey().slice(0,7);
+const escapeHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeNumber = (v, f=0) => Number.isFinite(Number(v)) ? Number(v) : f;
+const normStatus = v => ATT_STATUS.includes(v) ? v : 'present';
+const attLabel = v => ATT_LABEL[normStatus(v)];
+const toMin = t => { const m=/^(\d{1,2}):(\d{2})$/.exec(String(t||'')); if(!m) return null; const h=Number(m[1]), mi=Number(m[2]); return (h>23||mi>59)?null:h*60+mi; };
+const uid = p => (p||'ID')+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+
+async function sha256(text) {
+  if (window.crypto?.subtle) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+  }
+  let h = 0; for (let i = 0; i < text.length; i++) { h = ((h<<5)-h) + text.charCodeAt(i); h |= 0; }
+  return 'fb' + Math.abs(h).toString(16);
+}
+const hashPw = (id, pw) => sha256('soppulse:' + id + ':' + pw);
+
+function normalizeShiftDefs(raw) {
+  const out = {};
+  if (raw && typeof raw === 'object') {
+    Object.keys(raw).forEach(k => {
+      const d = raw[k];
+      if (d && toMin(d.start) !== null && toMin(d.end) !== null) {
+        out[String(k)] = { start:d.start, end:d.end, grace: Math.max(0, Math.min(60, Math.floor(safeNumber(d.grace,0)))) };
+      }
+    });
+  }
+  return Object.keys(out).length ? out : JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
+}
+
+function lsGet(key, fallback) {
+  try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch(_) { return fallback; }
+}
+function lsSet(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch(e) { console.warn('LS penuh:', key, e); } }
+
+/* ---------- state ---------- */
+let meta = { isClosed:false, date:todayKey(), lastUpdated:Date.now() };
+let employees = {};
+let logs = [];
+let requests = [];
+let appeals = [];
+let shiftDefs = JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
+let selectedEmpId = '';
+let lbPage = 1, monthlyPage = 1, monthlyMonth = thisMonth();
+let currentMode = 'split';
+let userRole = null;
+let isSpvUnlocked = false;
+let pendingSpvMode = 'split';
+let spvName = '';
+let firebaseDb = null, firebaseAuth = null, currentUser = null;
+let isFirebaseConnected = false;
+let pendingListener = null, pendingSignups = {};
+let empIdentity = '', empToken = '';
+let selfEmpId = null;
+let isAdminSession = false;
+let realtimeRefs = [];
+let syncChannel = null;
+try { if ('BroadcastChannel' in window) syncChannel = new BroadcastChannel('soppulse_v11_sync'); } catch(_) {}
+
+/* ---------- scoring ---------- */
+function defaultChecks(raw = {}) {
+  const dirtyCount = Math.max(0, Math.min(50, Math.floor(safeNumber(raw.dirtyCount, 0))));
+  return {
+    lateMinor: !!raw.lateMinor,
+    lateMajor: !!raw.lateMajor,
+    dirtyCount,
+    remedialFixed: dirtyCount > 0 && !!raw.remedialFixed,
+    quizPassCount: Math.max(0, Math.min(50, Math.floor(safeNumber(raw.quizPassCount ?? raw.quizPass, 0)))),
+    quizFailCount: Math.max(0, Math.min(50, Math.floor(safeNumber(raw.quizFailCount ?? raw.quizFail, 0)))),
+    quizQuestion: String(raw.quizQuestion || '')
+  };
+}
+
+function scoreBreakdown(emp) {
+  const status = normStatus(emp.attendanceStatus);
+  const absent = status === 'absent';
+  const excused = status !== 'present' && !absent;
+  const inactive = absent || excused;
+  const base = (status === 'present' && emp.checkIn) ? 100 : 0;
+  const c = defaultChecks(emp.checks);
+  const delta = inactive ? 0 : (c.lateMinor ? -10 : 0) + (c.lateMajor ? -25 : 0)
+    - (c.dirtyCount * 10) + (c.dirtyCount > 0 && c.remedialFixed ? 5 : 0)
+    + (c.quizPassCount * 5) - (c.quizFailCount * 5);
+  const raw = base + delta;
+  return { base, delta, raw, score: Math.max(0, Math.min(500, raw)), checks: c, absent, excused, status };
+}
+
+function syncEmp(emp) {
+  emp.checks = defaultChecks(emp.checks);
+  emp.attendanceStatus = normStatus(emp.attendanceStatus);
+  emp.checkIn = toMin(emp.checkIn) !== null ? String(emp.checkIn) : '';
+  emp.checkOut = toMin(emp.checkOut) !== null ? String(emp.checkOut) : '';
+  const b = scoreBreakdown(emp);
+  emp.baseScore = b.base; emp.finalScore = b.score; emp.liveScore = b.score;
+  emp.closingScore = emp.isClosed && Number.isFinite(Number(emp.closingScore)) ? Math.max(0, Math.min(500, Number(emp.closingScore))) : b.score;
+  emp.history = Array.isArray(emp.history) ? emp.history.slice(0, 30) : [];
+  return emp;
+}
+
+function activeScore(emp) {
+  const b = scoreBreakdown(emp);
+  return (meta.isClosed || emp.isClosed) ? safeNumber(emp.closingScore, b.score) : b.score;
+}
+
+/* ---------- persistence ---------- */
+function saveMeta(broadcast = true) {
+  meta.lastUpdated = Date.now();
+  lsSet(LS_META, meta);
+  if (firebaseDb && userRole === 'spv' && currentUser) {
+    firebaseDb.ref(P_META).set(meta).catch(e => console.warn('push meta:', e));
+  }
+  if (broadcast && syncChannel) { try { syncChannel.postMessage({ type:'META', ts: meta.lastUpdated }); } catch(_) {} }
+}
+
+function saveEmp(emp, broadcast = true) {
+  if (!emp) return;
+  syncEmp(emp);
+  emp.updatedAt = Date.now();
+  lsSet(LS_EMP(emp.id), emp);
+  if (firebaseDb && currentUser && userRole === 'spv') {
+    firebaseDb.ref(P_EMP + '/' + emp.id).set(emp).catch(e => console.warn('push emp:', e));
+  }
+  if (broadcast && syncChannel) { try { syncChannel.postMessage({ type:'EMP', id: emp.id }); } catch(_) {} }
+}
+
+function saveLogs() {
+  lsSet(LS_LOGS(todayKey()), logs);
+  if (firebaseDb && userRole === 'spv' && currentUser) {
+    firebaseDb.ref(P_LOGS + '/' + todayKey()).set(logs).catch(e => console.warn('push logs:', e));
+  }
+}
+function saveAppeals() {
+  lsSet(LS_APPEALS(todayKey()), appeals);
+  if (firebaseDb && userRole === 'spv' && currentUser) {
+    firebaseDb.ref(P_APPEALS + '/' + todayKey()).set(appeals).catch(e => console.warn('push appeal:', e));
+  }
+}
+
+function persistEmployeeIds() {
+  lsSet(LS_EMP_IDS, Object.keys(employees));
+}
+
+function loadAll() {
+  meta = lsGet(LS_META, { isClosed:false, date:todayKey(), lastUpdated:Date.now() });
+  if (meta.date !== todayKey()) { meta.date = todayKey(); meta.isClosed = false; }
+  shiftDefs = normalizeShiftDefs(lsGet(LS_SHIFTS, DEFAULT_SHIFTS));
+  employees = {};
+  const ids = lsGet(LS_EMP_IDS, []);
+  if (Array.isArray(ids)) {
+    ids.forEach(id => {
+      const e = lsGet(LS_EMP(id), null);
+      if (e) employees[id] = syncEmp(e);
+    });
+  }
+  logs = lsGet(LS_LOGS(todayKey()), []);
+  requests = lsGet(LS_REQUESTS(todayKey()), []);
+  appeals = lsGet(LS_APPEALS(todayKey()), []);
+  if (!selectedEmpId || !employees[selectedEmpId]) {
+    selectedEmpId = Object.keys(employees)[0] || '';
+  }
+}
+
+/* ---------- logging ---------- */
+function addLog(action, target = '', detail = '', actorOverride = null) {
+  const actor = actorOverride || spvName || (userRole === 'employee' ? ('Karyawan:' + (selfEmpId||'?')) : 'Sistem');
+  const entry = {
+    id: uid('LOG'), ts: Date.now(), time: nowTime(),
+    actor: String(actor).slice(0, 60),
+    action: String(action).slice(0, 60),
+    target: String(target).slice(0, 80),
+    detail: String(detail).slice(0, 200)
+  };
+  logs.unshift(entry);
+  if (logs.length > 1000) logs = logs.slice(0, 1000);
+  saveLogs();
+  renderKPI();
+  return entry;
+}
+
+/* ---------- queries ---------- */
+function empList() { return Object.values(employees); }
+function findEmp(id) { return employees[id] || null; }
+function getSelectedEmployee() { return findEmp(selectedEmpId) || empList()[0] || null; }
+
+function getSortedEmployees() {
+  return empList()
+    .filter(e => !scoreBreakdown(e).excused)
+    .sort((a, b) => activeScore(b) - activeScore(a) || a.name.localeCompare(b.name, 'id') || a.id.localeCompare(b.id));
+}
+
+/* ---------- toast / copy / confirm ---------- */
+function showToast(message, type = 'info') {
+  const box = $('toast-container'); if (!box) return;
+  const palette = {
+    success: 'bg-slate-900 text-emerald-300 border-emerald-500/40',
+    warning: 'bg-slate-900 text-amber-300 border-amber-500/40',
+    info: 'bg-slate-900 text-indigo-200 border-indigo-500/40'
+  };
+  const el = document.createElement('div');
+  el.className = 'px-3 py-2 rounded-xl border text-[11px] sm:text-xs font-semibold shadow-lg pointer-events-auto ' + (palette[type] || palette.info);
+  el.textContent = message;
+  box.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2800);
+}
+function copyText(text, success = 'Disalin!') {
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast(success, 'success')).catch(() => fallbackCopy(text, success));
+  } else fallbackCopy(text, success);
+}
+function fallbackCopy(text, success) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); showToast(success, 'success'); }
+  catch(_) { showToast('Salin manual.', 'warning'); }
+  ta.remove();
+}
+
+let confirmResolver = null;
+function openConfirm(title, text) {
+  return new Promise(resolve => {
+    confirmResolver = resolve;
+    $('confirm-title').textContent = title;
+    $('confirm-text').textContent = text;
+    $('confirm-modal').classList.remove('hidden');
+    $('confirm-modal').classList.add('flex');
+  });
+}
+function closeConfirm(ok) {
+  $('confirm-modal').classList.add('hidden');
+  $('confirm-modal').classList.remove('flex');
+  if (confirmResolver) { confirmResolver(!!ok); confirmResolver = null; }
+}
+
+/* ---------- role / navigation ---------- */
+function showRoleLanding(show = true) { $('role-landing')?.classList.toggle('hidden', !show); }
+function safeRoleUrl(role) {
+  try {
+    if (location.protocol === 'file:') return;
+    const u = new URL(location.href);
+    u.searchParams.set('role', role);
+    history.replaceState({}, '', u);
+  } catch(_) {}
+}
+
+function enterAsEmployee() {
+  userRole = 'employee'; isSpvUnlocked = false; currentMode = 'employee';
+  try { sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
+  safeRoleUrl('employee');
+  showRoleLanding(false);
+  resolveEmployeeAccess();
+  renderApp();
+}
+
+let spvEntryLock = false;
+function enterAsSpv() {
+  if (spvEntryLock) return;
+  spvEntryLock = true;
+  setTimeout(() => { spvEntryLock = false; }, 800);
+  userRole = null; isSpvUnlocked = false; pendingSpvMode = 'split';
+  $('emp-gate')?.classList.add('hidden');
+  showRoleLanding(false);
+  requestSpvAccess('split');
+}
+
+function detectRole() {
+  const params = new URLSearchParams(location.search);
+  const role = params.get('role');
+  let authenticated = false;
+  try { authenticated = sessionStorage.getItem(LS_SPV_AUTH) === 'true'; } catch(_) {}
+
+  if (role === 'guest') {
+    userRole = 'guest'; currentMode = 'leaderboard'; showRoleLanding(false);
+    return;
+  }
+  if (role === 'employee' || role === 'karyawan') {
+    userRole = 'employee'; currentMode = 'employee'; showRoleLanding(false);
+    return;
+  }
+  if (role === 'spv' || role === 'admin') {
+    userRole = 'spv'; isSpvUnlocked = false; currentMode = 'split';
+    showRoleLanding(false);
+    setTimeout(() => { if (!isSpvUnlocked) requestSpvAccess('split'); }, 150);
+    return;
+  }
+  if (authenticated) {
+    userRole = 'spv'; isSpvUnlocked = true; currentMode = 'split';
+    spvName = localStorage.getItem(LS + 'spv_name') || 'SPV';
+    showRoleLanding(false);
+    return;
+  }
+  userRole = null; currentMode = null;
+  showRoleLanding(true);
+}
+
+function requestSpvAccess(mode = 'split') {
+  pendingSpvMode = mode; isSpvUnlocked = false;
+  const modal = $('spv-pin-modal');
+  if ($('spv-name-input')) $('spv-name-input').value = '';
+  if ($('spv-pin-input')) $('spv-pin-input').value = '';
+  $('spv-fb-fields')?.classList.toggle('hidden', !firebaseAuth);
+  $('spv-pin-lock-msg')?.classList.add('hidden');
+  modal?.classList.remove('hidden'); modal?.classList.add('flex');
+  setTimeout(() => $('spv-name-input')?.focus(), 80);
+}
+
+function closePinModal() {
+  $('spv-pin-modal')?.classList.add('hidden');
+  $('spv-pin-modal')?.classList.remove('flex');
+  if (!isSpvUnlocked) { userRole = null; showRoleLanding(true); }
+}
+
+function spvPinLockedUntil() {
+  const until = Number(localStorage.getItem(LS_PIN_LOCK) || 0);
+  return until > Date.now() ? until : 0;
+}
+function bumpSpvPinAttempt() {
+  let n = Number(localStorage.getItem(LS_PIN_ATTEMPTS) || 0) + 1;
+  if (n >= SPV_PIN_MAX_ATTEMPTS) {
+    localStorage.setItem(LS_PIN_LOCK, String(Date.now() + SPV_PIN_LOCK_MS));
+    localStorage.setItem(LS_PIN_ATTEMPTS, '0');
+  } else {
+    localStorage.setItem(LS_PIN_ATTEMPTS, String(n));
+  }
+}
+function resetSpvPinAttempts() {
+  localStorage.removeItem(LS_PIN_ATTEMPTS);
+  localStorage.removeItem(LS_PIN_LOCK);
+}
+
+function verifySpvPin() {
+  const lockedUntil = spvPinLockedUntil();
+  if (lockedUntil) {
+    const sisa = Math.ceil((lockedUntil - Date.now()) / 1000);
+    $('spv-pin-lock-msg').textContent = `Terkunci. Coba lagi dalam ${sisa} detik.`;
+    $('spv-pin-lock-msg').classList.remove('hidden');
+    return;
+  }
+  const name = ($('spv-name-input')?.value || '').trim();
+  if (name.length < 2) {
+    $('spv-pin-lock-msg').textContent = 'Nama SPV wajib diisi (min 2 karakter).';
+    $('spv-pin-lock-msg').classList.remove('hidden');
+    return;
+  }
+  const val = ($('spv-pin-input')?.value || '').trim();
+  if (val === DEFAULT_SPV_PIN) {
+    resetSpvPinAttempts();
+    spvName = name.slice(0, 40);
+    userRole = 'spv'; isSpvUnlocked = true;
+    try { sessionStorage.setItem(LS_SPV_AUTH, 'true'); localStorage.setItem(LS + 'spv_name', spvName); } catch(_) {}
+    const fbEmail = ($('spv-fb-email')?.value || '').trim(), fbPass = $('spv-fb-pass')?.value || '';
+    if (firebaseAuth && fbEmail && fbPass) {
+      firebaseAuth.signInWithEmailAndPassword(fbEmail, fbPass).catch(e => showToast('Login Firebase gagal: ' + String(e?.code || e?.message || '').slice(0, 60), 'warning'));
+    }
+    closePinModal();
+    unlockSpvRole();
+    addLog('LOGIN_SPV', spvName, 'Masuk via PIN');
+    showToast('Selamat datang, ' + spvName + '.', 'success');
+  } else {
+    bumpSpvPinAttempt();
+    showToast('PIN salah.', 'warning');
+    const input = $('spv-pin-input');
+    if (input) { input.value = ''; input.classList.add('shake'); setTimeout(() => input.classList.remove('shake'), 400); input.focus(); }
+  }
+}
+
+function unlockSpvRole() {
+  if (!isSpvUnlocked) { requestSpvAccess(pendingSpvMode || 'split'); return; }
+  userRole = 'spv';
+  safeRoleUrl('spv');
+  currentMode = pendingSpvMode || 'split';
+  renderApp();
+}
+
+function doLogout() {
+  try { firebaseAuth?.signOut().then(() => firebaseAuth.signInAnonymously()).catch(() => {}); } catch(_) {}
+  try { pendingListener?.off(); } catch(_) {}
+  pendingListener = null; pendingSignups = {}; isAdminSession = false;
+  currentUser = null; isSpvUnlocked = false; spvName = '';
+  try { sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
+  userRole = null; currentMode = null;
+  showRoleLanding(true); renderApp();
+  showToast('Logout berhasil.', 'info');
+}
+
+function setMode(mode) {
+  if ((userRole === 'employee' || userRole === 'guest') && !['leaderboard','employee','monthly'].includes(mode)) {
+    requestSpvAccess(mode); return;
+  }
+  currentMode = mode; renderApp();
+}
+function setView(v) {
+  if (v === 'att') setMode('employee');
+  else if (v === 'monthly') setMode('monthly');
+  else setMode('leaderboard');
+}
+function openEmployeeTabDemo() {
+  const url = new URL(location.href);
+  url.search = ''; url.searchParams.set('role', 'employee');
+  window.open(url.toString(), '_blank');
+}
+
+/* ---------- layout ---------- */
+function applyRoleUI() {
+  const nav = $('spv-main-nav'), banner = $('employee-readonly-banner'), badge = $('role-badge-container'), preview = $('btn-open-employee-preview');
+  if (!nav) return;
+  if (!userRole) { nav.classList.add('hidden'); banner?.classList.add('hidden'); preview?.classList.add('hidden'); if (badge) badge.innerHTML = ''; return; }
+  if (userRole === 'guest') {
+    nav.classList.add('hidden'); banner?.classList.add('hidden'); preview?.classList.add('hidden');
+    if (badge) badge.innerHTML = '<span class="px-2 py-1 rounded-xl text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">🟡 Pengunjung</span>';
+  } else if (userRole === 'employee') {
+    nav.classList.add('hidden'); banner?.classList.remove('hidden'); preview?.classList.add('hidden');
+    if (badge) badge.innerHTML = '<span class="px-2 py-1 rounded-xl text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30">👤 Karyawan</span>';
+  } else {
+    nav.classList.remove('hidden'); banner?.classList.add('hidden'); preview?.classList.remove('hidden');
+    if (badge) badge.innerHTML = '<span class="px-2 py-1 rounded-xl text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">🛡️ SPV' + (spvName ? ': ' + escapeHtml(spvName) : '') + '</span>';
+  }
+}
+
+function applyLayoutMode() {
+  const grid = $('workspace-grid'), lb = $('panel-leaderboard'), spv = $('panel-spv'), ana = $('panel-analytics'), mon = $('panel-monthly'), ros = $('panel-roster'), emp = $('panel-employee-att');
+  if (!grid || !lb || !spv || !ana || !mon || !ros || !emp) return;
+  if (!userRole) { [lb, spv, ana, mon, ros, emp].forEach(p => p.classList.add('hidden')); return; }
+  const SELF_MODES = ['employee','leaderboard','monthly'];
+  const isSelf = (userRole === 'employee' || userRole === 'guest');
+  const mode = isSelf ? (SELF_MODES.includes(currentMode) ? currentMode : 'leaderboard') : currentMode;
+
+  const vsA = $('vs-att'), vsD = $('vs-daily'), vsM = $('vs-monthly');
+  const on = 'px-3 py-1.5 rounded-xl text-xs font-bold border border-indigo-600 bg-indigo-600 text-white';
+  const off = 'px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50';
+  if (vsA) vsA.className = (isSelf ? '' : 'hidden ') + (mode === 'employee' ? on : off);
+  if (vsD) vsD.className = (mode === 'leaderboard' || mode === 'split' || mode === 'spv') ? on : off;
+  if (vsM) vsM.className = mode === 'monthly' ? on : off;
+
+  ['leaderboard','spv','split','monthly','roster','analytics'].forEach(t => {
+    const b = $('tab-' + t); if (!b) return;
+    b.className = t === mode
+      ? (t === 'split' ? 'px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-sm font-semibold whitespace-nowrap bg-amber-500 text-slate-950 shadow' : 'px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-sm font-semibold whitespace-nowrap bg-indigo-600 text-white shadow')
+      : (t === 'split' ? 'px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-sm font-semibold whitespace-nowrap text-amber-300 hover:bg-slate-700/60' : 'px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-sm font-semibold whitespace-nowrap text-slate-300 hover:text-white hover:bg-slate-700/60');
+  });
+
+  lb.classList.add('hidden'); spv.classList.add('hidden'); ana.classList.add('hidden');
+  mon.classList.add('hidden'); ros.classList.add('hidden'); emp.classList.add('hidden');
+  if (mode === 'leaderboard') lb.classList.remove('hidden');
+  if (mode === 'spv') spv.classList.remove('hidden');
+  if (mode === 'split') { spv.classList.remove('hidden'); lb.classList.remove('hidden'); }
+  if (mode === 'analytics') ana.classList.remove('hidden');
+  if (mode === 'monthly') mon.classList.remove('hidden');
+  if (mode === 'roster') ros.classList.remove('hidden');
+  if (mode === 'employee') emp.classList.remove('hidden');
+
+  grid.className = mode === 'split' ? 'grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start' : 'grid grid-cols-1 gap-4 sm:gap-5 items-start';
+  spv.className = (mode === 'split' ? 'lg:col-span-5 ' : '') + ((mode === 'spv' || mode === 'split') ? '' : 'hidden') + ' bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden';
+  lb.className = (mode === 'split' ? 'lg:col-span-7 ' : '') + ((mode === 'leaderboard' || mode === 'split') ? '' : 'hidden') + ' bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden';
+  mon.className = 'lg:col-span-12 ' + (mode === 'monthly' ? '' : 'hidden ') + 'bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden';
+  ros.className = 'lg:col-span-12 ' + (mode === 'roster' ? '' : 'hidden ') + 'bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden';
+  emp.className = 'lg:col-span-12 ' + (mode === 'employee' ? '' : 'hidden ') + 'bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden';
+
+  if ($('spv-name-display')) $('spv-name-display').textContent = spvName || '—';
+  $('monthly-spv-actions')?.classList.toggle('hidden', userRole !== 'spv');
+  $('store-badge-spv') && ($('store-badge-spv').textContent = meta.isClosed ? '🔒 TUTUP' : '🟢 BUKA');
+}
+
+/* ---------- KPI ---------- */
+function renderKPI() {
+  const list = empList();
+  const scores = list.filter(e => !scoreBreakdown(e).excused).map(activeScore);
+  const avg = scores.length ? scores.reduce((a,b) => a+b, 0) / scores.length : 0;
+  if ($('kpi-total-emp')) $('kpi-total-emp').textContent = list.length;
+  if ($('kpi-avg-score')) $('kpi-avg-score').textContent = scores.length ? avg.toFixed(1) : '—';
+  if ($('kpi-audit-count')) {
+    const pending = appeals.filter(a => a.status === 'pending').length;
+    $('kpi-audit-count').textContent = logs.length + ' • ' + pending + ' req';
+  }
+  if ($('kpi-closing-label')) $('kpi-closing-label').textContent = meta.isClosed ? '🔒 Locked' : 'Berjalan';
+}
+
+/* ---------- SPV employee list ---------- */
+function renderSpvEmployeeList() {
+  const wrap = $('spv-employee-pills'); if (!wrap) return;
+  const q = ($('spv-search-input')?.value || '').trim().toLowerCase();
+  const dept = $('spv-dept-filter')?.value || 'ALL';
+  const filtered = empList().filter(e =>
+    (dept === 'ALL' || e.division === dept) &&
+    (!q || [e.name, e.id, e.division].some(v => String(v).toLowerCase().includes(q)))
+  );
+  if (!filtered.length) {
+    wrap.innerHTML = '<p class="col-span-full text-xs text-slate-400 p-3">' + (empList().length ? 'Tidak ditemukan.' : 'Belum ada karyawan. Bagikan link sign up.') + '</p>';
+    renderSelectedEmployee();
+    return;
+  }
+  if (!filtered.some(e => e.id === selectedEmpId)) selectedEmpId = filtered[0].id;
+  const shown = filtered.slice(0, 120);
+  wrap.innerHTML = shown.map(e => {
+    const chosen = e.id === selectedEmpId, b = scoreBreakdown(e);
+    return `<button type="button" onclick="selectEmployeeForSpv('${e.id}')" class="text-left p-2 rounded-lg border text-xs transition ${chosen ? 'bg-indigo-100 border-indigo-400' : 'bg-white border-slate-200 hover:border-indigo-300'}">
+      <span class="font-bold truncate block">${escapeHtml(e.name)}</span>
+      <span class="block text-[10px] text-slate-500 truncate">${e.id} • ${escapeHtml(e.division)} • ${b.excused ? attLabel(e.attendanceStatus) : (b.score + ' pts')}</span>
+    </button>`;
+  }).join('');
+  renderSelectedEmployee();
+}
+
+function selectEmployeeForSpv(id) { selectedEmpId = id; renderSpvEmployeeList(); }
+
+function renderSelectedEmployee() {
+  const e = getSelectedEmployee();
+  const card = $('spv-selected-card');
+  if (!e) { if (card) card.innerHTML = '<p class="text-xs text-slate-500">Belum ada karyawan dipilih.</p>'; return; }
+  const b = scoreBreakdown(e);
+  if (card) card.innerHTML = `<div class="flex justify-between gap-3">
+    <div class="min-w-0">
+      <span class="text-[11px] font-bold text-indigo-700 truncate block">${e.id} • ${escapeHtml(e.division)} / ${escapeHtml(e.shift)}</span>
+      <h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-0.5 truncate">${escapeHtml(e.name)}</h3>
+      <p class="text-[11px] text-slate-500">${attLabel(e.attendanceStatus)} • ${b.base}${b.delta>=0?'+':''}${b.delta}</p>
+    </div>
+    <div class="text-right bg-white rounded-xl p-2 sm:p-3 border border-indigo-200 shrink-0">
+      <span class="block text-[10px] text-slate-400">SKOR</span>
+      <strong class="text-xl sm:text-2xl text-indigo-700">${b.excused ? '—' : b.score}</strong>
+    </div>
+  </div>
+  <div class="mt-2 pt-2 border-t border-indigo-200 flex flex-wrap justify-end gap-2">
+    <button type="button" onclick="resetEmployeePassword('${escapeHtml(e.id)}')" class="text-[11px] font-bold text-indigo-700 hover:underline">🗝 Reset password</button>
+    <button type="button" onclick="deleteEmployee('${escapeHtml(e.id)}')" class="text-[11px] font-bold text-rose-600 hover:underline">🗑 Hapus</button>
+  </div>`;
+  const set = (id, v) => { const el = $(id); if (el) el.checked = !!v; };
+  set('chk-late-minor', b.checks.lateMinor);
+  set('chk-late-major', b.checks.lateMajor);
+  set('chk-remedial', b.checks.remedialFixed);
+  if ($('val-quiz-pass-count')) $('val-quiz-pass-count').textContent = b.checks.quizPassCount;
+  if ($('val-quiz-fail-count')) $('val-quiz-fail-count').textContent = b.checks.quizFailCount;
+  if ($('val-dirty-count')) $('val-dirty-count').textContent = b.checks.dirtyCount;
+  if ($('chk-remedial')) $('chk-remedial').disabled = b.checks.dirtyCount === 0;
+  $('wrap-remedial')?.classList.toggle('opacity-50', b.checks.dirtyCount === 0);
+  renderQuizQuestion();
+  renderApprovalQueue();
+}
+
+function renderQuizQuestion() {
+  const emp = getSelectedEmployee(), input = $('pop-quiz-question');
+  if (!emp || !input) return;
+  if (document.activeElement !== input) input.value = (emp.checks && emp.checks.quizQuestion) || '';
+}
+function updateQuizQuestion() {
+  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  const emp = getSelectedEmployee(), input = $('pop-quiz-question');
+  if (!emp || !input) return;
+  emp.checks = defaultChecks(emp.checks);
+  emp.checks.quizQuestion = input.value.trim();
+  saveEmp(emp, false);
+}
+
+function renderApprovalQueue() {
+  const list = $('approval-list'), count = $('approval-count');
+  if (!list) return;
+  const pending = appeals.filter(a => a.status === 'pending');
+  if (count) count.textContent = pending.length ? pending.length + ' pending' : '';
+  if (!pending.length) { list.innerHTML = '<p class="text-[11px] text-amber-700">Tidak ada pengajuan.</p>'; return; }
+  list.innerHTML = pending.map(a => `
+    <div class="p-2 rounded-lg bg-white border border-amber-200 text-[11px]">
+      <div class="flex justify-between gap-2 items-start">
+        <div class="min-w-0">
+          <b class="truncate block">${escapeHtml(a.empName || a.empId)}</b>
+          <span class="text-slate-500 text-[10px]">${escapeHtml(a.type)}</span>
+        </div>
+        <div class="flex gap-1 shrink-0">
+          <button onclick="approveAppeal('${a.id}', true)" class="w-6 h-6 rounded bg-emerald-600 text-white font-bold text-xs">✓</button>
+          <button onclick="approveAppeal('${a.id}', false)" class="w-6 h-6 rounded bg-rose-600 text-white font-bold text-xs">✕</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function approveAppeal(id, ok) {
+  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  const a = appeals.find(x => x.id === id); if (!a) return;
+  a.status = ok ? 'approved' : 'rejected';
+  a.reviewedAt = new Date().toISOString();
+  a.reviewedBy = spvName;
+  const emp = findEmp(a.empId);
+  if (ok && emp) {
+    if (a.type === 'permit') emp.attendanceStatus = 'permit';
+    if (a.type === 'sick') emp.attendanceStatus = 'sick';
+    if (a.type === 'leave') emp.attendanceStatus = 'leave';
+    if (a.type === 'late-fix') {
+      const c = defaultChecks(emp.checks);
+      c.lateMinor = false; c.lateMajor = false;
+      emp.checks = c;
+    }
+    saveEmp(emp);
+  }
+  saveAppeals();
+  addLog('APPROVE_APPEAL', a.empId, a.type + ' → ' + (ok ? 'approved' : 'rejected'));
+  renderApp();
+  showToast('Pengajuan ' + (ok ? 'disetujui' : 'ditolak') + '.', ok ? 'success' : 'info');
+}
+
+/* ---------- signup queue ---------- */
+function attachPendingListener() {
+  if (!firebaseDb || !isAdminSession) return;
+  try { pendingListener?.off(); } catch(_) {}
+  pendingListener = firebaseDb.ref(P_PENDING);
+  pendingListener.on('value', snap => {
+    pendingSignups = snap.val() || {};
+    renderSignupQueue();
+  }, e => console.warn('pending:', e));
+}
+
+function renderSignupQueue() {
+  const list = $('signup-list'), count = $('signup-count');
+  if (!list) return;
+  if (!isAdminSession) {
+    if (count) count.textContent = '';
+    list.innerHTML = '<p class="text-[11px] text-emerald-800">Login email SPV (Firebase) diperlukan untuk melihat pendaftaran.</p>';
+    return;
+  }
+  const q = ($('signup-search')?.value || '').trim().toLowerCase();
+  const items = Object.values(pendingSignups || {})
+    .filter(p => p && p.empId && (!q || [p.name, p.empId, p.division].some(v => String(v).toLowerCase().includes(q))))
+    .sort((a, b) => safeNumber(a.ts, 0) - safeNumber(b.ts, 0));
+  if (count) count.textContent = items.length ? items.length + ' menunggu' : '';
+  if (!items.length) { list.innerHTML = '<p class="text-[11px] text-emerald-800">Tidak ada pendaftaran baru.</p>'; return; }
+  list.innerHTML = items.map(p => `
+    <div class="p-2 rounded-lg bg-white border border-emerald-200 text-[11px]">
+      <div class="flex justify-between gap-2 items-start">
+        <div class="min-w-0">
+          <b class="truncate block">${escapeHtml(p.name)}</b>
+          <span class="text-slate-500 text-[10px]">${escapeHtml(p.empId)} • ${escapeHtml(p.division)}</span>
+        </div>
+        <div class="flex gap-1 shrink-0">
+          <button onclick="approveSignup('${escapeHtml(p.empId)}', true)" class="w-6 h-6 rounded bg-emerald-600 text-white font-bold text-xs">✓</button>
+          <button onclick="approveSignup('${escapeHtml(p.empId)}', false)" class="w-6 h-6 rounded bg-rose-600 text-white font-bold text-xs">✕</button>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+async function approveSignup(empId, ok) {
+  if (userRole !== 'spv' || !isAdminSession || !firebaseDb) { showToast('Login email SPV diperlukan.', 'warning'); return; }
+  const p = pendingSignups[empId];
+  if (!p || !p.uid) return;
+  try {
+    if (ok) {
+      if (findEmp(p.empId)) { showToast('ID ' + p.empId + ' sudah ada.', 'warning'); return; }
+      const emp = syncEmp({
+        id: String(p.empId), name: String(p.name || p.empId).slice(0, 60), role: 'Staf Operasional',
+        division: DEPARTMENTS.includes(p.division) ? p.division : DEPARTMENTS[0], shift: 'Pagi',
+        attendanceStatus: 'present', checkIn: '', checkOut: '', checks: defaultChecks({}),
+        streak: 0, prevRank: Object.keys(employees).length + 1, isClosed: false, closingScore: 0, history: [],
+        pin: '', authUid: String(p.uid), updatedAt: Date.now()
+      });
+      await firebaseDb.ref(P_MEMBERS + '/' + p.uid).set({ status: 'approved', empId: p.empId, ts: Date.now() });
+      await firebaseDb.ref(P_EMP + '/' + p.empId).set(emp);
+      employees[emp.id] = emp; persistEmployeeIds();
+      addLog('APPROVE_SIGNUP', p.empId, p.name);
+    } else {
+      await firebaseDb.ref(P_MEMBERS + '/' + p.uid).set({ status: 'rejected', empId: p.empId, ts: Date.now() });
+      addLog('REJECT_SIGNUP', p.empId, p.name);
+    }
+    await firebaseDb.ref(P_PENDING + '/' + empId).remove();
+    renderApp();
+    showToast('Pendaftaran ' + p.empId + (ok ? ' disetujui.' : ' ditolak.'), ok ? 'success' : 'info');
+  } catch (e) {
+    showToast('Gagal: ' + String(e?.code || e?.message || 'error').slice(0, 80), 'warning');
+  }
+}
+
+async function approveAllSignups() {
+  if (userRole !== 'spv' || !isAdminSession || !firebaseDb) { showToast('Login email SPV diperlukan.', 'warning'); return; }
+  const ids = Object.keys(pendingSignups || {});
+  if (!ids.length) { showToast('Tidak ada pendaftaran.', 'info'); return; }
+  const ok = await openConfirm('Setujui semua?', ids.length + ' pendaftaran akan disetujui.');
+  if (!ok) return;
+  let success = 0;
+  for (const empId of ids) {
+    const p = pendingSignups[empId];
+    if (!p || !p.uid) continue;
+    if (findEmp(p.empId)) continue;
+    try {
+      const emp = syncEmp({
+        id: String(p.empId), name: String(p.name || p.empId).slice(0, 60), role: 'Staf Operasional',
+        division: DEPARTMENTS.includes(p.division) ? p.division : DEPARTMENTS[0], shift: 'Pagi',
+        attendanceStatus: 'present', checkIn: '', checkOut: '', checks: defaultChecks({}),
+        streak: 0, prevRank: Object.keys(employees).length + 1, isClosed: false, closingScore: 0, history: [],
+        pin: '', authUid: String(p.uid), updatedAt: Date.now()
+      });
+      await firebaseDb.ref(P_MEMBERS + '/' + p.uid).set({ status: 'approved', empId: p.empId, ts: Date.now() });
+      await firebaseDb.ref(P_EMP + '/' + p.empId).set(emp);
+      employees[emp.id] = emp;
+      await firebaseDb.ref(P_PENDING + '/' + empId).remove();
+      success++;
+    } catch(_) {}
+  }
+  persistEmployeeIds();
+  addLog('APPROVE_SIGNUP_BULK', '', success + ' karyawan');
+  renderApp();
+  showToast(success + ' disetujui.', 'success');
+}
+
+/* ---------- reset password ---------- */
+async function resetEmployeePassword(id) {
+  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  const emp = findEmp(id); if (!emp) return;
+  const ok = await openConfirm('Reset password?', 'Password baru untuk ' + emp.name + ' akan dibuat dan ditampilkan sekali.');
+  if (!ok) return;
+  const newPw = 'SP' + Math.random().toString(36).slice(2, 8).toUpperCase() + Math.floor(Math.random()*90+10);
+  try {
+    const hash = await hashPw(emp.id, newPw);
+    emp.pwHash = hash; emp.pwResetAt = Date.now(); emp.pwResetBy = spvName;
+    saveEmp(emp);
+    lsSet(LS_EMP_HASH(emp.id), hash);
+    addLog('RESET_PASSWORD', emp.id, 'Oleh ' + spvName);
+    showPasswordModal(emp.name, emp.id, newPw);
+    renderApp();
+  } catch (e) {
+    showToast('Gagal: ' + String(e?.message || e).slice(0, 80), 'warning');
+  }
+}
+
+function showPasswordModal(name, id, pw) {
+  $('modal-content').innerHTML = `
+    <div class="flex items-start justify-between gap-2 mb-3">
+      <div><span class="px-2 py-0.5 text-[11px] font-bold rounded bg-emerald-100 text-emerald-800">PASSWORD BARU</span>
+      <h3 class="text-base font-extrabold text-slate-900 mt-1">${escapeHtml(name)}</h3>
+      <p class="text-[11px] text-slate-500">${escapeHtml(id)}</p></div>
+      <button onclick="document.getElementById('employee-modal').classList.add('hidden');document.getElementById('employee-modal').classList.remove('flex')" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 font-bold">✕</button>
+    </div>
+    <div class="p-4 rounded-xl bg-slate-900 text-emerald-300 font-mono text-lg text-center font-bold tracking-wider">${escapeHtml(pw)}</div>
+    <p class="text-[11px] text-slate-500 mt-2">Catat sekarang. Tidak ditampilkan lagi.</p>
+    <button onclick="copyText('${escapeHtml(pw)}','Password disalin')" class="mt-3 w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">📋 Salin</button>`;
+  $('employee-modal').classList.remove('hidden');
+  $('employee-modal').classList.add('flex');
+}
+
+async function deleteEmployee(id) {
+  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  const emp = findEmp(id); if (!emp) return;
+  if (Object.keys(employees).length <= 1) { showToast('Tidak bisa hapus karyawan terakhir.', 'warning'); return; }
+  const ok = await openConfirm('Hapus karyawan?', emp.name + ' (' + emp.id + ') akan dihapus permanen.');
+  if (!ok) return;
+  delete employees[id];
+  persistEmployeeIds();
+  try { localStorage.removeItem(LS_EMP(id)); localStorage.removeItem(LS_EMP_HASH(id)); } catch(_) {}
+  if (firebaseDb && isAdminSession) {
+    try { await firebaseDb.ref(P_EMP + '/' + id).remove(); } catch(_) {}
+    if (emp.authUid) { try { await firebaseDb.ref(P_MEMBERS + '/' + emp.authUid).remove(); } catch(_) {} }
+  }
+  addLog('DELETE_EMPLOYEE', id, emp.name);
+  if (selectedEmpId === id) selectedEmpId = Object.keys(employees)[0] || '';
+  renderApp();
+  showToast('Karyawan dihapus.', 'success');
+}
+
+/* ---------- RENDER FUNCTIONS ---------- */
+function renderLeaderboard() {
+  const tbody = $('leaderboard-tbody'); if (!tbody) return;
+  const q = ($('lb-search-input')?.value || '').trim().toLowerCase();
+  const dept = $('lb-dept-filter')?.value || 'ALL';
+  const list = getSortedEmployees().filter(e =>
+    (dept === 'ALL' || e.division === dept) &&
+    (!q || [e.name, e.id, e.division].some(v => String(v).toLowerCase().includes(q)))
+  );
+  const total = list.length;
+  const pages = Math.max(1, Math.ceil(total / LB_PER_PAGE));
+  lbPage = Math.max(1, Math.min(lbPage, pages));
+  const start = (lbPage - 1) * LB_PER_PAGE;
+  const pageItems = list.slice(start, start + LB_PER_PAGE);
+
+  // Podium
+  const top3 = list.slice(0, 3);
+  const podium = $('podium-container');
+  if (podium) {
+    const medals = ['🥇','🥈','🥉'];
+    const colors = ['from-amber-400 to-amber-600','from-slate-300 to-slate-500','from-orange-400 to-orange-600'];
+    podium.innerHTML = top3.length
+      ? top3.map((e, i) => `<div class="p-3 rounded-2xl bg-gradient-to-br ${colors[i]} text-white text-center shadow-md">
+          <div class="text-2xl">${medals[i]}</div>
+          <div class="font-bold text-xs truncate mt-1">${escapeHtml(e.name)}</div>
+          <div class="text-[10px] opacity-80">${escapeHtml(e.division)}</div>
+          <div class="text-lg font-black">${activeScore(e)}</div>
+        </div>`).join('')
+      : '<p class="col-span-3 text-center text-xs text-slate-400">Belum ada data.</p>';
+  }
+
+  // Table
+  if (!pageItems.length) {
+    tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">Tidak ada karyawan.</td></tr>';
+  } else {
+    tbody.innerHTML = pageItems.map((e, i) => {
+      const rank = start + i + 1, b = scoreBreakdown(e);
+      return `<tr class="hover:bg-slate-50 cursor-pointer" onclick="showEmployeeDetail('${e.id}')">
+        <td class="py-2.5 px-3 font-bold text-slate-500">#${rank}</td>
+        <td class="py-2.5 px-2"><div class="font-semibold text-slate-900 truncate">${escapeHtml(e.name)}</div><div class="text-[10px] text-slate-500">${e.id} • ${escapeHtml(e.division)}</div></td>
+        <td class="py-2.5 px-2 hidden md:table-cell text-xs text-slate-600">${b.base}${b.delta>=0?'+':''}${b.delta}</td>
+        <td class="py-2.5 px-3 text-right font-extrabold text-indigo-700">${b.excused ? '—' : b.score}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  if ($('lb-pagination-info')) $('lb-pagination-info').textContent = total ? `Hal ${lbPage}/${pages} • ${total} karyawan` : 'Tidak ada data';
+  if ($('btn-prev-page')) $('btn-prev-page').disabled = lbPage <= 1;
+  if ($('btn-next-page')) $('btn-next-page').disabled = lbPage >= pages;
+}
+
+function changeLbPage(d) { lbPage += d; renderLeaderboard(); }
+
+function renderMonthly() {
+  const tbody = $('monthly-tbody'); if (!tbody) return;
+  const mon = monthlyMonth;
+  const q = ($('monthly-search')?.value || '').trim().toLowerCase();
+  const dept = $('monthly-dept')?.value || 'ALL';
+  const monData = lsGet(LS_MONTH(mon), {});
+  const rows = Object.keys(monData).map(id => {
+    const m = monData[id], e = findEmp(id);
+    return {
+      id, name: e?.name || m.name || id,
+      division: e?.division || m.division || '—',
+      avg: safeNumber(m.avg, 0),
+      days: safeNumber(m.dayCount, Object.keys(m.days || {}).length)
+    };
+  }).filter(r =>
+    (dept === 'ALL' || r.division === dept) &&
+    (!q || [r.name, r.id, r.division].some(v => String(v).toLowerCase().includes(q)))
+  ).sort((a, b) => b.avg - a.avg);
+
+  const total = rows.length;
+  const pages = Math.max(1, Math.ceil(total / MONTHLY_PER_PAGE));
+  monthlyPage = Math.max(1, Math.min(monthlyPage, pages));
+  const start = (monthlyPage - 1) * MONTHLY_PER_PAGE;
+  const pageRows = rows.slice(start, start + MONTHLY_PER_PAGE);
+
+  const top3 = rows.slice(0, 3);
+  const podium = $('monthly-podium');
+  if (podium) {
+    const medals = ['🥇','🥈','🥉'];
+    const colors = ['from-amber-400 to-amber-600','from-slate-300 to-slate-500','from-orange-400 to-orange-600'];
+    podium.innerHTML = top3.length
+      ? top3.map((r, i) => `<div class="p-3 rounded-2xl bg-gradient-to-br ${colors[i]} text-white text-center shadow-md">
+          <div class="text-2xl">${medals[i]}</div>
+          <div class="font-bold text-xs truncate mt-1">${escapeHtml(r.name)}</div>
+          <div class="text-lg font-black">${r.avg.toFixed(1)}</div>
+          <div class="text-[10px] opacity-80">${r.days} hari</div>
+        </div>`).join('')
+      : '<p class="col-span-3 text-center text-xs text-slate-400">Belum ada data.</p>';
+  }
+
+  if (!pageRows.length) {
+    tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">Belum ada data bulanan.</td></tr>';
+  } else {
+    tbody.innerHTML = pageRows.map((r, i) => {
+      const rank = start + i + 1;
+      return `<tr class="hover:bg-slate-50">
+        <td class="py-2.5 px-3 font-bold text-slate-500">#${rank}</td>
+        <td class="py-2.5 px-2"><div class="font-semibold text-slate-900 truncate">${escapeHtml(r.name)}</div><div class="text-[10px] text-slate-500">${r.id} • ${escapeHtml(r.division)}</div></td>
+        <td class="py-2.5 px-2 hidden md:table-cell text-xs text-slate-600">${r.days}</td>
+        <td class="py-2.5 px-3 text-right font-extrabold text-indigo-700">${r.avg.toFixed(1)}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  if ($('monthly-pagination-info')) $('monthly-pagination-info').textContent = total ? `Hal ${monthlyPage}/${pages}` : 'Tidak ada data';
+  if ($('btn-monthly-prev')) $('btn-monthly-prev').disabled = monthlyPage <= 1;
+  if ($('btn-monthly-next')) $('btn-monthly-next').disabled = monthlyPage >= pages;
+
+  const sel = $('monthly-select');
+  if (sel && !sel.options.length) {
+    const now = new Date();
+    for (let i = 0; i < 12; i++) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      const opt = document.createElement('option');
+      opt.value = key;
+      opt.textContent = d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+      sel.appendChild(opt);
+    }
+    sel.value = monthlyMonth;
+  }
+}
+
+function changeMonth() {
+  monthlyMonth = $('monthly-select')?.value || thisMonth();
+  monthlyPage = 1;
+  renderMonthly();
+}
+function changeMonthlyPage(d) { monthlyPage += d; renderMonthly(); }
+
+function renderRoster() {
+  const tbody = $('roster-tbody'); if (!tbody) return;
+  const q = ($('roster-search')?.value || '').trim().toLowerCase();
+  const dept = $('roster-dept')?.value || 'ALL';
+  const status = $('roster-status-filter')?.value || 'ALL';
+  const list = empList().filter(e => {
+    const st = normStatus(e.attendanceStatus);
+    if (dept !== 'ALL' && e.division !== dept) return false;
+    if (status !== 'ALL') {
+      if (status === 'unchecked') { if (e.checkIn) return false; }
+      else if (st !== status) return false;
+    }
+    if (q && ![e.name, e.id, e.division].some(v => String(v).toLowerCase().includes(q))) return false;
+    return true;
+  });
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-xs text-slate-400">Tidak ada data.</td></tr>';
+  } else {
+    tbody.innerHTML = list.map(e => {
+      const st = normStatus(e.attendanceStatus);
+      const colors = { present:'emerald', permit:'amber', leave:'sky', sick:'rose', absent:'slate', off:'slate' };
+      const color = colors[st] || 'slate';
+      return `<tr class="hover:bg-slate-50">
+        <td class="py-2.5 px-3"><div class="font-semibold text-slate-900 truncate">${escapeHtml(e.name)}</div><div class="text-[10px] text-slate-500">${e.id} • ${escapeHtml(e.division)}</div></td>
+        <td class="py-2.5 px-2"><select onchange="changeEmpShift('${e.id}', this.value)" class="text-[11px] px-1.5 py-1 rounded-lg border border-slate-300">${Object.keys(shiftDefs).map(s => `<option ${e.shift===s?'selected':''}>${s}</option>`).join('')}</select></td>
+        <td class="py-2.5 px-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-${color}-100 text-${color}-700">${attLabel(st)}</span></td>
+        <td class="py-2.5 px-2 text-xs">${e.checkIn || '—'}</td>
+        <td class="py-2.5 px-2 text-xs">${e.checkOut || '—'}</td>
+      </tr>`;
+    }).join('');
+  }
+  const summary = $('roster-summary');
+  if (summary) {
+    const counts = {};
+    empList().forEach(e => { const s = normStatus(e.attendanceStatus); counts[s] = (counts[s]||0)+1; });
+    summary.innerHTML = Object.keys(ATT_LABEL).map(k => `<span class="px-2 py-0.5 rounded bg-slate-200">${ATT_LABEL[k]}: ${counts[k]||0}</span>`).join('');
+  }
+}
+
+function changeEmpShift(id, shift) {
+  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  const e = findEmp(id); if (!e) return;
+  e.shift = shift; saveEmp(e);
+  addLog('CHANGE_SHIFT', id, shift);
+  renderApp();
+}
+
+function renderAnalytics() {
+  const deptWrap = $('chart-dept-scores');
+  if (deptWrap) {
+    const scores = {};
+    empList().forEach(e => {
+      const b = scoreBreakdown(e);
+      if (b.excused) return;
+      if (!scores[e.division]) scores[e.division] = [];
+      scores[e.division].push(b.score);
+    });
+    const rows = Object.keys(scores).map(d => ({
+      d, avg: scores[d].reduce((a,b)=>a+b,0)/scores[d].length
+    })).sort((a,b) => b.avg - a.avg);
+    deptWrap.innerHTML = rows.length ? rows.map(r => {
+      const pct = Math.min(100, (r.avg/500)*100);
+      return `<div><div class="flex justify-between text-xs mb-1"><span class="font-semibold">${r.d}</span><span class="font-bold text-indigo-700">${r.avg.toFixed(1)}</span></div>
+        <div class="h-2 rounded-full bg-slate-200 overflow-hidden"><div class="h-full bg-indigo-500" style="width:${pct}%"></div></div></div>`;
+    }).join('') : '<p class="text-xs text-slate-400">Belum ada data.</p>';
+  }
+
+  const devWrap = $('chart-sop-deviations');
+  if (devWrap) {
+    const c = { lateMinor:0, lateMajor:0, dirty:0, quizFail:0 };
+    empList().forEach(e => {
+      const b = scoreBreakdown(e); if (b.excused) return;
+      if (b.checks.lateMinor) c.lateMinor++;
+      if (b.checks.lateMajor) c.lateMajor++;
+      c.dirty += b.checks.dirtyCount;
+      c.quizFail += b.checks.quizFailCount;
+    });
+    const items = [
+      { label: 'Telat ringan', val: c.lateMinor, color: 'amber' },
+      { label: 'Telat berat', val: c.lateMajor, color: 'rose' },
+      { label: 'Area kotor', val: c.dirty, color: 'orange' },
+      { label: 'Quiz gagal', val: c.quizFail, color: 'rose' }
+    ];
+    const max = Math.max(1, ...items.map(i => i.val));
+    devWrap.innerHTML = items.map(i => `<div><div class="flex justify-between text-xs mb-1"><span class="font-semibold">${i.label}</span><span class="font-bold">${i.val}</span></div>
+      <div class="h-2 rounded-full bg-slate-200 overflow-hidden"><div class="h-full bg-${i.color}-500" style="width:${(i.val/max)*100}%"></div></div></div>`).join('');
+  }
+
+  const rec = $('management-recommendation');
+  if (rec) {
+    const items = empList().filter(e => !scoreBreakdown(e).excused);
+    const low = items.filter(e => activeScore(e) < 80);
+    rec.innerHTML = low.length
+      ? `<b>⚠️ ${low.length} karyawan</b> skor <80. Briefing: ${low.slice(0,3).map(e => escapeHtml(e.name)).join(', ')}${low.length>3?'…':''}.`
+      : '✅ Semua karyawan di atas 80. Pertahankan!';
+  }
+}
+
+function renderApp() {
+  applyRoleUI();
+  applyLayoutMode();
+  renderKPI();
+  if (userRole === 'spv') {
+    renderLeaderboard();
+    renderSpvEmployeeList();
+    renderApprovalQueue();
+    renderSignupQueue();
+    renderRoster();
+    renderAnalytics();
+    renderMonthly();
+  }
+  if (userRole === 'leaderboard') {
+    renderLeaderboard();
+  }
+  if (userRole === 'employee' || userRole === 'guest') {
+    renderLeaderboard();
+    renderMonthly();
+  }
+  if (firebaseDb && isFirebaseConnected) {
+    const cfg = lsGet(LS_FB_CONFIG, {});
+    if ($('fb-api-key') && !$('fb-api-key').value) $('fb-api-key').value = cfg.apiKey || '';
+    if ($('fb-project-id') && !$('fb-project-id').value) $('fb-project-id').value = cfg.projectId || '';
+    if ($('fb-db-url') && !$('fb-db-url').value) $('fb-db-url').value = cfg.databaseURL || '';
+  }
+  if ($('firebase-rules-code')) $('firebase-rules-code').textContent = FIREBASE_RULES;
+  renderAuthBar();
+}
+
+/* ---------- stubs ---------- */
+function showEmployeeDetail(id) {
+  const e = findEmp(id); if (!e) return;
+  const b = scoreBreakdown(e);
+  $('modal-content').innerHTML = `
+    <div class="flex items-start justify-between gap-2 mb-3">
+      <div><span class="px-2 py-0.5 text-[11px] font-bold rounded bg-indigo-100 text-indigo-700">${e.id}</span>
+      <h3 class="text-lg font-extrabold text-slate-900 mt-1">${escapeHtml(e.name)}</h3>
+      <p class="text-[11px] text-slate-500">${escapeHtml(e.division)} • ${escapeHtml(e.shift)}</p></div>
+      <button onclick="document.getElementById('employee-modal').classList.add('hidden');document.getElementById('employee-modal').classList.remove('flex')" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 font-bold">✕</button>
+    </div>
+    <div class="grid grid-cols-2 gap-2 mb-3">
+      <div class="p-2 rounded-xl bg-slate-50 text-center"><div class="text-[10px] text-slate-500">Skor</div><div class="text-xl font-extrabold text-indigo-700">${b.excused?'—':b.score}</div></div>
+      <div class="p-2 rounded-xl bg-slate-50 text-center"><div class="text-[10px] text-slate-500">Status</div><div class="text-sm font-bold">${attLabel(e.attendanceStatus)}</div></div>
+    </div>
+    <div class="text-xs space-y-1">
+      <div>Masuk: <b>${e.checkIn||'—'}</b> • Pulang: <b>${e.checkOut||'—'}</b></div>
+      <div>Base: ${b.base} • Delta: ${b.delta>=0?'+':''}${b.delta}</div>
+      <div>Telat ringan: ${b.checks.lateMinor?'Ya':'Tidak'} • Telat berat: ${b.checks.lateMajor?'Ya':'Tidak'}</div>
+      <div>Area kotor: ${b.checks.dirtyCount} • Remedial: ${b.checks.remedialFixed?'Ya':'Tidak'}</div>
+      <div>Quiz: ${b.checks.quizPassCount}✓ / ${b.checks.quizFailCount}✗</div>
+    </div>`;
+  $('employee-modal').classList.remove('hidden');
+  $('employee-modal').classList.add('flex');
+}
+
+function resolveEmployeeAccess() {
+  try {
+    empIdentity = localStorage.getItem(LS_EMP_IDENTITY) || '';
+    if (empIdentity && findEmp(empIdentity)) {
+      selfEmpId = empIdentity;
+      currentMode = 'employee';
+      $('emp-gate')?.classList.add('hidden');
+      renderApp();
+      renderSelfCard();
+      return;
+    }
+  } catch(_) {}
+  $('emp-gate')?.classList.remove('hidden');
+  $('emp-gate-msg')?.classList.add('hidden');
+  $('emp-gate-form')?.classList.remove('hidden');
+}
+
+function renderSelfCard() {
+  const card = $('emp-self-card'); if (!card) return;
+  const e = selfEmpId ? findEmp(selfEmpId) : null;
+  if (!e) { card.innerHTML = '<p class="text-xs text-slate-500">Belum login.</p>'; return; }
+  const b = scoreBreakdown(e);
+  card.innerHTML = `<div class="flex justify-between gap-2">
+    <div class="min-w-0">
+      <p class="text-[11px] text-sky-700 font-bold">${e.id} • ${escapeHtml(e.division)}</p>
+      <h3 class="text-base font-extrabold text-slate-900 truncate">${escapeHtml(e.name)}</h3>
+      <p class="text-[11px] text-slate-500">${attLabel(e.attendanceStatus)} • Masuk ${e.checkIn||'—'} • Pulang ${e.checkOut||'—'}</p>
+    </div>
+    <div class="text-right bg-white rounded-xl p-2 border border-sky-200 shrink-0">
+      <span class="block text-[10px] text-slate-400">SKOR</span>
+      <strong class="text-xl text-indigo-700">${b.excused?'—':b.score}</strong>
+    </div>
+  </div>`;
+  renderSelfRequests();
+}
+
+function renderSelfRequests() {
+  const wrap = $('emp-self-requests'); if (!wrap) return;
+  const my = appeals.filter(a => a.empId === selfEmpId).slice(0, 20);
+  if (!my.length) { wrap.innerHTML = '<p class="text-[11px] text-slate-400">Belum ada pengajuan.</p>'; return; }
+  wrap.innerHTML = my.map(a => `<div class="p-2 rounded-lg border border-slate-200 text-[11px] flex justify-between">
+    <span>${escapeHtml(a.type)}</span>
+    <span class="font-bold ${a.status==='approved'?'text-emerald-600':a.status==='rejected'?'text-rose-600':'text-amber-600'}">${escapeHtml(a.status)}</span>
+  </div>`).join('');
+}
+
+function selfCheckIn() {
+  if (!selfEmpId) return;
+  const e = findEmp(selfEmpId); if (!e) return;
+  if (e.checkIn) { showToast('Sudah absen masuk hari ini.', 'info'); return; }
+  e.checkIn = nowHHMM();
+  e.attendanceStatus = 'present';
+  saveEmp(e);
+  addLog('SELF_CHECKIN', selfEmpId, e.checkIn);
+  renderSelfCard();
+  showToast('Absen masuk: ' + e.checkIn, 'success');
+}
+
+function selfCheckOut() {
+  if (!selfEmpId) return;
+  const e = findEmp(selfEmpId); if (!e) return;
+  if (!e.checkIn) { showToast('Belum absen masuk.', 'warning'); return; }
+  e.checkOut = nowHHMM();
+  saveEmp(e);
+  addLog('SELF_CHECKOUT', selfEmpId, e.checkOut);
+  renderSelfCard();
+  showToast('Absen pulang: ' + e.checkOut, 'success');
+}
+
+function submitSelfRequest(type) {
+  if (!selfEmpId) return;
+  const e = findEmp(selfEmpId); if (!e) return;
+  const a = {
+    id: uid('APL'), empId: selfEmpId, empName: e.name, type,
+    ts: Date.now(), status: 'pending', note: ''
+  };
+  appeals.unshift(a);
+  saveAppeals();
+  addLog('SELF_REQUEST', selfEmpId, type);
+  renderSelfRequests();
+  showToast('Pengajuan ' + type + ' dikirim ke SPV.', 'success');
+}
+
+function openShareEmployeeModal() {
+  $('share-employee-modal')?.classList.remove('hidden');
+  $('share-employee-modal')?.classList.add('flex');
+  generateEmployeeQr();
+}
+function closeShareEmployeeModal() {
+  $('share-employee-modal')?.classList.add('hidden');
+  $('share-employee-modal')?.classList.remove('flex');
+}
+function openGuestShareModal() {
+  $('share-guest-modal')?.classList.remove('hidden');
+  $('share-guest-modal')?.classList.add('flex');
+  generateGuestQr();
+}
+function closeGuestShareModal() {
+  $('share-guest-modal')?.classList.add('hidden');
+  $('share-guest-modal')?.classList.remove('flex');
+}
+
+async function generateEmployeeQr() {
+  const url = location.origin + location.pathname + '?role=employee';
+  if ($('employee-share-url')) $('employee-share-url').value = url;
+  try {
+    if (window.QRCode && $('employee-qr-img')) {
+      $('employee-qr-img').src = await QRCode.toDataURL(url, { width: 300, margin: 1 });
+      if ($('employee-qr-status')) $('employee-qr-status').textContent = 'Siap dipindai.';
+    }
+  } catch(e) { if ($('employee-qr-status')) $('employee-qr-status').textContent = 'Gagal buat QR.'; }
+}
+async function generateGuestQr() {
+  const token = uid('G').replace(/[^A-Za-z0-9]/g,'').slice(0, 20);
+  const url = location.origin + location.pathname + '?role=guest&t=' + token;
+  if ($('guest-share-url')) $('guest-share-url').value = url;
+  try {
+    if (window.QRCode && $('guest-qr-img')) {
+      $('guest-qr-img').src = await QRCode.toDataURL(url, { width: 300, margin: 1 });
+      if ($('guest-qr-status')) $('guest-qr-status').textContent = 'Siap dipindai.';
+    }
+  } catch(e) {}
+}
+function printEmpQr() { if ($('employee-qr-img')) window.print(); }
+function printGuestQr() { if ($('guest-qr-img')) window.print(); }
+function regenerateEmpQr() { generateEmployeeQr(); }
+function regenerateGuestQr() { generateGuestQr(); }
+function copyEmployeeLink() { copyText(location.origin + location.pathname + '?role=employee', 'Link karyawan disalin'); }
+function copyGuestLink() { copyText($('guest-share-url')?.value || '', 'Link pengunjung disalin'); }
+function copySpvLink() { copyText(location.origin + location.pathname + '?role=spv', 'Link SPV disalin'); }
+function copyFirebaseRules() { copyText(FIREBASE_RULES, 'Rules disalin'); }
+
+function resetEmpDevice() {
+  const id = ($('emp-reset-id')?.value || '').trim().toUpperCase();
+  if (!id) { showToast('Isi ID karyawan.', 'warning'); return; }
+  try {
+    localStorage.removeItem(LS_EMP_TOKEN + id);
+    localStorage.removeItem(LS_EMP_HASH(id));
+    localStorage.removeItem(LS_EMP_IDENTITY);
+    showToast('Perangkat ' + id + ' direset.', 'success');
+  } catch(_) {}
+}
+function exportArchivesJson() {
+  const all = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith(LS + 'arch_')) {
+      all[k.replace(LS + 'arch_', '')] = lsGet(k, {});
+    }
+  }
+  const blob = new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'soppulse_archives_' + todayKey() + '.json'; a.click();
+  showToast('Arsip diekspor.', 'success');
+}
+function exportLeaderboardCsv() {
+  const rows = [['Rank','ID','Nama','Divisi','Skor']];
+  getSortedEmployees().forEach((e, i) => rows.push([i+1, e.id, e.name, e.division, activeScore(e)]));
+  const csv = rows.map(r => r.map(v => '"' + String(v).replace(/"/g,'""') + '"').join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'soppulse_leaderboard_' + todayKey() + '.csv'; a.click();
+  showToast('CSV diekspor.', 'success');
+}
+function exportMonthlyCsv() {
+  const monData = lsGet(LS_MONTH(monthlyMonth), {});
+  const rows = [['ID','Nama','Rata-rata','Hari']];
+  Object.keys(monData).forEach(id => {
+    const m = monData[id], e = findEmp(id);
+    rows.push([id, e?.name || m.name || id, safeNumber(m.avg,0).toFixed(1), safeNumber(m.dayCount,0)]);
+  });
+  const csv = rows.map(r => r.map(v => '"' + String(v).replace(/"/g,'""') + '"').join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'soppulse_monthly_' + monthlyMonth + '.csv'; a.click();
+  showToast('CSV bulanan diekspor.', 'success');
+}
+
+function toggleStoreClosing() {
+  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  meta.isClosed = !meta.isClosed;
+  empList().forEach(e => {
+    if (meta.isClosed) { e.isClosed = true; e.closingScore = scoreBreakdown(e).score; }
+    else { e.isClosed = false; }
+    saveEmp(e, false);
+  });
+  saveMeta();
+  addLog(meta.isClosed ? 'CLOSE_STORE' : 'OPEN_STORE', '', '');
+  renderApp();
+  showToast(meta.isClosed ? 'Toko ditutup. Skor dikunci.' : 'Toko dibuka.', 'success');
+}
+function resetAllDayData() {
+  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  openConfirm('Hari baru?', 'Data hari ini akan diarsipkan dan direset.').then(ok => {
+    if (!ok) return;
+    const d = todayKey();
+    lsSet(LS_ARCHIVES(d), { employees, logs, requests, appeals, closedAt: Date.now() });
+    empList().forEach(e => {
+      e.checks = defaultChecks({});
+      e.checkIn = ''; e.checkOut = '';
+      e.attendanceStatus = 'present';
+      e.isClosed = false; e.closingScore = 0;
+      saveEmp(e, false);
+    });
+    logs = []; requests = []; appeals = [];
+    lsSet(LS_LOGS(todayKey()), logs); lsSet(LS_REQUESTS(todayKey()), requests); lsSet(LS_APPEALS(todayKey()), appeals);
+    meta = { isClosed: false, date: todayKey(), lastUpdated: Date.now() };
+    saveMeta();
+    renderApp();
+    showToast('Hari baru dimulai.', 'success');
+  });
+}
+function closeMonth() {
+  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  const mon = monthlyMonth;
+  openConfirm('Tutup bulan ' + mon + '?', 'Data bulan ini akan dibekukan.').then(ok => {
+    if (!ok) return;
+    const monData = lsGet(LS_MONTH(mon), {});
+    empList().forEach(e => {
+      const b = scoreBreakdown(e);
+      if (!monData[e.id]) monData[e.id] = { name: e.name, division: e.division, days: {}, avg: 0, dayCount: 0 };
+      monData[e.id].days[todayKey()] = b.score;
+      monData[e.id].dayCount = Object.keys(monData[e.id].days).length;
+      const vals = Object.values(monData[e.id].days);
+      monData[e.id].avg = vals.reduce((a,b)=>a+b,0) / vals.length;
+    });
+    lsSet(LS_MONTH(mon), monData);
+    addLog('CLOSE_MONTH', mon, '');
+    showToast('Bulan ' + mon + ' ditutup.', 'success');
+    renderMonthly();
+  });
+}
+function generateDemoMonthly() {
+  const mon = monthlyMonth;
+  const monData = lsGet(LS_MONTH(mon), {});
+  empList().forEach(e => {
+    if (!monData[e.id]) monData[e.id] = { name: e.name, division: e.division, days: {}, avg: 0, dayCount: 0 };
+    for (let i = 1; i <= 15; i++) {
+      monData[e.id].days[mon + '-' + String(i).padStart(2,'0')] = Math.floor(Math.random()*200)+100;
+    }
+    monData[e.id].dayCount = Object.keys(monData[e.id].days).length;
+    const vals = Object.values(monData[e.id].days);
+    monData[e.id].avg = vals.reduce((a,b)=>a+b,0)/vals.length;
+  });
+  lsSet(LS_MONTH(mon), monData);
+  renderMonthly();
+  showToast('Demo bulanan dibuat.', 'success');
+}
+function clearDemoMonthly() {
+  localStorage.removeItem(LS_MONTH(monthlyMonth));
+  renderMonthly();
+  showToast('Demo bulanan dihapus.', 'info');
+}
+function simulateBatchEvents() {
+  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  empList().forEach(e => {
+    const c = defaultChecks(e.checks);
+    if (Math.random() < 0.3) c.lateMinor = !c.lateMinor;
+    if (Math.random() < 0.15) c.lateMajor = !c.lateMajor;
+    if (Math.random() < 0.2) c.dirtyCount = Math.max(0, c.dirtyCount + (Math.random()<.5?1:-1));
+    if (Math.random() < 0.3) c.quizPassCount += Math.random()<.5?1:0;
+    e.checks = c;
+    saveEmp(e, false);
+  });
+  addLog('SIMULATE', '', 'Batch event demo');
+  renderApp();
+  showToast('Demo event dijalankan.', 'success');
+}
+function adjustDirtyCount(d) {
+  const e = getSelectedEmployee(); if (!e) return;
+  const c = defaultChecks(e.checks);
+  c.dirtyCount = Math.max(0, Math.min(50, c.dirtyCount + d));
+  if (c.dirtyCount === 0) c.remedialFixed = false;
+  e.checks = c; saveEmp(e); renderSelectedEmployee();
+}
+function adjustQuizPassCount(d) { const e = getSelectedEmployee(); if (!e) return; const c = defaultChecks(e.checks); c.quizPassCount = Math.max(0, Math.min(50, c.quizPassCount + d)); e.checks = c; saveEmp(e); renderSelectedEmployee(); }
+function adjustQuizFailCount(d) { const e = getSelectedEmployee(); if (!e) return; const c = defaultChecks(e.checks); c.quizFailCount = Math.max(0, Math.min(50, c.quizFailCount + d)); e.checks = c; saveEmp(e); renderSelectedEmployee(); }
+function toggleChecklistRule(rule) {
+  const e = getSelectedEmployee(); if (!e) return;
+  const c = defaultChecks(e.checks);
+  if (rule === 'remedialFixed' && c.dirtyCount === 0) return;
+  c[rule] = !c[rule];
+  e.checks = c; saveEmp(e); renderSelectedEmployee();
+}
+
+/* ---------- Employee auth ---------- */
+async function submitEmployeeId() {
+  const id = ($('emp-id-input')?.value || '').trim().toUpperCase();
+  const pw = $('emp-pw-input')?.value || '';
+  if (!id || !pw) { showToast('ID & password wajib.', 'warning'); return; }
+  const emp = findEmp(id);
+  if (!emp) { showToast('ID tidak ditemukan.', 'warning'); return; }
+  const hash = await hashPw(id, pw);
+  const stored = emp.pwHash || lsGet(LS_EMP_HASH(id), null);
+  if (stored && stored !== hash) { showToast('Password salah.', 'warning'); return; }
+  selfEmpId = id; empIdentity = id;
+  try {
+    localStorage.setItem(LS + 'emp_token', uid('T'));
+    localStorage.setItem(LS_EMP_IDENTITY, id);
+  } catch(_) {}
+  $('emp-gate')?.classList.add('hidden');
+  currentMode = 'employee';
+  renderApp();
+  renderSelfCard();
+  showToast('Selamat datang, ' + emp.name + '.', 'success');
+}
+function showEmpSignup(show) {
+  $('emp-gate-form')?.classList.toggle('hidden', show);
+  $('emp-signup-form')?.classList.toggle('hidden', !show);
+}
+async function submitEmployeeSignup() {
+  const name = ($('su-name')?.value || '').trim();
+  const division = $('su-division')?.value || 'Kasir';
+  const id = ($('su-id')?.value || '').trim().toUpperCase();
+  const pw = $('su-pw')?.value || '';
+  if (name.length < 2) { showToast('Nama minimal 2 karakter.', 'warning'); return; }
+  if (!/^[A-Z0-9_-]{3,20}$/.test(id)) { showToast('ID 3-20 karakter: huruf, angka, - atau _.', 'warning'); return; }
+  if (pw.length < 6) { showToast('Password minimal 6 karakter.', 'warning'); return; }
+  if (findEmp(id)) { showToast('ID sudah dipakai.', 'warning'); return; }
+  const hash = await hashPw(id, pw);
+  const emp = syncEmp({
+    id, name, role: 'Staf Operasional', division, shift: 'Pagi',
+    attendanceStatus: 'present', checkIn: '', checkOut: '',
+    checks: defaultChecks({}), streak: 0, prevRank: Object.keys(employees).length + 1,
+    isClosed: false, closingScore: 0, history: [], pin: '', pwHash: hash,
+    updatedAt: Date.now()
+  });
+  employees[id] = emp; persistEmployeeIds();
+  saveEmp(emp);
+  lsSet(LS_EMP_HASH(id), hash);
+  if (firebaseDb && firebaseAuth) {
+    try {
+      const email = id.toLowerCase().replace(/[^a-z0-9]/g,'') + '@' + EMP_EMAIL_DOMAIN;
+      const cred = await firebaseAuth.createUserWithEmailAndPassword(email, pw);
+      await firebaseDb.ref(P_PENDING + '/' + id).set({ uid: cred.user.uid, empId: id, name, division, ts: Date.now() });
+      await firebaseDb.ref(P_MEMBERS + '/' + cred.user.uid).set({ status: 'pending', empId: id, ts: Date.now() });
+      showToast('Pendaftaran dikirim ke SPV.', 'success');
+    } catch (e) {
+      showToast('Terdaftar lokal. Sinkron cloud gagal: ' + String(e?.code||e?.message||'').slice(0,60), 'warning');
+    }
+  } else {
+    showToast('Terdaftar lokal. Hubungkan Firebase untuk sinkron.', 'info');
+  }
+  showEmpSignup(false);
+  renderApp();
+}
+
+/* ---------- FIREBASE ---------- */
+function loadFirebaseConfig() {
+  const saved = lsGet(LS_FB_CONFIG, null);
+  if (saved && saved.apiKey && saved.databaseURL) return saved;
+  if (window.__FIREBASE_CONFIG__) return window.__FIREBASE_CONFIG__;
+  return null;
+}
+
+async function initFirebase() {
+  const cfg = loadFirebaseConfig();
+  if (!cfg || !cfg.databaseURL || !cfg.apiKey) {
+    setFirebaseBadge('Lokal', 'slate');
+    return false;
+  }
+  try {
+    if (firebase.apps && firebase.apps.length) {
+      // already initialized
+    } else {
+      firebase.initializeApp(cfg);
+    }
+    firebaseDb = firebase.database();
+    firebaseAuth = firebase.auth();
+
+    await testFirebaseConnection();
+
+    try {
+      if (!firebaseAuth.currentUser) await firebaseAuth.signInAnonymously();
+      currentUser = firebaseAuth.currentUser;
+    } catch (e) {
+      console.warn('Anon auth gagal:', e?.code, e?.message);
+    }
+
+    firebaseAuth.onAuthStateChanged(u => {
+      currentUser = u;
+      isAdminSession = !!u && !u.isAnonymous && !String(u.email || '').endsWith('@' + EMP_EMAIL_DOMAIN);
+      renderAuthBar();
+      if (isAdminSession) attachPendingListener();
+      if (u) attachRealtimeListeners();
+    });
+
+    setFirebaseBadge('Tersambung', 'emerald');
+    isFirebaseConnected = true;
+    attachRealtimeListeners();
+    return true;
+  } catch (e) {
+    console.error('Firebase init gagal:', e);
+    setFirebaseBadge('Gagal', 'rose');
+    showToast('Firebase gagal: ' + String(e?.message || e).slice(0, 80), 'warning');
+    return false;
+  }
+}
+
+async function testFirebaseConnection() {
+  return new Promise((resolve, reject) => {
+    const ref = firebaseDb.ref('.info/connected');
+    const timer = setTimeout(() => { ref.off(); reject(new Error('Timeout 8s')); }, 8000);
+    ref.on('value', snap => {
+      if (snap.val() === true) { clearTimeout(timer); ref.off(); resolve(true); }
+    }, err => { clearTimeout(timer); ref.off(); reject(err); });
+  });
+}
+
+function setFirebaseBadge(text, color) {
+  const el = $('firebase-badge-status'); if (!el) return;
+  const map = {
+    emerald: 'bg-emerald-100 text-emerald-700',
+    rose: 'bg-rose-100 text-rose-700',
+    slate: 'bg-slate-100 text-slate-600',
+    amber: 'bg-amber-100 text-amber-700'
+  };
+  el.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold ' + (map[color] || map.slate);
+  el.textContent = text;
+}
+
+function attachRealtimeListeners() {
+  if (!firebaseDb) return;
+  realtimeRefs.forEach(r => { try { r.ref.off(r.event, r.cb); } catch(_) {} });
+  realtimeRefs = [];
+
+  const add = (path, event, cb) => {
+    const ref = firebaseDb.ref(path);
+    ref.on(event, cb, err => console.warn('Listener err ' + path + ':', err?.code));
+    realtimeRefs.push({ ref, event, cb });
+  };
+
+  add(P_META, 'value', snap => {
+    const v = snap.val();
+    if (v && typeof v === 'object') {
+      meta = { ...meta, ...v };
+      lsSet(LS_META, meta);
+      renderKPI();
+      applyLayoutMode();
+    }
+  });
+
+  add(P_EMP, 'value', snap => {
+    const v = snap.val() || {};
+    let changed = false;
+    Object.keys(v).forEach(id => {
+      const incoming = v[id];
+      if (!incoming || !incoming.name) return;
+      const local = employees[id];
+      const incomingTs = safeNumber(incoming.updatedAt || incoming.lastUpdated, 0);
+      const localTs = safeNumber(local?.updatedAt || local?.lastUpdated, 0);
+      if (!local || incomingTs >= localTs) {
+        employees[id] = syncEmp(incoming);
+        lsSet(LS_EMP(id), employees[id]);
+        changed = true;
+      }
+    });
+    if (isAdminSession) {
+      Object.keys(employees).forEach(id => {
+        if (!v[id]) { delete employees[id]; localStorage.removeItem(LS_EMP(id)); changed = true; }
+      });
+    }
+    if (changed) { persistEmployeeIds(); renderApp(); }
+  });
+
+  add(P_LOGS + '/' + todayKey(), 'value', snap => {
+    const v = snap.val();
+    if (Array.isArray(v)) { logs = v; lsSet(LS_LOGS(todayKey()), logs); renderKPI(); }
+  });
+
+  add(P_APPEALS + '/' + todayKey(), 'value', snap => {
+    const v = snap.val();
+    if (Array.isArray(v)) { appeals = v; renderApprovalQueue(); renderKPI(); renderSelfRequests(); }
+  });
+
+  if (isAdminSession) attachPendingListener();
+}
+
+/* auth bar */
+function renderAuthBar() {
+  const login = $('btn-login'), logout = $('btn-logout'), fb = $('spv-fb-fields');
+  if (login) login.classList.toggle('hidden', !!currentUser && !currentUser.isAnonymous);
+  if (logout) logout.classList.toggle('hidden', !currentUser || currentUser.isAnonymous);
+  if (fb) fb.classList.toggle('hidden', !firebaseAuth);
+}
+function openLoginModal() {
+  $('login-error')?.classList.add('hidden');
+  $('login-modal')?.classList.remove('hidden');
+  $('login-modal')?.classList.add('flex');
+  setTimeout(() => $('login-email')?.focus(), 80);
+}
+function closeLoginModal() {
+  $('login-modal')?.classList.add('hidden');
+  $('login-modal')?.classList.remove('flex');
+}
+async function doLogin() {
+  const email = ($('login-email')?.value || '').trim();
+  const pw = $('login-password')?.value || '';
+  const err = $('login-error');
+  if (!firebaseAuth) { if (err) { err.textContent = 'Firebase belum tersambung.'; err.classList.remove('hidden'); } return; }
+  if (!email || !pw) { if (err) { err.textContent = 'Email & password wajib.'; err.classList.remove('hidden'); } return; }
+  try {
+    await firebaseAuth.signInWithEmailAndPassword(email, pw);
+    closeLoginModal();
+    showToast('Login SPV berhasil.', 'success');
+    if ($('login-password')) $('login-password').value = '';
+    addLog('LOGIN_SPV_FB', email, 'Login email');
+  } catch (e) {
+    if (err) { err.textContent = String(e?.message || 'Login gagal.').slice(0, 100); err.classList.remove('hidden'); }
+  }
+}
+
+async function saveFirebaseConfig() {
+  const cfg = {
+    apiKey: ($('fb-api-key')?.value || '').trim(),
+    projectId: ($('fb-project-id')?.value || '').trim(),
+    databaseURL: ($('fb-db-url')?.value || '').trim()
+  };
+  if (!cfg.apiKey || !cfg.databaseURL || !cfg.projectId) {
+    showToast('API Key, Project ID, Database URL wajib.', 'warning');
+    return;
+  }
+  cfg.databaseURL = cfg.databaseURL.replace(/\/$/, '');
+  cfg.authDomain = cfg.projectId + '.firebaseapp.com';
+  lsSet(LS_FB_CONFIG, cfg);
+  showToast('Menyambungkan…', 'info');
+  try { if (firebase.apps?.length) await firebase.app().delete(); } catch(_) {}
+  firebaseDb = null; firebaseAuth = null; isFirebaseConnected = false;
+  const ok = await initFirebase();
+  if (ok) showToast('Firebase tersambung!', 'success');
+  renderApp();
+}
+
+async function clearFirebaseConfig() {
+  const ok = await openConfirm('Putuskan Firebase?', 'Kembali ke mode lokal.');
+  if (!ok) return;
+  try { realtimeRefs.forEach(r => r.ref.off(r.event, r.cb)); } catch(_) {}
+  realtimeRefs = [];
+  try { pendingListener?.off(); } catch(_) {}
+  pendingListener = null;
+  try { if (firebase.apps?.length) await firebase.app().delete(); } catch(_) {}
+  localStorage.removeItem(LS_FB_CONFIG);
+  firebaseDb = null; firebaseAuth = null; currentUser = null;
+  isFirebaseConnected = false; isAdminSession = false;
+  setFirebaseBadge('Lokal', 'slate');
+  renderAuthBar();
+  showToast('Firebase diputuskan.', 'info');
+}
+
+/* ---------- detect role ---------- */
+function detectRole() {
+  const params = new URLSearchParams(location.search);
+  const role = params.get('role');
+  let authenticated = false;
+  try { authenticated = sessionStorage.getItem(LS_SPV_AUTH) === 'true'; } catch(_) {}
+
+  if (role === 'guest') {
+    userRole = 'guest'; currentMode = 'leaderboard'; showRoleLanding(false);
+    return;
+  }
+  if (role === 'employee' || role === 'karyawan') {
+    userRole = 'employee'; currentMode = 'employee'; showRoleLanding(false);
+    return;
+  }
+  if (role === 'spv' || role === 'admin') {
+    userRole = 'spv'; isSpvUnlocked = false; currentMode = 'split';
+    showRoleLanding(false);
+    setTimeout(() => { if (!isSpvUnlocked) requestSpvAccess('split'); }, 150);
+    return;
+  }
+  if (authenticated) {
+    userRole = 'spv'; isSpvUnlocked = true; currentMode = 'split';
+    spvName = localStorage.getItem(LS + 'spv_name') || 'SPV';
+    showRoleLanding(false);
+    return;
+  }
+  userRole = null; currentMode = null;
+  showRoleLanding(true);
+}
+
+/* ---------- expose to inline handlers ---------- */
+Object.assign(window, {
+  enterAsEmployee, enterAsSpv, submitEmployeeId, submitEmployeeSignup, showEmpSignup, showRoleLanding,
+  openLoginModal, doLogout, setMode, setView, openShareEmployeeModal, copyEmployeeLink, openEmployeeTabDemo,
+  renderSpvEmployeeList, openGuestShareModal, toggleChecklistRule, adjustDirtyCount, updateQuizQuestion,
+  adjustQuizPassCount, adjustQuizFailCount, toggleStoreClosing, simulateBatchEvents, resetAllDayData,
+  exportArchivesJson, exportLeaderboardCsv, approveAllSignups, renderSignupQueue, renderLeaderboard,
+  changeLbPage, selfCheckIn, selfCheckOut, submitSelfRequest, changeMonth, renderMonthly, exportMonthlyCsv,
+  closeMonth, generateDemoMonthly, clearDemoMonthly, changeMonthlyPage, renderRoster, saveFirebaseConfig,
+  copySpvLink, clearFirebaseConfig, copyFirebaseRules, closePinModal, verifySpvPin, closeLoginModal, doLogin,
+  closeConfirm, closeShareEmployeeModal, printEmpQr, regenerateEmpQr, resetEmpDevice, closeGuestShareModal,
+  printGuestQr, regenerateGuestQr, copyGuestLink, selectEmployeeForSpv, resetEmployeePassword, deleteEmployee,
+  approveAppeal, approveSignup, showEmployeeDetail, changeEmpShift, copyText
+});
+Object.defineProperty(window, 'lbPage', { configurable: true, get: () => lbPage, set: v => { lbPage = v; } });
+Object.defineProperty(window, 'monthlyPage', { configurable: true, get: () => monthlyPage, set: v => { monthlyPage = v; } });
+
+/* ---------- BOOT ---------- */
+async function boot() {
+  loadAll();
+  detectRole();
+  await initFirebase();
+  renderApp();
+  if ($('firebase-rules-code')) $('firebase-rules-code').textContent = FIREBASE_RULES;
+
+  if (syncChannel) {
+    syncChannel.onmessage = (ev) => {
+      if (ev.data?.type === 'META' || ev.data?.type === 'EMP') { loadAll(); renderApp(); }
+    };
+  }
+  window.addEventListener('storage', (ev) => {
+    if (ev.key && ev.key.startsWith(LS)) { loadAll(); renderApp(); }
+  });
+
+  if (userRole === 'employee' && !selfEmpId) resolveEmployeeAccess();
+
+  // Seed demo: jika belum ada karyawan, buat 5 sample untuk demo
+  if (Object.keys(employees).length === 0 && userRole !== null) {
+    const samples = [
+      { id: 'EMP-001', name: 'Andi Wijaya', division: 'Kasir' },
+      { id: 'EMP-002', name: 'Budi Santoso', division: 'Display' },
+      { id: 'EMP-003', name: 'Citra Lestari', division: 'Gudang' },
+      { id: 'EMP-004', name: 'Dewi Anggraini', division: 'Admin' },
+      { id: 'EMP-005', name: 'Eko Prasetyo', division: 'Layanan' }
+    ];
+    await Promise.all(samples.map(async s => {
+      if (employees[s.id]) return;
+      const hash = await hashPw(s.id, 'password');
+      employees[s.id] = syncEmp({
+        ...s, role:'Staf Operasional', shift:'Pagi', attendanceStatus:'present',
+        checkIn:'08:00', checkOut:'', checks: defaultChecks({}),
+        streak:0, prevRank:0, isClosed:false, closingScore:0, history:[], pin:'',
+        pwHash: hash, updatedAt: Date.now()
+      });
+      lsSet(LS_EMP(s.id), employees[s.id]);
+      lsSet(LS_EMP_HASH(s.id), hash);
+    }));
+    persistEmployeeIds();
+    renderApp();
+  }
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', boot);
+} else {
+  boot();
+}
+
+})();
+</script>
+</body>
+</html>
