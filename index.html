@@ -2360,7 +2360,116 @@ if (document.readyState === 'loading') {
 } else {
   boot();
 }
+/* ---------- QR CODE GENERATOR (TAMBAHAN) ---------- */
+function generateQrToImage(url, imgId, statusId) {
+  const img = document.getElementById(imgId);
+  const status = document.getElementById(statusId);
+  
+  if (!img || !status) return;
 
+  // Cek apakah library QRCode termuat
+  if (typeof QRCode === 'undefined') {
+    status.textContent = 'Gagal: Library QR tidak termuat.';
+    img.src = '';
+    return;
+  }
+
+  status.textContent = 'Menyiapkan…';
+  
+  // Generate QR Code
+  QRCode.toDataURL(url, { width: 300, margin: 2, color: { dark: '#000000', light: '#ffffff' } }, function (err, dataUrl) {
+    if (err) {
+      console.error(err);
+      status.textContent = 'Gagal membuat QR.';
+      return;
+    }
+    img.src = dataUrl;
+    status.textContent = '✅ QR Siap. Scan untuk akses.';
+  });
+}
+
+function openShareEmployeeModal() {
+  const url = new URL(location.href);
+  url.search = ''; 
+  url.searchParams.set('role', 'employee');
+  const shareUrl = url.toString();
+
+  const input = document.getElementById('employee-share-url');
+  if (input) input.value = shareUrl;
+
+  // Tampilkan modal
+  const modal = document.getElementById('share-employee-modal');
+  if (modal) {
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  // Generate QR
+  generateQrToImage(shareUrl, 'employee-qr-img', 'employee-qr-status');
+}
+
+function closeShareEmployeeModal() {
+  const modal = document.getElementById('share-employee-modal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+}
+
+function regenerateEmpQr() {
+  openShareEmployeeModal();
+  showToast('QR Karyawan diperbarui.', 'success');
+}
+
+function openGuestShareModal() {
+  const url = new URL(location.href);
+  url.search = ''; 
+  url.searchParams.set('role', 'guest');
+  const shareUrl = url.toString();
+
+  const input = document.getElementById('guest-share-url');
+  if (input) input.value = shareUrl;
+
+  // Tampilkan modal
+  const modal = document.getElementById('share-guest-modal');
+  if (modal) {
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+  }
+
+  // Generate QR
+  generateQrToImage(shareUrl, 'guest-qr-img', 'guest-qr-status');
+}
+
+function closeGuestShareModal() {
+  const modal = document.getElementById('share-guest-modal');
+  if (modal) {
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  }
+}
+
+function regenerateGuestQr() {
+  openGuestShareModal();
+  showToast('QR Pengunjung diperbarui.', 'success');
+}
+
+// Fungsi Print (Opsional)
+function printEmpQr() {
+  const img = document.getElementById('employee-qr-img');
+  if (!img || !img.src) { showToast('QR belum siap.', 'warning'); return; }
+  const win = window.open('');
+  win.document.write(`<img src="${img.src}" style="width:100%; max-width:400px;" onload="window.print()">`);
+  win.document.close();
+}
+
+function printGuestQr() {
+  const img = document.getElementById('guest-qr-img');
+  if (!img || !img.src) { showToast('QR belum siap.', 'warning'); return; }
+  const win = window.open('');
+  win.document.write(`<img src="${img.src}" style="width:100%; max-width:400px;" onload="window.print()">`);
+  win.document.close();
+}
 })();
 </script>
 </body>
