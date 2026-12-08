@@ -8,11 +8,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="SOPPulse" />
-<title>SOPPulse v11 — Live SOP Leaderboard</title>
+<title>SOPPulse v12 — Live SOP Leaderboard</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -44,7 +45,7 @@
   <div class="w-full max-w-sm sm:max-w-md">
     <div class="text-center mb-6">
       <div class="mx-auto mb-3 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-emerald-400 flex items-center justify-center text-xl sm:text-2xl font-black text-white shadow-xl">SP</div>
-      <p class="text-[10px] sm:text-xs font-bold tracking-[.25em] text-indigo-300 uppercase">SOPPulse v11</p>
+      <p class="text-[10px] sm:text-xs font-bold tracking-[.25em] text-indigo-300 uppercase">SOPPulse v12</p>
       <h1 class="mt-1.5 text-2xl sm:text-3xl font-black text-white">Pilih peran kamu</h1>
       <p class="mt-2 text-xs sm:text-sm text-slate-400">Masuk sesuai akses yang kamu miliki.</p>
     </div>
@@ -60,7 +61,7 @@
         <span class="ml-auto text-slate-400 text-lg shrink-0">›</span>
       </button>
     </div>
-    <p class="text-center text-[10px] text-slate-500 mt-4">SOPPulse v11 • PIN demo SPV: 1234</p>
+    <p class="text-center text-[10px] text-slate-500 mt-4">SOPPulse v12</p>
   </div>
 </section>
 
@@ -126,7 +127,7 @@
       <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center font-extrabold text-base sm:text-lg shadow-md shrink-0">SP</div>
       <div class="min-w-0">
         <div class="flex items-center gap-1.5 flex-wrap">
-          <h1 class="font-bold text-sm sm:text-lg tracking-tight">SOPPulse <span class="text-[10px] font-normal text-slate-400">v11</span></h1>
+          <h1 class="font-bold text-sm sm:text-lg tracking-tight">SOPPulse <span class="text-[10px] font-normal text-slate-400">v12</span></h1>
           <span class="px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 live-indicator"></span> LIVE
           </span>
@@ -135,8 +136,10 @@
     </div>
     <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
       <div id="role-badge-container" class="flex items-center gap-1.5"></div>
-      <!-- TOMBOL REFRESH BARU -->
-      <button type="button" id="btn-refresh" onclick="refreshApp()" title="Refresh data tanpa logout" class="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold">🔄 Refresh</button>
+      <button type="button" id="btn-export" onclick="openExportHub()" class="hidden px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold">📊 Ekspor</button>
+      <button type="button" id="btn-audit" onclick="openAuditHub()" class="hidden px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold">📝 Audit</button>
+      <span id="net-status" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-700 text-slate-200">Lokal</span>
+      <button type="button" id="btn-refresh" data-refresh onclick="refreshData('all')" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-[11px] font-bold"><span id="refresh-icon" class="inline-block">🔄</span> <span id="btn-refresh-label">Refresh</span></button>
       <div id="auth-bar" class="flex items-center gap-2">
         <button type="button" id="btn-login" onclick="openLoginModal()" class="hidden px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">🔐 Login</button>
         <button type="button" id="btn-logout" onclick="doLogout()" class="hidden px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold">🚪 Logout</button>
@@ -191,23 +194,422 @@
   </div>
 
   <div id="workspace-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-start">
-    <!-- ... (panel SPV, Leaderboard, dst — SAMA PERSIS seperti file asli) ... -->
+
+    <!-- PANEL SPV -->
+    <section id="panel-spv" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hidden">
+      <div class="bg-gradient-to-r from-slate-900 to-indigo-950 text-white p-3 sm:p-5">
+        <div class="flex items-center justify-between gap-2">
+          <div><span class="text-[10px] font-bold uppercase tracking-wider text-indigo-300">Floor-Walk Audit</span><h2 class="text-base sm:text-lg font-bold mt-0.5">Panel Ceklis SPV</h2></div>
+          <span id="store-badge-spv" class="px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">🟢 BUKA</span>
+        </div>
+        <p class="text-[11px] text-slate-300 mt-1">SPV: <strong id="spv-name-display">—</strong></p>
+      </div>
+      <div class="p-3 sm:p-5 space-y-3 sm:space-y-4">
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">1. Pilih Karyawan</label>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-2">
+            <input type="text" id="spv-search-input" oninput="renderSpvEmployeeList()" placeholder="Cari nama / ID..." class="sm:col-span-2 w-full px-3 py-2 text-sm rounded-xl border border-slate-300 outline-none" />
+            <select id="spv-dept-filter" onchange="renderSpvEmployeeList()" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 bg-white outline-none">
+              <option value="ALL">Semua Divisi</option><option>Kasir</option><option>Display</option><option>Gudang</option><option>Admin</option><option>Layanan</option>
+            </select>
+          </div>
+          <div id="spv-employee-pills" class="max-h-36 overflow-y-auto custom-scroll grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-1.5 bg-slate-50 rounded-xl border border-slate-200"></div>
+        </div>
+        <div id="spv-selected-card" class="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-3 sm:p-4"></div>
+        <div id="spv-approval-queue" class="p-3 rounded-xl border border-amber-200 bg-amber-50/60 space-y-2">
+          <div class="flex items-center justify-between"><p class="text-[11px] font-bold text-amber-800">📋 Approval Pengajuan</p><span class="flex items-center gap-1.5"><span id="approval-count" class="text-[11px] font-bold text-amber-700"></span><button type="button" data-refresh onclick="refreshData('appeals')" class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[11px] font-bold">🔄</button><button type="button" onclick="openClaimsList()" class="px-2 py-0.5 rounded bg-amber-600 text-white text-[11px] font-bold">Semua</button></span></div>
+          <div id="approval-list" class="space-y-2 max-h-48 overflow-y-auto custom-scroll"></div>
+        </div>
+        <div id="spv-signup-queue" class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/60 space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <p class="text-[11px] font-bold text-emerald-800">🆕 Pendaftaran Baru</p>
+            <span class="flex items-center gap-1.5"><span id="signup-count" class="text-[11px] font-bold text-emerald-700"></span><button type="button" data-refresh onclick="refreshData('signups')" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px] font-bold">🔄</button></span>
+          </div>
+          <div class="flex gap-1.5 flex-wrap">
+            <input id="signup-search" type="text" oninput="renderSignupQueue()" placeholder="Cari..." class="flex-1 min-w-[120px] px-2 py-1.5 text-[11px] rounded-lg border border-emerald-300 outline-none" />
+            <button type="button" onclick="approveAllSignups()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">✓ Semua</button>
+          </div>
+          <div id="signup-list" class="space-y-2 max-h-48 overflow-y-auto custom-scroll"></div>
+        </div>
+        <div class="p-3 rounded-xl border border-indigo-200 bg-indigo-50/60 space-y-2">
+          <p class="text-[11px] font-bold text-indigo-800">🔗 QR Akses Cepat</p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="openGuestShareModal()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">🟡 QR Pengunjung</button>
+            <button type="button" onclick="openShareEmployeeModal()" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">👤 QR Karyawan</button>
+          </div>
+        </div>
+        <div id="spv-checklist-controls" class="space-y-3">
+          <div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">2. Ceklis Kejadian SOP</span><span class="text-[11px] text-slate-400">Dasar = 100</span></div>
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
+            <p class="text-[11px] font-bold text-slate-700">⏰ Disiplin Kehadiran</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200 hover:border-rose-300 cursor-pointer">
+                <div class="flex items-center gap-2"><input type="checkbox" id="chk-late-minor" onchange="toggleChecklistRule('lateMinor')" class="w-4 h-4 rounded text-rose-600" /><span class="text-xs font-semibold">Telat 1–10 mnt</span></div>
+                <span class="text-xs font-extrabold text-rose-600">-10</span>
+              </label>
+              <label class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200 hover:border-rose-300 cursor-pointer">
+                <div class="flex items-center gap-2"><input type="checkbox" id="chk-late-major" onchange="toggleChecklistRule('lateMajor')" class="w-4 h-4 rounded text-rose-600" /><span class="text-xs font-semibold">Telat &gt;10 mnt</span></div>
+                <span class="text-xs font-extrabold text-rose-600">-25</span>
+              </label>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
+            <div class="flex items-center justify-between"><p class="text-[11px] font-bold text-slate-700">🧹 Keliling Area</p><span class="text-[11px] text-slate-500">Temuan</span></div>
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200">
+              <div><p class="text-xs font-semibold">Area Kotor / Tidak Rapi</p><p class="text-[10px] text-slate-500">-10 per temuan</p></div>
+              <div class="flex items-center gap-2">
+                <button onclick="adjustDirtyCount(-1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">−</button>
+                <span id="val-dirty-count" class="w-6 text-center font-extrabold text-sm text-rose-600">0</span>
+                <button onclick="adjustDirtyCount(1)" class="w-8 h-8 rounded-lg bg-rose-100 hover:bg-rose-200 font-bold text-rose-700">+</button>
+              </div>
+            </div>
+            <label id="wrap-remedial" class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200 hover:border-emerald-300 cursor-pointer">
+              <div class="flex items-center gap-2">
+                <input type="checkbox" id="chk-remedial" onchange="toggleChecklistRule('remedialFixed')" class="w-4 h-4 rounded text-emerald-600" />
+                <div><span class="text-xs font-semibold block">Dirapikan &lt; 15 mnt</span><span class="text-[10px] text-slate-500">Poin remedial</span></div>
+              </div>
+              <span class="text-xs font-extrabold text-emerald-600">+5</span>
+            </label>
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
+            <div class="flex items-center justify-between"><p class="text-[11px] font-bold text-slate-700">🎯 Pop-Quiz SOP</p><span class="text-[11px] text-slate-500">Manual SPV</span></div>
+            <textarea id="pop-quiz-question" rows="2" maxlength="300" oninput="updateQuizQuestion()" placeholder="Tulis pertanyaan..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white outline-none resize-y"></textarea>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                <p class="text-xs font-bold text-emerald-800">✓ Tepat</p><p class="text-[10px] text-emerald-700 mb-2">+5/klik</p>
+                <div class="flex items-center justify-center gap-2">
+                  <button type="button" onclick="adjustQuizPassCount(-1)" class="px-4 py-2 rounded-lg bg-white border-2 border-emerald-300 text-emerald-700 font-black text-lg">−</button>
+                  <span id="val-quiz-pass-count" class="text-xl font-black text-emerald-700 min-w-[1.5rem] text-center">0</span>
+                  <button type="button" onclick="adjustQuizPassCount(1)" class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-black text-lg">+</button>
+                </div>
+              </div>
+              <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200">
+                <p class="text-xs font-bold text-rose-800">✗ Gagal</p><p class="text-[10px] text-rose-700 mb-2">-5/klik</p>
+                <div class="flex items-center justify-center gap-2">
+                  <button type="button" onclick="adjustQuizFailCount(-1)" class="px-4 py-2 rounded-lg bg-white border-2 border-rose-300 text-rose-700 font-black text-lg">−</button>
+                  <span id="val-quiz-fail-count" class="text-xl font-black text-rose-700 min-w-[1.5rem] text-center">0</span>
+                  <button type="button" onclick="adjustQuizFailCount(1)" class="px-4 py-2 rounded-lg bg-rose-600 text-white font-black text-lg">+</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="pt-2 border-t border-slate-200 space-y-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-close-store" onclick="toggleStoreClosing()" class="flex-1 py-2.5 px-3 rounded-xl font-bold text-xs text-white bg-emerald-600 hover:bg-emerald-700">🔒 Tutup Toko</button>
+            <button onclick="simulateBatchEvents()" class="py-2.5 px-2.5 rounded-xl font-semibold text-[11px] bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200">🧪 Demo</button>
+          </div>
+          <div class="flex flex-wrap items-center justify-between text-[11px] text-slate-500 gap-2">
+            <button onclick="resetAllDayData()" class="text-rose-600 hover:underline font-medium">↺ Hari Baru</button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="exportArchivesJson()" class="text-slate-600 hover:underline font-medium">🗂️ Arsip</button>
+              <button onclick="exportLeaderboardCsv()" class="text-slate-700 hover:underline font-medium">📥 Rekap</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL LEADERBOARD -->
+    <section id="panel-leaderboard" class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-3 sm:p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">🏆 Leaderboard SOP</h2>
+            <span id="lb-status-pill" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-800">Live</span>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-0.5">Klik nama untuk rincian poin.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <input type="text" id="lb-search-input" oninput="lbPage=1;renderLeaderboard()" placeholder="Cari nama..." class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 outline-none flex-1 sm:w-40" />
+          <select id="lb-dept-filter" onchange="lbPage=1;renderLeaderboard()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white font-medium text-slate-700 outline-none">
+            <option value="ALL">Semua</option><option>Kasir</option><option>Display</option><option>Gudang</option><option>Admin</option><option>Layanan</option>
+          </select>
+        </div>
+      </div>
+      <div class="p-3 sm:p-5 bg-gradient-to-b from-slate-50 to-white border-b border-slate-200">
+        <div id="podium-container" class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3"></div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead><tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <th class="py-2.5 px-3 w-12">Rank</th><th class="py-2.5 px-2">Karyawan</th><th class="py-2.5 px-2 hidden md:table-cell">Poin</th><th class="py-2.5 px-3 text-right">Skor</th>
+          </tr></thead>
+          <tbody id="leaderboard-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+        </table>
+      </div>
+      <div class="px-3 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+        <span id="lb-pagination-info">—</span>
+        <div class="flex items-center gap-1.5">
+          <button onclick="changeLbPage(-1)" id="btn-prev-page" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold">←</button>
+          <button onclick="changeLbPage(1)" id="btn-next-page" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold">→</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABSENSI SAYA -->
+    <section id="panel-employee-att" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-3 sm:p-5 border-b border-slate-200"><h2 class="text-base sm:text-lg font-extrabold text-slate-900">📱 Absensi Saya</h2><p class="text-[11px] text-slate-500 mt-0.5">Klik Absen Masuk untuk +100 poin.</p></div>
+      <div class="p-3 sm:p-5 space-y-3 sm:space-y-4">
+        <div id="emp-self-card" class="p-3 sm:p-4 rounded-2xl bg-sky-50 border border-sky-200"></div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" onclick="selfCheckIn()" class="px-3 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">⏱️ Masuk</button>
+          <button type="button" onclick="selfCheckOut()" class="px-3 py-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold">🏁 Pulang</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button type="button" onclick="submitSelfRequest('permit')" class="px-2 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-[11px] font-bold">📝 Izin</button>
+          <button type="button" onclick="submitSelfRequest('sick')" class="px-2 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-800 text-[11px] font-bold">🤒 Sakit</button>
+          <button type="button" onclick="submitSelfRequest('leave')" class="px-2 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-800 text-[11px] font-bold">🏖️ Cuti</button>
+          <button type="button" onclick="submitSelfRequest('late-fix')" class="px-2 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 text-indigo-800 text-[11px] font-bold">⏰ Koreksi</button>
+          <button type="button" onclick="submitSelfRequest('audit-clarify')" class="px-2 py-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-300 text-teal-800 text-[11px] font-bold">🔍 Klarifikasi Audit</button>
+          <button type="button" onclick="submitSelfRequest('point-appeal')" class="px-2 py-2.5 rounded-xl bg-orange-50 hover:bg-orange-100 border border-orange-300 text-orange-800 text-[11px] font-bold">⚖️ Banding Poin</button>
+          <button type="button" onclick="submitSelfRequest('recheck')" class="px-2 py-2.5 rounded-xl bg-violet-50 hover:bg-violet-100 border border-violet-300 text-violet-800 text-[11px] font-bold">🔁 Periksa Ulang</button>
+        </div>
+        <div><p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">Riwayat Pengajuan</p><div id="emp-self-requests" class="space-y-2 max-h-64 overflow-y-auto custom-scroll"></div></div>
+      </div>
+    </section>
+
+    <!-- MONTHLY -->
+    <section id="panel-monthly" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-3 sm:p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">🗓️ Leaderboard Bulanan</h2>
+            <span id="monthly-status-pill" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-800">Berjalan</span>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-0.5">Rata-rata skor harian bulan ini.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <select id="monthly-select" onchange="changeMonth()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white font-semibold outline-none"></select>
+          <input type="text" id="monthly-search" oninput="monthlyPage=1;renderMonthly()" placeholder="Cari..." class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 outline-none flex-1 sm:w-40" />
+          <select id="monthly-dept" onchange="monthlyPage=1;renderMonthly()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white outline-none"><option value="ALL">Semua</option><option>Kasir</option><option>Display</option><option>Gudang</option><option>Admin</option><option>Layanan</option></select>
+          <button type="button" onclick="exportMonthlyCsv()" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">📥</button>
+        </div>
+      </div>
+      <div id="monthly-spv-actions" class="hidden px-3 sm:px-5 py-2.5 bg-slate-50 border-b border-slate-200">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="closeMonth()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">🔒 Tutup Bulan</button>
+          <button type="button" onclick="generateDemoMonthly()" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-bold">🧪 Demo</button>
+          <button type="button" onclick="clearDemoMonthly()" class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold">🧹 Hapus Demo</button>
+        </div>
+      </div>
+      <div id="monthly-podium" class="p-3 sm:p-5 grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 bg-gradient-to-b from-slate-50 to-white border-b border-slate-200"></div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead><tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <th class="py-2.5 px-3 w-12">Rank</th><th class="py-2.5 px-2">Karyawan</th><th class="py-2.5 px-2 hidden md:table-cell">Hari</th><th class="py-2.5 px-3 text-right">Rata-rata</th>
+          </tr></thead>
+          <tbody id="monthly-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+        </table>
+      </div>
+      <div class="px-3 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+        <span id="monthly-pagination-info">—</span>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="changeMonthlyPage(-1)" id="btn-monthly-prev" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold">←</button>
+          <button type="button" onclick="changeMonthlyPage(1)" id="btn-monthly-next" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 font-semibold">→</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROSTER -->
+    <section id="panel-roster" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-3 sm:p-5 border-b border-slate-200">
+        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">👥 Karyawan & Absensi Hari Ini</h2>
+        <p class="text-[11px] text-slate-500 mt-0.5">Atur shift, status, jam masuk/pulang.</p>
+        <div id="roster-summary" class="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-bold"></div>
+      </div>
+      <div class="p-3 sm:p-5 border-b border-slate-200 flex flex-wrap items-center gap-2">
+        <input type="text" id="roster-search" oninput="renderRoster()" placeholder="Cari..." class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 outline-none flex-1 sm:flex-none sm:w-40" />
+        <select id="roster-dept" onchange="renderRoster()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white outline-none"><option value="ALL">Semua Divisi</option><option>Kasir</option><option>Display</option><option>Gudang</option><option>Admin</option><option>Layanan</option></select>
+        <select id="roster-status-filter" onchange="renderRoster()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white outline-none">
+          <option value="ALL">Semua Status</option><option value="unchecked">Belum absen</option><option value="present">Hadir</option><option value="permit">Izin</option><option value="leave">Cuti</option><option value="sick">Sakit</option><option value="absent">Alpa</option><option value="off">Libur</option>
+        </select>
+      </div>
+      <div class="overflow-x-auto max-h-[480px] overflow-y-auto custom-scroll">
+        <table class="w-full text-left border-collapse">
+          <thead class="sticky top-0 bg-slate-50 z-10"><tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <th class="py-2.5 px-3">Karyawan</th><th class="py-2.5 px-2">Shift</th><th class="py-2.5 px-2">Status</th><th class="py-2.5 px-2">Masuk</th><th class="py-2.5 px-2">Pulang</th>
+          </tr></thead>
+          <tbody id="roster-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ANALYTICS -->
+    <section id="panel-analytics" class="lg:col-span-12 hidden space-y-4 sm:space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+          <div class="min-w-0"><h2 class="text-base sm:text-lg font-extrabold text-slate-900">📊 Evaluasi Operasional</h2><p class="text-[11px] text-slate-500 mt-0.5">Keputusan briefing/training.</p></div>
+          <button onclick="simulateBatchEvents()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">⚡ Audit Acak</button>
+        </div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 mt-4">
+          <div class="bg-slate-50 rounded-2xl p-3 sm:p-4 border border-slate-200"><h3 class="font-bold text-xs sm:text-sm text-slate-800 mb-1">Rata-rata per Divisi</h3><div id="chart-dept-scores" class="space-y-2 sm:space-y-3 mt-3"></div></div>
+          <div class="bg-slate-50 rounded-2xl p-3 sm:p-4 border border-slate-200">
+            <h3 class="font-bold text-xs sm:text-sm text-slate-800 mb-1">Deviasi SOP</h3>
+            <div id="chart-sop-deviations" class="space-y-2 sm:space-y-3 mt-3"></div>
+            <div id="management-recommendation" class="mt-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900"></div>
+          </div>
+        </div>
+        <div class="mt-4 sm:mt-6 bg-white rounded-2xl p-3 sm:p-5 border-2 border-indigo-100">
+          <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-200">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-700">CLOUD SYNC</span>
+                <span id="firebase-badge-status" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">Lokal</span>
+              </div>
+              <h3 class="font-extrabold text-sm sm:text-base text-slate-900 mt-1.5">Firebase Realtime Database</h3>
+              <p class="text-[11px] text-slate-500 mt-1">Struktur: <code class="bg-slate-100 px-1 rounded">employees/{id}</code>, <code class="bg-slate-100 px-1 rounded">logs/{day}</code>, <code class="bg-slate-100 px-1 rounded">meta</code>.</p>
+            </div>
+            <button onclick="openShareEmployeeModal()" class="px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-bold">📱 QR</button>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 mt-3">
+            <div class="lg:col-span-7 space-y-2 sm:space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
+                <div><label class="block text-[11px] font-bold text-slate-700 mb-1">API Key</label><input type="text" id="fb-api-key" placeholder="AIzaSy..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /></div>
+                <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Project ID</label><input type="text" id="fb-project-id" placeholder="my-project" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /></div>
+              </div>
+              <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Database URL</label><input type="text" id="fb-db-url" placeholder="https://xxx-default-rtdb.asia-southeast1.firebasedatabase.app" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /></div>
+              <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Storage Bucket <span class="font-normal text-slate-400">(opsional, untuk foto audit)</span></label><input type="text" id="fb-bucket" placeholder="xxx.firebasestorage.app atau xxx.appspot.com (salin dari Firebase Console → Storage)" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /></div>
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                <button onclick="saveFirebaseConfig()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">☁️ Hubungkan</button>
+                <button onclick="copySpvLink()" class="px-3 py-1.5 rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold">📋 Link SPV</button>
+                <button onclick="clearFirebaseConfig()" class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold">Putuskan</button>
+              </div>
+            </div>
+            <div class="lg:col-span-5 bg-slate-900 text-slate-200 rounded-xl p-3 sm:p-4 flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">🔒 Rules</span>
+                  <button onclick="copyFirebaseRules()" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-semibold text-slate-200 border border-slate-700">Salin</button>
+                </div>
+                <pre id="firebase-rules-code" class="text-[9px] font-mono text-emerald-300 bg-slate-950/70 p-2 rounded-lg overflow-x-auto leading-relaxed max-h-48 sm:max-h-72"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
 </main>
 
-<!-- MODALS (SAMA PERSIS seperti file asli) -->
-<!-- ... -->
+<!-- MODALS -->
+<div id="employee-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 modal-backdrop p-4">
+  <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden max-h-[92vh] overflow-y-auto">
+    <div id="modal-content" class="p-4 sm:p-6"></div>
+  </div>
+</div>
+
+<div id="spv-pin-modal" class="fixed inset-0 z-[150] hidden items-center justify-center bg-slate-900/70 modal-backdrop p-4">
+  <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 p-5 sm:p-6 space-y-3">
+    <div class="flex items-start justify-between">
+      <div><span class="px-2 py-0.5 text-[11px] font-bold rounded bg-amber-100 text-amber-800">OTORISASI SPV</span><h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">Masukkan PIN & Nama</h3><p class="text-[11px] text-slate-500 mt-0.5">Masukkan PIN supervisor.</p></div>
+      <button onclick="closePinModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold shrink-0">✕</button>
+    </div>
+    <input type="text" id="spv-name-input" maxlength="40" placeholder="Nama SPV" class="w-full px-3.5 py-3 text-sm rounded-xl border border-slate-300 outline-none" />
+    <input type="password" id="spv-pin-input" maxlength="8" onkeydown="if(event.key==='Enter')verifySpvPin()" placeholder="PIN" class="w-full px-3.5 py-3 text-center tracking-widest font-mono text-base font-bold rounded-xl border border-slate-300 outline-none" />
+    <div id="spv-fb-fields" class="hidden space-y-2 pt-1">
+      <p class="text-[11px] font-bold text-slate-500 text-center">Login Firebase SPV (wajib untuk sinkronisasi)</p>
+      <input type="email" id="spv-fb-email" placeholder="Email SPV" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
+      <input type="password" id="spv-fb-pass" placeholder="Password" onkeydown="if(event.key==='Enter')verifySpvPin()" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
+    </div>
+    <div id="spv-pin-lock-msg" class="text-[11px] text-rose-600 text-center hidden"></div>
+    <div class="flex items-center gap-2">
+      <button onclick="closePinModal()" class="flex-1 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700">Batal</button>
+      <button onclick="verifySpvPin()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Buka</button>
+    </div>
+  </div>
+</div>
+
+<div id="login-modal" class="fixed inset-0 z-[150] hidden items-center justify-center bg-slate-900/70 modal-backdrop p-4">
+  <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 p-5 sm:p-6 space-y-3">
+    <div class="flex items-start justify-between">
+      <div><span class="px-2 py-0.5 text-[11px] font-bold rounded bg-indigo-100 text-indigo-800">LOGIN SPV</span><h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">Email & Password</h3></div>
+      <button onclick="closeLoginModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold shrink-0">✕</button>
+    </div>
+    <input type="email" id="login-email" placeholder="spv@toko.id" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
+    <input type="password" id="login-password" placeholder="Password" onkeydown="if(event.key==='Enter')doLogin()" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
+    <div id="login-error" class="text-[11px] text-rose-600 hidden"></div>
+    <div class="flex items-center gap-2">
+      <button onclick="closeLoginModal()" class="flex-1 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700">Batal</button>
+      <button onclick="doLogin()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Login</button>
+    </div>
+  </div>
+</div>
+
+<div id="confirm-modal" class="fixed inset-0 z-[150] hidden items-center justify-center bg-slate-900/70 modal-backdrop p-4">
+  <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 p-5 sm:p-6 space-y-3">
+    <div><h3 class="text-sm sm:text-base font-extrabold text-slate-900" id="confirm-title">Konfirmasi</h3><p class="text-xs text-slate-500 mt-1" id="confirm-text"></p></div>
+    <div class="flex items-center gap-2">
+      <button onclick="closeConfirm(false)" class="flex-1 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700">Batal</button>
+      <button onclick="closeConfirm(true)" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Ya</button>
+    </div>
+  </div>
+</div>
+
+<div id="share-employee-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 modal-backdrop p-4">
+  <div class="bg-white rounded-2xl max-w-md w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 p-4 sm:p-6 space-y-3">
+    <div class="flex items-start justify-between gap-2">
+      <div><span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-700">AKSES KARYAWAN</span><h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">QR Karyawan</h3><p class="text-[11px] text-slate-500">Scan → pilih Karyawan → isi ID + password.</p></div>
+      <button onclick="closeShareEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold shrink-0">✕</button>
+    </div>
+    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex flex-col items-center text-center">
+      <div class="bg-white p-2.5 rounded-xl border border-slate-200"><img id="employee-qr-img" alt="QR Karyawan" class="w-40 h-40 sm:w-52 sm:h-52 object-contain" /></div>
+      <p id="employee-qr-status" class="text-[11px] text-slate-500 mt-2">Menyiapkan…</p>
+    </div>
+    <div class="grid grid-cols-2 gap-2">
+      <button onclick="printEmpQr()" class="px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">🖨️ Cetak</button>
+      <button onclick="regenerateEmpQr()" class="px-3 py-2.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">♻️ Baru</button>
+    </div>
+    <div>
+      <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tautan Karyawan</label>
+      <div class="flex items-center gap-2">
+        <input type="text" id="employee-share-url" readonly class="flex-1 min-w-0 px-3 py-2 text-[11px] font-mono bg-slate-100 border border-slate-300 rounded-xl text-slate-700 outline-none" />
+        <button onclick="copyEmployeeLink()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">📋</button>
+      </div>
+    </div>
+    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+      <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Reset perangkat</p>
+      <div class="flex gap-2">
+        <input id="emp-reset-id" type="text" placeholder="EMP-005" autocapitalize="characters" class="flex-1 min-w-0 px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono uppercase" />
+        <button onclick="resetEmpDevice()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shrink-0">Reset</button>
+      </div>
+    </div>
+    <div class="flex justify-end pt-2 border-t border-slate-100">
+      <button onclick="closeShareEmployeeModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Selesai</button>
+    </div>
+  </div>
+</div>
+
+<div id="share-guest-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 modal-backdrop p-4">
+  <div class="bg-white rounded-2xl max-w-md w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 p-4 sm:p-6 space-y-3">
+    <div class="flex items-start justify-between gap-2">
+      <div><span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-700">AKSES PENGUNJUNG</span><h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">QR Pengunjung</h3></div>
+      <button onclick="closeGuestShareModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold shrink-0">✕</button>
+    </div>
+    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex flex-col items-center text-center">
+      <div class="bg-white p-2.5 rounded-xl border border-slate-200"><img id="guest-qr-img" alt="QR Pengunjung" class="w-40 h-40 sm:w-52 sm:h-52 object-contain" /></div>
+      <p id="guest-qr-status" class="text-[11px] text-slate-500 mt-2">Menyiapkan…</p>
+    </div>
+    <div class="grid grid-cols-2 gap-2">
+      <button onclick="printGuestQr()" class="px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">🖨️ Cetak</button>
+      <button onclick="regenerateGuestQr()" class="px-3 py-2.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">♻️ Baru</button>
+    </div>
+    <div>
+      <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tautan Pengunjung</label>
+      <div class="flex items-center gap-2">
+        <input type="text" id="guest-share-url" readonly class="flex-1 min-w-0 px-3 py-2 text-[11px] font-mono bg-slate-100 border border-slate-300 rounded-xl text-slate-700 outline-none" />
+        <button onclick="copyGuestLink()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shrink-0">📋</button>
+      </div>
+    </div>
+    <div class="flex justify-end pt-2 border-t border-slate-100">
+      <button onclick="closeGuestShareModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Selesai</button>
+    </div>
+  </div>
+</div>
 
 <script>
 /* ============================================================================
-   SOPPulse v11 — full self-contained (FIXED)
-   Perbaikan:
-   - Fungsi hilang dilengkapi (submitEmployeeSignup, submitEmployeeId, initFirebase, dll)
-   - Sign up karyawan muncul di approval SPV (tanpa wajib email Firebase)
-   - Tombol refresh tanpa logout
-   - cloudAppend pakai update, bukan transaction
-   - renderApp lengkap
-   - dll
+   SOPPulse v12 — full self-contained
    ========================================================================== */
 (() => {
 'use strict';
@@ -230,7 +632,8 @@ const LS_EMP_IDENTITY = LS + 'emp_identity';
 const LS_FB_CONFIG = LS + 'fb_config';
 const LS_EMP_HASH = id => LS + 'hash_' + id;
 const LS_EMP_IDS = LS + 'employee_ids';
-const LS_PENDING_LOCAL = LS + 'pending_local'; // BARU: pending signup lokal
+const LS_SPV_PIN_HASH = LS + 'spv_pin_hash';
+const LS_GUEST_LOG = LS + 'guest_log_';
 
 /* ---------- Firebase paths ---------- */
 const ROOT = 'soppulse_v11';
@@ -246,7 +649,6 @@ const P_MEMBERS = 'soppulse_members_v11';
 const EMP_EMAIL_DOMAIN = 'karyawan.soppulse.app';
 
 /* ---------- constants ---------- */
-const DEFAULT_SPV_PIN = '1234';
 const SPV_PIN_MAX_ATTEMPTS = 5;
 const SPV_PIN_LOCK_MS = 60000;
 const LB_PER_PAGE = 20;
@@ -256,21 +658,86 @@ const ATT_STATUS = ['present','permit','leave','sick','absent','off'];
 const ATT_LABEL = { present:'Hadir', permit:'Izin', leave:'Cuti', sick:'Sakit', absent:'Alpa', off:'Libur' };
 const DEFAULT_SHIFTS = { Pagi:{start:'07:00',end:'15:00',grace:0}, Siang:{start:'15:00',end:'23:00',grace:0}, Malam:{start:'23:00',end:'07:00',grace:0} };
 
+const ADMIN_COND = "root.child('soppulse_admins').child(auth.uid).val() === true";
 const FIREBASE_RULES = `{
   "rules": {
-    "soppulse_admins": { "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": false } },
+    "soppulse_admins": {
+      "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": false }
+    },
     "soppulse_v11": {
-      "meta":     { ".read": "auth != null", ".write": "auth != null" },
-      "employees":{ ".read": "auth != null", "$id": { ".read": "auth != null", ".write": "auth != null" }},
-      "logs":     { ".read": "auth != null", "$day": { ".write": "auth != null" }},
-      "requests": { ".read": "auth != null", "$day": { ".write": "auth != null" }},
-      "appeals":  { ".read": "auth != null", "$day": { ".write": "auth != null" }}
+      ".read": "auth != null",
+      "meta": {
+        ".read": "auth != null",
+        ".write": "${ADMIN_COND}",
+        ".validate": "newData.hasChildren(['isClosed','date','lastUpdated']) && newData.child('date').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+      },
+      "employees": {
+        ".read": "auth != null",
+        "$id": {
+          ".write": "${ADMIN_COND}",
+          ".validate": "newData.hasChildren(['id','name','division','shift']) && newData.child('id').val() === $id && !newData.child('pwHash').exists() && !newData.child('firebaseEmail').exists()"
+        }
+      },
+      "logs": {
+        ".read": "${ADMIN_COND}",
+        "$day": { ".write": "${ADMIN_COND}" }
+      },
+      "requests": {
+        ".read": "${ADMIN_COND}",
+        "$day": { ".write": "${ADMIN_COND}" }
+      },
+      "appeals": {
+        ".read": "${ADMIN_COND}",
+        "$day": { ".write": "${ADMIN_COND}" }
+      },
+      "pointlog": {
+        ".read": "${ADMIN_COND}",
+        "$emp": { "$tx": { ".write": "${ADMIN_COND}" } }
+      },
+      "audits": {
+        ".read": "${ADMIN_COND}",
+        "$aid": { ".write": "${ADMIN_COND}" }
+      },
+      "months": {
+        ".read": "auth != null",
+        "$mon": { ".write": "${ADMIN_COND}" }
+      }
+    },
+    "soppulse_claims_v11": {
+      ".read": "${ADMIN_COND}",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$cid": {
+          "head": {
+            ".write": "auth != null && auth.uid === $uid && !data.exists()",
+            ".validate": "newData.hasChildren(['id','type','empId','uid','createdAt']) && newData.child('uid').val() === $uid && newData.child('type').val().matches(/^(permit|sick|leave|late-fix|audit-clarify|point-appeal|recheck)$/)"
+          },
+          "content": {
+            ".write": "auth != null && auth.uid === $uid && (!data.exists() || root.child('soppulse_claims_v11').child($uid).child($cid).child('status').val() === 'revision')",
+            ".validate": "newData.hasChildren(['eventDate','reason','updatedAt','rev']) && newData.child('reason').val().length <= 1000 && newData.child('eventDate').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+          },
+          "status": {
+            ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && ((!data.exists() && newData.val() === 'pending') || (data.val() === 'revision' && newData.val() === 'pending')))",
+            ".validate": "newData.val() === 'pending' || newData.val() === 'approved' || newData.val() === 'rejected' || newData.val() === 'revision'"
+          },
+          "decisions": { "$did": { ".write": "${ADMIN_COND} && !data.exists()", ".validate": "newData.hasChildren(['action','by','at'])" } },
+          "revisions": { "$n": { ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('soppulse_claims_v11').child($uid).child($cid).child('revisions').numChildren() < 5", ".validate": "newData.hasChildren(['reason','at'])" } }
+        }
+      }
     },
     "soppulse_pending_v11": {
-      ".read": "auth != null", "$emp": { ".write": "auth != null" }
+      ".read": "${ADMIN_COND}",
+      "$emp": {
+        ".write": "auth != null && (${ADMIN_COND} || (!data.exists() && newData.child('uid').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['uid','empId','name','division','ts']) && newData.child('empId').val() === $emp && $emp.matches(/^[A-Z0-9_-]{3,20}$/) && newData.child('name').val().length <= 60"
+      }
     },
     "soppulse_members_v11": {
-      ".read": "auth != null", "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": "auth != null" }
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
+        ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && !data.exists() && newData.child('status').val() === 'pending')",
+        ".validate": "newData.hasChildren(['status','empId','ts'])"
+      }
     }
   }
 }`;
@@ -286,7 +753,6 @@ const safeNumber = (v, f=0) => Number.isFinite(Number(v)) ? Number(v) : f;
 const normStatus = v => ATT_STATUS.includes(v) ? v : 'present';
 const attLabel = v => ATT_LABEL[normStatus(v)];
 const toMin = t => { const m=/^(\d{1,2}):(\d{2})$/.exec(String(t||'')); if(!m) return null; const h=Number(m[1]), mi=Number(m[2]); return (h>23||mi>59)?null:h*60+mi; };
-const isSafeId = v => /^[A-Za-z0-9_-]{1,40}$/.test(String(v ?? ''));
 const uid = p => (p||'ID')+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
 
 async function sha256(text) {
@@ -331,15 +797,65 @@ let userRole = null;
 let isSpvUnlocked = false;
 let pendingSpvMode = 'split';
 let spvName = '';
-let firebaseDb = null, firebaseAuth = null, currentUser = null;
+let firebaseDb = null, firebaseAuth = null, firebaseStorage = null, currentUser = null;
 let isFirebaseConnected = false;
 let pendingListener = null, pendingSignups = {};
 let empIdentity = '', empToken = '';
 let selfEmpId = null;
 let isAdminSession = false;
 let realtimeRefs = [];
-let empSyncedOnce = false;
 let syncChannel = null;
+let guestState = { verified:false, guestId:'', checkedIn:false };
+/* v12: sesi, sinkronisasi, refresh */
+let signupBusy = false, loginBusy = false, refreshing = false, warnedNoAdmin = false;
+let authUnsub = null, lastAuthUid = null, authChain = Promise.resolve(), listenerDay = '';
+let dbConnected = false, serverEmpIds = new Set();
+const sync = { pending: 0, lastOk: 0, lastErr: '' };
+const compare = { localOnly: 0, localAhead: 0 };
+let pointMeta = null, pointBusy = false, pointTx = null;
+const EMP_ID_RE = /^[A-Z0-9_-]{3,20}$/;
+const emailFor = id => String(id).toLowerCase().replace(/[^a-z0-9]/g, '') + '@' + EMP_EMAIL_DOMAIN;
+const isEmpUser = u => !!u && String(u.email || '').endsWith('@' + EMP_EMAIL_DOMAIN);
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Timeout ' + ms / 1000 + ' detik')), ms))]);
+const toArr = v => v == null ? [] : (Array.isArray(v) ? v : Object.values(v)).filter(x => x && typeof x === 'object');
+const mergeById = (srv, loc) => { const m = new Map(); (loc || []).forEach(x => x && x.id && m.set(x.id, x)); (srv || []).forEach(x => x && x.id && m.set(x.id, x)); return [...m.values()].sort((a, b) => safeNumber(b.ts, 0) - safeNumber(a.ts, 0)); };
+const FB_ERR = {
+  'auth/email-already-in-use': 'ID sudah terdaftar.', 'auth/invalid-email': 'Format ID/email tidak valid.',
+  'auth/weak-password': 'Password terlalu lemah (minimal 6 karakter).', 'auth/network-request-failed': 'Koneksi internet bermasalah.',
+  'auth/wrong-password': 'ID atau password salah.', 'auth/invalid-credential': 'ID atau password salah.', 'auth/user-not-found': 'ID atau password salah.',
+  'auth/too-many-requests': 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.',
+  'auth/operation-not-allowed': 'Metode Email/Password belum diaktifkan di Firebase Authentication.',
+  'storage/unauthorized': 'Ditolak Storage Rules (login admin SPV / cek rules Storage).', 'storage/retry-limit-exceeded': 'Upload melewati batas waktu (koneksi lemah).', 'storage/canceled': 'Upload dibatalkan.', 'storage/bucket-not-found': 'Storage Bucket tidak ditemukan / Storage belum diaktifkan.',
+  'PERMISSION_DENIED': 'Ditolak aturan Firebase (cek Rules / hak admin SPV).'
+};
+const fbErr = e => FB_ERR[String(e?.code || '')] || String(e?.code || e?.message || 'Terjadi kesalahan').slice(0, 100);
+function updateNetBadge() {
+  const el = $('net-status'); if (!el) return;
+  let t, c;
+  if (!firebaseDb) { t = 'Lokal'; c = 'bg-slate-700 text-slate-200'; }
+  else if (!navigator.onLine || !dbConnected) { t = 'Offline' + (sync.pending ? ' • ' + sync.pending + ' belum terkirim' : ''); c = 'bg-rose-500/30 text-rose-200'; }
+  else if (sync.pending) { t = 'Menyimpan… (' + sync.pending + ')'; c = 'bg-amber-500/30 text-amber-200'; }
+  else if (sync.lastErr) { t = 'Gagal sinkron'; c = 'bg-rose-500/30 text-rose-200'; }
+  else { t = 'Online' + (sync.lastOk ? ' • tersimpan ' + new Date(sync.lastOk).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : ''); c = 'bg-emerald-500/30 text-emerald-200'; }
+  el.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold ' + c; el.textContent = t; el.title = sync.lastErr || '';
+}
+function trackWrite(label, promise) {
+  sync.pending++; updateNetBadge();
+  return Promise.resolve(promise).then(r => { sync.pending--; sync.lastOk = Date.now(); sync.lastErr = ''; updateNetBadge(); return r; })
+    .catch(e => { sync.pending--; sync.lastErr = label + ': ' + fbErr(e); updateNetBadge(); console.warn('write ' + label, e); throw e; });
+}
+function canPush() {
+  if (!firebaseDb) return false;
+  if (userRole !== 'spv') return false;
+  if (!isAdminSession) {
+    if (!warnedNoAdmin) {
+      warnedNoAdmin = true;
+      showToast('Mode baca-saja: login email SPV (admin Firebase) diperlukan agar data tersimpan di server. Perubahan saat ini HANYA tersimpan di perangkat ini.', 'warning');
+    }
+    return false;
+  }
+  return true;
+}
 try { if ('BroadcastChannel' in window) syncChannel = new BroadcastChannel('soppulse_v11_sync'); } catch(_) {}
 
 /* ---------- scoring ---------- */
@@ -356,18 +872,41 @@ function defaultChecks(raw = {}) {
   };
 }
 
+const DEFAULT_RULES = { autoLate: true, tolerance: 0,
+  lateTiers: [{ label: 'Ringan', upTo: 10, pts: -10 }, { label: 'Sedang', upTo: null, pts: -25 }],
+  pts: { dirty: -10, remedial: 5, quizPass: 5, quizFail: -5 } };
+function getRules() {
+  const r = meta.rules || {}, d = DEFAULT_RULES, p = r.pts || {};
+  const n = (v, f, lo, hi) => Math.max(lo, Math.min(hi, Math.round(safeNumber(v, f))));
+  const lateTiers = [0, 1].map(i => { const t = (r.lateTiers || [])[i] || {}; return { label: String(t.label || d.lateTiers[i].label).slice(0, 20), upTo: i === 0 ? n(t.upTo, 10, 1, 600) : null, pts: n(t.pts, d.lateTiers[i].pts, -200, 0) }; });
+  return { autoLate: r.autoLate !== false, tolerance: n(r.tolerance, 0, 0, 60), lateTiers,
+    pts: { dirty: n(p.dirty, -10, -100, 0), remedial: n(p.remedial, 5, 0, 100), quizPass: n(p.quizPass, 5, 0, 100), quizFail: n(p.quizFail, -5, -100, 0) } };
+}
+function lateInfo(emp) {
+  const R = getRules(), out = { known: false, minutes: 0, tier: '', pts: 0 };
+  if (emp.lateWaivedOn && emp.lateWaivedOn === todayKey()) return out;
+  const ci = toMin(emp.checkIn), sd = shiftDefs[emp.shift], st = sd ? toMin(sd.start) : null;
+  if (!R.autoLate || ci === null || st === null) return out;
+  out.known = true;
+  let diff = (ci - st + 1440) % 1440; if (diff > 720) diff = 0;
+  const m = diff - R.tolerance - safeNumber(sd.grace, 0);
+  if (m <= 0) return out;
+  const t = R.lateTiers.find(t => t.upTo == null || m <= t.upTo) || R.lateTiers[1];
+  out.minutes = m; out.tier = t.label; out.pts = t.pts; return out;
+}
+
 function scoreBreakdown(emp) {
   const status = normStatus(emp.attendanceStatus);
   const absent = status === 'absent';
   const excused = status !== 'present' && !absent;
   const inactive = absent || excused;
   const base = (status === 'present' && emp.checkIn) ? 100 : 0;
-  const c = defaultChecks(emp.checks);
-  const delta = inactive ? 0 : (c.lateMinor ? -10 : 0) + (c.lateMajor ? -25 : 0)
-    - (c.dirtyCount * 10) + (c.dirtyCount > 0 && c.remedialFixed ? 5 : 0)
-    + (c.quizPassCount * 5) - (c.quizFailCount * 5);
+  const c = defaultChecks(emp.checks), R = getRules(), late = lateInfo(emp);
+  const lateDelta = (c.lateMinor || c.lateMajor) ? (c.lateMinor ? R.lateTiers[0].pts : 0) + (c.lateMajor ? R.lateTiers[1].pts : 0) : late.pts;
+  const delta = inactive ? 0 : lateDelta + c.dirtyCount * R.pts.dirty + (c.dirtyCount > 0 && c.remedialFixed ? R.pts.remedial : 0)
+    + c.quizPassCount * R.pts.quizPass + c.quizFailCount * R.pts.quizFail + Math.round(safeNumber(emp.manualAdj, 0));
   const raw = base + delta;
-  return { base, delta, raw, score: Math.max(0, Math.min(500, raw)), checks: c, absent, excused, status };
+  return { base, delta, raw, score: Math.max(0, Math.min(500, raw)), checks: c, absent, excused, status, late };
 }
 
 function syncEmp(emp) {
@@ -391,55 +930,40 @@ function activeScore(emp) {
 function saveMeta(broadcast = true) {
   meta.lastUpdated = Date.now();
   lsSet(LS_META, meta);
-  if (firebaseDb && userRole === 'spv' && currentUser) {
-    firebaseDb.ref(P_META).set(meta).catch(e => console.warn('push meta:', e));
-  }
+  if (canPush()) trackWrite('meta', firebaseDb.ref(P_META).set(meta)).catch(() => {});
   if (broadcast && syncChannel) { try { syncChannel.postMessage({ type:'META', ts: meta.lastUpdated }); } catch(_) {} }
 }
 
 function saveEmp(emp, broadcast = true) {
   if (!emp) return;
+  const prev = emp.finalScore != null ? Number(emp.finalScore) : NaN;
+  const pm = pointMeta; pointMeta = null;
   syncEmp(emp);
+  if (Number.isFinite(prev) && emp.finalScore !== prev) logPoint(emp, prev, emp.finalScore, pm);
   emp.updatedAt = Date.now();
   lsSet(LS_EMP(emp.id), emp);
-  if (firebaseDb && currentUser && userRole === 'spv') {
-    firebaseDb.ref(P_EMP + '/' + emp.id).set(emp).catch(e => console.warn('push emp:', e));
-  } else if (firebaseDb && currentUser && userRole === 'employee' && emp.id === selfEmpId) {
-    firebaseDb.ref(P_EMP + '/' + emp.id).update({
-      checkIn: emp.checkIn, checkOut: emp.checkOut, attendanceStatus: emp.attendanceStatus,
-      baseScore: emp.baseScore, finalScore: emp.finalScore, liveScore: emp.liveScore, updatedAt: emp.updatedAt
-    }).catch(e => console.warn('push emp (karyawan):', e));
+  if (canPush()) {
+    const pub = { ...emp };
+    delete pub.pwHash;        // ALWAYS strip hash — never send to RTDB
+    delete pub.firebaseEmail;
+    trackWrite('karyawan ' + emp.id, firebaseDb.ref(P_EMP + '/' + emp.id).set(pub)).catch(() => {});
   }
   if (broadcast && syncChannel) { try { syncChannel.postMessage({ type:'EMP', id: emp.id }); } catch(_) {} }
 }
 
 function saveLogs() {
   lsSet(LS_LOGS(todayKey()), logs);
-  if (firebaseDb && userRole === 'spv' && currentUser) {
-    firebaseDb.ref(P_LOGS + '/' + todayKey()).set(logs).catch(e => console.warn('push logs:', e));
-  }
+  if (canPush()) trackWrite('audit', firebaseDb.ref(P_LOGS + '/' + todayKey()).set(logs)).catch(() => {});
 }
 function saveAppeals() {
   lsSet(LS_APPEALS(todayKey()), appeals);
-  if (firebaseDb && userRole === 'spv' && currentUser) {
-    firebaseDb.ref(P_APPEALS + '/' + todayKey()).set(appeals).catch(e => console.warn('push appeal:', e));
-  }
+  if (canPush()) trackWrite('pengajuan', firebaseDb.ref(P_APPEALS + '/' + todayKey()).set(appeals)).catch(() => {});
 }
-
-function cloudAppend(path, entry) {
-  if (!firebaseDb || !currentUser || !entry) return;
-  firebaseDb.ref(path).once('value').then(snap => {
-    let arr = snap.val();
-    arr = Array.isArray(arr) ? arr : (arr && typeof arr === 'object' ? Object.values(arr) : []);
-    if (arr.some(x => x && x.id === entry.id)) return;
-    arr.unshift(entry);
-    return firebaseDb.ref(path).set(arr.slice(0, 1000));
-  }).catch(e => console.warn('append cloud:', e));
+function saveRequests() {
+  lsSet(LS_REQUESTS(todayKey()), requests);
+  if (canPush()) trackWrite('permintaan', firebaseDb.ref(P_REQUESTS + '/' + todayKey()).set(requests)).catch(() => {});
 }
-
-function persistEmployeeIds() {
-  lsSet(LS_EMP_IDS, Object.keys(employees));
-}
+function persistEmployeeIds() { lsSet(LS_EMP_IDS, Object.keys(employees)); }
 
 function loadAll() {
   meta = lsGet(LS_META, { isClosed:false, date:todayKey(), lastUpdated:Date.now() });
@@ -456,9 +980,7 @@ function loadAll() {
   logs = lsGet(LS_LOGS(todayKey()), []);
   requests = lsGet(LS_REQUESTS(todayKey()), []);
   appeals = lsGet(LS_APPEALS(todayKey()), []);
-  if (!selectedEmpId || !employees[selectedEmpId]) {
-    selectedEmpId = Object.keys(employees)[0] || '';
-  }
+  if (!selectedEmpId || !employees[selectedEmpId]) selectedEmpId = Object.keys(employees)[0] || '';
 }
 
 /* ---------- logging ---------- */
@@ -474,9 +996,13 @@ function addLog(action, target = '', detail = '', actorOverride = null) {
   logs.unshift(entry);
   if (logs.length > 1000) logs = logs.slice(0, 1000);
   saveLogs();
-  if (userRole === 'employee') cloudAppend(P_LOGS + '/' + todayKey(), entry);
   renderKPI();
   return entry;
+}
+function logPoint(emp, before, after, metaInfo) {
+  if (!firebaseDb || !canPush() || !emp) return;
+  const entry = { ts: Date.now(), before, after, delta: after - before, category: (metaInfo && metaInfo.category) || 'Penyesuaian', reason: (metaInfo && metaInfo.reason) || 'Perubahan skor', by: spvName || 'sistem' };
+  try { firebaseDb.ref(P_EMP + '/' + emp.id + '/pointlog/' + uid('TX')).set(entry).catch(() => {}); } catch(_) {}
 }
 
 /* ---------- queries ---------- */
@@ -534,6 +1060,20 @@ function closeConfirm(ok) {
   if (confirmResolver) { confirmResolver(!!ok); confirmResolver = null; }
 }
 
+/* ---------- PIN bootstrap (v12 security) ---------- */
+async function setSpvPinOnce(pin) {
+  if (!/^\d{4,8}$/.test(String(pin))) throw new Error('PIN harus 4–8 digit angka');
+  const h = await sha256('soppulse:spv:' + pin);
+  localStorage.setItem(LS_SPV_PIN_HASH, h);
+  return h;
+}
+async function checkSpvPin(pin) {
+  const stored = localStorage.getItem(LS_SPV_PIN_HASH);
+  if (!stored) return false;
+  return stored === await sha256('soppulse:spv:' + pin);
+}
+window.setSpvPinOnce = setSpvPinOnce; // expose for bootstrap
+
 /* ---------- role / navigation ---------- */
 function showRoleLanding(show = true) { $('role-landing')?.classList.toggle('hidden', !show); }
 function safeRoleUrl(role) {
@@ -544,23 +1084,16 @@ function safeRoleUrl(role) {
     history.replaceState({}, '', u);
   } catch(_) {}
 }
-function clearRoleUrl() {
-  try {
-    if (location.protocol === 'file:') return;
-    const u = new URL(location.href);
-    u.searchParams.delete('role');
-    history.replaceState({}, '', u);
-  } catch(_) {}
-}
 
 function enterAsEmployee() {
   userRole = 'employee'; isSpvUnlocked = false; currentMode = 'employee';
   try { sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
   safeRoleUrl('employee');
   showRoleLanding(false);
+  $('guest-app')?.classList.add('hidden'); $('emp-gate')?.classList.remove('hidden');
+  document.body.classList.remove('guest-only');
   resolveEmployeeAccess();
   renderApp();
-  seedDemoIfEmpty();
 }
 
 let spvEntryLock = false;
@@ -571,7 +1104,17 @@ function enterAsSpv() {
   userRole = null; isSpvUnlocked = false; pendingSpvMode = 'split';
   $('emp-gate')?.classList.add('hidden');
   showRoleLanding(false);
+  document.body.classList.remove('guest-only');
   requestSpvAccess('split');
+}
+
+function enterAsGuest() {
+  userRole = 'guest'; currentMode = 'leaderboard';
+  showRoleLanding(false);
+  $('emp-gate')?.classList.add('hidden');
+  document.body.classList.add('guest-only');
+  $('guest-app')?.classList.remove('hidden');
+  initGuestMode();
 }
 
 function detectRole() {
@@ -580,12 +1123,10 @@ function detectRole() {
   let authenticated = false;
   try { authenticated = sessionStorage.getItem(LS_SPV_AUTH) === 'true'; } catch(_) {}
 
-  if (role === 'guest') {
-    userRole = 'guest'; currentMode = 'leaderboard'; showRoleLanding(false);
-    return;
-  }
+  if (role === 'guest') { enterAsGuest(); return; }
   if (role === 'employee' || role === 'karyawan') {
     userRole = 'employee'; currentMode = 'employee'; showRoleLanding(false);
+    $('emp-gate')?.classList.remove('hidden');
     return;
   }
   if (role === 'spv' || role === 'admin') {
@@ -639,45 +1180,41 @@ function resetSpvPinAttempts() {
   localStorage.removeItem(LS_PIN_LOCK);
 }
 
-function verifySpvPin() {
+async function verifySpvPin() {
+  const msg = $('spv-pin-lock-msg');
   const lockedUntil = spvPinLockedUntil();
   if (lockedUntil) {
-    const sisa = Math.ceil((lockedUntil - Date.now()) / 1000);
-    $('spv-pin-lock-msg').textContent = `Terkunci. Coba lagi dalam ${sisa} detik.`;
-    $('spv-pin-lock-msg').classList.remove('hidden');
-    return;
+    msg.textContent = `Terkunci. Coba lagi dalam ${Math.ceil((lockedUntil - Date.now()) / 1000)} detik.`;
+    msg.classList.remove('hidden'); return;
   }
   const name = ($('spv-name-input')?.value || '').trim();
-  if (name.length < 2) {
-    $('spv-pin-lock-msg').textContent = 'Nama SPV wajib diisi (min 2 karakter).';
-    $('spv-pin-lock-msg').classList.remove('hidden');
-    return;
-  }
+  if (name.length < 2) { msg.textContent = 'Nama SPV wajib diisi (min 2 karakter).'; msg.classList.remove('hidden'); return; }
   const val = ($('spv-pin-input')?.value || '').trim();
-  if (val === DEFAULT_SPV_PIN) {
-    resetSpvPinAttempts();
-    spvName = name.slice(0, 40);
-    userRole = 'spv'; isSpvUnlocked = true;
-    try { sessionStorage.setItem(LS_SPV_AUTH, 'true'); localStorage.setItem(LS + 'spv_name', spvName); } catch(_) {}
-    const fbEmail = ($('spv-fb-email')?.value || '').trim(), fbPass = $('spv-fb-pass')?.value || '';
-    if (firebaseAuth && fbEmail && fbPass) {
-      firebaseAuth.signInWithEmailAndPassword(fbEmail, fbPass)
-        .then(() => { isAdminSession = true; attachPendingListener(); })
-        .catch(e => showToast('Login Firebase gagal: ' + String(e?.code || e?.message || '').slice(0, 60), 'warning'));
-    } else {
-      // SPV masuk via PIN saja — tetap bisa lihat approval dari localStorage
-      isAdminSession = false;
-    }
-    closePinModal();
-    unlockSpvRole();
-    addLog('LOGIN_SPV', spvName, 'Masuk via PIN');
-    showToast('Selamat datang, ' + spvName + '.', 'success');
-  } else {
+  const ok = await checkSpvPin(val);
+  if (!ok) {
     bumpSpvPinAttempt();
     showToast('PIN salah.', 'warning');
     const input = $('spv-pin-input');
     if (input) { input.value = ''; input.classList.add('shake'); setTimeout(() => input.classList.remove('shake'), 400); input.focus(); }
+    return;
   }
+  resetSpvPinAttempts();
+  spvName = name.slice(0, 40);
+  userRole = 'spv'; isSpvUnlocked = true;
+  try { sessionStorage.setItem(LS_SPV_AUTH, 'true'); localStorage.setItem(LS + 'spv_name', spvName); } catch(_) {}
+  const fbEmail = ($('spv-fb-email')?.value || '').trim(), fbPass = $('spv-fb-pass')?.value || '';
+  if (firebaseAuth && fbEmail && fbPass) {
+    try {
+      if (firebaseAuth.currentUser && !firebaseAuth.currentUser.isAnonymous) await firebaseAuth.signOut();
+      await firebaseAuth.signInWithEmailAndPassword(fbEmail, fbPass);
+      await new Promise(r => setTimeout(r, 0)); await authChain;
+      if (isEmpUser(firebaseAuth.currentUser)) { await firebaseAuth.signOut(); showToast('Akun karyawan tidak boleh dipakai sebagai SPV.', 'warning'); }
+    } catch (e) { showToast('Login Firebase gagal: ' + fbErr(e), 'warning'); }
+  }
+  closePinModal();
+  unlockSpvRole();
+  addLog('LOGIN_SPV', spvName, isAdminSession ? 'Masuk via PIN + admin Firebase' : 'Masuk via PIN');
+  showToast('Selamat datang, ' + spvName + '.' + (isAdminSession ? '' : ' (Belum login admin Firebase: data tidak tersinkron.)'), isAdminSession ? 'success' : 'info');
 }
 
 function unlockSpvRole() {
@@ -686,44 +1223,23 @@ function unlockSpvRole() {
   safeRoleUrl('spv');
   currentMode = pendingSpvMode || 'split';
   renderApp();
-  seedDemoIfEmpty();
 }
 
-function doLogout() {
-  try { firebaseAuth?.signOut().then(() => firebaseAuth.signInAnonymously()).catch(() => {}); } catch(_) {}
+async function doLogout() {
+  const wasEmp = userRole === 'employee';
   try { pendingListener?.off(); } catch(_) {}
-  pendingListener = null; pendingSignups = {}; isAdminSession = false;
-  currentUser = null; isSpvUnlocked = false; spvName = '';
+  pendingListener = null; pendingSignups = {};
+  isSpvUnlocked = false; spvName = ''; warnedNoAdmin = false;
   try { sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
+  if (wasEmp) { selfEmpId = null; empIdentity = ''; try { localStorage.removeItem(LS_EMP_IDENTITY); localStorage.removeItem(LS + 'emp_token'); } catch(_) {} }
   userRole = null; currentMode = null;
-  clearRoleUrl();
-  showRoleLanding(true); renderApp();
-  showToast('Logout berhasil.', 'info');
-}
-
-/* ---------- FITUR BARU: REFRESH TANPA LOGOUT ---------- */
-function refreshApp() {
-  // 1. Simpan state auth
-  const savedRole = userRole;
-  const savedSpvUnlocked = isSpvUnlocked;
-  const savedSpvName = spvName;
-  const savedMode = currentMode;
-  const savedSelfEmpId = selfEmpId;
-
-  // 2. Muat ulang semua data dari localStorage
-  loadAll();
-
-  // 3. Pulihkan state auth
-  userRole = savedRole;
-  isSpvUnlocked = savedSpvUnlocked;
-  spvName = savedSpvName;
-  currentMode = savedMode;
-  selfEmpId = savedSelfEmpId;
-
-  // 4. Re-render
+  document.body.classList.remove('guest-only');
+  $('emp-gate')?.classList.add('hidden');
+  $('guest-app')?.classList.add('hidden');
+  showRoleLanding(true);
+  try { if (firebaseAuth?.currentUser && !firebaseAuth.currentUser.isAnonymous) await firebaseAuth.signOut(); } catch(_) {}
   renderApp();
-  showToast('Data diperbarui.', 'success');
-  addLog('REFRESH', '', 'Oleh ' + (spvName || userRole || 'Sistem'));
+  showToast('Logout berhasil.', 'info');
 }
 
 function setMode(mode) {
@@ -756,7 +1272,10 @@ function applyRoleUI() {
     if (badge) badge.innerHTML = '<span class="px-2 py-1 rounded-xl text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30">👤 Karyawan</span>';
   } else {
     nav.classList.remove('hidden'); banner?.classList.add('hidden'); preview?.classList.remove('hidden');
-    if (badge) badge.innerHTML = '<span class="px-2 py-1 rounded-xl text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">🛡️ SPV' + (spvName ? ': ' + escapeHtml(spvName) : '') + '</span>';
+    if (badge) badge.innerHTML =
+      '<span class="px-2 py-1 rounded-xl text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">🛡️ SPV' +
+      (spvName ? ': ' + escapeHtml(spvName) : '') + '</span>' +
+      (!isAdminSession ? '<span class="px-2 py-1 rounded-xl text-[10px] font-bold bg-rose-500/20 text-rose-200 border border-rose-400/30">READ-ONLY</span>' : '');
   }
 }
 
@@ -862,7 +1381,17 @@ function renderSelectedEmployee() {
       <strong class="text-xl sm:text-2xl text-indigo-700">${b.excused ? '—' : b.score}</strong>
     </div>
   </div>
+  <div class="mt-2 p-2 rounded-xl bg-white border border-indigo-100 text-[11px]">
+    <div class="flex items-center gap-1.5 flex-wrap"><span class="font-bold text-slate-700">Jam masuk aktual</span>
+      <input id="spv-checkin-input" type="time" value="${e.checkIn || ''}" class="px-2 py-1 rounded-lg border border-slate-300 text-xs" />
+      <button type="button" onclick="spvSetCheckIn()" class="px-2 py-1 rounded-lg bg-indigo-600 text-white font-bold">Simpan</button></div>
+    <p class="mt-1 text-slate-500">${escapeHtml(e.shift)}${shiftDefs[e.shift] ? ' mulai ' + shiftDefs[e.shift].start : ''} • ${!e.checkIn ? 'Belum ada jam masuk aktual (tidak dihitung terlambat)' : !getRules().autoLate ? 'Hitung otomatis nonaktif' : b.late.minutes > 0 ? 'Terlambat ' + b.late.minutes + ' mnt • ' + escapeHtml(b.late.tier) + ' (' + b.late.pts + ')' : 'Tepat waktu'}</p>
+  </div>
   <div class="mt-2 pt-2 border-t border-indigo-200 flex flex-wrap justify-end gap-2">
+    <button type="button" onclick="auditTab('person')" class="text-[11px] font-bold text-indigo-700 hover:underline">📝 Audit individu</button>
+    <button type="button" onclick="openPointCorrection()" class="text-[11px] font-bold text-emerald-700 hover:underline">✏️ Koreksi poin</button>
+    <button type="button" onclick="openPointHistory()" class="text-[11px] font-bold text-slate-700 hover:underline">📜 Riwayat poin</button>
+    <button type="button" onclick="openRulesEditor()" class="text-[11px] font-bold text-amber-700 hover:underline">⚙️ Aturan poin</button>
     <button type="button" onclick="resetEmployeePassword('${escapeHtml(e.id)}')" class="text-[11px] font-bold text-indigo-700 hover:underline">🗝 Reset password</button>
     <button type="button" onclick="deleteEmployee('${escapeHtml(e.id)}')" class="text-[11px] font-bold text-rose-600 hover:underline">🗑 Hapus</button>
   </div>`;
@@ -893,18 +1422,73 @@ function updateQuizQuestion() {
   saveEmp(emp, false);
 }
 
+/* ---------- checklist toggles ---------- */
+function toggleChecklistRule(key) {
+  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  const emp = getSelectedEmployee(); if (!emp) return;
+  emp.checks = defaultChecks(emp.checks);
+  if (key === 'remedialFixed') {
+    emp.checks.remedialFixed = !!$('chk-remedial')?.checked;
+  } else {
+    emp.checks[key] = !!$('chk-' + (key === 'lateMinor' ? 'late-minor' : 'late-major'))?.checked;
+  }
+  pointMeta = { category: 'Ceklis SPV', reason: key, kind: 'auto' };
+  saveEmp(emp);
+  renderApp();
+}
+function adjustDirtyCount(delta) {
+  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  const emp = getSelectedEmployee(); if (!emp) return;
+  emp.checks = defaultChecks(emp.checks);
+  emp.checks.dirtyCount = Math.max(0, Math.min(50, emp.checks.dirtyCount + delta));
+  if (emp.checks.dirtyCount === 0) emp.checks.remedialFixed = false;
+  pointMeta = { category: 'Ceklis SPV', reason: 'Area kotor', kind: 'auto' };
+  saveEmp(emp);
+  renderApp();
+}
+function adjustQuizPassCount(delta) {
+  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  const emp = getSelectedEmployee(); if (!emp) return;
+  emp.checks = defaultChecks(emp.checks);
+  emp.checks.quizPassCount = Math.max(0, Math.min(50, emp.checks.quizPassCount + delta));
+  pointMeta = { category: 'Pop-Quiz', reason: 'Jawaban tepat', kind: 'auto' };
+  saveEmp(emp);
+  renderApp();
+}
+function adjustQuizFailCount(delta) {
+  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  const emp = getSelectedEmployee(); if (!emp) return;
+  emp.checks = defaultChecks(emp.checks);
+  emp.checks.quizFailCount = Math.max(0, Math.min(50, emp.checks.quizFailCount + delta));
+  pointMeta = { category: 'Pop-Quiz', reason: 'Jawaban gagal', kind: 'auto' };
+  saveEmp(emp);
+  renderApp();
+}
+function spvSetCheckIn() {
+  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  const emp = getSelectedEmployee(); if (!emp) return;
+  const v = ($('spv-checkin-input')?.value || '').trim();
+  if (v && toMin(v) === null) { showToast('Format jam tidak valid.', 'warning'); return; }
+  emp.checkIn = v;
+  if (emp.attendanceStatus === 'off') emp.attendanceStatus = 'present';
+  pointMeta = { category: 'Absensi', reason: 'SPV mengisi jam masuk', kind: 'auto' };
+  saveEmp(emp);
+  renderApp();
+  showToast('Jam masuk tersimpan.', 'success');
+}
+
+/* ---------- approval queue ---------- */
 function renderApprovalQueue() {
   const list = $('approval-list'), count = $('approval-count');
   if (!list) return;
   const pending = appeals.filter(a => a.status === 'pending');
-  if (count) count.textContent = pending.length ? pending.length + ' pending' : '';
-  if (!pending.length) { list.innerHTML = '<p class="text-[11px] text-amber-700">Tidak ada pengajuan.</p>'; return; }
-  list.innerHTML = pending.map(a => `
+  if (count) count.textContent = pending.length ? pending.length + ' menunggu' : '';
+  if (!pending.length) { list.innerHTML = '<p class="text-[11px] text-amber-800">Tidak ada pengajuan menunggu.</p>'; return; }
+  list.innerHTML = pending.slice(0, 20).map(a => `
     <div class="p-2 rounded-lg bg-white border border-amber-200 text-[11px]">
       <div class="flex justify-between gap-2 items-start">
-        <div class="min-w-0">
-          <b class="truncate block">${escapeHtml(a.empName || a.empId)}</b>
-          <span class="text-slate-500 text-[10px]">${escapeHtml(a.type)}</span>
+        <div class="min-w-0"><b class="truncate block">${escapeHtml(a.empId)}</b>
+          <span class="text-amber-700 text-[10px]">${escapeHtml(a.type)}</span>
         </div>
         <div class="flex gap-1 shrink-0">
           <button onclick="approveAppeal('${a.id}', true)" class="w-6 h-6 rounded bg-emerald-600 text-white font-bold text-xs">✓</button>
@@ -929,7 +1513,9 @@ function approveAppeal(id, ok) {
       const c = defaultChecks(emp.checks);
       c.lateMinor = false; c.lateMajor = false;
       emp.checks = c;
+      emp.lateWaivedOn = todayKey();
     }
+    pointMeta = { category: 'Pengajuan', reason: 'Pengajuan ' + a.type + ' disetujui', kind: 'auto' };
     saveEmp(emp);
   }
   saveAppeals();
@@ -940,31 +1526,32 @@ function approveAppeal(id, ok) {
 
 /* ---------- signup queue ---------- */
 function attachPendingListener() {
-  // 1. Muat pending lokal dulu
-  pendingSignups = lsGet(LS_PENDING_LOCAL, {});
-  renderSignupQueue();
-
-  // 2. Jika Firebase tersedia, merge
   if (!firebaseDb || !isAdminSession) return;
   try { pendingListener?.off(); } catch(_) {}
   pendingListener = firebaseDb.ref(P_PENDING);
-  pendingListener.on('value', snap => {
-    const remote = snap.val() || {};
-    // Gabungkan remote ke pending lokal (remote menang)
-    pendingSignups = Object.assign({}, pendingSignups, remote);
-    // Simpan juga ke lokal agar persist saat refresh
-    const localMerged = Object.assign({}, lsGet(LS_PENDING_LOCAL, {}), remote);
-    lsSet(LS_PENDING_LOCAL, localMerged);
-    renderSignupQueue();
-  }, e => console.warn('pending:', e));
+  pendingListener.on('value', snap => applyPending(snap.val()), e => { sync.lastErr = 'Antrean registrasi: ' + fbErr(e); updateNetBadge(); });
+}
+function applyPending(v) {
+  const out = {};
+  Object.keys(v || {}).forEach(k => { const p = v[k]; if (p && p.uid && p.empId === k && EMP_ID_RE.test(k)) out[k] = p; });
+  pendingSignups = out; renderSignupQueue();
 }
 
 function renderSignupQueue() {
   const list = $('signup-list'), count = $('signup-count');
   if (!list) return;
+  if (!isAdminSession) {
+    if (count) count.textContent = '';
+    const u = firebaseAuth?.currentUser;
+    list.innerHTML = !firebaseDb ? '<p class="text-[11px] text-emerald-800">Firebase belum tersambung.</p>'
+      : (u && !u.isAnonymous && !isEmpUser(u))
+        ? '<p class="text-[11px] text-emerald-800">Akun ini belum terdaftar sebagai admin. Tambahkan <code>soppulse_admins/' + escapeHtml(u.uid) + ' = true</code> di Realtime Database.</p>'
+        : '<p class="text-[11px] text-emerald-800">Login email SPV (Firebase) diperlukan untuk melihat pendaftaran.</p>';
+    return;
+  }
   const q = ($('signup-search')?.value || '').trim().toLowerCase();
   const items = Object.values(pendingSignups || {})
-    .filter(p => p && isSafeId(p.empId) && (!q || [p.name, p.empId, p.division].some(v => String(v).toLowerCase().includes(q))))
+    .filter(p => !q || [p.name, p.empId, p.division].some(v => String(v).toLowerCase().includes(q)))
     .sort((a, b) => safeNumber(a.ts, 0) - safeNumber(b.ts, 0));
   if (count) count.textContent = items.length ? items.length + ' menunggu' : '';
   if (!items.length) { list.innerHTML = '<p class="text-[11px] text-emerald-800">Tidak ada pendaftaran baru.</p>'; return; }
@@ -984,358 +1571,39 @@ function renderSignupQueue() {
 }
 
 async function approveSignup(empId, ok) {
-  if (userRole !== 'spv' || !isSpvUnlocked) { showToast('Akses SPV diperlukan.', 'warning'); return; }
-  const p = pendingSignups[empId];
-  if (!p) return;
-
-  if (!ok) {
-    // Tolak: hapus dari pending
-    delete pendingSignups[empId];
-    lsSet(LS_PENDING_LOCAL, pendingSignups);
-    if (firebaseDb && isAdminSession) {
-      try { await firebaseDb.ref(P_PENDING + '/' + empId).remove(); } catch(_) {}
-      if (p.uid) { try { await firebaseDb.ref(P_MEMBERS + '/' + p.uid).set({ status: 'rejected', empId: p.empId, ts: Date.now() }); } catch(_) {} }
+  if (!isAdminSession || !firebaseDb) { showToast('Butuh login admin Firebase.', 'warning'); return; }
+  const p = pendingSignups[empId]; if (!p) return;
+  try {
+    if (ok) {
+      const existing = findEmp(empId);
+      const emp = existing || { id: empId, name: String(p.name || '').slice(0, 60), division: String(p.division || 'Kasir'), shift: 'Pagi', attendanceStatus: 'off', checks: {}, history: [], createdAt: Date.now() };
+      if (!existing) employees[empId] = syncEmp(emp);
+      saveEmp(emp);
+      persistEmployeeIds();
     }
-    addLog('REJECT_SIGNUP', p.empId, p.name);
-    renderApp();
-    showToast('Pendaftaran ' + p.empId + ' ditolak.', 'info');
-    return;
-  }
-
-  // Setujui
-  if (findEmp(empId)) { showToast('ID ' + empId + ' sudah ada.', 'warning'); return; }
-  const emp = syncEmp({
-    id: String(p.empId), name: String(p.name || p.empId).slice(0, 60), role: 'Staf Operasional',
-    division: DEPARTMENTS.includes(p.division) ? p.division : DEPARTMENTS[0], shift: 'Pagi',
-    attendanceStatus: 'present', checkIn: '', checkOut: '', checks: defaultChecks({}),
-    streak: 0, prevRank: Object.keys(employees).length + 1, isClosed: false, closingScore: 0, history: [],
-    pin: '', authUid: String(p.uid || ''), pwHash: String(p.pwHash || ''), updatedAt: Date.now()
-  });
-
-  // Simpan lokal
-  employees[emp.id] = emp;
-  persistEmployeeIds();
-  lsSet(LS_EMP_HASH(emp.id), emp.pwHash);
-  saveEmp(emp);
-
-  // Hapus dari pending
-  delete pendingSignups[empId];
-  lsSet(LS_PENDING_LOCAL, pendingSignups);
-
-  // Simpan ke Firebase jika ada
-  if (firebaseDb && isAdminSession) {
+    await firebaseDb.ref(P_PENDING + '/' + empId).remove();
     try {
-      if (p.uid) await firebaseDb.ref(P_MEMBERS + '/' + p.uid).set({ status: 'approved', empId: p.empId, ts: Date.now() });
-      await firebaseDb.ref(P_EMP + '/' + p.empId).set(emp);
-      await firebaseDb.ref(P_PENDING + '/' + empId).remove();
-    } catch(e) { console.warn(e); }
-  }
-
-  addLog('APPROVE_SIGNUP', p.empId, p.name);
-  renderApp();
-  showToast('Pendaftaran ' + p.empId + ' disetujui.', 'success');
+      await firebaseDb.ref(P_MEMBERS + '/' + p.uid).set({ status: ok ? 'approved' : 'rejected', empId, ts: Date.now() });
+    } catch(_) {}
+    delete pendingSignups[empId];
+    renderSignupQueue();
+    addLog('APPROVE_SIGNUP', empId, ok ? 'approved' : 'rejected');
+    renderApp();
+    showToast('Pendaftaran ' + (ok ? 'disetujui' : 'ditolak') + '.', ok ? 'success' : 'info');
+  } catch (e) { showToast('Gagal: ' + fbErr(e), 'warning'); }
 }
 
 async function approveAllSignups() {
-  if (userRole !== 'spv' || !isSpvUnlocked) { showToast('Akses SPV diperlukan.', 'warning'); return; }
+  if (!isAdminSession) { showToast('Butuh login admin Firebase.', 'warning'); return; }
   const ids = Object.keys(pendingSignups || {});
-  if (!ids.length) { showToast('Tidak ada pendaftaran.', 'info'); return; }
-  const ok = await openConfirm('Setujui semua?', ids.length + ' pendaftaran akan disetujui.');
-  if (!ok) return;
-  let success = 0;
-  for (const empId of ids) {
-    const p = pendingSignups[empId];
-    if (!p || !isSafeId(p.empId)) continue;
-    if (findEmp(p.empId)) continue;
-    const emp = syncEmp({
-      id: String(p.empId), name: String(p.name || p.empId).slice(0, 60), role: 'Staf Operasional',
-      division: DEPARTMENTS.includes(p.division) ? p.division : DEPARTMENTS[0], shift: 'Pagi',
-      attendanceStatus: 'present', checkIn: '', checkOut: '', checks: defaultChecks({}),
-      streak: 0, prevRank: Object.keys(employees).length + 1, isClosed: false, closingScore: 0, history: [],
-      pin: '', authUid: String(p.uid || ''), pwHash: String(p.pwHash || ''), updatedAt: Date.now()
-    });
-    employees[emp.id] = emp;
-    saveEmp(emp);
-    delete pendingSignups[empId];
-    if (firebaseDb && isAdminSession && p.uid) {
-      try {
-        await firebaseDb.ref(P_MEMBERS + '/' + p.uid).set({ status: 'approved', empId: p.empId, ts: Date.now() });
-        await firebaseDb.ref(P_EMP + '/' + p.empId).set(emp);
-        await firebaseDb.ref(P_PENDING + '/' + empId).remove();
-      } catch(_) {}
-    }
-    success++;
-  }
-  persistEmployeeIds();
-  lsSet(LS_PENDING_LOCAL, pendingSignups);
-  addLog('APPROVE_SIGNUP_BULK', '', success + ' karyawan');
-  renderApp();
-  showToast(success + ' disetujui.', 'success');
+  if (!ids.length) return;
+  const yes = await openConfirm('Setujui semua?', ids.length + ' pendaftaran akan disetujui.');
+  if (!yes) return;
+  for (const id of ids) { try { await approveSignup(id, true); } catch(_) {} }
+  showToast('Selesai memproses ' + ids.length + ' pendaftaran.', 'success');
 }
 
-/* ---------- SIGN UP KARYAWAN (FUNGSI BARU / DIPERBAIKI) ---------- */
-function showEmpSignup(show = true) {
-  $('emp-gate-form')?.classList.toggle('hidden', show);
-  $('emp-signup-form')?.classList.toggle('hidden', !show);
-  if (show) setTimeout(() => $('su-name')?.focus(), 80);
-}
-
-async function submitEmployeeSignup() {
-  const name = ($('su-name')?.value || '').trim();
-  const division = $('su-division')?.value || DEPARTMENTS[0];
-  const idRaw = ($('su-id')?.value || '').trim().toUpperCase();
-  const pw = $('su-pw')?.value || '';
-
-  if (name.length < 2) { showToast('Nama minimal 2 karakter.', 'warning'); return; }
-  if (!isSafeId(idRaw) || idRaw.length < 3 || idRaw.length > 20) {
-    showToast('ID harus 3-20 karakter: huruf/angka/-/_', 'warning'); return;
-  }
-  if (pw.length < 6) { showToast('Password minimal 6 karakter.', 'warning'); return; }
-  if (findEmp(idRaw)) { showToast('ID sudah terdaftar.', 'warning'); return; }
-
-  const btn = $('emp-signup-btn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Mengirim…'; }
-
-  try {
-    const pwHash = await hashPw(idRaw, pw);
-    const payload = {
-      empId: idRaw,
-      name: name.slice(0, 60),
-      division: DEPARTMENTS.includes(division) ? division : DEPARTMENTS[0],
-      pwHash: String(pwHash),
-      uid: '',
-      ts: Date.now()
-    };
-
-    // Simpan ke pending lokal (selalu)
-    const localPending = lsGet(LS_PENDING_LOCAL, {});
-    localPending[idRaw] = payload;
-    lsSet(LS_PENDING_LOCAL, localPending);
-    pendingSignups = localPending;
-
-    // Simpan juga hash agar bisa login setelah disetujui
-    lsSet(LS_EMP_HASH(idRaw), pwHash);
-    lsSet(LS + 'signup_name_' + idRaw, payload.name);
-    lsSet(LS + 'signup_div_' + idRaw, payload.division);
-
-    // Kirim ke Firebase jika tersedia (tanpa wajib email admin)
-    if (firebaseDb) {
-      try {
-        // Pastikan auth anonim agar rules mengizinkan
-        if (firebaseAuth && !firebaseAuth.currentUser) {
-          await firebaseAuth.signInAnonymously();
-        }
-        await firebaseDb.ref(P_PENDING + '/' + idRaw).set(payload);
-      } catch(e) {
-        console.warn('Kirim pending ke Firebase gagal (tetap tersimpan lokal):', e);
-        showToast('Tersimpan lokal. SPV dapat menyetujui di perangkat ini.', 'info');
-      }
-    }
-
-    addLog('SIGNUP_REQUEST', idRaw, name + ' • ' + payload.division);
-
-    // Jika user adalah SPV di perangkat yang sama, langsung munculkan di antrean
-    if (userRole === 'spv' && isSpvUnlocked) {
-      renderSignupQueue();
-    }
-
-    // Reset form
-    if ($('su-name')) $('su-name').value = '';
-    if ($('su-id')) $('su-id').value = '';
-    if ($('su-pw')) $('su-pw').value = '';
-    showEmpSignup(false);
-
-    showToast('Pendaftaran terkirim. Tunggu persetujuan SPV.', 'success');
-
-    // Auto-refresh gate
-    renderEmpGateMessage();
-  } catch (e) {
-    console.error(e);
-    showToast('Gagal mendaftar: ' + String(e?.message || e).slice(0, 80), 'warning');
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = 'Sign Up'; }
-  }
-}
-
-/* ---------- EMPLOYEE LOGIN (FUNGSI BARU / DIPERBAIKI) ---------- */
-function renderEmpGateMessage() {
-  const msg = $('emp-gate-msg'), form = $('emp-gate-form');
-  if (!msg || !form) return;
-  msg.textContent = 'Masukkan ID dan password untuk masuk.';
-  msg.classList.remove('hidden');
-  form.classList.remove('hidden');
-}
-
-async function submitEmployeeId() {
-  const id = ($('emp-id-input')?.value || '').trim().toUpperCase();
-  const pw = $('emp-pw-input')?.value || '';
-  if (!id || !pw) { showToast('ID dan password wajib diisi.', 'warning'); return; }
-
-  const btn = $('emp-id-btn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Memeriksa…'; }
-
-  try {
-    let emp = findEmp(id);
-    let hashStored = lsGet(LS_EMP_HASH(id), null);
-
-    // Jika belum ada di employees, coba ambil dari pending yang sudah disetujui? Tidak.
-    // Coba ambil dari Firebase jika tersedia
-    if (!emp && firebaseDb) {
-      try {
-        if (firebaseAuth && !firebaseAuth.currentUser) await firebaseAuth.signInAnonymously();
-        const snap = await firebaseDb.ref(P_EMP + '/' + id).once('value');
-        const val = snap.val();
-        if (val && val.id === id) {
-          emp = syncEmp(val);
-          employees[id] = emp;
-          persistEmployeeIds();
-          hashStored = emp.pwHash || hashStored;
-        }
-      } catch(e) { console.warn(e); }
-    }
-
-    if (!emp) {
-      // Cek apakah masih pending
-      const pending = lsGet(LS_PENDING_LOCAL, {});
-      if (pending[id]) {
-        showToast('Pendaftaran masih menunggu persetujuan SPV.', 'info');
-      } else {
-        showToast('ID tidak ditemukan. Silakan sign up.', 'warning');
-      }
-      return;
-    }
-
-    // Verifikasi password
-    const inputHash = await hashPw(id, pw);
-    const expected = emp.pwHash || hashStored || '';
-    if (!expected) {
-      showToast('Akun belum punya password. Hubungi SPV.', 'warning'); return;
-    }
-    if (inputHash !== expected) {
-      showToast('Password salah.', 'warning'); return;
-    }
-
-    // Sukses login
-    selfEmpId = id;
-    empIdentity = id;
-    empToken = 'tok_' + Math.random().toString(36).slice(2, 12);
-    lsSet(LS_EMP_IDENTITY, id);
-    lsSet(LS_EMP_TOKEN + id, empToken);
-
-    userRole = 'employee';
-    currentMode = 'employee';
-    isSpvUnlocked = false;
-    safeRoleUrl('employee');
-    $('emp-gate')?.classList.add('hidden');
-
-    // Pastikan hanya karyawan ini yang tampil di "Absensi Saya"
-    selectedEmpId = id;
-
-    renderApp();
-    addLog('LOGIN_EMPLOYEE', id, emp.name);
-    showToast('Selamat datang, ' + emp.name + '.', 'success');
-  } catch (e) {
-    console.error(e);
-    showToast('Gagal login: ' + String(e?.message || e).slice(0, 80), 'warning');
-  } finally {
-    if (btn) { btn.disabled = false; btn.textContent = 'Sign In'; }
-  }
-}
-
-/* ---------- EMPLOYEE SELF ATTENDANCE (FUNGSI BARU) ---------- */
-function resolveEmployeeAccess() {
-  // Cek identitas tersimpan
-  const savedId = lsGet(LS_EMP_IDENTITY, '') || '';
-  const gate = $('emp-gate'), form = $('emp-gate-form'), msg = $('emp-gate-msg');
-  if (savedId && findEmp(savedId)) {
-    selfEmpId = savedId;
-    if (gate) gate.classList.add('hidden');
-    renderApp();
-  } else {
-    if (gate) gate.classList.remove('hidden');
-    renderEmpGateMessage();
-    if (form) form.classList.add('hidden');
-    if (msg) msg.textContent = 'Silakan sign in atau sign up.';
-  }
-}
-
-function renderEmployeeSelf() {
-  const card = $('emp-self-card');
-  if (!card) return;
-  const emp = selfEmpId ? findEmp(selfEmpId) : null;
-  if (!emp) { card.innerHTML = '<p class="text-xs text-slate-500">Login sebagai karyawan untuk melihat.</p>'; return; }
-  const b = scoreBreakdown(emp);
-  card.innerHTML = `
-    <div class="flex justify-between items-start gap-3">
-      <div class="min-w-0">
-        <h3 class="font-extrabold text-slate-900 text-base truncate">${escapeHtml(emp.name)}</h3>
-        <p class="text-[11px] text-slate-500">${emp.id} • ${escapeHtml(emp.division)} • ${escapeHtml(emp.shift)}</p>
-        <p class="text-[11px] mt-1">Status: <b>${attLabel(emp.attendanceStatus)}</b> • Masuk: ${emp.checkIn || '—'} • Pulang: ${emp.checkOut || '—'}</p>
-      </div>
-      <div class="text-right bg-white rounded-xl p-2 sm:p-3 border border-sky-200 shrink-0">
-        <span class="block text-[10px] text-slate-400">SKOR</span>
-        <strong class="text-xl sm:text-2xl text-sky-700">${b.excused ? '—' : b.score}</strong>
-      </div>
-    </div>`;
-  renderSelfRequests();
-}
-
-function renderSelfRequests() {
-  const wrap = $('emp-self-requests');
-  if (!wrap) return;
-  const my = appeals.filter(a => a.empId === selfEmpId);
-  if (!my.length) { wrap.innerHTML = '<p class="text-[11px] text-slate-400">Belum ada pengajuan.</p>'; return; }
-  wrap.innerHTML = my.map(a => `
-    <div class="p-2 rounded-lg bg-white border border-slate-200 text-[11px]">
-      <div class="flex justify-between gap-2">
-        <b>${escapeHtml(a.type)}</b>
-        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${
-          a.status === 'approved' ? 'bg-emerald-100 text-emerald-700' :
-          a.status === 'rejected' ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'
-        }">${a.status}</span>
-      </div>
-      <p class="text-slate-500 mt-0.5">${a.reviewedBy ? 'Oleh ' + escapeHtml(a.reviewedBy) : 'Menunggu SPV'}</p>
-    </div>`).join('');
-}
-
-function selfCheckIn() {
-  if (userRole !== 'employee' || !selfEmpId) return;
-  const emp = findEmp(selfEmpId); if (!emp) return;
-  if (emp.checkIn) { showToast('Sudah absen masuk hari ini.', 'info'); return; }
-  emp.checkIn = nowHHMM();
-  emp.attendanceStatus = 'present';
-  saveEmp(emp);
-  addLog('CHECK_IN', emp.id, emp.name);
-  renderApp();
-  showToast('Absen masuk +100 poin.', 'success');
-}
-
-function selfCheckOut() {
-  if (userRole !== 'employee' || !selfEmpId) return;
-  const emp = findEmp(selfEmpId); if (!emp) return;
-  if (!emp.checkIn) { showToast('Belum absen masuk.', 'warning'); return; }
-  emp.checkOut = nowHHMM();
-  saveEmp(emp);
-  addLog('CHECK_OUT', emp.id, emp.name);
-  renderApp();
-  showToast('Absen pulang tercatat.', 'success');
-}
-
-function submitSelfRequest(type) {
-  if (userRole !== 'employee' || !selfEmpId) return;
-  const emp = findEmp(selfEmpId); if (!emp) return;
-  const a = {
-    id: uid('REQ'), empId: emp.id, empName: emp.name, type,
-    ts: Date.now(), status: 'pending', reviewedBy: '', reviewedAt: ''
-  };
-  appeals.unshift(a);
-  saveAppeals();
-  addLog('SELF_REQUEST', emp.id, type);
-  renderApp();
-  showToast('Pengajuan ' + type + ' terkirim.', 'success');
-}
-
-/* ---------- leaderboard / monthly / roster / analytics (SAMA) ---------- */
+/* ---------- leaderboard ---------- */
 function renderLeaderboard() {
   const tbody = $('leaderboard-tbody'); if (!tbody) return;
   const q = ($('lb-search-input')?.value || '').trim().toLowerCase();
@@ -1344,511 +1612,922 @@ function renderLeaderboard() {
     (dept === 'ALL' || e.division === dept) &&
     (!q || [e.name, e.id, e.division].some(v => String(v).toLowerCase().includes(q)))
   );
-  const total = list.length;
-  const pages = Math.max(1, Math.ceil(total / LB_PER_PAGE));
-  lbPage = Math.max(1, Math.min(lbPage, pages));
+  const totalPages = Math.max(1, Math.ceil(list.length / LB_PER_PAGE));
+  lbPage = Math.min(Math.max(1, lbPage), totalPages);
   const start = (lbPage - 1) * LB_PER_PAGE;
-  const pageItems = list.slice(start, start + LB_PER_PAGE);
-
-  const top3 = list.slice(0, 3);
-  const podium = $('podium-container');
-  if (podium) {
-    const medals = ['🥇','🥈','🥉'];
-    const colors = ['from-amber-400 to-amber-600','from-slate-300 to-slate-500','from-orange-400 to-orange-600'];
-    podium.innerHTML = top3.length
-      ? top3.map((e, i) => `<div class="p-3 rounded-2xl bg-gradient-to-br ${colors[i]} text-white text-center shadow-md">
-          <div class="text-2xl">${medals[i]}</div>
-          <div class="font-bold text-xs truncate mt-1">${escapeHtml(e.name)}</div>
-          <div class="text-[10px] opacity-80">${escapeHtml(e.division)}</div>
-          <div class="text-lg font-black">${activeScore(e)}</div>
-        </div>`).join('')
-      : '<p class="col-span-3 text-center text-xs text-slate-400">Belum ada data.</p>';
-  }
-
-  if (!pageItems.length) {
-    tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">Tidak ada karyawan.</td></tr>';
-  } else {
-    tbody.innerHTML = pageItems.map((e, i) => {
-      const rank = start + i + 1, b = scoreBreakdown(e);
-      return `<tr class="hover:bg-slate-50 cursor-pointer" onclick="showEmployeeDetail('${e.id}')">
-        <td class="py-2.5 px-3 font-bold text-slate-500">#${rank}</td>
-        <td class="py-2.5 px-2"><div class="font-semibold text-slate-900 truncate">${escapeHtml(e.name)}</div><div class="text-[10px] text-slate-500">${e.id} • ${escapeHtml(e.division)}</div></td>
-        <td class="py-2.5 px-2 hidden md:table-cell text-xs text-slate-600">${b.base}${b.delta>=0?'+':''}${b.delta}</td>
-        <td class="py-2.5 px-3 text-right font-extrabold text-indigo-700">${b.excused ? '—' : b.score}</td>
+  const page = list.slice(start, start + LB_PER_PAGE);
+  if (!page.length) { tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">Belum ada data.</td></tr>'; }
+  else {
+    tbody.innerHTML = page.map((e, i) => {
+      const b = scoreBreakdown(e), rank = start + i + 1;
+      const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank;
+      return `<tr class="hover:bg-slate-50 cursor-pointer" onclick="openEmployeeModal('${e.id}')">
+        <td class="py-2 px-3 font-black text-slate-700">${medal}</td>
+        <td class="py-2 px-2"><div class="font-semibold truncate">${escapeHtml(e.name)}</div><div class="text-[10px] text-slate-500">${e.id} • ${escapeHtml(e.division)}</div></td>
+        <td class="py-2 px-2 hidden md:table-cell text-[11px] text-slate-500">${b.excused ? attLabel(e.attendanceStatus) : (b.base + (b.delta>=0?'+':'') + b.delta)}</td>
+        <td class="py-2 px-3 text-right font-black text-indigo-700">${b.excused ? '—' : b.score}</td>
       </tr>`;
     }).join('');
   }
-
-  if ($('lb-pagination-info')) $('lb-pagination-info').textContent = total ? `Hal ${lbPage}/${pages} • ${total} karyawan` : 'Tidak ada data';
+  const info = $('lb-pagination-info');
+  if (info) info.textContent = list.length ? `Hal ${lbPage}/${totalPages} • ${list.length} karyawan` : '—';
   if ($('btn-prev-page')) $('btn-prev-page').disabled = lbPage <= 1;
-  if ($('btn-next-page')) $('btn-next-page').disabled = lbPage >= pages;
+  if ($('btn-next-page')) $('btn-next-page').disabled = lbPage >= totalPages;
+  renderPodium();
 }
-
 function changeLbPage(d) { lbPage += d; renderLeaderboard(); }
 
+function renderPodium() {
+  const box = $('podium-container'); if (!box) return;
+  const top = getSortedEmployees().slice(0, 3);
+  if (!top.length) { box.innerHTML = '<p class="col-span-full text-xs text-slate-400 text-center py-3">Podium kosong.</p>'; return; }
+  const styles = ['from-amber-400 to-amber-600', 'from-slate-300 to-slate-500', 'from-amber-600 to-amber-800'];
+  const labels = ['🥇 Peringkat 1', '🥈 Peringkat 2', '🥉 Peringkat 3'];
+  box.innerHTML = top.map((e, i) => {
+    const b = scoreBreakdown(e);
+    return `<button type="button" onclick="openEmployeeModal('${e.id}')" class="w-full text-left rounded-2xl bg-gradient-to-br ${styles[i]} p-3 text-white shadow hover:shadow-lg transition">
+      <p class="text-[10px] font-bold opacity-90">${labels[i]}</p>
+      <p class="text-base font-black truncate mt-0.5">${escapeHtml(e.name)}</p>
+      <p class="text-[11px] opacity-90">${e.id} • ${escapeHtml(e.division)}</p>
+      <p class="text-xl font-black mt-1">${b.excused ? '—' : b.score}</p>
+    </button>`;
+  }).join('');
+}
+
+/* ---------- employee modal ---------- */
+function openEmployeeModal(id) {
+  const emp = findEmp(id); if (!emp) return;
+  const b = scoreBreakdown(emp);
+  const box = $('modal-content');
+  if (!box) return;
+  box.innerHTML = `
+    <div class="flex items-start justify-between gap-2 mb-3">
+      <div class="min-w-0">
+        <p class="text-[11px] font-bold text-indigo-700">${emp.id} • ${escapeHtml(emp.division)}</p>
+        <h3 class="text-lg font-extrabold text-slate-900 truncate">${escapeHtml(emp.name)}</h3>
+      </div>
+      <button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold shrink-0">✕</button>
+    </div>
+    <div class="grid grid-cols-3 gap-2 text-center mb-3">
+      <div class="p-2 rounded-xl bg-slate-50 border border-slate-200"><p class="text-[10px] text-slate-500">Dasar</p><p class="text-base font-black text-slate-700">${b.base}</p></div>
+      <div class="p-2 rounded-xl bg-slate-50 border border-slate-200"><p class="text-[10px] text-slate-500">Delta</p><p class="text-base font-black ${b.delta>=0?'text-emerald-600':'text-rose-600'}">${b.delta>=0?'+':''}${b.delta}</p></div>
+      <div class="p-2 rounded-xl bg-indigo-50 border border-indigo-200"><p class="text-[10px] text-indigo-700">Skor</p><p class="text-base font-black text-indigo-700">${b.excused ? '—' : b.score}</p></div>
+    </div>
+    <div class="space-y-1 text-[11px] text-slate-600">
+      <p>Status: <b>${attLabel(emp.attendanceStatus)}</b></p>
+      <p>Shift: <b>${escapeHtml(emp.shift)}</b> • Masuk: <b>${emp.checkIn || '—'}</b> • Pulang: <b>${emp.checkOut || '—'}</b></p>
+      <p>Telat: <b>${b.late.minutes ? b.late.minutes + ' mnt' : '—'}</b></p>
+      <p>Area kotor: <b>${b.checks.dirtyCount}</b> • Quiz ✓: <b>${b.checks.quizPassCount}</b> • Quiz ✗: <b>${b.checks.quizFailCount}</b></p>
+    </div>
+    <div class="mt-3 flex justify-end">
+      <button onclick="closeEmployeeModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Tutup</button>
+    </div>`;
+  $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
+}
+function closeEmployeeModal() {
+  $('employee-modal')?.classList.add('hidden'); $('employee-modal')?.classList.remove('flex');
+}
+window.openEmployeeModal = openEmployeeModal;
+window.closeEmployeeModal = closeEmployeeModal;
+
+/* ---------- monthly ---------- */
+function monthAggregate(mon) {
+  const data = lsGet(LS_MONTH(mon), {});
+  return data;
+}
 function renderMonthly() {
-  const tbody = $('monthly-tbody'); if (!tbody) return;
-  const mon = monthlyMonth;
+  const sel = $('monthly-select');
+  if (sel) {
+    const months = [];
+    const now = new Date();
+    for (let i = 0; i < 12; i++) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push(d.toISOString().slice(0,7)); }
+    sel.innerHTML = months.map(m => `<option value="${m}"${m === monthlyMonth ? ' selected' : ''}>${m}</option>`).join('');
+  }
+  const agg = monthAggregate(monthlyMonth);
   const q = ($('monthly-search')?.value || '').trim().toLowerCase();
   const dept = $('monthly-dept')?.value || 'ALL';
-  const monData = lsGet(LS_MONTH(mon), {});
-  const rows = Object.keys(monData).map(id => {
-    const m = monData[id], e = findEmp(id);
-    return {
-      id, name: e?.name || m.name || id,
-      division: e?.division || m.division || '—',
-      avg: safeNumber(m.avg, 0),
-      days: safeNumber(m.dayCount, Object.keys(m.days || {}).length)
-    };
-  }).filter(r =>
-    (dept === 'ALL' || r.division === dept) &&
-    (!q || [r.name, r.id, r.division].some(v => String(v).toLowerCase().includes(q)))
-  ).sort((a, b) => b.avg - a.avg);
-
-  const total = rows.length;
-  const pages = Math.max(1, Math.ceil(total / MONTHLY_PER_PAGE));
-  monthlyPage = Math.max(1, Math.min(monthlyPage, pages));
+  const rows = empList()
+    .filter(e => (dept === 'ALL' || e.division === dept) && (!q || [e.name, e.id].some(v => String(v).toLowerCase().includes(q))))
+    .map(e => { const a = agg[e.id]; return { emp: e, days: a ? a.days || 0 : 0, avg: a ? Number(a.avg || 0) : 0 }; })
+    .sort((a, b) => b.avg - a.avg);
+  const totalPages = Math.max(1, Math.ceil(rows.length / MONTHLY_PER_PAGE));
+  monthlyPage = Math.min(Math.max(1, monthlyPage), totalPages);
   const start = (monthlyPage - 1) * MONTHLY_PER_PAGE;
-  const pageRows = rows.slice(start, start + MONTHLY_PER_PAGE);
-
-  const top3 = rows.slice(0, 3);
+  const page = rows.slice(start, start + MONTHLY_PER_PAGE);
+  const tbody = $('monthly-tbody');
+  if (tbody) tbody.innerHTML = page.length ? page.map((r, i) => `<tr class="hover:bg-slate-50 cursor-pointer" onclick="openEmployeeModal('${r.emp.id}')">
+    <td class="py-2 px-3 font-black text-slate-700">${start + i + 1}</td>
+    <td class="py-2 px-2"><div class="font-semibold truncate">${escapeHtml(r.emp.name)}</div><div class="text-[10px] text-slate-500">${r.emp.id}</div></td>
+    <td class="py-2 px-2 hidden md:table-cell">${r.days}</td>
+    <td class="py-2 px-3 text-right font-black text-indigo-700">${r.avg.toFixed(1)}</td>
+  </tr>`).join('') : '<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">Belum ada data bulan ini.</td></tr>';
+  if ($('monthly-pagination-info')) $('monthly-pagination-info').textContent = rows.length ? `Hal ${monthlyPage}/${totalPages} • ${rows.length} karyawan` : '—';
   const podium = $('monthly-podium');
   if (podium) {
-    const medals = ['🥇','🥈','🥉'];
-    const colors = ['from-amber-400 to-amber-600','from-slate-300 to-slate-500','from-orange-400 to-orange-600'];
-    podium.innerHTML = top3.length
-      ? top3.map((r, i) => `<div class="p-3 rounded-2xl bg-gradient-to-br ${colors[i]} text-white text-center shadow-md">
-          <div class="text-2xl">${medals[i]}</div>
-          <div class="font-bold text-xs truncate mt-1">${escapeHtml(r.name)}</div>
-          <div class="text-lg font-black">${r.avg.toFixed(1)}</div>
-          <div class="text-[10px] opacity-80">${r.days} hari</div>
-        </div>`).join('')
-      : '<p class="col-span-3 text-center text-xs text-slate-400">Belum ada data.</p>';
+    const top = rows.slice(0, 3);
+    const styles = ['from-amber-400 to-amber-600', 'from-slate-300 to-slate-500', 'from-amber-600 to-amber-800'];
+    podium.innerHTML = top.length ? top.map((r, i) => `<div class="rounded-2xl bg-gradient-to-br ${styles[i]} p-3 text-white shadow">
+      <p class="text-[10px] font-bold opacity-90">Peringkat ${i+1}</p>
+      <p class="text-base font-black truncate mt-0.5">${escapeHtml(r.emp.name)}</p>
+      <p class="text-[11px] opacity-90">${r.days} hari</p>
+      <p class="text-xl font-black mt-1">${r.avg.toFixed(1)}</p>
+    </div>`).join('') : '<p class="col-span-full text-xs text-slate-400 text-center py-3">Belum ada data.</p>';
   }
-
-  if (!pageRows.length) {
-    tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">Belum ada data bulanan.</td></tr>';
-  } else {
-    tbody.innerHTML = pageRows.map((r, i) => {
-      const rank = start + i + 1;
-      return `<tr class="hover:bg-slate-50">
-        <td class="py-2.5 px-3 font-bold text-slate-500">#${rank}</td>
-        <td class="py-2.5 px-2"><div class="font-semibold text-slate-900 truncate">${escapeHtml(r.name)}</div><div class="text-[10px] text-slate-500">${r.id} • ${escapeHtml(r.division)}</div></td>
-        <td class="py-2.5 px-2 hidden md:table-cell text-xs text-slate-600">${r.days}</td>
-        <td class="py-2.5 px-3 text-right font-extrabold text-indigo-700">${r.avg.toFixed(1)}</td>
-      </tr>`;
-    }).join('');
-  }
-
-  if ($('monthly-pagination-info')) $('monthly-pagination-info').textContent = total ? `Hal ${monthlyPage}/${pages}` : 'Tidak ada data';
-  if ($('btn-monthly-prev')) $('btn-monthly-prev').disabled = monthlyPage <= 1;
-  if ($('btn-monthly-next')) $('btn-monthly-next').disabled = monthlyPage >= pages;
-
-  const sel = $('monthly-select');
-  if (sel && !sel.options.length) {
-    const now = new Date();
-    for (let i = 0; i < 12; i++) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-      const opt = document.createElement('option');
-      opt.value = key;
-      opt.textContent = d.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
-      sel.appendChild(opt);
-    }
-    sel.value = monthlyMonth;
-  }
+  if ($('monthly-status-pill')) $('monthly-status-pill').textContent = monthlyMonth === thisMonth() ? 'Berjalan' : 'Arsip';
 }
-
-function changeMonth() {
-  monthlyMonth = $('monthly-select')?.value || thisMonth();
-  monthlyPage = 1;
-  renderMonthly();
-}
+function changeMonth() { monthlyMonth = $('monthly-select')?.value || thisMonth(); monthlyPage = 1; renderMonthly(); }
 function changeMonthlyPage(d) { monthlyPage += d; renderMonthly(); }
+function closeMonth() {
+  if (userRole !== 'spv') return;
+  meta.isClosed = true; saveMeta();
+  empList().forEach(e => { e.isClosed = true; e.closingScore = scoreBreakdown(e).score; saveEmp(e, false); });
+  addLog('CLOSE_MONTH', monthlyMonth, 'Bulan dikunci');
+  renderApp();
+  showToast('Bulan dikunci.', 'success');
+}
+function generateDemoMonthly() {
+  const agg = {};
+  empList().forEach(e => { agg[e.id] = { days: 20 + Math.floor(Math.random() * 6), avg: 60 + Math.random() * 40 }; });
+  lsSet(LS_MONTH(monthlyMonth), agg);
+  renderMonthly();
+  showToast('Data demo bulanan dibuat.', 'success');
+}
+function clearDemoMonthly() {
+  localStorage.removeItem(LS_MONTH(monthlyMonth));
+  renderMonthly();
+  showToast('Data demo dihapus.', 'info');
+}
 
+/* ---------- roster ---------- */
 function renderRoster() {
   const tbody = $('roster-tbody'); if (!tbody) return;
   const q = ($('roster-search')?.value || '').trim().toLowerCase();
   const dept = $('roster-dept')?.value || 'ALL';
   const status = $('roster-status-filter')?.value || 'ALL';
-  const list = empList().filter(e => {
-    const st = normStatus(e.attendanceStatus);
-    if (dept !== 'ALL' && e.division !== dept) return false;
-    if (status !== 'ALL') {
-      if (status === 'unchecked') { if (e.checkIn) return false; }
-      else if (st !== status) return false;
-    }
-    if (q && ![e.name, e.id, e.division].some(v => String(v).toLowerCase().includes(q))) return false;
-    return true;
-  });
-  if (!list.length) {
-    tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-xs text-slate-400">Tidak ada data.</td></tr>';
-  } else {
-    tbody.innerHTML = list.map(e => {
-      const st = normStatus(e.attendanceStatus);
-      const colors = { present:'emerald', permit:'amber', leave:'sky', sick:'rose', absent:'slate', off:'slate' };
-      const color = colors[st] || 'slate';
-      return `<tr class="hover:bg-slate-50">
-        <td class="py-2.5 px-3"><div class="font-semibold text-slate-900 truncate">${escapeHtml(e.name)}</div><div class="text-[10px] text-slate-500">${e.id} • ${escapeHtml(e.division)}</div></td>
-        <td class="py-2.5 px-2"><select onchange="changeEmpShift('${e.id}', this.value)" class="text-[11px] px-1.5 py-1 rounded-lg border border-slate-300">${Object.keys(shiftDefs).map(s => `<option ${e.shift===s?'selected':''}>${s}</option>`).join('')}</select></td>
-        <td class="py-2.5 px-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-${color}-100 text-${color}-700">${attLabel(st)}</span></td>
-        <td class="py-2.5 px-2 text-xs">${e.checkIn || '—'}</td>
-        <td class="py-2.5 px-2 text-xs">${e.checkOut || '—'}</td>
-      </tr>`;
-    }).join('');
-  }
+  const list = empList().filter(e =>
+    (dept === 'ALL' || e.division === dept) &&
+    (status === 'ALL' || (status === 'unchecked' ? !e.checkIn : e.attendanceStatus === status)) &&
+    (!q || [e.name, e.id].some(v => String(v).toLowerCase().includes(q)))
+  );
+  tbody.innerHTML = list.length ? list.map(e => `<tr class="hover:bg-slate-50">
+    <td class="py-2 px-3"><div class="font-semibold truncate">${escapeHtml(e.name)}</div><div class="text-[10px] text-slate-500">${e.id} • ${escapeHtml(e.division)}</div></td>
+    <td class="py-2 px-2"><select onchange="changeEmpShift('${e.id}', this.value)" class="text-xs border border-slate-300 rounded-lg px-1.5 py-1 bg-white">${Object.keys(shiftDefs).map(s => `<option${s === e.shift ? ' selected' : ''}>${s}</option>`).join('')}</select></td>
+    <td class="py-2 px-2"><select onchange="changeEmpStatus('${e.id}', this.value)" class="text-xs border border-slate-300 rounded-lg px-1.5 py-1 bg-white">${ATT_STATUS.map(s => `<option value="${s}"${s === e.attendanceStatus ? ' selected' : ''}>${attLabel(s)}</option>`).join('')}</select></td>
+    <td class="py-2 px-2"><input type="time" value="${e.checkIn || ''}" onchange="changeEmpTime('${e.id}','in',this.value)" class="text-xs border border-slate-300 rounded-lg px-1.5 py-1" /></td>
+    <td class="py-2 px-2"><input type="time" value="${e.checkOut || ''}" onchange="changeEmpTime('${e.id}','out',this.value)" class="text-xs border border-slate-300 rounded-lg px-1.5 py-1" /></td>
+  </tr>`).join('') : '<tr><td colspan="5" class="py-6 text-center text-xs text-slate-400">Tidak ada karyawan.</td></tr>';
   const summary = $('roster-summary');
   if (summary) {
     const counts = {};
-    empList().forEach(e => { const s = normStatus(e.attendanceStatus); counts[s] = (counts[s]||0)+1; });
-    summary.innerHTML = Object.keys(ATT_LABEL).map(k => `<span class="px-2 py-0.5 rounded bg-slate-200">${ATT_LABEL[k]}: ${counts[k]||0}</span>`).join('');
+    ATT_STATUS.forEach(s => counts[s] = 0);
+    empList().forEach(e => { counts[normStatus(e.attendanceStatus)] = (counts[normStatus(e.attendanceStatus)] || 0) + 1; });
+    summary.innerHTML = ATT_STATUS.map(s => `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${attLabel(s)}: ${counts[s] || 0}</span>`).join('');
   }
 }
+function changeEmpShift(id, v) { const e = findEmp(id); if (!e) return; e.shift = v; pointMeta = { category:'Roster', reason:'Ganti shift' }; saveEmp(e); renderApp(); }
+function changeEmpStatus(id, v) { const e = findEmp(id); if (!e) return; e.attendanceStatus = normStatus(v); pointMeta = { category:'Roster', reason:'Ubah status' }; saveEmp(e); renderApp(); }
+function changeEmpTime(id, kind, v) { const e = findEmp(id); if (!e) return; if (kind === 'in') e.checkIn = v; else e.checkOut = v; pointMeta = { category:'Roster', reason:'Ubah jam ' + kind }; saveEmp(e); renderApp(); }
 
-function changeEmpShift(id, shift) {
-  if (userRole !== 'spv' || !isSpvUnlocked) return;
-  const e = findEmp(id); if (!e) return;
-  e.shift = shift; saveEmp(e);
-  addLog('CHANGE_SHIFT', id, shift);
-  renderApp();
-}
-
+/* ---------- analytics ---------- */
 function renderAnalytics() {
-  const deptWrap = $('chart-dept-scores');
-  if (deptWrap) {
-    const scores = {};
-    empList().forEach(e => {
-      const b = scoreBreakdown(e);
-      if (b.excused) return;
-      if (!scores[e.division]) scores[e.division] = [];
-      scores[e.division].push(b.score);
-    });
-    const rows = Object.keys(scores).map(d => ({
-      d, avg: scores[d].reduce((a,b)=>a+b,0)/scores[d].length
-    })).sort((a,b) => b.avg - a.avg);
-    deptWrap.innerHTML = rows.length ? rows.map(r => {
-      const pct = Math.min(100, (r.avg/500)*100);
-      return `<div><div class="flex justify-between text-xs mb-1"><span class="font-semibold">${r.d}</span><span class="font-bold text-indigo-700">${r.avg.toFixed(1)}</span></div>
-        <div class="h-2 rounded-full bg-slate-200 overflow-hidden"><div class="h-full bg-indigo-500" style="width:${pct}%"></div></div></div>`;
-    }).join('') : '<p class="text-xs text-slate-400">Belum ada data.</p>';
-  }
-
-  const devWrap = $('chart-sop-deviations');
-  if (devWrap) {
-    const c = { lateMinor:0, lateMajor:0, dirty:0, quizFail:0 };
-    empList().forEach(e => {
-      const b = scoreBreakdown(e); if (b.excused) return;
-      if (b.checks.lateMinor) c.lateMinor++;
-      if (b.checks.lateMajor) c.lateMajor++;
-      c.dirty += b.checks.dirtyCount;
-      c.quizFail += b.checks.quizFailCount;
-    });
-    const items = [
-      { label: 'Telat ringan', val: c.lateMinor, color: 'amber' },
-      { label: 'Telat berat', val: c.lateMajor, color: 'rose' },
-      { label: 'Area kotor', val: c.dirty, color: 'orange' },
-      { label: 'Quiz gagal', val: c.quizFail, color: 'rose' }
-    ];
-    const max = Math.max(1, ...items.map(i => i.val));
-    devWrap.innerHTML = items.map(i => `<div><div class="flex justify-between text-xs mb-1"><span class="font-semibold">${i.label}</span><span class="font-bold">${i.val}</span></div>
-      <div class="h-2 rounded-full bg-slate-200 overflow-hidden"><div class="h-full bg-${i.color}-500" style="width:${(i.val/max)*100}%"></div></div></div>`).join('');
-  }
-
+  const deptScores = {}, devCounts = {};
+  DEPARTMENTS.forEach(d => { deptScores[d] = { sum: 0, n: 0 }; });
+  empList().forEach(e => {
+    const b = scoreBreakdown(e);
+    if (b.excused) return;
+    deptScores[e.division] = deptScores[e.division] || { sum: 0, n: 0 };
+    deptScores[e.division].sum += b.score; deptScores[e.division].n += 1;
+    if (b.checks.lateMinor || b.late.minutes > 0) devCounts['Terlambat'] = (devCounts['Terlambat'] || 0) + 1;
+    if (b.checks.dirtyCount) devCounts['Area kotor'] = (devCounts['Area kotor'] || 0) + b.checks.dirtyCount;
+    if (b.checks.quizFailCount) devCounts['Quiz gagal'] = (devCounts['Quiz gagal'] || 0) + b.checks.quizFailCount;
+  });
+  const box = $('chart-dept-scores');
+  if (box) box.innerHTML = Object.keys(deptScores).filter(d => deptScores[d].n).map(d => {
+    const avg = deptScores[d].sum / deptScores[d].n;
+    const pct = Math.min(100, Math.max(0, avg));
+    return `<div><div class="flex justify-between text-[11px] font-semibold"><span>${d}</span><span>${avg.toFixed(1)}</span></div><div class="h-2 bg-slate-200 rounded-full mt-1 overflow-hidden"><div class="h-full bg-indigo-500" style="width:${pct}%"></div></div></div>`;
+  }).join('') || '<p class="text-xs text-slate-400">Belum ada data.</p>';
+  const dv = $('chart-sop-deviations');
+  if (dv) dv.innerHTML = Object.keys(devCounts).length ? Object.entries(devCounts).map(([k, v]) => `<div class="flex justify-between text-[11px]"><span>${k}</span><span class="font-black text-rose-600">${v}</span></div>`).join('') : '<p class="text-xs text-slate-400">Tidak ada deviasi.</p>';
   const rec = $('management-recommendation');
   if (rec) {
-    const items = empList().filter(e => !scoreBreakdown(e).excused);
-    const low = items.filter(e => activeScore(e) < 80);
-    rec.innerHTML = low.length
-      ? `<b>⚠️ ${low.length} karyawan</b> skor <80. Briefing: ${low.slice(0,3).map(e => escapeHtml(e.name)).join(', ')}${low.length>3?'…':''}.`
-      : '✅ Semua karyawan di atas 80. Pertahankan!';
+    const top = Object.entries(devCounts).sort((a, b) => b[1] - a[1])[0];
+    rec.innerHTML = top ? `⚠️ Fokus briefing: <b>${top[0]}</b> (${top[1]} kejadian).` : '✅ Tidak ada deviasi tercatat hari ini.';
   }
 }
 
-/* ---------- RENDER APP (LENGKAP) ---------- */
+/* ---------- export ---------- */
+function downloadBlob(name, content, mime = 'text/plain') {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function toCSV(rows) {
+  return rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+}
+function exportLeaderboardCsv() {
+  const list = getSortedEmployees();
+  const rows = [['Rank','ID','Nama','Divisi','Shift','Skor']];
+  list.forEach((e, i) => { const b = scoreBreakdown(e); rows.push([i+1, e.id, e.name, e.division, e.shift, b.excused ? '' : b.score]); });
+  downloadBlob(`soppulse_leaderboard_${todayKey()}.csv`, toCSV(rows), 'text/csv;charset=utf-8');
+  showToast('Rekap CSV diunduh.', 'success');
+}
+function exportMonthlyCsv() {
+  const agg = monthAggregate(monthlyMonth);
+  const rows = [['ID','Nama','Divisi','Hari','Rata-rata']];
+  empList().forEach(e => { const a = agg[e.id]; rows.push([e.id, e.name, e.division, a ? a.days || 0 : 0, a ? Number(a.avg || 0).toFixed(1) : '0.0']); });
+  downloadBlob(`soppulse_monthly_${monthlyMonth}.csv`, toCSV(rows), 'text/csv;charset=utf-8');
+  showToast('Bulanan CSV diunduh.', 'success');
+}
+function exportArchivesJson() {
+  const data = { meta, employees, logs, requests, appeals, exportedAt: new Date().toISOString() };
+  downloadBlob(`soppulse_archive_${todayKey()}.json`, JSON.stringify(data, null, 2), 'application/json');
+  showToast('Arsip JSON diunduh.', 'success');
+}
+function openExportHub() {
+  const box = $('modal-content');
+  if (!box) return;
+  box.innerHTML = `<div class="flex justify-between items-start gap-2 mb-3">
+    <h3 class="text-lg font-extrabold">📊 Ekspor</h3>
+    <button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
+  </div>
+  <div class="grid gap-2">
+    <button onclick="exportLeaderboardCsv()" class="py-2.5 rounded-xl bg-slate-900 text-white text-sm font-bold">📥 Rekap Harian CSV</button>
+    <button onclick="exportMonthlyCsv()" class="py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold">📥 Bulanan CSV</button>
+    <button onclick="exportArchivesJson()" class="py-2.5 rounded-xl border border-slate-300 text-sm font-bold">🗂️ Arsip JSON</button>
+  </div>`;
+  $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
+}
+
+/* ---------- audit hub ---------- */
+function openAuditHub() {
+  const box = $('modal-content');
+  if (!box) return;
+  box.innerHTML = `<div class="flex justify-between items-start gap-2 mb-3">
+    <h3 class="text-lg font-extrabold">📝 Audit</h3>
+    <button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
+  </div>
+  <div class="max-h-80 overflow-y-auto custom-scroll space-y-1.5">
+    ${logs.length ? logs.slice(0, 100).map(l => `<div class="p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px]">
+      <div class="flex justify-between"><b>${escapeHtml(l.action)}</b><span class="text-slate-400">${escapeHtml(l.time || '')}</span></div>
+      <p class="text-slate-600">${escapeHtml(l.target || '')} • ${escapeHtml(l.detail || '')}</p>
+      <p class="text-[10px] text-slate-400">oleh ${escapeHtml(l.actor || '—')}</p>
+    </div>`).join('') : '<p class="text-xs text-slate-400">Belum ada log.</p>'}
+  </div>`;
+  $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
+}
+function auditTab() { openAuditHub(); }
+function openClaimsList() {
+  const box = $('modal-content');
+  if (!box) return;
+  box.innerHTML = `<div class="flex justify-between items-start gap-2 mb-3">
+    <h3 class="text-lg font-extrabold">📋 Semua Pengajuan</h3>
+    <button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
+  </div>
+  <div class="max-h-80 overflow-y-auto custom-scroll space-y-1.5">
+    ${appeals.length ? appeals.map(a => `<div class="p-2 rounded-lg bg-slate-50 border border-slate-200 text-[11px]">
+      <div class="flex justify-between"><b>${escapeHtml(a.empId)}</b><span class="px-1.5 rounded ${a.status==='pending'?'bg-amber-200':a.status==='approved'?'bg-emerald-200':'bg-rose-200'}">${a.status}</span></div>
+      <p class="text-slate-600">${escapeHtml(a.type)}${a.note ? ' • ' + escapeHtml(a.note) : ''}</p>
+    </div>`).join('') : '<p class="text-xs text-slate-400">Belum ada pengajuan.</p>'}
+  </div>`;
+  $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
+}
+
+/* ---------- point tools ---------- */
+function openPointCorrection() {
+  const e = getSelectedEmployee(); if (!e) return;
+  const box = $('modal-content'); if (!box) return;
+  box.innerHTML = `<div class="flex justify-between items-start gap-2 mb-3">
+    <h3 class="text-lg font-extrabold">✏️ Koreksi Poin — ${escapeHtml(e.name)}</h3>
+    <button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
+  </div>
+  <label class="block text-[11px] font-bold text-slate-600 mb-1">Penyesuaian manual (poin, boleh negatif)</label>
+  <input id="pc-adj" type="number" value="${safeNumber(e.manualAdj,0)}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 mb-2" />
+  <label class="block text-[11px] font-bold text-slate-600 mb-1">Alasan</label>
+  <input id="pc-reason" type="text" maxlength="200" placeholder="Alasan koreksi" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 mb-3" />
+  <div class="flex justify-end gap-2">
+    <button onclick="closeEmployeeModal()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold">Batal</button>
+    <button onclick="applyPointCorrection()" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Simpan</button>
+  </div>`;
+  $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
+}
+function applyPointCorrection() {
+  const e = getSelectedEmployee(); if (!e) return;
+  const adj = Math.round(safeNumber($('pc-adj')?.value, 0));
+  const reason = ($('pc-reason')?.value || 'Koreksi manual').slice(0, 200);
+  e.manualAdj = adj;
+  pointMeta = { category: 'Koreksi Poin', reason, kind: 'manual' };
+  saveEmp(e);
+  addLog('POINT_CORRECTION', e.id, reason + ' → ' + adj);
+  closeEmployeeModal();
+  renderApp();
+  showToast('Koreksi poin disimpan.', 'success');
+}
+function openPointHistory() {
+  const e = getSelectedEmployee(); if (!e) return;
+  const box = $('modal-content'); if (!box) return;
+  box.innerHTML = `<div class="flex justify-between items-start gap-2 mb-3">
+    <h3 class="text-lg font-extrabold">📜 Riwayat Poin — ${escapeHtml(e.name)}</h3>
+    <button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
+  </div>
+  <p class="text-xs text-slate-500">Riwayat poin lengkap tersedia jika Firebase terhubung & admin login.</p>`;
+  $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
+}
+function openRulesEditor() {
+  const R = getRules();
+  const box = $('modal-content'); if (!box) return;
+  box.innerHTML = `<div class="flex justify-between items-start gap-2 mb-3">
+    <h3 class="text-lg font-extrabold">⚙️ Aturan Poin</h3>
+    <button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
+  </div>
+  <label class="flex items-center gap-2 mb-2"><input id="rl-autolate" type="checkbox" ${R.autoLate?'checked':''} /> Hitung telat otomatis</label>
+  <label class="block text-[11px] font-bold text-slate-600 mb-1">Toleransi (menit)</label>
+  <input id="rl-tol" type="number" min="0" max="60" value="${R.tolerance}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 mb-2" />
+  <div class="grid grid-cols-2 gap-2 mb-2">
+    <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Telat ≤ (mnt)</label><input id="rl-t1up" type="number" value="${R.lateTiers[0].upTo}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
+    <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Poin</label><input id="rl-t1pts" type="number" value="${R.lateTiers[0].pts}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
+    <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Telat &gt; (mnt) poin</label><input id="rl-t2pts" type="number" value="${R.lateTiers[1].pts}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
+    <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Area kotor</label><input id="rl-dirty" type="number" value="${R.pts.dirty}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
+    <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Remedial</label><input id="rl-remedial" type="number" value="${R.pts.remedial}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
+    <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Quiz ✓</label><input id="rl-pass" type="number" value="${R.pts.quizPass}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
+    <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Quiz ✗</label><input id="rl-fail" type="number" value="${R.pts.quizFail}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
+  </div>
+  <div class="flex justify-end gap-2">
+    <button onclick="closeEmployeeModal()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold">Batal</button>
+    <button onclick="saveRules()" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Simpan</button>
+  </div>`;
+  $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
+}
+function saveRules() {
+  const n = (id, f) => safeNumber($(id)?.value, f);
+  meta.rules = {
+    autoLate: !!$('rl-autolate')?.checked,
+    tolerance: Math.max(0, Math.min(60, n('rl-tol', 0))),
+    lateTiers: [
+      { label: 'Ringan', upTo: Math.max(1, n('rl-t1up', 10)), pts: Math.max(-200, Math.min(0, n('rl-t1pts', -10))) },
+      { label: 'Sedang', upTo: null, pts: Math.max(-200, Math.min(0, n('rl-t2pts', -25))) }
+    ],
+    pts: { dirty: n('rl-dirty', -10), remedial: n('rl-remedial', 5), quizPass: n('rl-pass', 5), quizFail: n('rl-fail', -5) }
+  };
+  saveMeta();
+  closeEmployeeModal();
+  renderApp();
+  showToast('Aturan poin disimpan.', 'success');
+}
+
+/* ---------- destructive ---------- */
+async function deleteEmployee(id) {
+  if (userRole !== 'spv') return;
+  const yes = await openConfirm('Hapus karyawan?', id + ' akan dihapus.');
+  if (!yes) return;
+  delete employees[id];
+  localStorage.removeItem(LS_EMP(id));
+  persistEmployeeIds();
+  if (canPush()) trackWrite('hapus karyawan', firebaseDb.ref(P_EMP + '/' + id).remove()).catch(() => {});
+  addLog('DELETE_EMP', id, 'dihapus');
+  renderApp();
+  showToast('Karyawan dihapus.', 'info');
+}
+function resetEmployeePassword(id) {
+  const box = $('modal-content'); if (!box) return;
+  box.innerHTML = `<div class="flex justify-between items-start gap-2 mb-3">
+    <h3 class="text-lg font-extrabold">🗝 Reset Password — ${escapeHtml(id)}</h3>
+    <button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
+  </div>
+  <p class="text-xs text-slate-500 mb-2">Password disimpan sebagai hash. Masukkan password baru untuk menimpa.</p>
+  <input id="rp-pw" type="password" placeholder="Password baru (min 6)" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 mb-3" />
+  <div class="flex justify-end gap-2">
+    <button onclick="closeEmployeeModal()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold">Batal</button>
+    <button onclick="applyResetPw('${escapeHtml(id)}')" class="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Simpan</button>
+  </div>`;
+  $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
+}
+async function applyResetPw(id) {
+  const pw = ($('rp-pw')?.value || '');
+  if (pw.length < 6) { showToast('Minimal 6 karakter.', 'warning'); return; }
+  const emp = findEmp(id); if (!emp) return;
+  emp.pwHash = await hashPw(id, pw);
+  saveEmp(emp);
+  addLog('RESET_PW', id, 'password direset');
+  closeEmployeeModal();
+  showToast('Password diperbarui.', 'success');
+}
+function resetEmpDevice() {
+  const id = ($('emp-reset-id')?.value || '').trim().toUpperCase();
+  if (!id || !EMP_ID_RE.test(id)) { showToast('ID tidak valid.', 'warning'); return; }
+  ['emp_identity','emp_token_'].forEach(k => localStorage.removeItem(LS + k));
+  showToast('Perangkat direset untuk ' + id + '.', 'success');
+}
+
+/* ---------- employee sign-in/up ---------- */
+function showEmpSignup(show) {
+  $('emp-gate-form')?.classList.toggle('hidden', show);
+  $('emp-signup-form')?.classList.toggle('hidden', !show);
+  $('emp-gate-msg')?.classList.toggle('hidden', show);
+}
+async function resolveEmployeeAccess() {
+  const msg = $('emp-gate-msg'), form = $('emp-gate-form');
+  if (!msg || !form) return;
+  if (!firebaseDb) {
+    msg.textContent = 'Firebase belum tersambung. Hubungkan lewat panel Analitik → Firebase.';
+    msg.classList.remove('hidden'); form.classList.add('hidden'); return;
+  }
+  if (firebaseAuth?.currentUser) { msg.textContent = 'Sudah login sebagai ' + (firebaseAuth.currentUser.email || 'akun') + '.'; msg.classList.remove('hidden'); form.classList.add('hidden'); }
+  else { msg.classList.add('hidden'); form.classList.remove('hidden'); }
+}
+async function submitEmployeeId() {
+  if (loginBusy) return;
+  loginBusy = true;
+  try {
+    const id = ($('emp-id-input')?.value || '').trim().toUpperCase();
+    const pw = ($('emp-pw-input')?.value || '');
+    if (!EMP_ID_RE.test(id)) { showToast('Format ID tidak valid.', 'warning'); return; }
+    if (pw.length < 6) { showToast('Password minimal 6 karakter.', 'warning'); return; }
+    if (!firebaseAuth) { showToast('Firebase belum tersambung.', 'warning'); return; }
+    try {
+      await firebaseAuth.signInWithEmailAndPassword(emailFor(id), pw);
+    } catch (e) {
+      if (String(e.code || '').includes('user-not-found') || String(e.code || '').includes('invalid-credential')) {
+        showToast('ID belum terdaftar. Silakan Sign Up.', 'warning'); return;
+      }
+      throw e;
+    }
+    const emp = findEmp(id);
+    if (!emp) { showToast('Data karyawan tidak ditemukan di perangkat ini.', 'warning'); return; }
+    selfEmpId = id;
+    currentMode = 'employee';
+    $('emp-gate')?.classList.add('hidden');
+    addLog('EMP_LOGIN', id, 'login', 'Karyawan:' + id);
+    renderApp();
+    showToast('Selamat datang, ' + emp.name + '.', 'success');
+  } catch (e) { showToast('Login gagal: ' + fbErr(e), 'warning'); }
+  finally { loginBusy = false; }
+}
+async function submitEmployeeSignup() {
+  if (signupBusy) return;
+  signupBusy = true;
+  try {
+    const name = ($('su-name')?.value || '').trim();
+    const division = $('su-division')?.value || 'Kasir';
+    const id = ($('su-id')?.value || '').trim().toUpperCase();
+    const pw = ($('su-pw')?.value || '');
+    if (name.length < 2) { showToast('Nama minimal 2 karakter.', 'warning'); return; }
+    if (!EMP_ID_RE.test(id)) { showToast('ID tidak valid (3–20 huruf/angka/-/_).', 'warning'); return; }
+    if (pw.length < 6) { showToast('Password minimal 6 karakter.', 'warning'); return; }
+    if (!firebaseAuth || !firebaseDb) { showToast('Firebase belum tersambung.', 'warning'); return; }
+    const cred = await firebaseAuth.createUserWithEmailAndPassword(emailFor(id), pw);
+    const u = cred.user;
+    try { await u.updateProfile({ displayName: name }); } catch(_) {}
+    const hash = await hashPw(id, pw);
+    const emp = {
+      id, name, division, shift: 'Pagi', attendanceStatus: 'off',
+      checks: defaultChecks({}), history: [], createdAt: Date.now(),
+      pwHash: hash, firebaseEmail: emailFor(id), authUid: u.uid
+    };
+    employees[id] = syncEmp(emp);
+    lsSet(LS_EMP(id), emp);
+    persistEmployeeIds();
+    try { await firebaseDb.ref(P_PENDING + '/' + id).set({ uid: u.uid, empId: id, name, division, ts: Date.now() }); } catch(_) {}
+    try { await firebaseDb.ref(P_MEMBERS + '/' + u.uid).set({ status: 'pending', empId: id, ts: Date.now() }); } catch(_) {}
+    showToast('Pendaftaran terkirim. Tunggu approval SPV.', 'success');
+    showEmpSignup(false);
+    renderApp();
+  } catch (e) { showToast('Sign up gagal: ' + fbErr(e), 'warning'); }
+  finally { signupBusy = false; }
+}
+
+/* ---------- employee self check-in/out ---------- */
+function selfCheckIn() {
+  if (!selfEmpId) { showToast('Belum login sebagai karyawan.', 'warning'); return; }
+  const e = findEmp(selfEmpId); if (!e) return;
+  if (e.checkIn) { showToast('Sudah absen masuk hari ini.', 'info'); return; }
+  e.checkIn = nowHHMM();
+  e.attendanceStatus = 'present';
+  pointMeta = { category: 'Absensi', reason: 'Check-in', kind: 'auto' };
+  saveEmp(e);
+  addLog('SELF_CHECKIN', e.id, 'masuk ' + e.checkIn);
+  renderApp();
+  showToast('Absen masuk tercatat pukul ' + e.checkIn + '.', 'success');
+}
+function selfCheckOut() {
+  if (!selfEmpId) { showToast('Belum login sebagai karyawan.', 'warning'); return; }
+  const e = findEmp(selfEmpId); if (!e) return;
+  if (!e.checkIn) { showToast('Belum absen masuk.', 'warning'); return; }
+  e.checkOut = nowHHMM();
+  pointMeta = { category: 'Absensi', reason: 'Check-out', kind: 'auto' };
+  saveEmp(e);
+  addLog('SELF_CHECKOUT', e.id, 'pulang ' + e.checkOut);
+  renderApp();
+  showToast('Absen pulang tercatat pukul ' + e.checkOut + '.', 'success');
+}
+function submitSelfRequest(type) {
+  if (!selfEmpId) { showToast('Belum login sebagai karyawan.', 'warning'); return; }
+  const note = prompt('Catatan untuk pengajuan ' + type + '?') || '';
+  const a = { id: uid('APP'), empId: selfEmpId, type, note: note.slice(0, 200), status: 'pending', ts: Date.now() };
+  appeals.unshift(a);
+  saveAppeals();
+  addLog('SELF_REQUEST', selfEmpId, type);
+  renderSelfRequests();
+  showToast('Pengajuan terkirim ke SPV.', 'success');
+}
+function renderSelfRequests() {
+  const box = $('emp-self-requests'); if (!box) return;
+  const mine = appeals.filter(a => a.empId === selfEmpId);
+  box.innerHTML = mine.length ? mine.map(a => `<div class="p-2 rounded-xl bg-slate-50 border border-slate-200 text-[11px]">
+    <div class="flex justify-between"><b>${escapeHtml(a.type)}</b><span class="px-1.5 rounded ${a.status==='pending'?'bg-amber-200':a.status==='approved'?'bg-emerald-200':'bg-rose-200'}">${a.status}</span></div>
+    ${a.note ? `<p class="text-slate-600">${escapeHtml(a.note)}</p>` : ''}
+  </div>`).join('') : '<p class="text-xs text-slate-400">Belum ada pengajuan.</p>';
+}
+function renderSelfCard() {
+  const box = $('emp-self-card'); if (!box) return;
+  const e = selfEmpId ? findEmp(selfEmpId) : null;
+  if (!e) { box.innerHTML = '<p class="text-xs text-slate-500">Belum login sebagai karyawan.</p>'; return; }
+  const b = scoreBreakdown(e);
+  box.innerHTML = `<div class="flex justify-between items-start gap-3">
+    <div class="min-w-0">
+      <p class="text-[11px] font-bold text-sky-700">${e.id} • ${escapeHtml(e.division)}</p>
+      <h3 class="text-base font-extrabold text-slate-900 truncate">${escapeHtml(e.name)}</h3>
+      <p class="text-[11px] text-slate-600">Status: ${attLabel(e.attendanceStatus)} • Shift ${escapeHtml(e.shift)}</p>
+      <p class="text-[11px] text-slate-600">Masuk: ${e.checkIn || '—'} • Pulang: ${e.checkOut || '—'}</p>
+    </div>
+    <div class="text-right bg-white rounded-xl p-2 border border-sky-200 shrink-0">
+      <span class="block text-[10px] text-slate-400">SKOR</span>
+      <strong class="text-xl text-sky-700">${b.excused ? '—' : b.score}</strong>
+    </div>
+  </div>`;
+}
+
+/* ---------- guest mode (safe: localStorage only) ---------- */
+function initGuestMode() {
+  const gate = $('guest-gate'), content = $('guest-content');
+  if (!gate || !content) return;
+  const params = new URLSearchParams(location.search);
+  const token = params.get('t');
+  if (!token || token.length < 6) { gate.textContent = 'QR tidak valid.'; return; }
+  guestState.verified = true;
+  guestState.guestId = 'guest-' + token.slice(0, 8);
+  gate.classList.add('hidden'); content.classList.remove('hidden');
+  renderGuestView();
+  $('guest-checkin-btn')?.addEventListener('click', guestCheckIn, { once: true });
+}
+function guestLogKey() { return LS_GUEST_LOG + todayKey(); }
+function renderGuestView() {
+  const log = lsGet(guestLogKey(), {});
+  const ids = Object.keys(log);
+  if ($('guest-stat-count')) $('guest-stat-count').textContent = ids.length;
+  if ($('guest-stat-me')) $('guest-stat-me').textContent = log[guestState.guestId] ? 'Absen ✓' : 'Belum absen';
+  const list = $('guest-leaderboard');
+  if (list) {
+    const rows = Object.entries(log).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    list.innerHTML = rows.length ? rows.map(([id, pts], i) => `<div class="p-2.5 rounded-xl bg-white border border-slate-200 flex justify-between text-xs">
+      <span class="font-semibold truncate">${i + 1}. ${escapeHtml(id.slice(0, 12))}…</span>
+      <b class="text-indigo-700">${pts}</b>
+    </div>`).join('') : '<p class="text-xs text-slate-400">Belum ada pengunjung absen hari ini.</p>';
+  }
+}
+function guestCheckIn() {
+  if (!guestState.verified) return;
+  const log = lsGet(guestLogKey(), {});
+  if (log[guestState.guestId]) { showToast('Kamu sudah absen hari ini.', 'info'); return; }
+  log[guestState.guestId] = (log[guestState.guestId] || 0) + 100;
+  lsSet(guestLogKey(), log);
+  renderGuestView();
+  showToast('Absen tercatat. +100 poin!', 'success');
+}
+
+/* ---------- QR modals ---------- */
+function buildEmployeeShareUrl() {
+  const u = new URL(location.href);
+  u.search = ''; u.searchParams.set('role', 'employee');
+  return u.toString();
+}
+function buildGuestShareUrl() {
+  const u = new URL(location.href);
+  u.search = '';
+  u.searchParams.set('role', 'guest');
+  u.searchParams.set('t', Math.random().toString(36).slice(2, 10));
+  return u.toString();
+}
+async function drawQr(imgId, statusId, url) {
+  const img = $(imgId), status = $(statusId);
+  if (!img) return;
+  try {
+    const dataUrl = await QRCode.toDataURL(url, { width: 320, margin: 1 });
+    img.src = dataUrl;
+    if (status) status.textContent = 'QR siap dipindai.';
+  } catch(e) {
+    if (status) status.textContent = 'Gagal membuat QR: ' + e.message;
+  }
+}
+function openShareEmployeeModal() {
+  const modal = $('share-employee-modal');
+  if (!modal) return;
+  const url = buildEmployeeShareUrl();
+  if ($('employee-share-url')) $('employee-share-url').value = url;
+  modal.classList.remove('hidden'); modal.classList.add('flex');
+  drawQr('employee-qr-img', 'employee-qr-status', url);
+}
+function closeShareEmployeeModal() { $('share-employee-modal')?.classList.add('hidden'); $('share-employee-modal')?.classList.remove('flex'); }
+function openGuestShareModal() {
+  const modal = $('share-guest-modal');
+  if (!modal) return;
+  const url = buildGuestShareUrl();
+  if ($('guest-share-url')) $('guest-share-url').value = url;
+  modal.classList.remove('hidden'); modal.classList.add('flex');
+  drawQr('guest-qr-img', 'guest-qr-status', url);
+}
+function closeGuestShareModal() { $('share-guest-modal')?.classList.add('hidden'); $('share-guest-modal')?.classList.remove('flex'); }
+function copyEmployeeLink() { copyText(buildEmployeeShareUrl(), 'Link karyawan disalin.'); }
+function copyGuestLink() { copyText(buildGuestShareUrl(), 'Link pengunjung disalin.'); }
+function copySpvLink() {
+  const u = new URL(location.href); u.search = ''; u.searchParams.set('role', 'spv');
+  copyText(u.toString(), 'Link SPV disalin.');
+}
+function printEmpQr() { window.print(); }
+function printGuestQr() { window.print(); }
+function regenerateEmpQr() { drawQr('employee-qr-img', 'employee-qr-status', buildEmployeeShareUrl()); }
+function regenerateGuestQr() { drawQr('guest-qr-img', 'guest-qr-status', buildGuestShareUrl()); }
+
+/* ---------- firebase ---------- */
+function readFbConfigForm() {
+  return {
+    apiKey: ($('fb-api-key')?.value || '').trim(),
+    projectId: ($('fb-project-id')?.value || '').trim(),
+    databaseURL: ($('fb-db-url')?.value || '').trim(),
+    storageBucket: ($('fb-bucket')?.value || '').trim()
+  };
+}
+function fillFbConfigForm(cfg) {
+  if ($('fb-api-key')) $('fb-api-key').value = cfg.apiKey || '';
+  if ($('fb-project-id')) $('fb-project-id').value = cfg.projectId || '';
+  if ($('fb-db-url')) $('fb-db-url').value = cfg.databaseURL || '';
+  if ($('fb-bucket')) $('fb-bucket').value = cfg.storageBucket || '';
+}
+function saveFirebaseConfig() {
+  const cfg = readFbConfigForm();
+  if (!cfg.apiKey || !cfg.databaseURL) { showToast('API Key dan Database URL wajib.', 'warning'); return; }
+  lsSet(LS_FB_CONFIG, cfg);
+  initFirebase(cfg);
+  showToast('Firebase dihubungkan.', 'success');
+}
+function clearFirebaseConfig() {
+  localStorage.removeItem(LS_FB_CONFIG);
+  if (firebaseDb) { try { firebaseDb.goOffline(); } catch(_) {} }
+  firebaseDb = null; firebaseAuth = null; firebaseStorage = null; isFirebaseConnected = false; dbConnected = false;
+  showToast('Firebase diputus.', 'info');
+  updateNetBadge();
+}
+function copyFirebaseRules() { copyText(FIREBASE_RULES, 'Rules disalin.'); }
+
+function initFirebase(cfgArg) {
+  const cfg = cfgArg || lsGet(LS_FB_CONFIG, null);
+  if (!cfg) { if ($('firebase-badge-status')) $('firebase-badge-status').textContent = 'Lokal'; return; }
+  if (!window.firebase) { if ($('firebase-badge-status')) $('firebase-badge-status').textContent = 'Firebase SDK tidak dimuat'; return; }
+  try {
+    const app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
+    firebaseDb = firebase.database(app);
+    firebaseAuth = firebase.auth(app);
+    if (cfg.storageBucket) firebaseStorage = firebase.storage(app);
+    isFirebaseConnected = true;
+    dbConnected = true;
+    if ($('firebase-badge-status')) { $('firebase-badge-status').textContent = 'Terhubung'; $('firebase-badge-status').className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700'; }
+    attachRealtimeListeners();
+    attachAuthObserver();
+    if ($('firebase-rules-code')) $('firebase-rules-code').textContent = FIREBASE_RULES;
+    updateNetBadge();
+  } catch (e) {
+    console.warn('initFirebase', e);
+    if ($('firebase-badge-status')) { $('firebase-badge-status').textContent = 'Gagal'; $('firebase-badge-status').className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700'; }
+  }
+}
+
+function attachRealtimeListeners() {
+  if (!firebaseDb) return;
+  realtimeRefs.forEach(r => { try { r.off(); } catch(_) {} });
+  realtimeRefs = [];
+  const on = (path, handler) => {
+    const ref = firebaseDb.ref(path);
+    ref.on('value', snap => handler(snap.val()), e => { sync.lastErr = path + ': ' + fbErr(e); updateNetBadge(); });
+    realtimeRefs.push(ref);
+  };
+  on(P_META, v => { if (v && typeof v === 'object') { meta = { ...meta, ...v }; renderApp(); } });
+  on(P_EMP, v => {
+    if (!v || typeof v !== 'object') return;
+    Object.keys(v).forEach(id => {
+      if (!EMP_ID_RE.test(id)) return;
+      const local = employees[id];
+      const merged = syncEmp({ ...(local || {}), ...v[id], id });
+      employees[id] = merged; lsSet(LS_EMP(id), merged);
+    });
+    persistEmployeeIds(); renderApp();
+  });
+  on(P_LOGS + '/' + todayKey(), v => { logs = toArr(v); renderKPI(); });
+  on(P_REQUESTS + '/' + todayKey(), v => { requests = toArr(v); });
+  on(P_APPEALS + '/' + todayKey(), v => { appeals = toArr(v); renderApprovalQueue(); renderKPI(); });
+}
+
+function attachAuthObserver() {
+  if (!firebaseAuth) return;
+  try { if (authUnsub) authUnsub(); } catch(_) {}
+  authUnsub = firebaseAuth.onAuthStateChanged(async u => {
+    currentUser = u || null;
+    lastAuthUid = u?.uid || null;
+    isAdminSession = false;
+    if (u) {
+      try {
+        const snap = await firebaseDb.ref(P_ADMINS + '/' + u.uid).get();
+        isAdminSession = !!snap.val();
+      } catch(_) {}
+      if (isAdminSession) { attachPendingListener(); }
+      else { pendingSignups = {}; }
+    } else {
+      pendingSignups = {};
+      // sign in anonymously to satisfy `.read: auth != null`
+      try { await firebaseAuth.signInAnonymously(); } catch(e) { /* anonymous not enabled — that's fine */ }
+    }
+    renderApp();
+  }, e => { console.warn('auth observer', e); });
+}
+
+/* ---------- firebase login modal ---------- */
+function openLoginModal() { $('login-modal')?.classList.remove('hidden'); $('login-modal')?.classList.add('flex'); }
+function closeLoginModal() { $('login-modal')?.classList.add('hidden'); $('login-modal')?.classList.remove('flex'); }
+async function doLogin() {
+  const email = ($('login-email')?.value || '').trim();
+  const pw = ($('login-password')?.value || '');
+  const err = $('login-error');
+  if (err) { err.textContent = ''; err.classList.add('hidden'); }
+  if (!firebaseAuth) { showToast('Firebase belum tersambung.', 'warning'); return; }
+  try {
+    await firebaseAuth.signInWithEmailAndPassword(email, pw);
+    closeLoginModal();
+    showToast('Login admin berhasil.', 'success');
+  } catch (e) {
+    if (err) { err.textContent = fbErr(e); err.classList.remove('hidden'); }
+  }
+}
+
+/* ---------- demo / reset ---------- */
+function simulateBatchEvents() {
+  if (userRole !== 'spv' || !isSpvUnlocked) { showToast('Butuh akses SPV.', 'warning'); return; }
+  const list = empList();
+  if (!list.length) { showToast('Tambah karyawan dulu.', 'warning'); return; }
+  let changed = 0;
+  for (let i = 0; i < 3 && i < list.length; i++) {
+    const e = list[Math.floor(Math.random() * list.length)];
+    e.checks = defaultChecks(e.checks);
+    if (Math.random() < 0.5) e.checks.dirtyCount = Math.min(5, e.checks.dirtyCount + 1);
+    else e.checks.quizFailCount = Math.min(3, e.checks.quizFailCount + 1);
+    pointMeta = { category: 'Demo', reason: 'Simulasi audit', kind: 'auto' };
+    saveEmp(e, false);
+    changed++;
+  }
+  addLog('SIMULATE', '—', changed + ' karyawan disimulasi');
+  renderApp();
+  showToast('Audit acak disimulasikan.', 'success');
+}
+async function toggleStoreClosing() {
+  if (userRole !== 'spv') return;
+  if (!meta.isClosed) {
+    const yes = await openConfirm('Tutup toko?', 'Leaderboard hari ini akan dikunci.');
+    if (!yes) return;
+    meta.isClosed = true;
+    empList().forEach(e => { e.isClosed = true; e.closingScore = scoreBreakdown(e).score; saveEmp(e, false); });
+    saveMeta();
+    addLog('CLOSE_STORE', '—', 'Toko dikunci');
+    showToast('Toko ditutup. Skor dikunci.', 'success');
+  } else {
+    meta.isClosed = false;
+    empList().forEach(e => { e.isClosed = false; saveEmp(e, false); });
+    saveMeta();
+    addLog('OPEN_STORE', '—', 'Toko dibuka');
+    showToast('Toko dibuka kembali.', 'info');
+  }
+  renderApp();
+}
+async function resetAllDayData() {
+  if (userRole !== 'spv') return;
+  const yes = await openConfirm('Hari baru?', 'Data hari ini diarsipkan dan direset.');
+  if (!yes) return;
+  lsSet(LS_ARCHIVES(todayKey()), { meta, employees, logs, requests, appeals });
+  empList().forEach(e => {
+    e.checkIn = ''; e.checkOut = ''; e.attendanceStatus = 'off';
+    e.checks = defaultChecks({}); e.manualAdj = 0; e.isClosed = false; e.closingScore = 0;
+    saveEmp(e, false);
+  });
+  logs = []; requests = []; appeals = [];
+  meta = { isClosed: false, date: todayKey(), lastUpdated: Date.now() };
+  saveMeta(); saveLogs(); saveAppeals(); saveRequests();
+  addLog('RESET_DAY', '—', 'Hari baru dimulai');
+  renderApp();
+  showToast('Hari baru dimulai.', 'success');
+}
+
+/* ---------- refresh ---------- */
+async function refreshData(what = 'all') {
+  if (refreshing) return;
+  refreshing = true;
+  const icon = $('refresh-icon');
+  if (icon) icon.textContent = '⏳';
+  try {
+    if (firebaseDb && isAdminSession) {
+      const [empSnap, logsSnap, appealSnap] = await Promise.all([
+        firebaseDb.ref(P_EMP).get(),
+        firebaseDb.ref(P_LOGS + '/' + todayKey()).get(),
+        firebaseDb.ref(P_APPEALS + '/' + todayKey()).get()
+      ]);
+      if (empSnap.exists()) {
+        const v = empSnap.val();
+        Object.keys(v).forEach(id => {
+          if (!EMP_ID_RE.test(id)) return;
+          const merged = syncEmp({ ...(employees[id] || {}), ...v[id], id });
+          employees[id] = merged; lsSet(LS_EMP(id), merged);
+        });
+        persistEmployeeIds();
+      }
+      if (logsSnap.exists()) logs = toArr(logsSnap.val());
+      if (appealSnap.exists()) appeals = toArr(appealSnap.val());
+      sync.lastOk = Date.now();
+    }
+    renderApp();
+    showToast('Data diperbarui.', 'success');
+  } catch (e) {
+    showToast('Gagal refresh: ' + fbErr(e), 'warning');
+  } finally {
+    refreshing = false;
+    if (icon) icon.textContent = '🔄';
+  }
+}
+
+/* ---------- master render ---------- */
 function renderApp() {
   applyRoleUI();
   applyLayoutMode();
   renderKPI();
-
-  if (userRole === 'spv') {
-    renderLeaderboard();
-    renderSpvEmployeeList();
-    renderApprovalQueue();
-    renderSignupQueue();
-    renderRoster();
-    renderAnalytics();
-    renderMonthly();
-  } else if (userRole === 'employee') {
-    renderEmployeeSelf();
-    renderLeaderboard();
-    renderMonthly();
-  } else if (userRole === 'guest') {
-    renderLeaderboard();
-    renderMonthly();
-  } else {
-    // landing
-    renderSignupQueue();
-  }
-
-  // Update tombol auth bar
-  const btnLogin = $('btn-login');
-  const btnLogout = $('btn-logout');
-  if (btnLogin) btnLogin.classList.toggle('hidden', !!userRole);
-  if (btnLogout) btnLogout.classList.toggle('hidden', !userRole);
+  renderSpvEmployeeList();
+  renderLeaderboard();
+  renderMonthly();
+  renderRoster();
+  renderAnalytics();
+  renderSelfCard();
+  renderSelfRequests();
+  renderApprovalQueue();
+  renderSignupQueue();
+  updateNetBadge();
 }
 
-/* ---------- DEMO SEED ---------- */
-function seedDemoIfEmpty() {
-  if (Object.keys(employees).length > 0) return;
-  const demo = [
-    { id:'EMP-001', name:'Ani Rahmawati', division:'Kasir', shift:'Pagi' },
-    { id:'EMP-002', name:'Budi Santoso', division:'Display', shift:'Siang' },
-    { id:'EMP-003', name:'Citra Dewi', division:'Gudang', shift:'Pagi' },
-    { id:'EMP-004', name:'Dedi Kurniawan', division:'Admin', shift:'Siang' },
-    { id:'EMP-005', name:'Eka Putri', division:'Layanan', shift:'Pagi' }
-  ];
-  demo.forEach(d => {
-    employees[d.id] = syncEmp({
-      ...d, role:'Staf Operasional', attendanceStatus:'present',
-      checkIn: nowHHMM(), checkOut:'', checks: defaultChecks({}),
-      streak:0, prevRank: Object.keys(employees).length + 1,
-      isClosed:false, closingScore:0, history:[],
-      pin:'', pwHash:'', updatedAt: Date.now()
-    });
-  });
-  persistEmployeeIds();
-  Object.keys(employees).forEach(id => saveEmp(employees[id], false));
-  renderApp();
+/* ---------- broadcast channel: validate messages ---------- */
+if (syncChannel) {
+  syncChannel.onmessage = (ev) => {
+    const m = ev && ev.data;
+    if (!m || typeof m !== 'object') return;
+    if (m.type === 'EMP' && typeof m.id === 'string' && EMP_ID_RE.test(m.id)) {
+      const fresh = lsGet(LS_EMP(m.id), null);
+      if (fresh) { employees[m.id] = syncEmp(fresh); renderApp(); }
+    } else if (m.type === 'META') {
+      meta = lsGet(LS_META, meta); renderApp();
+    }
+  };
 }
 
-/* ---------- dummy stubs for functions referenced in HTML ---------- */
-// Supaya onclick di HTML tidak error jika belum diimplementasikan
-window.selectEmployeeForSpv = selectEmployeeForSpv;
-window.changeEmpShift = changeEmpShift;
-window.renderSpvEmployeeList = renderSpvEmployeeList;
-window.renderSignupQueue = renderSignupQueue;
-window.approveSignup = approveSignup;
-window.approveAllSignups = approveAllSignups;
-window.approveAppeal = approveAppeal;
-window.resetEmployeePassword = resetEmployeePassword;
-window.deleteEmployee = deleteEmployee;
-window.setMode = setMode;
-window.setView = setView;
-window.openEmployeeTabDemo = openEmployeeTabDemo;
-window.changeLbPage = changeLbPage;
-window.changeMonthlyPage = changeMonthlyPage;
-window.changeMonth = changeMonth;
-window.refreshApp = refreshApp;
-window.showEmpSignup = showEmpSignup;
-window.submitEmployeeSignup = submitEmployeeSignup;
-window.submitEmployeeId = submitEmployeeId;
-window.selfCheckIn = selfCheckIn;
-window.selfCheckOut = selfCheckOut;
-window.submitSelfRequest = submitSelfRequest;
-window.enterAsEmployee = enterAsEmployee;
-window.enterAsSpv = enterAsSpv;
-window.verifySpvPin = verifySpvPin;
-window.closePinModal = closePinModal;
-window.doLogout = doLogout;
-window.closeConfirm = closeConfirm;
-window.copyText = copyText;
-window.showRoleLanding = showRoleLanding;
-window.renderQuizQuestion = renderQuizQuestion;
-window.updateQuizQuestion = updateQuizQuestion;
-window.toggleChecklistRule = function(rule){
-  // implementasi minimal — di file asli ada di bagian hilang
-  if(userRole!=='spv'||!isSpvUnlocked) return;
-  const emp = getSelectedEmployee(); if(!emp) return;
-  emp.checks = defaultChecks(emp.checks);
-  if (rule==='lateMinor') emp.checks.lateMinor = !emp.checks.lateMinor;
-  if (rule==='lateMajor') emp.checks.lateMajor = !emp.checks.lateMajor;
-  if (rule==='remedialFixed') emp.checks.remedialFixed = !emp.checks.remedialFixed;
-  saveEmp(emp); renderApp();
-};
-window.adjustDirtyCount = function(d){
-  if(userRole!=='spv'||!isSpvUnlocked) return;
-  const emp = getSelectedEmployee(); if(!emp) return;
-  emp.checks = defaultChecks(emp.checks);
-  emp.checks.dirtyCount = Math.max(0, Math.min(50, emp.checks.dirtyCount + d));
-  if (emp.checks.dirtyCount === 0) emp.checks.remedialFixed = false;
-  saveEmp(emp); renderApp();
-};
-window.adjustQuizPassCount = function(d){
-  if(userRole!=='spv'||!isSpvUnlocked) return;
-  const emp = getSelectedEmployee(); if(!emp) return;
-  emp.checks = defaultChecks(emp.checks);
-  emp.checks.quizPassCount = Math.max(0, Math.min(50, emp.checks.quizPassCount + d));
-  saveEmp(emp); renderApp();
-};
-window.adjustQuizFailCount = function(d){
-  if(userRole!=='spv'||!isSpvUnlocked) return;
-  const emp = getSelectedEmployee(); if(!emp) return;
-  emp.checks = defaultChecks(emp.checks);
-  emp.checks.quizFailCount = Math.max(0, Math.min(50, emp.checks.quizFailCount + d));
-  saveEmp(emp); renderApp();
-};
-window.toggleStoreClosing = function(){
-  if(userRole!=='spv'||!isSpvUnlocked) return;
-  meta.isClosed = !meta.isClosed;
-  if (meta.isClosed) {
-    empList().forEach(e => { e.isClosed = true; e.closingScore = activeScore(e); saveEmp(e, false); });
-  } else {
-    empList().forEach(e => { e.isClosed = false; saveEmp(e, false); });
-  }
-  saveMeta(); renderApp();
-};
-window.simulateBatchEvents = function(){
-  if(userRole!=='spv'||!isSpvUnlocked) return;
-  empList().forEach(e => {
-    e.checks = defaultChecks(e.checks);
-    if (Math.random() < .3) e.checks.dirtyCount = Math.min(5, e.checks.dirtyCount + 1);
-    if (Math.random() < .2) e.checks.lateMinor = true;
-    if (Math.random() < .3) e.checks.quizPassCount++;
-    saveEmp(e, false);
-  });
-  addLog('SIMULATE','','Audit acak');
-  renderApp();
-};
-window.resetAllDayData = async function(){
-  if(userRole!=='spv'||!isSpvUnlocked) return;
-  const ok = await openConfirm('Reset hari ini?', 'Semua data hari ini akan diarsipkan lalu direset.');
-  if(!ok) return;
-  const day = todayKey();
-  lsSet(LS_ARCHIVES(day), { employees, logs, meta, ts: Date.now() });
-  empList().forEach(e => {
-    e.checkIn=''; e.checkOut=''; e.attendanceStatus='present';
-    e.checks = defaultChecks({}); e.isClosed=false; e.closingScore=0;
-    saveEmp(e, false);
-  });
-  meta.isClosed=false; saveMeta();
-  logs=[]; saveLogs();
-  appeals=[]; saveAppeals();
-  addLog('RESET_DAY','',day);
-  renderApp();
-};
-window.exportArchivesJson = function(){
-  const data = { employees, meta, logs, exportedAt: new Date().toISOString() };
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type:'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'soppulse_archive_'+todayKey()+'.json';
-  a.click();
-};
-window.exportLeaderboardCsv = function(){
-  const rows = [['Rank','ID','Nama','Divisi','Skor']];
-  getSortedEmployees().forEach((e,i) => rows.push([i+1, e.id, e.name, e.division, activeScore(e)]));
-  const csv = rows.map(r => r.map(v => '"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
-  const blob = new Blob([csv], { type:'text/csv' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'leaderboard_'+todayKey()+'.csv';
-  a.click();
-};
-window.exportMonthlyCsv = function(){
-  const rows = [['Rank','ID','Nama','Divisi','Rata-rata']];
-  const monData = lsGet(LS_MONTH(monthlyMonth), {});
-  Object.keys(monData).forEach((id,i) => {
-    const m = monData[id];
-    rows.push([i+1, id, m.name||id, m.division||'—', safeNumber(m.avg,0)]);
-  });
-  const csv = rows.map(r => r.map(v => '"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');
-  const blob = new Blob([csv], { type:'text/csv' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'monthly_'+monthlyMonth+'.csv';
-  a.click();
-};
-window.closeMonth = function(){
-  if(userRole!=='spv'||!isSpvUnlocked) return;
-  showToast('Fitur tutup bulan siap.', 'info');
-};
-window.generateDemoMonthly = function(){
-  const mon = monthlyMonth;
-  const data = {};
-  empList().forEach(e => {
-    const days = {};
-    const n = 10 + Math.floor(Math.random()*15);
-    for (let i=1;i<=n;i++) days['d'+i] = 60 + Math.floor(Math.random()*40);
-    const vals = Object.values(days);
-    data[e.id] = {
-      name: e.name, division: e.division, days,
-      dayCount: n,
-      avg: vals.reduce((a,b)=>a+b,0)/n
-    };
-  });
-  lsSet(LS_MONTH(mon), data);
-  renderMonthly();
-  showToast('Data demo bulanan dibuat.', 'success');
-};
-window.clearDemoMonthly = function(){
-  lsSet(LS_MONTH(monthlyMonth), {});
-  renderMonthly();
-};
-window.openShareEmployeeModal = function(){ showToast('Fitur QR segera hadir.', 'info'); };
-window.openGuestShareModal = function(){ showToast('Fitur QR pengunjung segera hadir.', 'info'); };
-window.closeShareEmployeeModal = function(){};
-window.closeGuestShareModal = function(){};
-window.printEmpQr = function(){};
-window.printGuestQr = function(){};
-window.regenerateEmpQr = function(){};
-window.regenerateGuestQr = function(){};
-window.copyEmployeeLink = function(){ copyText(location.origin+location.pathname+'?role=employee','Link karyawan disalin'); };
-window.copyGuestLink = function(){ copyText(location.origin+location.pathname+'?role=guest','Link pengunjung disalin'); };
-window.copySpvLink = function(){ copyText(location.origin+location.pathname+'?role=spv','Link SPV disalin'); };
-window.copyFirebaseRules = function(){ copyText(FIREBASE_RULES,'Rules disalin'); };
-window.saveFirebaseConfig = function(){ showToast('Fitur Firebase config segera hadir.', 'info'); };
-window.clearFirebaseConfig = function(){ lsSet(LS_FB_CONFIG, null); showToast('Config dihapus.', 'info'); };
-window.openLoginModal = function(){ showToast('Login Firebase opsional. Gunakan PIN SPV.', 'info'); };
-window.doLogin = function(){ showToast('Gunakan PIN SPV.', 'info'); };
-window.closeLoginModal = function(){};
-window.resetEmpDevice = function(){ showToast('Reset device siap.', 'info'); };
-window.showEmployeeDetail = function(id){
-  const e = findEmp(id); if(!e) return;
-  const b = scoreBreakdown(e);
-  $('modal-content').innerHTML = `
-    <div class="flex items-start justify-between gap-2 mb-3">
-      <div><h3 class="text-base font-extrabold text-slate-900">${escapeHtml(e.name)}</h3>
-      <p class="text-[11px] text-slate-500">${e.id} • ${escapeHtml(e.division)} • ${escapeHtml(e.shift)}</p></div>
-      <button onclick="document.getElementById('employee-modal').classList.add('hidden');document.getElementById('employee-modal').classList.remove('flex')" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 font-bold">✕</button>
-    </div>
-    <div class="grid grid-cols-3 gap-2 text-center">
-      <div class="p-2 rounded-xl bg-slate-50"><div class="text-[10px] text-slate-400">BASE</div><div class="font-extrabold">${b.base}</div></div>
-      <div class="p-2 rounded-xl bg-slate-50"><div class="text-[10px] text-slate-400">DELTA</div><div class="font-extrabold">${b.delta>=0?'+':''}${b.delta}</div></div>
-      <div class="p-2 rounded-xl bg-indigo-50"><div class="text-[10px] text-indigo-500">SKOR</div><div class="font-extrabold text-indigo-700">${b.excused?'—':b.score}</div></div>
-    </div>`;
-  $('employee-modal').classList.remove('hidden');
-  $('employee-modal').classList.add('flex');
-};
-
-/* ---------- INIT ---------- */
-function init() {
+/* ---------- boot ---------- */
+function boot() {
   loadAll();
   detectRole();
-  if (userRole === 'employee') resolveEmployeeAccess();
-  if (userRole === 'spv' && isSpvUnlocked) attachPendingListener();
-  // Listen sync channel
-  if (syncChannel) {
-    syncChannel.onmessage = ev => {
-      const msg = ev.data || {};
-      if (msg.type === 'EMP' || msg.type === 'META') {
-        loadAll();
-        renderApp();
-      }
-    };
-  }
-  // BroadcastChannel fallback
-  window.addEventListener('storage', ev => {
-    if (ev.key && ev.key.startsWith(LS)) {
-      loadAll(); renderApp();
-    }
-  });
-  seedDemoIfEmpty();
+  const cfg = lsGet(LS_FB_CONFIG, null);
+  if (cfg) { fillFbConfigForm(cfg); initFirebase(cfg); }
+  else if ($('firebase-rules-code')) $('firebase-rules-code').textContent = FIREBASE_RULES;
+  window.addEventListener('online', () => { dbConnected = !!firebaseDb; updateNetBadge(); });
+  window.addEventListener('offline', () => { dbConnected = false; updateNetBadge(); });
+  setInterval(updateNetBadge, 5000);
   renderApp();
-  addLog('INIT','','App loaded');
 }
 
-document.addEventListener('DOMContentLoaded', init);
-if (document.readyState !== 'loading') init();
+document.addEventListener('DOMContentLoaded', boot);
+
+/* ---------- expose for inline handlers ---------- */
+Object.assign(window, {
+  enterAsEmployee, enterAsSpv, enterAsGuest, doLogout, setMode, setView,
+  openEmployeeTabDemo, showRoleLanding, requestSpvAccess, closePinModal, verifySpvPin,
+  openLoginModal, closeLoginModal, doLogin, openConfirm, closeConfirm,
+  copyText, showToast, toggleChecklistRule, adjustDirtyCount, adjustQuizPassCount,
+  adjustQuizFailCount, spvSetCheckIn, updateQuizQuestion, approveAppeal,
+  approveSignup, approveAllSignups, openEmployeeModal, closeEmployeeModal,
+  changeLbPage, changeMonth, changeMonthlyPage, closeMonth, generateDemoMonthly,
+  clearDemoMonthly, changeEmpShift, changeEmpStatus, changeEmpTime,
+  exportLeaderboardCsv, exportMonthlyCsv, exportArchivesJson, openExportHub,
+  openAuditHub, auditTab, openClaimsList, openPointCorrection, applyPointCorrection,
+  openPointHistory, openRulesEditor, saveRules, deleteEmployee, resetEmployeePassword,
+  applyResetPw, resetEmpDevice, showEmpSignup, submitEmployeeId, submitEmployeeSignup,
+  selfCheckIn, selfCheckOut, submitSelfRequest, openShareEmployeeModal, closeShareEmployeeModal,
+  openGuestShareModal, closeGuestShareModal, copyEmployeeLink, copyGuestLink, copySpvLink,
+  printEmpQr, printGuestQr, regenerateEmpQr, regenerateGuestQr, saveFirebaseConfig,
+  clearFirebaseConfig, copyFirebaseRules, simulateBatchEvents, toggleStoreClosing,
+  resetAllDayData, refreshData, selectEmployeeForSpv, renderSpvEmployeeList
+});
 
 })();
 </script>
