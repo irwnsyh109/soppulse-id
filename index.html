@@ -721,7 +721,7 @@ const FIREBASE_RULES = `{
             ".validate": "newData.val() === 'pending' || newData.val() === 'approved' || newData.val() === 'rejected' || newData.val() === 'revision'"
           },
           "decisions": { "$did": { ".write": "${ADMIN_COND} && !data.exists()", ".validate": "newData.hasChildren(['action','by','at'])" } },
-          "revisions": { "$n": { ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('soppulse_claims_v11').child($uid).child($cid).child('revisions').numChildren() < 5", ".validate": "newData.hasChildren(['reason','at'])" } }
+          "revisions": { "$n": { ".write": "auth != null && auth.uid === $uid && !data.exists()", ".validate": "newData.hasChildren(['reason','at'])" } }
         }
       }
     },
