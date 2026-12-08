@@ -1262,7 +1262,14 @@ function openEmployeeTabDemo() {
 /* ---------- layout ---------- */
 function applyRoleUI() {
   const nav = $('spv-main-nav'), banner = $('employee-readonly-banner'), badge = $('role-badge-container'), preview = $('btn-open-employee-preview');
+  const btnLogin = $('btn-login'), btnLogout = $('btn-logout');
   if (!nav) return;
+
+  // Tombol Login: muncul saat SPV sudah unlock tapi BELUM login Firebase admin
+  if (btnLogin) btnLogin.classList.toggle('hidden', !(userRole === 'spv' && isSpvUnlocked && !isAdminSession && firebaseAuth));
+  // Tombol Logout: muncul saat ada role aktif (SPV/Karyawan), tidak untuk guest
+  if (btnLogout) btnLogout.classList.toggle('hidden', !userRole || userRole === 'guest');
+
   if (!userRole) { nav.classList.add('hidden'); banner?.classList.add('hidden'); preview?.classList.add('hidden'); if (badge) badge.innerHTML = ''; return; }
   if (userRole === 'guest') {
     nav.classList.add('hidden'); banner?.classList.add('hidden'); preview?.classList.add('hidden');
