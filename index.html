@@ -655,8 +655,8 @@ const FIREBASE_RULES = `{
       "meta":     { ".read": "auth != null", ".write": "auth != null" },
       "employees":{ ".read": "auth != null", "$id": { ".read": "auth != null", ".write": "auth != null" }},
       "logs":     { ".read": "auth != null", "$day": { ".write": "auth != null" }},
-      "requests": { ".read": "auth != null", "$day": { "$id": { ".write": "auth != null" }}},
-      "appeals":  { ".read": "auth != null", "$day": { "$id": { ".write": "auth != null" }}}
+      "requests": { ".read": "auth != null", "$day": { ".write": "auth != null" }},
+      "appeals":  { ".read": "auth != null", "$day": { ".write": "auth != null" }}
     },
     "soppulse_pending_v11": {
       ".read": "auth != null", "$emp": { ".write": "auth != null" }
@@ -678,6 +678,7 @@ const safeNumber = (v, f=0) => Number.isFinite(Number(v)) ? Number(v) : f;
 const normStatus = v => ATT_STATUS.includes(v) ? v : 'present';
 const attLabel = v => ATT_LABEL[normStatus(v)];
 const toMin = t => { const m=/^(\d{1,2}):(\d{2})$/.exec(String(t||'')); if(!m) return null; const h=Number(m[1]), mi=Number(m[2]); return (h>23||mi>59)?null:h*60+mi; };
+const isSafeId = v => /^[A-Za-z0-9_-]{1,40}$/.test(String(v ?? ''));
 const uid = p => (p||'ID')+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
 
 async function sha256(text) {
@@ -729,6 +730,7 @@ let empIdentity = '', empToken = '';
 let selfEmpId = null;
 let isAdminSession = false;
 let realtimeRefs = [];
+let empSyncedOnce = false;
 let syncChannel = null;
 try { if ('BroadcastChannel' in window) syncChannel = new BroadcastChannel('soppulse_v11_sync'); } catch(_) {}
 
@@ -794,6 +796,11 @@ function saveEmp(emp, broadcast = true) {
   lsSet(LS_EMP(emp.id), emp);
   if (firebaseDb && currentUser && userRole === 'spv') {
     firebaseDb.ref(P_EMP + '/' + emp.id).set(emp).catch(e => console.warn('push emp:', e));
+  } else if (firebaseDb && currentUser && userRole === 'employee' && emp.id === selfEmpId) {
+    firebaseDb.ref(P_EMP + '/' + emp.id).update({
+      checkIn: emp.checkIn, checkOut: emp.checkOut, attendanceStatus: emp.attendanceStatus,
+      baseScore: emp.baseScore, finalScore: emp.finalScore, liveScore: emp.liveScore, updatedAt: emp.updatedAt
+    }).catch(e => console.warn('push emp (karyawan):', e));
   }
   if (broadcast && syncChannel) { try { syncChannel.postMessage({ type:'EMP', id: emp.id }); } catch(_) {} }
 }
@@ -809,6 +816,16 @@ function saveAppeals() {
   if (firebaseDb && userRole === 'spv' && currentUser) {
     firebaseDb.ref(P_APPEALS + '/' + todayKey()).set(appeals).catch(e => console.warn('push appeal:', e));
   }
+}
+
+function cloudAppend(path, entry) {
+  if (!firebaseDb || !currentUser || !entry) return;
+  firebaseDb.ref(path).transaction(cur => {
+    const arr = Array.isArray(cur) ? cur.slice() : (cur && typeof cur === 'object' ? Object.values(cur) : []);
+    if (arr.some(x => x && x.id === entry.id)) return arr;
+    arr.unshift(entry);
+    return arr.slice(0, 1000);
+  }).catch(e => console.warn('append cloud:', e));
 }
 
 function persistEmployeeIds() {
@@ -848,6 +865,7 @@ function addLog(action, target = '', detail = '', actorOverride = null) {
   logs.unshift(entry);
   if (logs.length > 1000) logs = logs.slice(0, 1000);
   saveLogs();
+  if (userRole === 'employee') cloudAppend(P_LOGS + '/' + todayKey(), entry);
   renderKPI();
   return entry;
 }
@@ -925,6 +943,7 @@ function enterAsEmployee() {
   showRoleLanding(false);
   resolveEmployeeAccess();
   renderApp();
+  seedDemoIfEmpty();
 }
 
 let spvEntryLock = false;
@@ -1045,6 +1064,7 @@ function unlockSpvRole() {
   safeRoleUrl('spv');
   currentMode = pendingSpvMode || 'split';
   renderApp();
+  seedDemoIfEmpty();
 }
 
 function doLogout() {
@@ -1291,7 +1311,7 @@ function renderSignupQueue() {
   }
   const q = ($('signup-search')?.value || '').trim().toLowerCase();
   const items = Object.values(pendingSignups || {})
-    .filter(p => p && p.empId && (!q || [p.name, p.empId, p.division].some(v => String(v).toLowerCase().includes(q))))
+    .filter(p => p && isSafeId(p.empId) && (!q || [p.name, p.empId, p.division].some(v => String(v).toLowerCase().includes(q))))
     .sort((a, b) => safeNumber(a.ts, 0) - safeNumber(b.ts, 0));
   if (count) count.textContent = items.length ? items.length + ' menunggu' : '';
   if (!items.length) { list.innerHTML = '<p class="text-[11px] text-emerald-800">Tidak ada pendaftaran baru.</p>'; return; }
@@ -1313,7 +1333,7 @@ function renderSignupQueue() {
 async function approveSignup(empId, ok) {
   if (userRole !== 'spv' || !isAdminSession || !firebaseDb) { showToast('Login email SPV diperlukan.', 'warning'); return; }
   const p = pendingSignups[empId];
-  if (!p || !p.uid) return;
+  if (!p || !p.uid || !isSafeId(p.empId)) return;
   try {
     if (ok) {
       if (findEmp(p.empId)) { showToast('ID ' + p.empId + ' sudah ada.', 'warning'); return; }
@@ -1322,7 +1342,7 @@ async function approveSignup(empId, ok) {
         division: DEPARTMENTS.includes(p.division) ? p.division : DEPARTMENTS[0], shift: 'Pagi',
         attendanceStatus: 'present', checkIn: '', checkOut: '', checks: defaultChecks({}),
         streak: 0, prevRank: Object.keys(employees).length + 1, isClosed: false, closingScore: 0, history: [],
-        pin: '', authUid: String(p.uid), updatedAt: Date.now()
+        pin: '', authUid: String(p.uid), pwHash: String(p.pwHash || ''), updatedAt: Date.now()
       });
       await firebaseDb.ref(P_MEMBERS + '/' + p.uid).set({ status: 'approved', empId: p.empId, ts: Date.now() });
       await firebaseDb.ref(P_EMP + '/' + p.empId).set(emp);
@@ -1349,7 +1369,7 @@ async function approveAllSignups() {
   let success = 0;
   for (const empId of ids) {
     const p = pendingSignups[empId];
-    if (!p || !p.uid) continue;
+    if (!p || !p.uid || !isSafeId(p.empId)) continue;
     if (findEmp(p.empId)) continue;
     try {
       const emp = syncEmp({
@@ -1357,7 +1377,7 @@ async function approveAllSignups() {
         division: DEPARTMENTS.includes(p.division) ? p.division : DEPARTMENTS[0], shift: 'Pagi',
         attendanceStatus: 'present', checkIn: '', checkOut: '', checks: defaultChecks({}),
         streak: 0, prevRank: Object.keys(employees).length + 1, isClosed: false, closingScore: 0, history: [],
-        pin: '', authUid: String(p.uid), updatedAt: Date.now()
+        pin: '', authUid: String(p.uid), pwHash: String(p.pwHash || ''), updatedAt: Date.now()
       });
       await firebaseDb.ref(P_MEMBERS + '/' + p.uid).set({ status: 'approved', empId: p.empId, ts: Date.now() });
       await firebaseDb.ref(P_EMP + '/' + p.empId).set(emp);
@@ -1791,6 +1811,7 @@ function submitSelfRequest(type) {
   };
   appeals.unshift(a);
   saveAppeals();
+  if (userRole === 'employee') cloudAppend(P_APPEALS + '/' + todayKey(), a);
   addLog('SELF_REQUEST', selfEmpId, type);
   renderSelfRequests();
   showToast('Pengajuan ' + type + ' dikirim ke SPV.', 'success');
@@ -1815,34 +1836,73 @@ function closeGuestShareModal() {
   $('share-guest-modal')?.classList.remove('flex');
 }
 
-async function generateEmployeeQr() {
-  const url = location.origin + location.pathname + '?role=employee';
-  if ($('employee-share-url')) $('employee-share-url').value = url;
+function baseUrl() { return location.href.split('#')[0].split('?')[0]; }
+function loadScriptOnce(src) {
+  return new Promise((res, rej) => {
+    const el = document.createElement('script');
+    el.src = src; el.onload = res; el.onerror = () => rej(new Error('gagal muat ' + src));
+    document.head.appendChild(el);
+  });
+}
+let qrLibPromise = null;
+function ensureQrLib() {
+  const ok = () => !!(window.QRCode && typeof window.QRCode.toDataURL === 'function');
+  if (ok()) return Promise.resolve(true);
+  if (qrLibPromise) return qrLibPromise;
+  const srcs = [
+    'https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js',
+    'https://unpkg.com/qrcode@1.5.3/build/qrcode.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/qrcode/1.5.3/qrcode.min.js'
+  ];
+  qrLibPromise = (async () => {
+    for (const src of srcs) { try { await loadScriptOnce(src); if (ok()) return true; } catch(_) {} }
+    return false;
+  })();
+  return qrLibPromise;
+}
+async function renderQrInto(imgId, statusId, url) {
+  const img = $(imgId), st = $(statusId); if (!img) return;
+  const setSt = t => { if (st) st.textContent = t; };
+  setSt('Menyiapkan…');
+  img.onload = null; img.onerror = null; img.removeAttribute('src');
   try {
-    if (window.QRCode && $('employee-qr-img')) {
-      $('employee-qr-img').src = await QRCode.toDataURL(url, { width: 300, margin: 1 });
-      if ($('employee-qr-status')) $('employee-qr-status').textContent = 'Siap dipindai.';
+    if (await ensureQrLib()) {
+      img.src = await window.QRCode.toDataURL(url, { width: 300, margin: 1, errorCorrectionLevel: 'M' });
+      setSt('Siap dipindai.');
+      return;
     }
-  } catch(e) { if ($('employee-qr-status')) $('employee-qr-status').textContent = 'Gagal buat QR.'; }
+  } catch (e) { console.warn('QR lokal gagal:', e); }
+  // fallback: gambar QR dari layanan online
+  img.onload = () => setSt('Siap dipindai.');
+  img.onerror = () => setSt('Gagal membuat QR. Salin tautan di bawah.');
+  img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=1&data=' + encodeURIComponent(url);
+}
+function printQrImage(imgId, title) {
+  const img = $(imgId);
+  if (!img || !img.getAttribute('src')) { showToast('QR belum siap.', 'warning'); return; }
+  const w = window.open('', '_blank', 'width=420,height=560');
+  if (!w) { showToast('Pop-up diblokir. Izinkan pop-up untuk mencetak.', 'warning'); return; }
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + escapeHtml(title) + '</title><style>body{font-family:sans-serif;text-align:center;padding:24px}img{width:300px;height:300px}</style></head><body><h2>' + escapeHtml(title) + '</h2><img src="' + escapeHtml(img.src) + '" onload="setTimeout(function(){window.print()},200)"></body></html>');
+  w.document.close();
+}
+async function generateEmployeeQr() {
+  const url = baseUrl() + '?role=employee';
+  if ($('employee-share-url')) $('employee-share-url').value = url;
+  await renderQrInto('employee-qr-img', 'employee-qr-status', url);
 }
 async function generateGuestQr() {
   const token = uid('G').replace(/[^A-Za-z0-9]/g,'').slice(0, 20);
-  const url = location.origin + location.pathname + '?role=guest&t=' + token;
+  const url = baseUrl() + '?role=guest&t=' + token;
   if ($('guest-share-url')) $('guest-share-url').value = url;
-  try {
-    if (window.QRCode && $('guest-qr-img')) {
-      $('guest-qr-img').src = await QRCode.toDataURL(url, { width: 300, margin: 1 });
-      if ($('guest-qr-status')) $('guest-qr-status').textContent = 'Siap dipindai.';
-    }
-  } catch(e) {}
+  await renderQrInto('guest-qr-img', 'guest-qr-status', url);
 }
-function printEmpQr() { if ($('employee-qr-img')) window.print(); }
-function printGuestQr() { if ($('guest-qr-img')) window.print(); }
+function printEmpQr() { printQrImage('employee-qr-img', 'QR Karyawan SOPPulse'); }
+function printGuestQr() { printQrImage('guest-qr-img', 'QR Pengunjung SOPPulse'); }
 function regenerateEmpQr() { generateEmployeeQr(); }
 function regenerateGuestQr() { generateGuestQr(); }
-function copyEmployeeLink() { copyText(location.origin + location.pathname + '?role=employee', 'Link karyawan disalin'); }
+function copyEmployeeLink() { copyText(baseUrl() + '?role=employee', 'Link karyawan disalin'); }
 function copyGuestLink() { copyText($('guest-share-url')?.value || '', 'Link pengunjung disalin'); }
-function copySpvLink() { copyText(location.origin + location.pathname + '?role=spv', 'Link SPV disalin'); }
+function copySpvLink() { copyText(baseUrl() + '?role=spv', 'Link SPV disalin'); }
 function copyFirebaseRules() { copyText(FIREBASE_RULES, 'Rules disalin'); }
 
 function resetEmpDevice() {
@@ -1981,21 +2041,26 @@ function simulateBatchEvents() {
   renderApp();
   showToast('Demo event dijalankan.', 'success');
 }
+function refreshScores() {
+  const w = $('spv-employee-pills'), top = w ? w.scrollTop : 0;
+  renderApp();
+  const w2 = $('spv-employee-pills'); if (w2) w2.scrollTop = top;
+}
 function adjustDirtyCount(d) {
   const e = getSelectedEmployee(); if (!e) return;
   const c = defaultChecks(e.checks);
   c.dirtyCount = Math.max(0, Math.min(50, c.dirtyCount + d));
   if (c.dirtyCount === 0) c.remedialFixed = false;
-  e.checks = c; saveEmp(e); renderSelectedEmployee();
+  e.checks = c; saveEmp(e); refreshScores();
 }
-function adjustQuizPassCount(d) { const e = getSelectedEmployee(); if (!e) return; const c = defaultChecks(e.checks); c.quizPassCount = Math.max(0, Math.min(50, c.quizPassCount + d)); e.checks = c; saveEmp(e); renderSelectedEmployee(); }
-function adjustQuizFailCount(d) { const e = getSelectedEmployee(); if (!e) return; const c = defaultChecks(e.checks); c.quizFailCount = Math.max(0, Math.min(50, c.quizFailCount + d)); e.checks = c; saveEmp(e); renderSelectedEmployee(); }
+function adjustQuizPassCount(d) { const e = getSelectedEmployee(); if (!e) return; const c = defaultChecks(e.checks); c.quizPassCount = Math.max(0, Math.min(50, c.quizPassCount + d)); e.checks = c; saveEmp(e); refreshScores(); }
+function adjustQuizFailCount(d) { const e = getSelectedEmployee(); if (!e) return; const c = defaultChecks(e.checks); c.quizFailCount = Math.max(0, Math.min(50, c.quizFailCount + d)); e.checks = c; saveEmp(e); refreshScores(); }
 function toggleChecklistRule(rule) {
   const e = getSelectedEmployee(); if (!e) return;
   const c = defaultChecks(e.checks);
   if (rule === 'remedialFixed' && c.dirtyCount === 0) return;
   c[rule] = !c[rule];
-  e.checks = c; saveEmp(e); renderSelectedEmployee();
+  e.checks = c; saveEmp(e); refreshScores();
 }
 
 /* ---------- Employee auth ---------- */
@@ -2007,7 +2072,8 @@ async function submitEmployeeId() {
   if (!emp) { showToast('ID tidak ditemukan.', 'warning'); return; }
   const hash = await hashPw(id, pw);
   const stored = emp.pwHash || lsGet(LS_EMP_HASH(id), null);
-  if (stored && stored !== hash) { showToast('Password salah.', 'warning'); return; }
+  if (!stored) { showToast('Password belum diatur untuk ID ini. Minta SPV melakukan reset password.', 'warning'); return; }
+  if (stored !== hash) { showToast('Password salah.', 'warning'); return; }
   selfEmpId = id; empIdentity = id;
   try {
     localStorage.setItem(LS + 'emp_token', uid('T'));
@@ -2047,7 +2113,7 @@ async function submitEmployeeSignup() {
     try {
       const email = id.toLowerCase().replace(/[^a-z0-9]/g,'') + '@' + EMP_EMAIL_DOMAIN;
       const cred = await firebaseAuth.createUserWithEmailAndPassword(email, pw);
-      await firebaseDb.ref(P_PENDING + '/' + id).set({ uid: cred.user.uid, empId: id, name, division, ts: Date.now() });
+      await firebaseDb.ref(P_PENDING + '/' + id).set({ uid: cred.user.uid, empId: id, name, division, pwHash: hash, ts: Date.now() });
       await firebaseDb.ref(P_MEMBERS + '/' + cred.user.uid).set({ status: 'pending', empId: id, ts: Date.now() });
       showToast('Pendaftaran dikirim ke SPV.', 'success');
     } catch (e) {
@@ -2160,7 +2226,8 @@ function attachRealtimeListeners() {
     let changed = false;
     Object.keys(v).forEach(id => {
       const incoming = v[id];
-      if (!incoming || !incoming.name) return;
+      if (!isSafeId(id) || !incoming || !incoming.name) return;
+      incoming.id = id;
       const local = employees[id];
       const incomingTs = safeNumber(incoming.updatedAt || incoming.lastUpdated, 0);
       const localTs = safeNumber(local?.updatedAt || local?.lastUpdated, 0);
@@ -2171,9 +2238,17 @@ function attachRealtimeListeners() {
       }
     });
     if (isAdminSession) {
-      Object.keys(employees).forEach(id => {
-        if (!v[id]) { delete employees[id]; localStorage.removeItem(LS_EMP(id)); changed = true; }
-      });
+      if (!empSyncedOnce) {
+        // sinkron pertama: unggah data lokal yang belum ada di cloud, jangan hapus
+        Object.keys(employees).forEach(id => {
+          if (!v[id]) firebaseDb.ref(P_EMP + '/' + id).set(employees[id]).catch(e => console.warn('push emp:', e));
+        });
+        empSyncedOnce = true;
+      } else {
+        Object.keys(employees).forEach(id => {
+          if (!v[id]) { delete employees[id]; localStorage.removeItem(LS_EMP(id)); changed = true; }
+        });
+      }
     }
     if (changed) { persistEmployeeIds(); renderApp(); }
   });
@@ -2185,7 +2260,7 @@ function attachRealtimeListeners() {
 
   add(P_APPEALS + '/' + todayKey(), 'value', snap => {
     const v = snap.val();
-    if (Array.isArray(v)) { appeals = v; renderApprovalQueue(); renderKPI(); renderSelfRequests(); }
+    if (Array.isArray(v)) { appeals = v.filter(a => a && isSafeId(a.id) && isSafeId(a.empId)); renderApprovalQueue(); renderKPI(); renderSelfRequests(); }
   });
 
   if (isAdminSession) attachPendingListener();
@@ -2240,7 +2315,7 @@ async function saveFirebaseConfig() {
   lsSet(LS_FB_CONFIG, cfg);
   showToast('Menyambungkan…', 'info');
   try { if (firebase.apps?.length) await firebase.app().delete(); } catch(_) {}
-  firebaseDb = null; firebaseAuth = null; isFirebaseConnected = false;
+  firebaseDb = null; firebaseAuth = null; isFirebaseConnected = false; empSyncedOnce = false;
   const ok = await initFirebase();
   if (ok) showToast('Firebase tersambung!', 'success');
   renderApp();
@@ -2255,42 +2330,11 @@ async function clearFirebaseConfig() {
   pendingListener = null;
   try { if (firebase.apps?.length) await firebase.app().delete(); } catch(_) {}
   localStorage.removeItem(LS_FB_CONFIG);
-  firebaseDb = null; firebaseAuth = null; currentUser = null;
+  firebaseDb = null; firebaseAuth = null; currentUser = null; empSyncedOnce = false;
   isFirebaseConnected = false; isAdminSession = false;
   setFirebaseBadge('Lokal', 'slate');
   renderAuthBar();
   showToast('Firebase diputuskan.', 'info');
-}
-
-/* ---------- detect role ---------- */
-function detectRole() {
-  const params = new URLSearchParams(location.search);
-  const role = params.get('role');
-  let authenticated = false;
-  try { authenticated = sessionStorage.getItem(LS_SPV_AUTH) === 'true'; } catch(_) {}
-
-  if (role === 'guest') {
-    userRole = 'guest'; currentMode = 'leaderboard'; showRoleLanding(false);
-    return;
-  }
-  if (role === 'employee' || role === 'karyawan') {
-    userRole = 'employee'; currentMode = 'employee'; showRoleLanding(false);
-    return;
-  }
-  if (role === 'spv' || role === 'admin') {
-    userRole = 'spv'; isSpvUnlocked = false; currentMode = 'split';
-    showRoleLanding(false);
-    setTimeout(() => { if (!isSpvUnlocked) requestSpvAccess('split'); }, 150);
-    return;
-  }
-  if (authenticated) {
-    userRole = 'spv'; isSpvUnlocked = true; currentMode = 'split';
-    spvName = localStorage.getItem(LS + 'spv_name') || 'SPV';
-    showRoleLanding(false);
-    return;
-  }
-  userRole = null; currentMode = null;
-  showRoleLanding(true);
 }
 
 /* ---------- expose to inline handlers ---------- */
@@ -2309,6 +2353,33 @@ Object.assign(window, {
 });
 Object.defineProperty(window, 'lbPage', { configurable: true, get: () => lbPage, set: v => { lbPage = v; } });
 Object.defineProperty(window, 'monthlyPage', { configurable: true, get: () => monthlyPage, set: v => { monthlyPage = v; } });
+
+/* ---------- demo seed ---------- */
+async function seedDemoIfEmpty() {
+  if (isFirebaseConnected || userRole === null || Object.keys(employees).length) return;
+  const samples = [
+    { id: 'EMP-001', name: 'Andi Wijaya', division: 'Kasir' },
+    { id: 'EMP-002', name: 'Budi Santoso', division: 'Display' },
+    { id: 'EMP-003', name: 'Citra Lestari', division: 'Gudang' },
+    { id: 'EMP-004', name: 'Dewi Anggraini', division: 'Admin' },
+    { id: 'EMP-005', name: 'Eko Prasetyo', division: 'Layanan' }
+  ];
+  await Promise.all(samples.map(async sm => {
+    if (employees[sm.id]) return;
+    const hash = await hashPw(sm.id, 'password');
+    employees[sm.id] = syncEmp({
+      ...sm, role:'Staf Operasional', shift:'Pagi', attendanceStatus:'present',
+      checkIn:'08:00', checkOut:'', checks: defaultChecks({}),
+      streak:0, prevRank:0, isClosed:false, closingScore:0, history:[], pin:'',
+      pwHash: hash, updatedAt: Date.now()
+    });
+    lsSet(LS_EMP(sm.id), employees[sm.id]);
+    lsSet(LS_EMP_HASH(sm.id), hash);
+  }));
+  persistEmployeeIds();
+  if (!selectedEmpId) selectedEmpId = Object.keys(employees)[0] || '';
+  renderApp();
+}
 
 /* ---------- BOOT ---------- */
 async function boot() {
@@ -2329,30 +2400,7 @@ async function boot() {
 
   if (userRole === 'employee' && !selfEmpId) resolveEmployeeAccess();
 
-  // Seed demo: jika belum ada karyawan, buat 5 sample untuk demo
-  if (Object.keys(employees).length === 0 && userRole !== null) {
-    const samples = [
-      { id: 'EMP-001', name: 'Andi Wijaya', division: 'Kasir' },
-      { id: 'EMP-002', name: 'Budi Santoso', division: 'Display' },
-      { id: 'EMP-003', name: 'Citra Lestari', division: 'Gudang' },
-      { id: 'EMP-004', name: 'Dewi Anggraini', division: 'Admin' },
-      { id: 'EMP-005', name: 'Eko Prasetyo', division: 'Layanan' }
-    ];
-    await Promise.all(samples.map(async s => {
-      if (employees[s.id]) return;
-      const hash = await hashPw(s.id, 'password');
-      employees[s.id] = syncEmp({
-        ...s, role:'Staf Operasional', shift:'Pagi', attendanceStatus:'present',
-        checkIn:'08:00', checkOut:'', checks: defaultChecks({}),
-        streak:0, prevRank:0, isClosed:false, closingScore:0, history:[], pin:'',
-        pwHash: hash, updatedAt: Date.now()
-      });
-      lsSet(LS_EMP(s.id), employees[s.id]);
-      lsSet(LS_EMP_HASH(s.id), hash);
-    }));
-    persistEmployeeIds();
-    renderApp();
-  }
+  seedDemoIfEmpty();
 }
 
 if (document.readyState === 'loading') {
@@ -2360,224 +2408,7 @@ if (document.readyState === 'loading') {
 } else {
   boot();
 }
-/* ---------- QR CODE GENERATOR (TAMBAHAN) ---------- */
-function generateQrToImage(url, imgId, statusId) {
-  const img = document.getElementById(imgId);
-  const status = document.getElementById(statusId);
-  
-  if (!img || !status) return;
 
-  // Cek apakah library QRCode termuat
-  if (typeof QRCode === 'undefined') {
-    status.textContent = 'Gagal: Library QR tidak termuat.';
-    img.src = '';
-    return;
-  }
-
-  status.textContent = 'Menyiapkan…';
-  
-  // Generate QR Code
-  QRCode.toDataURL(url, { width: 300, margin: 2, color: { dark: '#000000', light: '#ffffff' } }, function (err, dataUrl) {
-    if (err) {
-      console.error(err);
-      status.textContent = 'Gagal membuat QR.';
-      return;
-    }
-    img.src = dataUrl;
-    status.textContent = '✅ QR Siap. Scan untuk akses.';
-  });
-}
-
-function openShareEmployeeModal() {
-  const url = new URL(location.href);
-  url.search = ''; 
-  url.searchParams.set('role', 'employee');
-  const shareUrl = url.toString();
-
-  const input = document.getElementById('employee-share-url');
-  if (input) input.value = shareUrl;
-
-  // Tampilkan modal
-  const modal = document.getElementById('share-employee-modal');
-  if (modal) {
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-  }
-
-  // Generate QR
-  generateQrToImage(shareUrl, 'employee-qr-img', 'employee-qr-status');
-}
-
-function closeShareEmployeeModal() {
-  const modal = document.getElementById('share-employee-modal');
-  if (modal) {
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
-  }
-}
-
-function regenerateEmpQr() {
-  openShareEmployeeModal();
-  showToast('QR Karyawan diperbarui.', 'success');
-}
-
-function openGuestShareModal() {
-  const url = new URL(location.href);
-  url.search = ''; 
-  url.searchParams.set('role', 'guest');
-  const shareUrl = url.toString();
-
-  const input = document.getElementById('guest-share-url');
-  if (input) input.value = shareUrl;
-
-  // Tampilkan modal
-  const modal = document.getElementById('share-guest-modal');
-  if (modal) {
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-  }
-
-  // Generate QR
-  generateQrToImage(shareUrl, 'guest-qr-img', 'guest-qr-status');
-}
-
-function closeGuestShareModal() {
-  const modal = document.getElementById('share-guest-modal');
-  if (modal) {
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
-  }
-}
-
-function regenerateGuestQr() {
-  openGuestShareModal();
-  showToast('QR Pengunjung diperbarui.', 'success');
-}
-
-// Fungsi Print (Opsional)
-function printEmpQr() {
-  const img = document.getElementById('employee-qr-img');
-  if (!img || !img.src) { showToast('QR belum siap.', 'warning'); return; }
-  const win = window.open('');
-  win.document.write(`<img src="${img.src}" style="width:100%; max-width:400px;" onload="window.print()">`);
-  win.document.close();
-}
-
-function printGuestQr() {
-  const img = document.getElementById('guest-qr-img');
-  if (!img || !img.src) { showToast('QR belum siap.', 'warning'); return; }
-  const win = window.open('');
-  win.document.write(`<img src="${img.src}" style="width:100%; max-width:400px;" onload="window.print()">`);
-  win.document.close();
-}
-  /* ---------- FUNGSI QR CODE & SHARE (TAMBAHAN PAKSA) ---------- */
-function generateQrToImage(url, imgId, statusId) {
-  const img = document.getElementById(imgId);
-  const status = document.getElementById(statusId);
-  
-  if (!img || !status) return;
-
-  if (typeof QRCode === 'undefined') {
-    status.textContent = 'Gagal: Library QR tidak termuat.';
-    img.src = '';
-    return;
-  }
-
-  status.textContent = 'Menyiapkan…';
-  
-  QRCode.toDataURL(url, { width: 300, margin: 2, color: { dark: '#000000', light: '#ffffff' } }, function (err, dataUrl) {
-    if (err) {
-      console.error(err);
-      status.textContent = 'Gagal membuat QR.';
-      return;
-    }
-    img.src = dataUrl;
-    status.textContent = '✅ QR Siap. Scan untuk akses.';
-  });
-}
-
-function openShareEmployeeModal() {
-  const url = new URL(location.href);
-  url.search = ''; 
-  url.searchParams.set('role', 'employee');
-  const shareUrl = url.toString();
-
-  const input = document.getElementById('employee-share-url');
-  if (input) input.value = shareUrl;
-
-  const modal = document.getElementById('share-employee-modal');
-  if (modal) {
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-  }
-
-  generateQrToImage(shareUrl, 'employee-qr-img', 'employee-qr-status');
-}
-
-function closeShareEmployeeModal() {
-  const modal = document.getElementById('share-employee-modal');
-  if (modal) {
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
-  }
-}
-
-function regenerateEmpQr() {
-  openShareEmployeeModal();
-  showToast('QR Karyawan diperbarui.', 'success');
-}
-
-function openGuestShareModal() {
-  const url = new URL(location.href);
-  url.search = ''; 
-  url.searchParams.set('role', 'guest');
-  const shareUrl = url.toString();
-
-  const input = document.getElementById('guest-share-url');
-  if (input) input.value = shareUrl;
-
-  const modal = document.getElementById('share-guest-modal');
-  if (modal) {
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-  }
-
-  generateQrToImage(shareUrl, 'guest-qr-img', 'guest-qr-status');
-}
-
-function closeGuestShareModal() {
-  const modal = document.getElementById('share-guest-modal');
-  if (modal) {
-    modal.classList.add('hidden');
-    modal.classList.remove('flex');
-  }
-}
-
-function regenerateGuestQr() {
-  openGuestShareModal();
-  showToast('QR Pengunjung diperbarui.', 'success');
-}
-
-function printEmpQr() {
-  const img = document.getElementById('employee-qr-img');
-  if (!img || !img.src) { showToast('QR belum siap.', 'warning'); return; }
-  const win = window.open('');
-  win.document.write(`<img src="${img.src}" style="width:100%; max-width:400px;" onload="window.print()">`);
-  win.document.close();
-}
-
-function printGuestQr() {
-  const img = document.getElementById('guest-qr-img');
-  if (!img || !img.src) { showToast('QR belum siap.', 'warning'); return; }
-  const win = window.open('');
-  win.document.write(`<img src="${img.src}" style="width:100%; max-width:400px;" onload="window.print()">`);
-  win.document.close();
-}
-
-// Paksa panggil fungsi render saat halaman dimuat
-window.addEventListener('load', function() {
-  console.log('SOPPulse loaded, QR functions ready.');
-});
 })();
 </script>
 </body>
