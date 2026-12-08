@@ -1064,6 +1064,7 @@ function unlockSpvRole() {
   safeRoleUrl('spv');
   currentMode = pendingSpvMode || 'split';
   renderApp();
+  attachPendingListener();
   seedDemoIfEmpty();
 }
 
@@ -1291,8 +1292,9 @@ function approveAppeal(id, ok) {
 }
 
 /* ---------- signup queue ---------- */
+function canManageSignups() { return !!(firebaseDb && currentUser && userRole === 'spv' && isSpvUnlocked); }
 function attachPendingListener() {
-  if (!firebaseDb || !isAdminSession) return;
+  if (!canManageSignups()) return;
   try { pendingListener?.off(); } catch(_) {}
   pendingListener = firebaseDb.ref(P_PENDING);
   pendingListener.on('value', snap => {
@@ -1304,9 +1306,9 @@ function attachPendingListener() {
 function renderSignupQueue() {
   const list = $('signup-list'), count = $('signup-count');
   if (!list) return;
-  if (!isAdminSession) {
+  if (!canManageSignups()) {
     if (count) count.textContent = '';
-    list.innerHTML = '<p class="text-[11px] text-emerald-800">Login email SPV (Firebase) diperlukan untuk melihat pendaftaran.</p>';
+    list.innerHTML = '<p class="text-[11px] text-emerald-800">' + (firebaseDb ? 'Masuk sebagai SPV untuk melihat pendaftaran.' : 'Firebase belum tersambung. Hubungkan di tab Analitik agar pendaftaran karyawan masuk ke sini.') + '</p>';
     return;
   }
   const q = ($('signup-search')?.value || '').trim().toLowerCase();
@@ -1331,7 +1333,7 @@ function renderSignupQueue() {
 }
 
 async function approveSignup(empId, ok) {
-  if (userRole !== 'spv' || !isAdminSession || !firebaseDb) { showToast('Login email SPV diperlukan.', 'warning'); return; }
+  if (!canManageSignups()) { showToast('Firebase belum tersambung atau belum masuk sebagai SPV.', 'warning'); return; }
   const p = pendingSignups[empId];
   if (!p || !p.uid || !isSafeId(p.empId)) return;
   try {
@@ -1361,7 +1363,7 @@ async function approveSignup(empId, ok) {
 }
 
 async function approveAllSignups() {
-  if (userRole !== 'spv' || !isAdminSession || !firebaseDb) { showToast('Login email SPV diperlukan.', 'warning'); return; }
+  if (!canManageSignups()) { showToast('Firebase belum tersambung atau belum masuk sebagai SPV.', 'warning'); return; }
   const ids = Object.keys(pendingSignups || {});
   if (!ids.length) { showToast('Tidak ada pendaftaran.', 'info'); return; }
   const ok = await openConfirm('Setujui semua?', ids.length + ' pendaftaran akan disetujui.');
@@ -1836,6 +1838,24 @@ function closeGuestShareModal() {
   $('share-guest-modal')?.classList.remove('flex');
 }
 
+function fbShareParam() {
+  const cfg = loadFirebaseConfig();
+  if (!cfg || !cfg.apiKey || !cfg.databaseURL || !cfg.projectId) return '';
+  try { return '&fb=' + encodeURIComponent(btoa(JSON.stringify({ apiKey: cfg.apiKey, projectId: cfg.projectId, databaseURL: cfg.databaseURL }))); } catch(_) { return ''; }
+}
+function adoptFirebaseFromUrl() {
+  try {
+    const raw = new URLSearchParams(location.search).get('fb'); if (!raw) return;
+    const c = JSON.parse(atob(raw));
+    const dbu = String(c.databaseURL || '').replace(/\/$/, '');
+    const ok = /^[\w-]{20,60}$/.test(String(c.apiKey || '')) && /^[a-z0-9-]{4,40}$/.test(String(c.projectId || ''))
+      && /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.(firebasedatabase\.app|firebaseio\.com)$/.test(dbu);
+    if (!ok) return;
+    const cur = lsGet(LS_FB_CONFIG, null);
+    if (cur && cur.apiKey === c.apiKey && cur.databaseURL === dbu) return;
+    lsSet(LS_FB_CONFIG, { apiKey: c.apiKey, projectId: c.projectId, databaseURL: dbu, authDomain: c.projectId + '.firebaseapp.com' });
+  } catch(_) {}
+}
 function baseUrl() { return location.href.split('#')[0].split('?')[0]; }
 function loadScriptOnce(src) {
   return new Promise((res, rej) => {
@@ -1867,7 +1887,7 @@ async function renderQrInto(imgId, statusId, url) {
   img.onload = null; img.onerror = null; img.removeAttribute('src');
   try {
     if (await ensureQrLib()) {
-      img.src = await window.QRCode.toDataURL(url, { width: 300, margin: 1, errorCorrectionLevel: 'M' });
+      img.src = await window.QRCode.toDataURL(url, { width: 400, margin: 1, errorCorrectionLevel: 'L' });
       setSt('Siap dipindai.');
       return;
     }
@@ -1875,7 +1895,7 @@ async function renderQrInto(imgId, statusId, url) {
   // fallback: gambar QR dari layanan online
   img.onload = () => setSt('Siap dipindai.');
   img.onerror = () => setSt('Gagal membuat QR. Salin tautan di bawah.');
-  img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=1&data=' + encodeURIComponent(url);
+  img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=400x400&margin=1&data=' + encodeURIComponent(url);
 }
 function printQrImage(imgId, title) {
   const img = $(imgId);
@@ -1886,13 +1906,13 @@ function printQrImage(imgId, title) {
   w.document.close();
 }
 async function generateEmployeeQr() {
-  const url = baseUrl() + '?role=employee';
+  const url = baseUrl() + '?role=employee' + fbShareParam();
   if ($('employee-share-url')) $('employee-share-url').value = url;
   await renderQrInto('employee-qr-img', 'employee-qr-status', url);
 }
 async function generateGuestQr() {
   const token = uid('G').replace(/[^A-Za-z0-9]/g,'').slice(0, 20);
-  const url = baseUrl() + '?role=guest&t=' + token;
+  const url = baseUrl() + '?role=guest&t=' + token + fbShareParam();
   if ($('guest-share-url')) $('guest-share-url').value = url;
   await renderQrInto('guest-qr-img', 'guest-qr-status', url);
 }
@@ -1900,9 +1920,9 @@ function printEmpQr() { printQrImage('employee-qr-img', 'QR Karyawan SOPPulse');
 function printGuestQr() { printQrImage('guest-qr-img', 'QR Pengunjung SOPPulse'); }
 function regenerateEmpQr() { generateEmployeeQr(); }
 function regenerateGuestQr() { generateGuestQr(); }
-function copyEmployeeLink() { copyText(baseUrl() + '?role=employee', 'Link karyawan disalin'); }
+function copyEmployeeLink() { copyText(baseUrl() + '?role=employee' + fbShareParam(), 'Link karyawan disalin'); }
 function copyGuestLink() { copyText($('guest-share-url')?.value || '', 'Link pengunjung disalin'); }
-function copySpvLink() { copyText(baseUrl() + '?role=spv', 'Link SPV disalin'); }
+function copySpvLink() { copyText(baseUrl() + '?role=spv' + fbShareParam(), 'Link SPV disalin'); }
 function copyFirebaseRules() { copyText(FIREBASE_RULES, 'Rules disalin'); }
 
 function resetEmpDevice() {
@@ -2111,16 +2131,20 @@ async function submitEmployeeSignup() {
   lsSet(LS_EMP_HASH(id), hash);
   if (firebaseDb && firebaseAuth) {
     try {
-      const email = id.toLowerCase().replace(/[^a-z0-9]/g,'') + '@' + EMP_EMAIL_DOMAIN;
-      const cred = await firebaseAuth.createUserWithEmailAndPassword(email, pw);
-      await firebaseDb.ref(P_PENDING + '/' + id).set({ uid: cred.user.uid, empId: id, name, division, pwHash: hash, ts: Date.now() });
-      await firebaseDb.ref(P_MEMBERS + '/' + cred.user.uid).set({ status: 'pending', empId: id, ts: Date.now() });
-      showToast('Pendaftaran dikirim ke SPV.', 'success');
+      let u = firebaseAuth.currentUser;
+      if (!u) { const c = await firebaseAuth.signInAnonymously(); u = c.user; }
+      await firebaseDb.ref(P_PENDING + '/' + id).set({ uid: u.uid, empId: id, name, division, pwHash: hash, ts: Date.now() });
+      await firebaseDb.ref(P_MEMBERS + '/' + u.uid).set({ status: 'pending', empId: id, ts: Date.now() });
+      showToast('Pendaftaran dikirim ke SPV. Tunggu disetujui.', 'success');
     } catch (e) {
-      showToast('Terdaftar lokal. Sinkron cloud gagal: ' + String(e?.code||e?.message||'').slice(0,60), 'warning');
+      const code = String(e?.code || e?.message || '');
+      let why = code.slice(0, 60);
+      if (/operation-not-allowed|admin-restricted/i.test(code)) why = 'aktifkan Anonymous di Firebase Authentication';
+      else if (/permission/i.test(code)) why = 'rules Firebase menolak, tempel ulang rules terbaru';
+      showToast('Terdaftar lokal, belum terkirim ke SPV: ' + why, 'warning');
     }
   } else {
-    showToast('Terdaftar lokal. Hubungkan Firebase untuk sinkron.', 'info');
+    showToast('Terdaftar lokal saja. Buka lewat link/QR karyawan dari SPV agar terhubung ke cloud.', 'warning');
   }
   showEmpSignup(false);
   renderApp();
@@ -2156,13 +2180,14 @@ async function initFirebase() {
       currentUser = firebaseAuth.currentUser;
     } catch (e) {
       console.warn('Anon auth gagal:', e?.code, e?.message);
+      showToast('Login anonim Firebase gagal. Aktifkan Anonymous di Authentication.', 'warning');
     }
 
     firebaseAuth.onAuthStateChanged(u => {
       currentUser = u;
       isAdminSession = !!u && !u.isAnonymous && !String(u.email || '').endsWith('@' + EMP_EMAIL_DOMAIN);
       renderAuthBar();
-      if (isAdminSession) attachPendingListener();
+      attachPendingListener();
       if (u) attachRealtimeListeners();
     });
 
@@ -2263,7 +2288,7 @@ function attachRealtimeListeners() {
     if (Array.isArray(v)) { appeals = v.filter(a => a && isSafeId(a.id) && isSafeId(a.empId)); renderApprovalQueue(); renderKPI(); renderSelfRequests(); }
   });
 
-  if (isAdminSession) attachPendingListener();
+  attachPendingListener();
 }
 
 /* auth bar */
@@ -2384,6 +2409,7 @@ async function seedDemoIfEmpty() {
 /* ---------- BOOT ---------- */
 async function boot() {
   loadAll();
+  adoptFirebaseFromUrl();
   detectRole();
   await initFirebase();
   renderApp();
