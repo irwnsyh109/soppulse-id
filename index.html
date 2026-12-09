@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="SOPPulse" />
-<title>SOPPulse v15 — Interaction & QA Fix</title>
+<title>SOPPulse v16 — Interaction & QA Fix</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -21,6 +21,14 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   html, body { overflow-x: hidden; max-width: 100vw; }
+  /* Critical visibility fallback: app controls must work even if Tailwind CDN is blocked/slow. */
+  .hidden { display: none !important; }
+  button, [role="button"], a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+  button { touch-action: manipulation; }
+  #role-landing { pointer-events: auto; }
+  #role-landing button { position: relative; z-index: 1; pointer-events: auto; min-height: 54px; }
+  .modal-backdrop { touch-action: pan-y; }
+
   body { font-family: 'Inter', sans-serif; word-break: break-word; padding-bottom: env(safe-area-inset-bottom); padding-top: env(safe-area-inset-top); }
   body.guest-only > header,
   body.guest-only > #employee-readonly-banner,
@@ -248,7 +256,7 @@ button { min-height: 38px; }
   <div class="w-full max-w-sm sm:max-w-md">
     <div class="text-center mb-6">
       <div class="mx-auto mb-3 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-emerald-400 flex items-center justify-center text-xl sm:text-2xl font-black text-white shadow-xl">SP</div>
-      <p class="text-[10px] sm:text-xs font-bold tracking-[.25em] text-indigo-300 uppercase">SOPPulse v15</p>
+      <p class="text-[10px] sm:text-xs font-bold tracking-[.25em] text-indigo-300 uppercase">SOPPulse v16</p>
       <h1 class="mt-1.5 text-2xl sm:text-3xl font-black text-white">Pilih peran kamu</h1>
       <p class="mt-2 text-xs sm:text-sm text-slate-400">Masuk sesuai akses yang kamu miliki.</p>
     </div>
@@ -264,7 +272,7 @@ button { min-height: 38px; }
         <span class="ml-auto text-slate-400 text-lg shrink-0">›</span>
       </button>
     </div>
-    <p class="text-center text-[10px] text-slate-500 mt-4">SOPPulse v15</p>
+    <p class="text-center text-[10px] text-slate-500 mt-4">SOPPulse v16</p>
   </div>
 </section>
 
@@ -330,7 +338,7 @@ button { min-height: 38px; }
       <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center font-extrabold text-base sm:text-lg shadow-md shrink-0">SP</div>
       <div class="min-w-0">
         <div class="flex items-center gap-1.5 flex-wrap">
-          <h1 class="font-bold text-sm sm:text-lg tracking-tight">SOPPulse <span class="text-[10px] font-normal text-slate-400">v15</span></h1>
+          <h1 class="font-bold text-sm sm:text-lg tracking-tight">SOPPulse <span class="text-[10px] font-normal text-slate-400">v16</span></h1>
           <span class="px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 live-indicator"></span> LIVE
           </span>
@@ -442,7 +450,7 @@ button { min-height: 38px; }
           </div>
         </div>
         <div id="spv-checklist-controls" class="space-y-3"><div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">2. Checklist Penilaian SOP</span><span class="text-[11px] text-slate-400">Skor dasar = 100</span></div>
-<section class="p-3 sm:p-4 rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 to-white space-y-3 shadow-sm"><div class="flex items-start justify-between gap-2"><div><p class="text-sm font-extrabold text-violet-950">👤 Audit Individu</p><p class="text-[11px] text-slate-600 mt-1">Nilai empat aspek secara terpisah. Setiap perubahan poin wajib disertai alasan.</p></div><span class="text-[10px] font-bold px-2 py-1 rounded-full bg-violet-100 text-violet-800">SPV</span></div><div id="individual-audit-bars" class="grid grid-cols-1 xl:grid-cols-2 gap-3"></div><div class="rounded-xl border border-violet-200 bg-white p-3 space-y-2"><div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-600">Total perubahan poin</span><strong id="individual-audit-total" class="text-xl font-black text-slate-800">0</strong></div><p class="text-[10px] text-slate-500">Ringan: ±5 • Sedang: ±10 • Berat: ±15. Nilai 0 berarti sesuai standar.</p><button type="button" onclick="saveIndividualAuditDraft()" class="w-full px-4 py-3 rounded-xl bg-violet-700 hover:bg-violet-800 text-white text-sm font-extrabold shadow-sm">Simpan Hasil Audit Individu</button></div></section>
+<section class="p-3 sm:p-4 rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 to-white space-y-3 shadow-sm"><div class="flex items-start justify-between gap-2"><div><p class="text-sm font-extrabold text-violet-950">👤 Audit Individu</p><p class="text-[11px] text-slate-600 mt-1">Nilai empat aspek secara terpisah. Setiap perubahan poin wajib disertai alasan.</p></div><span class="text-[10px] font-bold px-2 py-1 rounded-full bg-violet-100 text-violet-800">SPV</span></div><div id="individual-audit-bars" class="grid grid-cols-1 xl:grid-cols-2 gap-3"></div><div class="rounded-xl border border-violet-200 bg-white p-3 space-y-2"><div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-600">Total perubahan poin</span><strong id="individual-audit-total" class="text-xl font-black text-slate-800">0</strong></div><p class="text-[11px] text-slate-600 leading-relaxed">Aturan: nilai awal 0 (sesuai standar). Setiap tap − / + mengubah 5 poin. Ringan ±5 • Sedang ±10 • Berat ±15. Batas tiap aspek −15 sampai +15; alasan wajib diisi jika nilai berubah.</p><button type="button" onclick="saveIndividualAuditDraft()" class="w-full px-4 py-3 rounded-xl bg-violet-700 hover:bg-violet-800 text-white text-sm font-extrabold shadow-sm">Simpan Hasil Audit Individu</button></div></section>
 <div class="p-3 rounded-xl border border-rose-200 bg-rose-50/50 space-y-2"><div class="flex items-center justify-between"><p class="text-[11px] font-bold text-slate-800">🧹 Audit Area — Temuan (minus)</p><span class="text-[10px] text-slate-500">Temuan per divisi & brand</span></div>
 <input id="area-division" maxlength="60" placeholder="Nama divisi / area" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/><input id="area-brand" maxlength="60" placeholder="Nama brand" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/>
 <input id="area-note" maxlength="160" placeholder="Keterangan minus (opsional)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><label class="text-[10px] font-semibold text-slate-600">Tingkat temuan<select id="area-severity" class="mt-1 w-full px-2 py-2 rounded-lg border border-slate-300 bg-white text-xs"><option value="ringan">Ringan (−5)</option><option value="sedang">Sedang (−10)</option><option value="berat">Berat (−15)</option></select></label>
@@ -806,7 +814,7 @@ button { min-height: 38px; }
 
 <script>
 /* ============================================================================
-   SOPPulse v12 — full self-contained
+   SOPPulse v16 — mobile interaction & audit UX
    ========================================================================== */
 (() => {
 'use strict';
@@ -2222,15 +2230,28 @@ function openIndividualAudit(){const e=getSelectedEmployee();if(!e){showToast('P
 function renderAreaChecklist(emp=getSelectedEmployee()){const list=$('area-checklist');if(!list||!emp)return;const rows=defaultChecks(emp.checks).areaFindings;list.innerHTML=rows.length?rows.slice().reverse().map(f=>`<div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border text-[10px]"><span class="min-w-0"><b class="block truncate">${escapeHtml(f.division)} • ${escapeHtml(f.brand)}</b><span class="text-slate-500">${f.severity} • ${escapeHtml(f.note||'Tanpa keterangan')}</span></span><b>${f.severity==='berat'?-15:f.severity==='sedang'?-10:-5}</b><button onclick="removeAreaFinding('${f.id}')" class="text-rose-600 px-2">✕</button></div>`).join(''):'<p class="text-[10px] text-slate-400">Belum ada checklist temuan.</p>'; }
 function addAreaFinding(){if(userRole!=='spv'||!isSpvUnlocked||!canPush())return;const e=getSelectedEmployee();if(!e)return;const division=($('area-division')?.value||'').trim(),brand=($('area-brand')?.value||'').trim(),note=($('area-note')?.value||'').trim();if(!division||!brand){showToast('Isi divisi dan brand.','warning');return;}const severity=$('area-severity')?.value||'ringan';e.checks=defaultChecks(e.checks);e.checks.areaFindings.push({id:uid('AREA'),division,brand,note,severity,ts:Date.now()});pointMeta={category:'Audit Area',reason:division+' / '+brand+' • '+severity+(note?' • '+note:''),kind:'auto'};saveEmp(e);addLog('AUDIT_AREA',e.id,division+' / '+brand+' • '+severity+(note?' • '+note:''));$('area-division').value='';$('area-brand').value='';$('area-note').value='';renderApp();showToast('Temuan Audit Area tersimpan.','success');}
 function renderIndividualAuditBars(emp=getSelectedEmployee()){
-  const root=$('individual-audit-bars'); if(!root||!emp)return;
-  const c=defaultChecks(emp.checks), labels={grooming:'Grooming',uniform:'Kelengkapan Uniform',hygiene:'Personal Hygiene',posture:'Postur & Stance'};
-  const desc={grooming:'Kerapian rambut, kuku, dan penampilan sesuai standar.',uniform:'Kelengkapan seragam, name tag, dan atribut kerja.',hygiene:'Kebersihan diri dan kesiapan menjaga standar higienitas.',posture:'Sikap berdiri, gestur, dan kesiapan saat melayani.'};
-  if(individualAuditDraftEmpId!==emp.id || !individualAuditDraft){individualAuditDraftEmpId=emp.id;individualAuditDraft={...c.individualAudit};individualAuditDraftReasons={};}
-  const values=[-15,-10,-5,0,5,10,15];
-  root.innerHTML=Object.entries(labels).map(([k,label],i)=>{const v=Number(individualAuditDraft[k]??c.individualAudit[k]??0), old=Number(c.individualAudit[k]||0), sev=Math.abs(v)===5?'Ringan':Math.abs(v)===10?'Sedang':Math.abs(v)===15?'Berat':'Sesuai standar';const tone=v<0?'text-rose-700 bg-rose-50 border-rose-200':v>0?'text-emerald-700 bg-emerald-50 border-emerald-200':'text-slate-600 bg-slate-50 border-slate-200';
-    return `<article class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-3"><div class="flex items-start justify-between gap-2"><div class="min-w-0"><span class="text-[10px] font-bold text-violet-600">ASPEK 0${i+1}</span><h4 class="text-sm font-extrabold text-slate-900">${label}</h4><p class="text-[10px] text-slate-500 mt-0.5">${desc[k]}</p></div><span class="shrink-0 rounded-lg border px-2 py-1 text-xs font-extrabold ${tone}">${v>0?'+':''}${v} poin</span></div><div class="grid grid-cols-7 gap-1">${values.map(n=>`<button type="button" aria-label="${n} poin untuk ${label}" aria-pressed="${v===n?'true':'false'}" onclick="setIndividualAuditDraft('${k}',${n})" class="min-w-0 py-2 rounded-lg border text-[10px] sm:text-xs font-bold transition ${v===n?(n<0?'bg-rose-600 border-rose-600 text-white':n>0?'bg-emerald-600 border-emerald-600 text-white':'bg-slate-800 border-slate-800 text-white'):'bg-white border-slate-200 text-slate-600 hover:border-violet-400'}">${n>0?'+'+n:n}</button>`).join('')}</div><div class="flex items-center justify-between text-[10px] text-slate-500"><span>Nilai sebelumnya: <b>${old>0?'+':''}${old}</b></span><span class="font-bold ${Math.abs(v)===0?'text-slate-500':v<0?'text-rose-700':'text-emerald-700'}">${sev}</span></div><label class="block"><span class="block text-[10px] font-bold text-slate-600 mb-1">Alasan / catatan evaluasi ${v!==old?'<span class="text-rose-600">• wajib diisi jika nilai berubah</span>':''}</span><textarea id="individual-reason-${k}" rows="2" maxlength="240" oninput="setIndividualAuditReason('${k}',this.value)" placeholder="Tuliskan temuan yang spesifik dan dapat ditindaklanjuti..." class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs focus:border-violet-400 focus:ring-2 focus:ring-violet-100">${escapeHtml(individualAuditDraftReasons[k]||'')}</textarea></label></article>`;
-  }).join('');
-  const total=Object.values(individualAuditDraft).reduce((a,b)=>a+Number(b||0),0), totalEl=$('individual-audit-total');if(totalEl){totalEl.textContent=(total>0?'+':'')+total;totalEl.className='text-xl font-black '+(total<0?'text-rose-700':total>0?'text-emerald-700':'text-slate-800');}
+   const root=$('individual-audit-bars'); if(!root||!emp)return;
+   const c=defaultChecks(emp.checks);
+   const labels={grooming:'Grooming',uniform:'Kelengkapan Uniform',hygiene:'Personal Hygiene',posture:'Postur & Stance'};
+   const desc={grooming:'Kerapian rambut, kuku, dan penampilan sesuai standar.',uniform:'Kelengkapan seragam, name tag, dan atribut kerja.',hygiene:'Kebersihan diri dan kesiapan menjaga standar higienitas.',posture:'Sikap berdiri, gestur, dan kesiapan saat melayani.'};
+   if(individualAuditDraftEmpId!==emp.id || !individualAuditDraft){individualAuditDraftEmpId=emp.id;individualAuditDraft={...c.individualAudit};individualAuditDraftReasons={};}
+   root.innerHTML=Object.entries(labels).map(([k,label],i)=>{
+     const v=Number(individualAuditDraft[k]??c.individualAudit[k]??0), old=Number(c.individualAudit[k]||0);
+     const severity=Math.abs(v)===5?'Ringan':Math.abs(v)===10?'Sedang':Math.abs(v)===15?'Berat':'Sesuai standar';
+     const tone=v<0?'text-rose-700 bg-rose-50 border-rose-200':v>0?'text-emerald-700 bg-emerald-50 border-emerald-200':'text-slate-700 bg-slate-50 border-slate-200';
+     return `<article class="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 shadow-sm space-y-3">
+       <div class="flex items-start justify-between gap-2"><div class="min-w-0"><span class="text-[10px] font-bold text-violet-600">ASPEK 0${i+1}</span><h4 class="text-sm font-extrabold text-slate-900">${label}</h4><p class="text-[11px] text-slate-500 mt-1">${desc[k]}</p></div><span class="shrink-0 rounded-xl border px-3 py-2 text-sm font-extrabold ${tone}">${v>0?'+':''}${v} poin</span></div>
+       <div class="rounded-xl bg-slate-50 border border-slate-200 p-2.5"><div class="flex items-center justify-between gap-2">
+         <button type="button" aria-label="Kurangi 5 poin untuk ${label}" onclick="setIndividualAuditDraft('${k}',${Math.max(-15,v-5)})" class="w-14 h-12 rounded-xl border-2 border-rose-200 bg-white text-rose-700 text-2xl font-black active:scale-95 disabled:opacity-40" ${v<=-15?'disabled':''}>−</button>
+         <div class="text-center min-w-0 flex-1"><div class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Nilai audit</div><div class="text-2xl font-black ${v<0?'text-rose-700':v>0?'text-emerald-700':'text-slate-800'}">${v>0?'+':''}${v}</div><div class="text-[11px] font-bold ${v<0?'text-rose-700':v>0?'text-emerald-700':'text-slate-500'}">${severity}</div></div>
+         <button type="button" aria-label="Tambah 5 poin untuk ${label}" onclick="setIndividualAuditDraft('${k}',${Math.min(15,v+5)})" class="w-14 h-12 rounded-xl border-2 border-emerald-200 bg-white text-emerald-700 text-2xl font-black active:scale-95 disabled:opacity-40" ${v>=15?'disabled':''}>+</button>
+       </div><div class="mt-2 flex justify-between text-[10px] text-slate-400"><span>−15 Berat</span><span>0 Standar</span><span>+15 Berat</span></div></div>
+       <div class="flex items-center justify-between text-[10px] text-slate-500"><span>Nilai tersimpan: <b>${old>0?'+':''}${old}</b></span><span>Perubahan: <b class="${v===old?'text-slate-500':v<old?'text-rose-700':'text-emerald-700'}">${v-old>0?'+':''}${v-old}</b></span></div>
+       <label class="block"><span class="block text-[11px] font-bold text-slate-600 mb-1">Alasan / catatan evaluasi ${v!==old?'<span class="text-rose-600">• wajib diisi jika nilai berubah</span>':''}</span><textarea id="individual-reason-${k}" rows="2" maxlength="240" oninput="setIndividualAuditReason('${k}',this.value)" placeholder="Tuliskan temuan yang spesifik dan dapat ditindaklanjuti..." class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-violet-400 focus:ring-2 focus:ring-violet-100">${escapeHtml(individualAuditDraftReasons[k]||'')}</textarea></label>
+     </article>`;
+   }).join('');
+   const total=Object.values(individualAuditDraft).reduce((a,b)=>a+Number(b||0),0), totalEl=$('individual-audit-total');
+   if(totalEl){totalEl.textContent=(total>0?'+':'')+total;totalEl.className='text-xl font-black '+(total<0?'text-rose-700':total>0?'text-emerald-700':'text-slate-800');}
 }
 function setIndividualAuditReason(key,value){if(!['grooming','uniform','hygiene','posture'].includes(key))return;individualAuditDraftReasons[key]=String(value||'').slice(0,240);}
 function selectPerformanceEmployee(id){const found=employees.find(e=>String(e.id)===String(id));if(!found)return;selectedEmpId=found.id;renderPerformanceTimeline();}
@@ -2317,7 +2338,7 @@ function openRulesEditor() {
   <label class="flex items-center gap-2 mb-2"><input id="rl-autolate" type="checkbox" ${R.autoLate?'checked':''} /> Hitung telat otomatis</label>
   <label class="block text-[11px] font-bold text-slate-600 mb-1">Toleransi (menit)</label>
   <input id="rl-tol" type="number" min="0" max="60" value="${R.tolerance}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 mb-2" />
-  <div class="p-2 rounded-lg bg-violet-50 border border-violet-200 text-[10px] text-violet-900 mb-2"><b>Aturan Audit Individu:</b> Grooming, Kelengkapan Uniform, Personal Hygiene, dan Postur & Stance dinilai masing-masing dengan skala −15 sampai +15. Ringan = ±5, Sedang = ±10, Berat = ±15. Setiap perubahan bernilai kelipatan 5 poin dan wajib disertai alasan evaluasi.</div>
+  <div class="p-3 rounded-xl bg-violet-50 border border-violet-200 text-[11px] leading-relaxed text-violet-950 mb-3"><b>Aturan Audit Individu:</b> Grooming, Kelengkapan Uniform, Personal Hygiene, dan Postur & Stance dinilai terpisah. Nilai awal 0 (sesuai standar); setiap tekan tombol naik/turun mengubah nilai 5 poin. Ringan = ±5, Sedang = ±10, Berat = ±15. Batas minimum −15 dan maksimum +15 untuk setiap aspek. Setiap perubahan wajib disertai alasan evaluasi. Total empat aspek dijumlahkan ke skor karyawan.</div>
   <div class="grid grid-cols-2 gap-2 mb-2">
     <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Telat ≤ (mnt)</label><input id="rl-t1up" type="number" value="${R.lateTiers[0].upTo}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
     <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Poin</label><input id="rl-t1pts" type="number" value="${R.lateTiers[0].pts}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
