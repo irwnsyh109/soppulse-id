@@ -3091,7 +3091,7 @@ function simulateBatchEvents() {
   for (let i = 0; i < 3 && i < list.length; i++) {
     const e = list[Math.floor(Math.random() * list.length)];
     e.checks = defaultChecks(e.checks);
-    if (Math.random() < 0.5) e.checks.dirtyCount = Math.min(5, e.checks.dirtyCount + 1);
+    if (Math.random() < 0.5) e.checks.areaFindings.push({ id:uid('AREA'), division:e.division || 'Divisi Demo', brand:'Brand Demo', severity:['ringan','sedang','berat'][Math.floor(Math.random()*3)], cleanedUnder15:false, ts:Date.now() });
     else e.checks.quizFailCount = Math.min(3, e.checks.quizFailCount + 1);
     pointMeta = { category: 'Demo', reason: 'Simulasi audit', kind: 'auto' };
     saveEmp(e, false);
