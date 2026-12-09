@@ -2131,8 +2131,12 @@ async function submitEmployeeId() {
     try {
       await firebaseAuth.signInWithEmailAndPassword(emailFor(id), pw);
     } catch (e) {
-      if (String(e.code || '').includes('user-not-found') || String(e.code || '').includes('invalid-credential')) {
-        showToast('ID belum terdaftar. Silakan Sign Up.', 'warning'); return;
+      const authCode = String(e.code || '');
+      if (authCode.includes('user-not-found')) {
+        showToast('ID belum terdaftar di Firebase Authentication. Pastikan ID yang dimasukkan sama dengan ID saat Sign Up.', 'warning'); return;
+      }
+      if (authCode.includes('invalid-credential') || authCode.includes('wrong-password')) {
+        showToast('ID atau password tidak cocok. Periksa kembali ID dan password yang digunakan saat Sign Up.', 'warning'); return;
       }
       throw e;
     }
