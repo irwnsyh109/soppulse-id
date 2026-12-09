@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="SOPPulse" />
-<title>SOPPulse v16 — Interaction & QA Fix</title>
+<title>SOPPulse v17 — Interaction & QA Fix</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -25,7 +25,11 @@
   .hidden { display: none !important; }
   button, [role="button"], a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
   button { touch-action: manipulation; }
-  #role-landing { pointer-events: auto; }
+  #role-landing { pointer-events: auto; isolation: isolate; }
+  #role-landing > div { pointer-events: auto; }
+  #role-landing [data-role-action] { display: flex; width: 100%; min-height: 58px; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+  #role-landing [data-role-action] * { pointer-events: none; }
+  #role-landing::before, #role-landing::after { pointer-events: none; }
   #role-landing button { position: relative; z-index: 1; pointer-events: auto; min-height: 54px; }
   .modal-backdrop { touch-action: pan-y; }
 
@@ -256,23 +260,23 @@ button { min-height: 38px; }
   <div class="w-full max-w-sm sm:max-w-md">
     <div class="text-center mb-6">
       <div class="mx-auto mb-3 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-emerald-400 flex items-center justify-center text-xl sm:text-2xl font-black text-white shadow-xl">SP</div>
-      <p class="text-[10px] sm:text-xs font-bold tracking-[.25em] text-indigo-300 uppercase">SOPPulse v16</p>
+      <p class="text-[10px] sm:text-xs font-bold tracking-[.25em] text-indigo-300 uppercase">SOPPulse v17</p>
       <h1 class="mt-1.5 text-2xl sm:text-3xl font-black text-white">Pilih peran kamu</h1>
       <p class="mt-2 text-xs sm:text-sm text-slate-400">Masuk sesuai akses yang kamu miliki.</p>
     </div>
     <div class="grid gap-2.5">
-      <button type="button" onclick="enterAsEmployee()" class="w-full rounded-xl bg-white hover:bg-indigo-50 p-3.5 text-left flex items-center gap-3 shadow-lg transition active:scale-[.98]">
+      <button type="button" data-role-action="employee" class="w-full rounded-xl bg-white hover:bg-indigo-50 p-3.5 text-left flex items-center gap-3 shadow-lg transition active:scale-[.98]">
         <span class="w-10 h-10 rounded-xl bg-sky-100 flex items-center justify-center text-xl shrink-0">👤</span>
         <span class="min-w-0 flex-1"><strong class="role-btn-title block text-slate-900 text-base">Karyawan</strong><small class="text-slate-500 text-[11px] block">ID + password</small></span>
         <span class="ml-auto text-slate-400 text-lg shrink-0">›</span>
       </button>
-      <button type="button" onclick="enterAsSpv()" class="w-full rounded-xl bg-white hover:bg-indigo-50 p-3.5 text-left flex items-center gap-3 shadow-lg transition active:scale-[.98]">
+      <button type="button" data-role-action="spv" class="w-full rounded-xl bg-white hover:bg-indigo-50 p-3.5 text-left flex items-center gap-3 shadow-lg transition active:scale-[.98]">
         <span class="w-10 h-10 rounded-xl bg-indigo-100 flex items-center justify-center text-xl shrink-0">🛡️</span>
         <span class="min-w-0 flex-1"><strong class="role-btn-title block text-slate-900 text-base">SPV</strong><small class="text-slate-500 text-[11px] block">PIN supervisor + nama</small></span>
         <span class="ml-auto text-slate-400 text-lg shrink-0">›</span>
       </button>
     </div>
-    <p class="text-center text-[10px] text-slate-500 mt-4">SOPPulse v16</p>
+    <p class="text-center text-[10px] text-slate-500 mt-4">SOPPulse v17</p>
   </div>
 </section>
 
@@ -814,7 +818,7 @@ button { min-height: 38px; }
 
 <script>
 /* ============================================================================
-   SOPPulse v16 — mobile interaction & audit UX
+   SOPPulse v17 — mobile interaction & audit UX
    ========================================================================== */
 (() => {
 'use strict';
@@ -3619,6 +3623,30 @@ function boot() {
 }
 
 document.addEventListener('DOMContentLoaded', boot);
+
+/* ---------- robust mobile role tap handling ---------- */
+document.addEventListener('click', function(ev) {
+  const target = ev.target && ev.target.closest ? ev.target.closest('[data-role-action]') : null;
+  if (!target || !document.getElementById('role-landing')?.contains(target)) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const action = target.getAttribute('data-role-action');
+  if (action === 'employee') enterAsEmployee();
+  else if (action === 'spv') enterAsSpv();
+}, true);
+document.addEventListener('pointerup', function(ev) {
+  const target = ev.target && ev.target.closest ? ev.target.closest('[data-role-action]') : null;
+  if (!target || !document.getElementById('role-landing')?.contains(target)) return;
+  if (ev.pointerType === 'touch') {
+    ev.preventDefault();
+    const action = target.getAttribute('data-role-action');
+    if (action === 'employee') enterAsEmployee();
+    else if (action === 'spv') enterAsSpv();
+  }
+}, {capture:true, passive:false});
+window.addEventListener('error', function(ev) {
+  console.error('SOPPulse runtime error:', ev.message, ev.filename, ev.lineno);
+});
 
 /* ---------- expose for inline handlers ---------- */
 Object.assign(window, {
