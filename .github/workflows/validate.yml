@@ -1,0 +1,40 @@
+name: SOPPulse validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  syntax-and-links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check operational-history.js
+          node --check workforce-suite.js
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>", html, re.I)
+          inline = [s for s in scripts if s.strip()]
+          Path("/tmp/soppulse-inline.js").write_text("\\n".join(inline), encoding="utf-8")
+          for src in re.findall(r'<script[^>]+src=["\\']([^"\\']+)', html, re.I):
+              if src.startswith("./") and not Path(src[2:]).exists():
+                  raise SystemExit(f"Missing local script: {src}")
+          print(f"Found {len(inline)} inline script block(s)")
+          PY
+          node --check /tmp/soppulse-inline.js
+      - name: Check expected feature wiring
+        run: |
+          grep -q 'workforce-suite.js' index.html
+          grep -q 'soppulse_shift_schedule_v1' index.html
+          grep -q 'soppulse_notifications_v1' index.html
+          grep -q 'soppulse_announcements_v1' index.html
+          grep -q 'v18-calendar-grid' operational-history.js
