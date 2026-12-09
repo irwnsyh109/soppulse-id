@@ -2531,7 +2531,7 @@ function teardownFirebaseSession() {
   authChain = Promise.resolve();
 }
 
-async function initFirebase(cfgArg) {
+async async function initFirebase(cfgArg) {
   const cfg = cfgArg || lsGet(LS_FB_CONFIG, null);
   if (!cfg) { setFbBadge('Lokal', 'off'); renderAuthButton(); return false; }
   if (!window.firebase) { dbReason = 'SDK Firebase tidak dimuat (cek internet / pemblokiran gstatic.com).'; setFbBadge('Firebase SDK tidak dimuat', 'err'); renderAuthButton(); return false; }
