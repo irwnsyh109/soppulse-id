@@ -1094,7 +1094,7 @@ function closeConfirm(ok) {
 }
 
 /* ---------- PIN bootstrap (v12 security) ---------- */
-async function setSpvPinOnce(pin) {
+async function setSpvPinOnce(0810) {
   if (!/^\d{4,8}$/.test(String(pin))) throw new Error('PIN harus 4–8 digit angka');
   const h = await sha256('soppulse:spv:' + pin);
   localStorage.setItem(LS_SPV_PIN_HASH, h);
