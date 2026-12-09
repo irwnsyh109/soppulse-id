@@ -348,7 +348,7 @@
 
     <!-- ABSENSI SAYA -->
     <section id="panel-employee-att" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div class="p-3 sm:p-5 border-b border-slate-200"><h2 class="text-base sm:text-lg font-extrabold text-slate-900">📱 Absensi Saya</h2><p class="text-[11px] text-slate-500 mt-0.5">Klik Absen Masuk untuk +100 poin.</p></div>
+      <div class="p-3 sm:p-5 border-b border-slate-200 flex items-center justify-between gap-3"><div><h2 class="text-base sm:text-lg font-extrabold text-slate-900">📱 Absensi Saya</h2><p class="text-[11px] text-slate-500 mt-0.5">Klik Absen Masuk untuk +100 poin.</p></div><button type="button" onclick="doLogout()" class="shrink-0 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">🚪 Logout</button></div>
       <div class="p-3 sm:p-5 space-y-3 sm:space-y-4">
         <div id="emp-self-card" class="p-3 sm:p-4 rounded-2xl bg-sky-50 border border-sky-200"></div>
         <div class="grid grid-cols-2 gap-2">
@@ -845,6 +845,7 @@ let dbConnected = false, serverEmpIds = new Set();
 let authPhase = 'out';          // out | checking | admin | not-admin | error
 let authReason = '', authKnown = false, adminProvisional = false;
 let authBusy = false, authBusyKind = '', spvPinBusy = false;
+let empIdleTimer = null, empLastActivity = Date.now(), empHiddenAt = 0;
 let dbConnecting = false, dbAccess = 'unknown', dbReason = ''; // dbAccess: unknown | ok | denied | error
 let connRef = null, connTimer = null, anonTimer = null, anonBlocked = false, authFallbackTimer = null;
 let fbEpoch = 0, authSeq = 0, listenSig = '', probeSeq = 0, fbAnnounce = false;
@@ -1033,14 +1034,8 @@ function loadAll() {
   meta = lsGet(LS_META, { isClosed:false, date:todayKey(), lastUpdated:Date.now() });
   if (meta.date !== todayKey()) { meta.date = todayKey(); meta.isClosed = false; }
   shiftDefs = normalizeShiftDefs(lsGet(LS_SHIFTS, DEFAULT_SHIFTS));
+  // Daftar karyawan resmi hanya dimuat dari Firebase; cache prototype lama diabaikan.
   employees = {};
-  const ids = lsGet(LS_EMP_IDS, []);
-  if (Array.isArray(ids)) {
-    ids.forEach(id => {
-      const e = lsGet(LS_EMP(id), null);
-      if (e) employees[id] = syncEmp(e);
-    });
-  }
   logs = lsGet(LS_LOGS(todayKey()), []);
   requests = lsGet(LS_REQUESTS(todayKey()), []);
   appeals = lsGet(LS_APPEALS(todayKey()), []);
@@ -1286,6 +1281,31 @@ function unlockSpvRole() {
   renderApp();
 }
 
+const EMP_IDLE_LIMIT = 30 * 60 * 1000;
+function stopEmployeeIdleWatch() { clearTimeout(empIdleTimer); empIdleTimer = null; empHiddenAt = 0; }
+function scheduleEmployeeIdleLogout() {
+  clearTimeout(empIdleTimer);
+  if (userRole !== 'employee' || !selfEmpId) return;
+  empIdleTimer = setTimeout(() => {
+    if (userRole === 'employee' && selfEmpId) { showToast('Sesi berakhir karena 30 menit tidak ada aktivitas.', 'info'); doLogout(); }
+  }, Math.max(0, EMP_IDLE_LIMIT - (Date.now() - empLastActivity)));
+}
+function startEmployeeIdleWatch() { empLastActivity = Date.now(); scheduleEmployeeIdleLogout(); }
+function noteEmployeeActivity() {
+  if (userRole !== 'employee' || !selfEmpId) return;
+  empLastActivity = Date.now(); scheduleEmployeeIdleLogout();
+}
+function initEmployeeSessionGuards() {
+  ['pointerdown','keydown','touchstart','scroll'].forEach(ev => window.addEventListener(ev, noteEmployeeActivity, { passive:true }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) empHiddenAt = Date.now();
+    else if (userRole === 'employee' && selfEmpId) {
+      if (empHiddenAt && Date.now() - empHiddenAt >= EMP_IDLE_LIMIT) { showToast('Sesi berakhir setelah halaman tidak aktif terlalu lama.', 'info'); doLogout(); }
+      else noteEmployeeActivity();
+      empHiddenAt = 0;
+    }
+  });
+}
 async function doLogout() {
   if (authBusy) return;
   authBusy = true; authBusyKind = 'logout'; renderAuthButton();
@@ -1307,18 +1327,24 @@ async function doLogout() {
     isAdminSession = false; adminProvisional = false; authPhase = 'out'; authReason = ''; forgetAdminUid();
     isSpvUnlocked = false; spvName = ''; warnedNoAdmin = false;
     try { sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
-    if (wasEmp) { selfEmpId = null; empIdentity = ''; try { localStorage.removeItem(LS_EMP_IDENTITY); localStorage.removeItem(LS + 'emp_token'); } catch(_) {} }
-    userRole = null; currentMode = null;
-    document.body.classList.remove('guest-only');
-    $('emp-gate')?.classList.add('hidden');
-    $('guest-app')?.classList.add('hidden');
-    showRoleLanding(true);
+    if (wasEmp) {
+      stopEmployeeIdleWatch(); try { selfRequestListener?.off(); } catch(_) {}
+      selfRequestListener = null; selfEmpId = null; empIdentity = '';
+      try { localStorage.removeItem(LS_EMP_IDENTITY); localStorage.removeItem(LS + 'emp_token'); } catch(_) {}
+    }
+    document.body.classList.remove('guest-only'); $('guest-app')?.classList.add('hidden');
+    if (wasEmp) {
+      userRole = 'employee'; currentMode = 'employee'; $('emp-gate')?.classList.remove('hidden'); showRoleLanding(false);
+      if ($('emp-gate-form')) $('emp-gate-form').classList.remove('hidden');
+      if ($('emp-gate-msg')) { $('emp-gate-msg').textContent = 'Anda sudah logout. Masukkan kembali ID dan password untuk melanjutkan.'; $('emp-gate-msg').classList.remove('hidden'); }
+      if ($('emp-id-input')) $('emp-id-input').value = ''; if ($('emp-pw-input')) $('emp-pw-input').value = '';
+    } else { userRole = null; currentMode = null; $('emp-gate')?.classList.add('hidden'); showRoleLanding(true); }
     if (firebaseDb) syncListenersToAuth();
     renderApp();
     showToast('Logout berhasil.', 'info');
   } finally {
     authBusy = false; authBusyKind = '';
-    if (firebaseAuth && !firebaseAuth.currentUser) scheduleAnonymous();
+    if (!wasEmp && firebaseAuth && !firebaseAuth.currentUser) scheduleAnonymous();
     renderAuthButton();
   }
 }
@@ -2134,63 +2160,25 @@ async function resolveEmployeeAccess() {
   if (!msg || !form) return;
   if (!firebaseDb || !firebaseAuth) {
     const hasConfig = !!lsGet(LS_FB_CONFIG, null);
-    msg.textContent = hasConfig
-      ? 'Menyiapkan koneksi Firebase… Jika terlalu lama, periksa koneksi internet dan Firebase Realtime Database.'
-      : 'QR ini belum membawa konfigurasi Firebase. Minta SPV hubungkan Firebase lalu buat ulang QR karyawan.';
+    msg.textContent = hasConfig ? 'Menyiapkan koneksi Firebase… Jika terlalu lama, periksa koneksi internet dan Firebase Realtime Database.' : 'QR ini belum membawa konfigurasi Firebase. Minta SPV hubungkan Firebase lalu buat ulang QR.';
     msg.classList.remove('hidden'); form.classList.add('hidden'); return;
   }
   msg.textContent = 'Memeriksa QR ke Firebase…'; msg.classList.remove('hidden'); form.classList.add('hidden');
   const check = await validateEmployeeQr();
   if (!check.ok) { msg.textContent = check.reason; return; }
-
-  // Jika sesi Firebase karyawan masih aktif (misalnya halaman dibuka ulang),
-  // pulihkan dashboard dari mapping UID -> empId di soppulse_members_v11.
+  // QR/link hanya membuka gerbang. Setiap akses karyawan wajib login manual.
   const u = firebaseAuth.currentUser;
   if (u && !u.isAnonymous && isEmpUser(u)) {
-    msg.textContent = 'Memulihkan sesi karyawan…';
-    try {
-      const memberSnap = await withTimeout(firebaseDb.ref(P_MEMBERS + '/' + u.uid).get(), 12000);
-      const member = memberSnap.val();
-      if (!member || member.status !== 'approved' || !member.empId) {
-        msg.textContent = member?.status === 'pending'
-          ? 'Akun sudah login, tetapi pendaftaran masih menunggu approval SPV.'
-          : 'Akun sudah login, tetapi data keanggotaan karyawan tidak ditemukan. Minta SPV periksa approval akun ini.';
-        return;
-      }
-      const id = String(member.empId).trim().toUpperCase();
-      let emp = findEmp(id);
-      if (!emp) {
-        const empSnap = await withTimeout(firebaseDb.ref(P_EMP + '/' + id).get(), 12000);
-        const remote = empSnap.val();
-        if (remote && typeof remote === 'object') {
-          emp = syncEmp({ ...remote, id });
-          employees[id] = emp;
-          lsSet(LS_EMP(id), emp);
-          persistEmployeeIds();
-        }
-      }
-      if (!emp) {
-        msg.textContent = 'Akun sudah disetujui, tetapi profil karyawan ' + id + ' belum ditemukan di database. Minta SPV sinkronkan data karyawan.';
-        return;
-      }
-      userRole = 'employee'; isSpvUnlocked = false; selfEmpId = id; currentMode = 'employee';
-      attachSelfRequestListener(u.uid);
-      safeRoleUrl('employee');
-      showRoleLanding(false);
-      $('guest-app')?.classList.add('hidden');
-      $('emp-gate')?.classList.add('hidden');
-      document.body.classList.remove('guest-only');
-      renderApp();
-      showToast('Sesi dipulihkan. Selamat datang, ' + emp.name + '.', 'success');
-      return;
-    } catch (e) {
-      msg.textContent = 'Login sudah aktif, tetapi sesi karyawan gagal dipulihkan: ' + fbErr(e);
-      msg.classList.remove('hidden');
-      return;
-    }
+    try { await withTimeout(firebaseAuth.signOut(), 10000); await settleAuthFor(null); }
+    catch (e) { msg.textContent = 'Sesi lama belum berhasil ditutup. Muat ulang halaman atau coba lagi: ' + fbErr(e); msg.classList.remove('hidden'); return; }
   }
-  msg.textContent = 'Silakan masuk menggunakan ID dan password karyawan.';
+  selfEmpId = null;
+  try { selfRequestListener?.off(); } catch(_) {}
+  selfRequestListener = null;
+  msg.textContent = 'QR valid. Silakan masuk menggunakan ID dan password karyawan.';
   msg.classList.remove('hidden'); form.classList.remove('hidden');
+  if ($('emp-id-input')) $('emp-id-input').value = '';
+  if ($('emp-pw-input')) $('emp-pw-input').value = '';
 }
 async function submitEmployeeId() {
   if (loginBusy) return;
@@ -2204,6 +2192,8 @@ async function submitEmployeeId() {
     const qrCheck = await validateEmployeeQr();
     if (!qrCheck.ok) { showToast(qrCheck.reason, 'warning'); await resolveEmployeeAccess(); return; }
     try {
+      // Sesi karyawan hanya berlaku pada tab/browser session ini, bukan login permanen.
+      await firebaseAuth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
       await firebaseAuth.signInWithEmailAndPassword(emailFor(id), pw);
     } catch (e) {
       const authCode = String(e.code || '');
@@ -2215,9 +2205,16 @@ async function submitEmployeeId() {
       }
       throw e;
     }
-    // HP karyawan tidak memiliki cache localStorage dari perangkat SPV.
-    // Muat profil dari Realtime Database setelah autentikasi berhasil.
-    let emp = findEmp(id);
+    const signedUser = firebaseAuth.currentUser;
+    if (!signedUser || !isEmpUser(signedUser)) throw new Error('Akun yang masuk bukan akun karyawan.');
+    const memberSnap = await withTimeout(firebaseDb.ref(P_MEMBERS + '/' + signedUser.uid).get(), 12000);
+    const member = memberSnap.val();
+    if (!member || member.status !== 'approved' || String(member.empId || '').toUpperCase() !== id) {
+      await firebaseAuth.signOut(); await settleAuthFor(null);
+      showToast(member?.status === 'pending' ? 'Pendaftaran masih menunggu approval SPV.' : 'Keanggotaan belum disetujui atau ID tidak cocok.', 'warning'); return;
+    }
+    // Profil resmi selalu dimuat dari Firebase, bukan cache lokal perangkat.
+    let emp = null;
     if (!emp && firebaseDb) {
       try {
         const snap = await withTimeout(firebaseDb.ref(P_EMP + '/' + id).get(), 12000);
@@ -2233,13 +2230,14 @@ async function submitEmployeeId() {
         return;
       }
     }
-    if (!emp) { showToast('Data karyawan tidak ditemukan di Firebase. Minta SPV sinkronkan data karyawan.', 'warning'); return; }
+    if (!emp) { await firebaseAuth.signOut(); await settleAuthFor(null); showToast('Data karyawan tidak ditemukan di Firebase. Minta SPV periksa profil karyawan.', 'warning'); return; }
     // Kunci konteks peran setelah autentikasi berhasil agar UI tidak kembali ke pemilih peran.
     userRole = 'employee';
     isSpvUnlocked = false;
     selfEmpId = id;
     currentMode = 'employee';
     attachSelfRequestListener(firebaseAuth.currentUser.uid);
+    startEmployeeIdleWatch();
     safeRoleUrl('employee');
     showRoleLanding(false);
     $('guest-app')?.classList.add('hidden');
@@ -2995,8 +2993,7 @@ function attachRealtimeListeners() {
   };
   on(P_META, v => { if (v && typeof v === 'object') { meta = { ...meta, ...v }; renderApp(); } });
   on(P_EMP, v => {
-    if (!v || typeof v !== 'object') return;
-    // Firebase menjadi sumber data utama: buang cache karyawan yang tidak ada di server.
+    // Snapshot Firebase (termasuk null) adalah sumber kebenaran; cache lama tidak dipertahankan.
     const cloudEmployees = {};
     Object.keys(v).forEach(id => {
       if (!EMP_ID_RE.test(id) || !v[id] || typeof v[id] !== 'object') return;
@@ -3245,6 +3242,7 @@ function boot() {
     try { history.replaceState({}, '', cleanUrl); } catch(_) {}
   }
   detectRole();
+  initEmployeeSessionGuards();
   const cfg = lsGet(LS_FB_CONFIG, null);
   if (cfg) {
     fillFbConfigForm(cfg);
