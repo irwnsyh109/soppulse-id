@@ -913,7 +913,7 @@ function trackWrite(label, promise) {
 function canPush() {
   if (!firebaseDb) return false;
   if (userRole !== 'spv') return false;
-  if (!isAdminSession) {
+  if (!isAdminSession || adminProvisional || !currentUser || currentUser.isAnonymous || isEmpUser(currentUser)) {
     if (!warnedNoAdmin) {
       warnedNoAdmin = true;
       showToast('Mode baca-saja: login email SPV (admin Firebase) diperlukan agar data tersimpan di server. Perubahan saat ini HANYA tersimpan di perangkat ini.', 'warning');
@@ -1524,7 +1524,7 @@ function renderQuizQuestion() {
   if (document.activeElement !== input) input.value = (emp.checks && emp.checks.quizQuestion) || '';
 }
 function updateQuizQuestion() {
-  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  if (userRole !== 'spv' || !isSpvUnlocked || !canPush()) return;
   const emp = getSelectedEmployee(), input = $('pop-quiz-question');
   if (!emp || !input) return;
   emp.checks = defaultChecks(emp.checks);
@@ -1534,7 +1534,7 @@ function updateQuizQuestion() {
 
 /* ---------- checklist toggles ---------- */
 function toggleChecklistRule(key) {
-  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  if (userRole !== 'spv' || !isSpvUnlocked || !canPush()) return;
   const emp = getSelectedEmployee(); if (!emp) return;
   emp.checks = defaultChecks(emp.checks);
   if (key === 'remedialFixed') {
@@ -1547,7 +1547,7 @@ function toggleChecklistRule(key) {
   renderApp();
 }
 function adjustDirtyCount(delta) {
-  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  if (userRole !== 'spv' || !isSpvUnlocked || !canPush()) return;
   const emp = getSelectedEmployee(); if (!emp) return;
   emp.checks = defaultChecks(emp.checks);
   emp.checks.dirtyCount = Math.max(0, Math.min(50, emp.checks.dirtyCount + delta));
@@ -1557,7 +1557,7 @@ function adjustDirtyCount(delta) {
   renderApp();
 }
 function adjustQuizPassCount(delta) {
-  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  if (userRole !== 'spv' || !isSpvUnlocked || !canPush()) return;
   const emp = getSelectedEmployee(); if (!emp) return;
   emp.checks = defaultChecks(emp.checks);
   emp.checks.quizPassCount = Math.max(0, Math.min(50, emp.checks.quizPassCount + delta));
@@ -1566,7 +1566,7 @@ function adjustQuizPassCount(delta) {
   renderApp();
 }
 function adjustQuizFailCount(delta) {
-  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  if (userRole !== 'spv' || !isSpvUnlocked || !canPush()) return;
   const emp = getSelectedEmployee(); if (!emp) return;
   emp.checks = defaultChecks(emp.checks);
   emp.checks.quizFailCount = Math.max(0, Math.min(50, emp.checks.quizFailCount + delta));
@@ -1575,7 +1575,7 @@ function adjustQuizFailCount(delta) {
   renderApp();
 }
 function spvSetCheckIn() {
-  if (userRole !== 'spv' || !isSpvUnlocked) return;
+  if (userRole !== 'spv' || !isSpvUnlocked || !canPush()) return;
   const emp = getSelectedEmployee(); if (!emp) return;
   const v = ($('spv-checkin-input')?.value || '').trim();
   if (v && toMin(v) === null) { showToast('Format jam tidak valid.', 'warning'); return; }
@@ -1875,7 +1875,7 @@ function onMonthlyFilter() { monthlyPage = 1; renderMonthly(); }
 function changeMonth() { monthlyMonth = $('monthly-select')?.value || thisMonth(); monthlyPage = 1; renderMonthly(); }
 function changeMonthlyPage(d) { monthlyPage += d; renderMonthly(); }
 function closeMonth() {
-  if (userRole !== 'spv') return;
+  if (userRole !== 'spv' || !canPush()) return;
   meta.isClosed = true; saveMeta();
   empList().forEach(e => { e.isClosed = true; e.closingScore = scoreBreakdown(e).score; saveEmp(e, false); });
   addLog('CLOSE_MONTH', monthlyMonth, 'Bulan dikunci');
@@ -1921,9 +1921,9 @@ function renderRoster() {
     summary.innerHTML = ATT_STATUS.map(s => `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${attLabel(s)}: ${counts[s] || 0}</span>`).join('');
   }
 }
-function changeEmpShift(id, v) { const e = findEmp(id); if (!e) return; e.shift = v; pointMeta = { category:'Roster', reason:'Ganti shift' }; saveEmp(e); renderApp(); }
-function changeEmpStatus(id, v) { const e = findEmp(id); if (!e) return; e.attendanceStatus = normStatus(v); pointMeta = { category:'Roster', reason:'Ubah status' }; saveEmp(e); renderApp(); }
-function changeEmpTime(id, kind, v) { const e = findEmp(id); if (!e) return; if (kind === 'in') e.checkIn = v; else e.checkOut = v; pointMeta = { category:'Roster', reason:'Ubah jam ' + kind }; saveEmp(e); renderApp(); }
+function changeEmpShift(id, v) { if (!canPush()) return; const e = findEmp(id); if (!e) return; e.shift = v; pointMeta = { category:'Roster', reason:'Ganti shift' }; saveEmp(e); renderApp(); }
+function changeEmpStatus(id, v) { if (!canPush()) return; const e = findEmp(id); if (!e) return; e.attendanceStatus = normStatus(v); pointMeta = { category:'Roster', reason:'Ubah status' }; saveEmp(e); renderApp(); }
+function changeEmpTime(id, kind, v) { if (!canPush()) return; const e = findEmp(id); if (!e) return; if (kind === 'in') e.checkIn = v; else e.checkOut = v; pointMeta = { category:'Roster', reason:'Ubah jam ' + kind }; saveEmp(e); renderApp(); }
 
 /* ---------- analytics ---------- */
 function renderAnalytics() {
@@ -2052,6 +2052,7 @@ function openPointCorrection() {
   $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
 }
 function applyPointCorrection() {
+  if (!canPush()) return;
   const e = getSelectedEmployee(); if (!e) return;
   const adj = Math.round(safeNumber($('pc-adj')?.value, 0));
   const reason = ($('pc-reason')?.value || 'Koreksi manual').slice(0, 200);
@@ -2099,6 +2100,7 @@ function openRulesEditor() {
   $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
 }
 function saveRules() {
+  if (!canPush()) return;
   const n = (id, f) => safeNumber($(id)?.value, f);
   meta.rules = {
     autoLate: !!$('rl-autolate')?.checked,
@@ -2117,7 +2119,7 @@ function saveRules() {
 
 /* ---------- destructive ---------- */
 async function deleteEmployee(id) {
-  if (userRole !== 'spv') return;
+  if (userRole !== 'spv' || !canPush()) return;
   const yes = await openConfirm('Hapus karyawan?', id + ' akan dihapus.');
   if (!yes) return;
   delete employees[id];
@@ -2134,29 +2136,23 @@ function resetEmployeePassword(id) {
     <h3 class="text-lg font-extrabold">🗝 Reset Password — ${escapeHtml(id)}</h3>
     <button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
   </div>
-  <p class="text-xs text-slate-500 mb-2">Password disimpan sebagai hash. Masukkan password baru untuk menimpa.</p>
-  <input id="rp-pw" type="password" placeholder="Password baru (min 6)" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 mb-3" />
-  <div class="flex justify-end gap-2">
-    <button onclick="closeEmployeeModal()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold">Batal</button>
-    <button onclick="applyResetPw('${escapeHtml(id)}')" class="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Simpan</button>
+  <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+    Reset password login karyawan belum dapat dilakukan dengan aman dari browser SPV. Akun SOPPulse menggunakan Firebase Authentication, sehingga mengganti hash lokal tidak mengubah password login.
+    <br><br>Reset ini memerlukan backend tepercaya (Firebase Cloud Function/Admin SDK). Fitur reset lokal dinonaktifkan agar tidak memberi kesan password sudah berubah.
+  </div>
+  <div class="flex justify-end mt-3">
+    <button onclick="closeEmployeeModal()" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">Mengerti</button>
   </div>`;
   $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
 }
 async function applyResetPw(id) {
-  const pw = ($('rp-pw')?.value || '');
-  if (pw.length < 6) { showToast('Minimal 6 karakter.', 'warning'); return; }
-  const emp = findEmp(id); if (!emp) return;
-  emp.pwHash = await hashPw(id, pw);
-  saveEmp(emp);
-  addLog('RESET_PW', id, 'password direset');
-  closeEmployeeModal();
-  showToast('Password diperbarui.', 'success');
+  showToast('Reset password Firebase memerlukan backend tepercaya. Tidak ada perubahan password yang dilakukan.', 'warning');
 }
 function resetEmpDevice() {
   const id = ($('emp-reset-id')?.value || '').trim().toUpperCase();
   if (!id || !EMP_ID_RE.test(id)) { showToast('ID tidak valid.', 'warning'); return; }
   ['emp_identity','emp_token_'].forEach(k => localStorage.removeItem(LS + k));
-  showToast('Perangkat direset untuk ' + id + '.', 'success');
+  showToast('Data sesi lokal browser dibersihkan. Password dan akun Firebase tidak diubah.', 'info');
 }
 
 /* ---------- employee sign-in/up ---------- */
@@ -3135,7 +3131,7 @@ function simulateBatchEvents() {
   showToast('Audit acak disimulasikan.', 'success');
 }
 async function toggleStoreClosing() {
-  if (userRole !== 'spv') return;
+  if (userRole !== 'spv' || !canPush()) return;
   if (!meta.isClosed) {
     const yes = await openConfirm('Tutup toko?', 'Leaderboard hari ini akan dikunci.');
     if (!yes) return;
@@ -3154,7 +3150,7 @@ async function toggleStoreClosing() {
   renderApp();
 }
 async function resetAllDayData() {
-  if (userRole !== 'spv') return;
+  if (userRole !== 'spv' || !canPush()) return;
   const yes = await openConfirm('Hari baru?', 'Data hari ini diarsipkan dan direset.');
   if (!yes) return;
   lsSet(LS_ARCHIVES(todayKey()), { meta, employees, logs, requests, appeals });
