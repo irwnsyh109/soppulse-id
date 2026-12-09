@@ -238,10 +238,12 @@
           </div>
         </div>
         <div id="spv-checklist-controls" class="space-y-3"><div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">2. Checklist Penilaian SOP</span><span class="text-[11px] text-slate-400">Skor dasar = 100</span></div>
-<div class="p-3 rounded-xl border border-rose-200 bg-rose-50/50 space-y-2"><div class="flex items-center justify-between"><p class="text-[11px] font-bold text-slate-800">🧹 Audit Area</p><span class="text-[10px] text-slate-500">Temuan per divisi & brand</span></div>
+<div class="p-3 rounded-xl border border-violet-200 bg-violet-50/50 space-y-2"><p class="text-[11px] font-bold text-violet-900">👤 Audit Individu</p><p class="text-[10px] text-slate-600">Geser tiap aspek dalam kelipatan 5 poin. Ringan ±5, sedang ±10, berat ±15.</p><div id="individual-audit-bars" class="space-y-2"></div></div>
+<div class="p-3 rounded-xl border border-rose-200 bg-rose-50/50 space-y-2"><div class="flex items-center justify-between"><p class="text-[11px] font-bold text-slate-800">🧹 Audit Area — Temuan (minus)</p><span class="text-[10px] text-slate-500">Temuan per divisi & brand</span></div>
 <input id="area-division" maxlength="60" placeholder="Nama divisi / area" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/><input id="area-brand" maxlength="60" placeholder="Nama brand" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/>
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><label class="text-[10px] font-semibold text-slate-600">Tingkat temuan<select id="area-severity" class="mt-1 w-full px-2 py-2 rounded-lg border border-slate-300 bg-white text-xs"><option value="ringan">Ringan (−5)</option><option value="sedang">Sedang (−10)</option><option value="berat">Berat (−15)</option></select></label>
-<label class="flex items-center gap-2 p-2 rounded-lg bg-white border border-emerald-200 text-[11px] font-semibold self-end"><input id="area-cleaned" type="checkbox" class="w-4 h-4"/> Dibersihkan kurang dari 15 menit (+5)</label><button type="button" onclick="addAreaFinding()" class="px-3 py-2 rounded-lg bg-rose-600 text-white text-xs font-bold self-end">＋ Tambah Checklist</button></div><div id="area-checklist" class="space-y-1.5"></div></div>
+<button type="button" onclick="addAreaFinding()" class="px-3 py-2 rounded-lg bg-rose-600 text-white text-xs font-bold self-end">＋ Tambah Checklist</button></div><div id="area-checklist" class="space-y-1.5"></div></div>
+<div class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/50 space-y-2"><p class="text-[11px] font-bold text-emerald-900">🧽 Perbaikan Area — Poin Plus</p><p class="text-[10px] text-slate-600">Poin +5 dicatat tersendiri saat perbaikan selesai, tidak harus bersamaan dengan temuan.</p><div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><input id="improve-division" maxlength="60" placeholder="Nama divisi / area" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/><input id="improve-brand" maxlength="60" placeholder="Nama brand" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/></div><input id="improve-note" maxlength="160" placeholder="Keterangan perbaikan (opsional)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/><button type="button" onclick="addAreaImprovement()" class="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">＋ Catat Perbaikan (+5)</button><div id="area-improvements" class="space-y-1.5"></div></div>
 <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
             <div class="flex items-center justify-between"><p class="text-[11px] font-bold text-slate-700">🎯 Pop-Quiz SOP</p><span class="text-[11px] text-slate-500">Manual SPV</span></div>
             <textarea id="pop-quiz-question" rows="2" maxlength="300" oninput="updateQuizQuestion()" placeholder="Tulis pertanyaan..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white outline-none resize-y"></textarea>
@@ -900,7 +902,9 @@ try { if ('BroadcastChannel' in window) syncChannel = new BroadcastChannel('sopp
 function defaultChecks(raw = {}) {
   const dirtyCount = Math.max(0, Math.min(50, Math.floor(safeNumber(raw.dirtyCount, 0))));
   return {
-    areaFindings: Array.isArray(raw.areaFindings) ? raw.areaFindings.filter(x => x && typeof x === 'object').slice(0,100).map(x => ({ id:String(x.id || uid('AREA')), division:String(x.division || '').slice(0,60), brand:String(x.brand || '').slice(0,60), severity:['ringan','sedang','berat'].includes(x.severity) ? x.severity : 'ringan', cleanedUnder15:!!x.cleanedUnder15, ts:safeNumber(x.ts,Date.now()) })) : [],
+    individualAudit: Object.fromEntries(['grooming','uniform','hygiene','posture'].map(k => [k, Math.max(-15,Math.min(15,Math.round(safeNumber(raw.individualAudit?.[k],0)/5)*5))])),
+    areaFindings: Array.isArray(raw.areaFindings) ? raw.areaFindings.filter(x => x && typeof x === 'object').slice(0,100).map(x => ({ id:String(x.id || uid('AREA')), division:String(x.division || '').slice(0,60), brand:String(x.brand || '').slice(0,60), severity:['ringan','sedang','berat'].includes(x.severity) ? x.severity : 'ringan', ts:safeNumber(x.ts,Date.now()) })) : [],
+    areaImprovements: Array.isArray(raw.areaImprovements) ? raw.areaImprovements.filter(x => x && typeof x === 'object').slice(0,100).map(x => ({id:String(x.id || uid('FIX')),division:String(x.division||'').slice(0,60),brand:String(x.brand||'').slice(0,60),note:String(x.note||'').slice(0,160),ts:safeNumber(x.ts,Date.now())})) : [],
     dirtyCount,
     remedialFixed: dirtyCount > 0 && !!raw.remedialFixed,
     quizPassCount: Math.max(0, Math.min(50, Math.floor(safeNumber(raw.quizPassCount ?? raw.quizPass, 0)))),
@@ -939,10 +943,12 @@ function scoreBreakdown(emp) {
   const inactive = absent || excused;
   const base = (status === 'present' && emp.checkIn) ? 100 : 0;
   const c = defaultChecks(emp.checks), R = getRules(), late = lateInfo(emp);
-  const areaDelta = c.areaFindings.reduce((sum, f) => sum + (f.severity === 'berat' ? R.pts.dirtyHeavy : f.severity === 'sedang' ? R.pts.dirtyMedium : R.pts.dirtyLight) + (f.cleanedUnder15 ? R.pts.remedial : 0), 0);
-  const delta = inactive ? 0 : late.pts + areaDelta + c.quizPassCount * R.pts.quizPass + c.quizFailCount * R.pts.quizFail + Math.round(safeNumber(emp.manualAdj, 0));
+  const areaDelta = c.areaFindings.reduce((sum, f) => sum + (f.severity === 'berat' ? R.pts.dirtyHeavy : f.severity === 'sedang' ? R.pts.dirtyMedium : R.pts.dirtyLight), 0);
+  const improvementDelta = c.areaImprovements.length * R.pts.remedial;
+  const individualDelta = Object.values(c.individualAudit).reduce((sum,v)=>sum+v,0);
+  const delta = inactive ? 0 : late.pts + areaDelta + improvementDelta + individualDelta + c.quizPassCount * R.pts.quizPass + c.quizFailCount * R.pts.quizFail + Math.round(safeNumber(emp.manualAdj, 0));
   const raw = base + delta;
-  return { base, delta, raw, score: Math.max(0, Math.min(500, raw)), checks: c, areaDelta, absent, excused, status, late };
+  return { base, delta, raw, score: Math.max(0, Math.min(500, raw)), checks: c, areaDelta, improvementDelta, individualDelta, absent, excused, status, late };
 }
 
 function syncEmp(emp) {
@@ -1479,6 +1485,8 @@ function renderSelectedEmployee() {
   if ($('val-quiz-pass-count')) $('val-quiz-pass-count').textContent = b.checks.quizPassCount;
   if ($('val-quiz-fail-count')) $('val-quiz-fail-count').textContent = b.checks.quizFailCount;
   renderAreaChecklist(e);
+  renderIndividualAuditBars(e);
+  renderAreaImprovements(e);
   renderQuizQuestion();
   renderApprovalQueue();
 }
