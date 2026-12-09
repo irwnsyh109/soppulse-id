@@ -647,6 +647,8 @@ const P_ADMINS = 'soppulse_admins';
 const P_PENDING = 'soppulse_pending_v11';
 const P_MEMBERS = 'soppulse_members_v11';
 const P_EMP_QR = 'soppulse_employee_qr/current';
+const P_ATTENDANCE = 'soppulse_attendance_v11';
+const P_EMP_REQUESTS = 'soppulse_employee_requests_v11';
 const EMP_EMAIL_DOMAIN = 'karyawan.soppulse.app';
 
 /* ---------- constants ---------- */
@@ -745,6 +747,26 @@ const FIREBASE_RULES = `{
         ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
         ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && !data.exists() && newData.child('status').val() === 'pending')",
         ".validate": "newData.hasChildren(['status','empId','ts'])"
+      }
+    },
+    "soppulse_attendance_v11": {
+      ".read": "${ADMIN_COND}",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
+        "$day": {
+          ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val())",
+          ".validate": "newData.hasChildren(['empId','date','checkIn','checkOut','status','updatedAt']) && newData.child('date').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('status').val().matches(/^(present|permit|leave|sick|absent|off)$/)"
+        }
+      }
+    },
+    "soppulse_employee_requests_v11": {
+      ".read": "${ADMIN_COND}",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
+        "$rid": {
+          ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && !data.exists() && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val())",
+          ".validate": "newData.hasChildren(['id','uid','empId','type','note','status','ts']) && newData.child('uid').val() === $uid && newData.child('status').val() === 'pending' && newData.child('type').val().matches(/^(permit|sick|leave|late-fix)$/)"
+        }
       }
     }
   }
@@ -1562,6 +1584,11 @@ function approveAppeal(id, ok) {
   a.status = ok ? 'approved' : 'rejected';
   a.reviewedAt = new Date().toISOString();
   a.reviewedBy = spvName;
+  if (a.uid && firebaseDb && isAdminSession) {
+    firebaseDb.ref(P_EMP_REQUESTS + '/' + a.uid + '/' + a.id).update({
+      status: a.status, reviewedAt: a.reviewedAt, reviewedBy: a.reviewedBy
+    }).catch(e => showToast('Status pengajuan gagal disinkronkan: ' + fbErr(e), 'warning'));
+  }
   const emp = findEmp(a.empId);
   if (ok && emp) {
     if (a.type === 'permit') emp.attendanceStatus = 'permit';
@@ -2257,38 +2284,65 @@ async function submitEmployeeSignup() {
 }
 
 /* ---------- employee self check-in/out ---------- */
-function selfCheckIn() {
+async function pushSelfAttendance(emp) {
+  const u = firebaseAuth?.currentUser;
+  if (!firebaseDb || !u || u.isAnonymous || !isEmpUser(u)) throw new Error('Sesi Firebase karyawan tidak aktif.');
+  const member = await withTimeout(firebaseDb.ref(P_MEMBERS + '/' + u.uid).get(), 10000);
+  if (member.val()?.status !== 'approved' || member.val()?.empId !== emp.id) throw new Error('Akun karyawan belum disetujui atau ID tidak cocok.');
+  const payload = { empId: emp.id, date: todayKey(), checkIn: emp.checkIn || '', checkOut: emp.checkOut || '', status: normStatus(emp.attendanceStatus), updatedAt: Date.now() };
+  await withTimeout(firebaseDb.ref(P_ATTENDANCE + '/' + u.uid + '/' + todayKey()).set(payload), 12000);
+}
+async function selfCheckIn() {
   if (!selfEmpId) { showToast('Belum login sebagai karyawan.', 'warning'); return; }
   const e = findEmp(selfEmpId); if (!e) return;
   if (e.checkIn) { showToast('Sudah absen masuk hari ini.', 'info'); return; }
-  e.checkIn = nowHHMM();
-  e.attendanceStatus = 'present';
-  pointMeta = { category: 'Absensi', reason: 'Check-in', kind: 'auto' };
-  saveEmp(e);
-  addLog('SELF_CHECKIN', e.id, 'masuk ' + e.checkIn);
-  renderApp();
-  showToast('Absen masuk tercatat pukul ' + e.checkIn + '.', 'success');
+  const previous = { checkIn:e.checkIn, checkOut:e.checkOut, attendanceStatus:e.attendanceStatus };
+  e.checkIn = nowHHMM(); e.attendanceStatus = 'present';
+  try {
+    await pushSelfAttendance(e);
+    saveEmp(e, false);
+    addLog('SELF_CHECKIN', e.id, 'masuk ' + e.checkIn);
+    renderApp();
+    showToast('Absen masuk tersinkron ke server pukul ' + e.checkIn + '.', 'success');
+  } catch (err) {
+    Object.assign(e, previous);
+    showToast('Absen gagal disinkronkan: ' + fbErr(err), 'warning');
+  }
 }
-function selfCheckOut() {
+async function selfCheckOut() {
   if (!selfEmpId) { showToast('Belum login sebagai karyawan.', 'warning'); return; }
   const e = findEmp(selfEmpId); if (!e) return;
   if (!e.checkIn) { showToast('Belum absen masuk.', 'warning'); return; }
-  e.checkOut = nowHHMM();
-  pointMeta = { category: 'Absensi', reason: 'Check-out', kind: 'auto' };
-  saveEmp(e);
-  addLog('SELF_CHECKOUT', e.id, 'pulang ' + e.checkOut);
-  renderApp();
-  showToast('Absen pulang tercatat pukul ' + e.checkOut + '.', 'success');
+  const previous = e.checkOut; e.checkOut = nowHHMM();
+  try {
+    await pushSelfAttendance(e);
+    saveEmp(e, false);
+    addLog('SELF_CHECKOUT', e.id, 'pulang ' + e.checkOut);
+    renderApp();
+    showToast('Absen pulang tersinkron ke server pukul ' + e.checkOut + '.', 'success');
+  } catch (err) {
+    e.checkOut = previous;
+    showToast('Absen pulang gagal disinkronkan: ' + fbErr(err), 'warning');
+  }
 }
-function submitSelfRequest(type) {
+async function submitSelfRequest(type) {
   if (!selfEmpId) { showToast('Belum login sebagai karyawan.', 'warning'); return; }
   const note = prompt('Catatan untuk pengajuan ' + type + '?') || '';
-  const a = { id: uid('APP'), empId: selfEmpId, type, note: note.slice(0, 200), status: 'pending', ts: Date.now() };
-  appeals.unshift(a);
-  saveAppeals();
-  addLog('SELF_REQUEST', selfEmpId, type);
-  renderSelfRequests();
-  showToast('Pengajuan terkirim ke SPV.', 'success');
+  if (!note.trim()) { showToast('Catatan pengajuan wajib diisi.', 'warning'); return; }
+  const u = firebaseAuth?.currentUser;
+  if (!firebaseDb || !u || u.isAnonymous || !isEmpUser(u)) { showToast('Sesi Firebase karyawan tidak aktif.', 'warning'); return; }
+  const id = uid('APP');
+  const a = { id, uid:u.uid, empId:selfEmpId, type, note:note.trim().slice(0,500), status:'pending', ts:Date.now() };
+  try {
+    const member = await withTimeout(firebaseDb.ref(P_MEMBERS + '/' + u.uid).get(), 10000);
+    if (member.val()?.status !== 'approved' || member.val()?.empId !== selfEmpId) throw new Error('Akun belum disetujui atau ID tidak cocok.');
+    await withTimeout(firebaseDb.ref(P_EMP_REQUESTS + '/' + u.uid + '/' + id).set(a), 12000);
+    appeals.unshift(a);
+    renderSelfRequests();
+    showToast('Pengajuan terkirim online dan masuk antrean SPV.', 'success');
+  } catch (err) {
+    showToast('Pengajuan gagal dikirim: ' + fbErr(err), 'warning');
+  }
 }
 function renderSelfRequests() {
   const box = $('emp-self-requests'); if (!box) return;
@@ -2929,19 +2983,44 @@ function attachRealtimeListeners() {
   on(P_META, v => { if (v && typeof v === 'object') { meta = { ...meta, ...v }; renderApp(); } });
   on(P_EMP, v => {
     if (!v || typeof v !== 'object') return;
+    // Firebase menjadi sumber data utama: buang cache karyawan yang tidak ada di server.
+    const cloudEmployees = {};
     Object.keys(v).forEach(id => {
-      if (!EMP_ID_RE.test(id)) return;
-      const local = employees[id];
-      const merged = syncEmp({ ...(local || {}), ...v[id], id });
-      employees[id] = merged; lsSet(LS_EMP(id), merged);
+      if (!EMP_ID_RE.test(id) || !v[id] || typeof v[id] !== 'object') return;
+      const merged = syncEmp({ ...v[id], id });
+      cloudEmployees[id] = merged; lsSet(LS_EMP(id), merged);
     });
-    persistEmployeeIds(); renderApp();
+    employees = cloudEmployees;
+    persistEmployeeIds();
+    if (!selectedEmpId || !employees[selectedEmpId]) selectedEmpId = Object.keys(employees)[0] || '';
+    renderApp();
   });
   // logs/requests/appeals hanya boleh dibaca admin (ADMIN_COND) -> pasang hanya untuk sesi admin
   if (isAdminSession) {
     on(P_LOGS + '/' + todayKey(), v => { logs = toArr(v); renderKPI(); });
     on(P_REQUESTS + '/' + todayKey(), v => { requests = toArr(v); });
     on(P_APPEALS + '/' + todayKey(), v => { appeals = toArr(v); renderApprovalQueue(); renderKPI(); });
+    on(P_ATTENDANCE, v => {
+      let changed = false;
+      Object.entries(v || {}).forEach(([uid, days]) => Object.entries(days || {}).forEach(([day, a]) => {
+        if (!a || day !== todayKey() || !EMP_ID_RE.test(String(a.empId || ''))) return;
+        const emp = employees[a.empId]; if (!emp) return;
+        if (emp.checkIn !== (a.checkIn || '') || emp.checkOut !== (a.checkOut || '') || emp.attendanceStatus !== normStatus(a.status)) {
+          emp.checkIn = a.checkIn || ''; emp.checkOut = a.checkOut || ''; emp.attendanceStatus = normStatus(a.status);
+          saveEmp(emp, false); changed = true;
+        }
+      }));
+      if (changed) renderApp();
+    });
+    on(P_EMP_REQUESTS, v => {
+      const rows = [];
+      Object.entries(v || {}).forEach(([uid, items]) => Object.entries(items || {}).forEach(([id, a]) => {
+        if (a && a.id === id && a.uid === uid && EMP_ID_RE.test(String(a.empId || ''))) rows.push({ ...a, uid });
+      }));
+      const legacy = appeals.filter(a => !a.uid);
+      appeals = [...rows, ...legacy].sort((a,b) => safeNumber(b.ts,0)-safeNumber(a.ts,0));
+      renderApprovalQueue(); renderKPI();
+    });
   }
 }
 /* Listener dipasang ulang setiap identitas/hak auth berubah (listener yang ditolak Rules tidak hidup lagi sendiri). */
