@@ -706,8 +706,10 @@ const FIREBASE_RULES = `{
     },
     "soppulse_employee_qr": {
       ".read": true,
-      ".write": "${ADMIN_COND}",
-      ".validate": "newData.hasChildren(['token','updatedAt']) && newData.child('token').isString() && newData.child('token').val().matches(/^[A-Za-z0-9_-]{12,64}$/)"
+      "current": {
+        ".write": "${ADMIN_COND}",
+        ".validate": "newData.hasChildren(['token','updatedAt']) && newData.child('token').isString() && newData.child('token').val().matches(/^[A-Za-z0-9_-]{12,64}$/)"
+      }
     },
     "soppulse_claims_v11": {
       ".read": "${ADMIN_COND}",
