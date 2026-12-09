@@ -1608,17 +1608,32 @@ function renderApprovalQueue() {
     </div>`).join('');
 }
 
-function approveAppeal(id, ok) {
+async function approveAppeal(id, ok) {
   if (userRole !== 'spv' || !isSpvUnlocked) return;
-  const a = appeals.find(x => x.id === id); if (!a) return;
-  a.status = ok ? 'approved' : 'rejected';
-  a.reviewedAt = new Date().toISOString();
-  a.reviewedBy = spvName;
-  if (a.uid && firebaseDb && isAdminSession) {
-    firebaseDb.ref(P_EMP_REQUESTS + '/' + a.uid + '/' + a.id).update({
-      status: a.status, reviewedAt: a.reviewedAt, reviewedBy: a.reviewedBy
-    }).catch(e => showToast('Status pengajuan gagal disinkronkan: ' + fbErr(e), 'warning'));
+  // Keputusan harus dikonfirmasi oleh sesi admin Firebase; PIN SPV saja bukan hak tulis server.
+  if (!firebaseDb || !isAdminSession || adminProvisional) {
+    showToast('Login email admin Firebase SPV diperlukan untuk menyetujui atau menolak pengajuan secara online.', 'warning');
+    return;
   }
+  const a = appeals.find(x => x.id === id); if (!a) return;
+  const nextStatus = ok ? 'approved' : 'rejected';
+  const reviewedAt = new Date().toISOString();
+  const reviewedBy = spvName;
+  try {
+    if (a.uid) {
+      await withTimeout(firebaseDb.ref(P_EMP_REQUESTS + '/' + a.uid + '/' + a.id).update({
+        status: nextStatus, reviewedAt, reviewedBy
+      }), 12000);
+    } else {
+      await withTimeout(firebaseDb.ref(P_APPEALS + '/' + todayKey()).set(
+        appeals.map(x => x.id === id ? { ...x, status: nextStatus, reviewedAt, reviewedBy } : x)
+      ), 12000);
+    }
+  } catch (e) {
+    showToast('Keputusan belum tersimpan di Firebase: ' + fbErr(e), 'warning');
+    return;
+  }
+  a.status = nextStatus; a.reviewedAt = reviewedAt; a.reviewedBy = reviewedBy;
   const emp = findEmp(a.empId);
   if (ok && emp) {
     if (a.type === 'permit') emp.attendanceStatus = 'permit';
@@ -1633,10 +1648,10 @@ function approveAppeal(id, ok) {
     pointMeta = { category: 'Pengajuan', reason: 'Pengajuan ' + a.type + ' disetujui', kind: 'auto' };
     saveEmp(emp);
   }
-  saveAppeals();
-  addLog('APPROVE_APPEAL', a.empId, a.type + ' → ' + (ok ? 'approved' : 'rejected'));
+  if (!a.uid) saveAppeals();
+  addLog('APPROVE_APPEAL', a.empId, a.type + ' → ' + nextStatus);
   renderApp();
-  showToast('Pengajuan ' + (ok ? 'disetujui' : 'ditolak') + '.', ok ? 'success' : 'info');
+  showToast('Pengajuan ' + (ok ? 'disetujui' : 'ditolak') + ' dan tersimpan online.', ok ? 'success' : 'info');
 }
 
 /* ---------- signup queue ---------- */
@@ -2998,7 +3013,7 @@ function attachRealtimeListeners() {
   on(P_EMP, v => {
     // Snapshot Firebase (termasuk null) adalah sumber kebenaran; cache lama tidak dipertahankan.
     const cloudEmployees = {};
-    Object.keys(v).forEach(id => {
+    Object.keys(v || {}).forEach(id => {
       if (!EMP_ID_RE.test(id) || !v[id] || typeof v[id] !== 'object') return;
       const merged = syncEmp({ ...v[id], id });
       cloudEmployees[id] = merged; lsSet(LS_EMP(id), merged);
