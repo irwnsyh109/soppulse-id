@@ -41,7 +41,7 @@ function close(){
  active=false;panel?.classList.add('hidden');
  const w=$('workspace-grid');w?.classList.remove('hidden');
  if(typeof window.renderApp==='function')window.renderApp();
- else document.querySelectorAll('main > section').forEach(x=>x.classList.remove('hidden'));
+ else { const grid=$('workspace-grid'); if(grid)grid.classList.remove('hidden'); }
 }
 async function load(){
  const body=$('v18-att-rows');if(!body)return;
