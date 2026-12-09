@@ -2159,9 +2159,16 @@ async function submitEmployeeId() {
       }
     }
     if (!emp) { showToast('Data karyawan tidak ditemukan di Firebase. Minta SPV sinkronkan data karyawan.', 'warning'); return; }
+    // Kunci konteks peran setelah autentikasi berhasil agar UI tidak kembali ke pemilih peran.
+    userRole = 'employee';
+    isSpvUnlocked = false;
     selfEmpId = id;
     currentMode = 'employee';
+    safeRoleUrl('employee');
+    showRoleLanding(false);
+    $('guest-app')?.classList.add('hidden');
     $('emp-gate')?.classList.add('hidden');
+    document.body.classList.remove('guest-only');
     addLog('EMP_LOGIN', id, 'login', 'Karyawan:' + id);
     renderApp();
     showToast('Selamat datang, ' + emp.name + '.', 'success');
