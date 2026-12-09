@@ -1701,26 +1701,30 @@ function renderSignupQueue() {
 }
 
 async function approveSignup(empId, ok) {
-  if (!isAdminSession || !firebaseDb) { showToast('Butuh login admin Firebase.', 'warning'); return; }
-  const p = pendingSignups[empId]; if (!p) return;
+  if (!isAdminSession || adminProvisional || !firebaseDb) { showToast('Butuh sesi admin Firebase SPV yang sudah terverifikasi.', 'warning'); return false; }
+  const p = pendingSignups[empId]; if (!p || !p.uid) return false;
   try {
     if (ok) {
       const existing = findEmp(empId);
-      const emp = existing || { id: empId, name: String(p.name || '').slice(0, 60), division: String(p.division || 'Kasir'), shift: 'Pagi', attendanceStatus: 'off', checks: {}, history: [], createdAt: Date.now() };
-      if (!existing) employees[empId] = syncEmp(emp);
-      saveEmp(emp);
-      persistEmployeeIds();
+      const emp = syncEmp(existing || { id: empId, name: String(p.name || '').slice(0, 60), division: String(p.division || 'Kasir'), shift: 'Pagi', attendanceStatus: 'off', checks: {}, history: [], createdAt: Date.now() });
+      const pub = { ...emp }; delete pub.pwHash; delete pub.firebaseEmail;
+      await withTimeout(firebaseDb.ref(P_EMP + '/' + empId).set(pub), 12000);
+      await withTimeout(firebaseDb.ref(P_MEMBERS + '/' + p.uid).set({ status: 'approved', empId, ts: Date.now() }), 12000);
+      employees[empId] = emp; lsSet(LS_EMP(empId), emp); persistEmployeeIds();
+    } else {
+      await withTimeout(firebaseDb.ref(P_MEMBERS + '/' + p.uid).set({ status: 'rejected', empId, ts: Date.now() }), 12000);
     }
-    await firebaseDb.ref(P_PENDING + '/' + empId).remove();
-    try {
-      await firebaseDb.ref(P_MEMBERS + '/' + p.uid).set({ status: ok ? 'approved' : 'rejected', empId, ts: Date.now() });
-    } catch(_) {}
+    await withTimeout(firebaseDb.ref(P_PENDING + '/' + empId).remove(), 12000);
     delete pendingSignups[empId];
     renderSignupQueue();
     addLog('APPROVE_SIGNUP', empId, ok ? 'approved' : 'rejected');
     renderApp();
-    showToast('Pendaftaran ' + (ok ? 'disetujui' : 'ditolak') + '.', ok ? 'success' : 'info');
-  } catch (e) { showToast('Gagal: ' + fbErr(e), 'warning'); }
+    showToast('Pendaftaran ' + (ok ? 'disetujui' : 'ditolak') + ' dan tersimpan online.', ok ? 'success' : 'info');
+    return true;
+  } catch (e) {
+    showToast('Proses pendaftaran gagal diselesaikan di Firebase: ' + fbErr(e), 'warning');
+    return false;
+  }
 }
 
 async function approveAllSignups() {
@@ -1729,8 +1733,9 @@ async function approveAllSignups() {
   if (!ids.length) return;
   const yes = await openConfirm('Setujui semua?', ids.length + ' pendaftaran akan disetujui.');
   if (!yes) return;
-  for (const id of ids) { try { await approveSignup(id, true); } catch(_) {} }
-  showToast('Selesai memproses ' + ids.length + ' pendaftaran.', 'success');
+  let okCount = 0;
+  for (const id of ids) { try { if (await approveSignup(id, true)) okCount++; } catch(_) {} }
+  showToast(okCount + ' dari ' + ids.length + ' pendaftaran berhasil disetujui.', okCount === ids.length ? 'success' : 'warning');
 }
 
 /* ---------- leaderboard ---------- */
