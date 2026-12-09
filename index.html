@@ -1626,21 +1626,24 @@ async function approveAppeal(id, ok) {
     syncEmp(updatedEmp); updatedEmp.updatedAt = Date.now();
   }
   try {
+    const updates = {};
     if (updatedEmp) {
       const pub = { ...updatedEmp }; delete pub.pwHash; delete pub.firebaseEmail;
-      await withTimeout(firebaseDb.ref(P_EMP + '/' + a.empId).set(pub), 12000);
+      updates[P_EMP + '/' + a.empId] = pub;
       if (a.uid && ['permit','sick','leave'].includes(a.type)) {
         const attRef = firebaseDb.ref(P_ATTENDANCE + '/' + a.uid + '/' + todayKey());
         const prior = (await withTimeout(attRef.get(), 10000)).val() || {};
-        await withTimeout(attRef.set({
+        updates[P_ATTENDANCE + '/' + a.uid + '/' + todayKey()] = {
           empId: a.empId, date: todayKey(), checkIn: prior.checkIn || updatedEmp.checkIn || '',
           checkOut: prior.checkOut || updatedEmp.checkOut || '', status: updatedEmp.attendanceStatus,
           updatedAt: Date.now()
-        }), 12000);
+        };
       }
     }
-    if (a.uid) await withTimeout(firebaseDb.ref(P_EMP_REQUESTS + '/' + a.uid + '/' + a.id).update({ status: nextStatus, reviewedAt, reviewedBy }), 12000);
-    else await withTimeout(firebaseDb.ref(P_APPEALS + '/' + todayKey()).set(appeals.map(x => x.id === id ? { ...x, status: nextStatus, reviewedAt, reviewedBy } : x)), 12000);
+    if (a.uid) updates[P_EMP_REQUESTS + '/' + a.uid + '/' + a.id] = { ...a, status: nextStatus, reviewedAt, reviewedBy };
+    else updates[P_APPEALS + '/' + todayKey()] = appeals.map(x => x.id === id ? { ...x, status: nextStatus, reviewedAt, reviewedBy } : x);
+    // Multi-location update: either every related record is stored, or none are.
+    await withTimeout(firebaseDb.ref().update(updates), 15000);
   } catch (e) {
     showToast('Pengajuan belum selesai tersimpan. Keputusan belum dianggap berhasil: ' + fbErr(e), 'warning');
     return;
