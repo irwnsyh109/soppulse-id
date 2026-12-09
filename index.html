@@ -831,6 +831,7 @@ let firebaseDb = null, firebaseAuth = null, firebaseStorage = null, currentUser 
 let isFirebaseConnected = false;
 let pendingListener = null, pendingSignups = {};
 let selfRequestListener = null;
+let serverEmployeeRequests = [], serverLegacyAppeals = [];
 let empIdentity = '', empToken = '';
 let selfEmpId = null;
 let isAdminSession = false;
@@ -1039,6 +1040,8 @@ function loadAll() {
   logs = lsGet(LS_LOGS(todayKey()), []);
   requests = lsGet(LS_REQUESTS(todayKey()), []);
   appeals = lsGet(LS_APPEALS(todayKey()), []);
+  serverLegacyAppeals = appeals.filter(a => !a.uid);
+  serverEmployeeRequests = [];
   if (!selectedEmpId || !employees[selectedEmpId]) selectedEmpId = Object.keys(employees)[0] || '';
 }
 
@@ -3009,7 +3012,11 @@ function attachRealtimeListeners() {
   if (isAdminSession) {
     on(P_LOGS + '/' + todayKey(), v => { logs = toArr(v); renderKPI(); });
     on(P_REQUESTS + '/' + todayKey(), v => { requests = toArr(v); });
-    on(P_APPEALS + '/' + todayKey(), v => { appeals = toArr(v); renderApprovalQueue(); renderKPI(); });
+    on(P_APPEALS + '/' + todayKey(), v => {
+      serverLegacyAppeals = toArr(v).filter(a => !a.uid);
+      appeals = [...serverEmployeeRequests, ...serverLegacyAppeals].sort((a,b) => safeNumber(b.ts,0)-safeNumber(a.ts,0));
+      renderApprovalQueue(); renderKPI();
+    });
     on(P_ATTENDANCE, v => {
       let changed = false;
       Object.entries(v || {}).forEach(([uid, days]) => Object.entries(days || {}).forEach(([day, a]) => {
@@ -3027,8 +3034,9 @@ function attachRealtimeListeners() {
       Object.entries(v || {}).forEach(([uid, items]) => Object.entries(items || {}).forEach(([id, a]) => {
         if (a && a.id === id && a.uid === uid && EMP_ID_RE.test(String(a.empId || ''))) rows.push({ ...a, uid });
       }));
-      const legacy = appeals.filter(a => !a.uid);
-      appeals = [...rows, ...legacy].sort((a,b) => safeNumber(b.ts,0)-safeNumber(a.ts,0));
+      // Gabungkan dua sumber tanpa saling menimpa ketika listener Firebase datang pada waktu berbeda.
+      serverEmployeeRequests = rows;
+      appeals = [...serverEmployeeRequests, ...serverLegacyAppeals].sort((a,b) => safeNumber(b.ts,0)-safeNumber(a.ts,0));
       renderApprovalQueue(); renderKPI();
     });
   }
@@ -3169,7 +3177,8 @@ async function refreshData(what = 'all') {
         persistEmployeeIds();
       }
       if (logsSnap.exists()) logs = toArr(logsSnap.val());
-      if (appealSnap.exists()) appeals = toArr(appealSnap.val());
+      if (appealSnap.exists()) serverLegacyAppeals = toArr(appealSnap.val()).filter(a => !a.uid);
+      appeals = [...serverEmployeeRequests, ...serverLegacyAppeals].sort((a,b) => safeNumber(b.ts,0)-safeNumber(a.ts,0));
       sync.lastOk = Date.now();
     }
     renderApp();
