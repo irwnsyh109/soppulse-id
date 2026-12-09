@@ -980,7 +980,7 @@ const FIREBASE_RULES = `{
       }
     },
     "soppulse_shift_schedule_v1": {
-      ".read": "auth != null",
+      ".read": "auth != null && (root.child('soppulse_admins').child(auth.uid).val() === true || root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved')",
       "$date": {
         "$empId": {
           ".write": "${ADMIN_COND}",
@@ -998,7 +998,7 @@ const FIREBASE_RULES = `{
       }
     },
     "soppulse_announcements_v1": {
-      ".read": "auth != null",
+      ".read": "auth != null && (root.child('soppulse_admins').child(auth.uid).val() === true || root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved')",
       "$id": {
         ".write": "${ADMIN_COND}",
         ".validate": "newData.hasChildren(['id','title','body','ts','by']) && newData.child('title').val().length <= 100 && newData.child('body').val().length <= 2000"
