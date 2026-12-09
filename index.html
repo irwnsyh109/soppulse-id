@@ -2114,8 +2114,54 @@ async function resolveEmployeeAccess() {
   msg.textContent = 'Memeriksa QR ke Firebase…'; msg.classList.remove('hidden'); form.classList.add('hidden');
   const check = await validateEmployeeQr();
   if (!check.ok) { msg.textContent = check.reason; return; }
-  if (firebaseAuth?.currentUser && !firebaseAuth.currentUser.isAnonymous) { msg.textContent = 'Sudah login sebagai ' + (firebaseAuth.currentUser.email || 'akun') + '.'; msg.classList.remove('hidden'); form.classList.add('hidden'); }
-  else { msg.classList.add('hidden'); form.classList.remove('hidden'); }
+
+  // Jika sesi Firebase karyawan masih aktif (misalnya halaman dibuka ulang),
+  // pulihkan dashboard dari mapping UID -> empId di soppulse_members_v11.
+  const u = firebaseAuth.currentUser;
+  if (u && !u.isAnonymous && isEmpUser(u)) {
+    msg.textContent = 'Memulihkan sesi karyawan…';
+    try {
+      const memberSnap = await withTimeout(firebaseDb.ref(P_MEMBERS + '/' + u.uid).get(), 12000);
+      const member = memberSnap.val();
+      if (!member || member.status !== 'approved' || !member.empId) {
+        msg.textContent = member?.status === 'pending'
+          ? 'Akun sudah login, tetapi pendaftaran masih menunggu approval SPV.'
+          : 'Akun sudah login, tetapi data keanggotaan karyawan tidak ditemukan. Minta SPV periksa approval akun ini.';
+        return;
+      }
+      const id = String(member.empId).trim().toUpperCase();
+      let emp = findEmp(id);
+      if (!emp) {
+        const empSnap = await withTimeout(firebaseDb.ref(P_EMP + '/' + id).get(), 12000);
+        const remote = empSnap.val();
+        if (remote && typeof remote === 'object') {
+          emp = syncEmp({ ...remote, id });
+          employees[id] = emp;
+          lsSet(LS_EMP(id), emp);
+          persistEmployeeIds();
+        }
+      }
+      if (!emp) {
+        msg.textContent = 'Akun sudah disetujui, tetapi profil karyawan ' + id + ' belum ditemukan di database. Minta SPV sinkronkan data karyawan.';
+        return;
+      }
+      userRole = 'employee'; isSpvUnlocked = false; selfEmpId = id; currentMode = 'employee';
+      safeRoleUrl('employee');
+      showRoleLanding(false);
+      $('guest-app')?.classList.add('hidden');
+      $('emp-gate')?.classList.add('hidden');
+      document.body.classList.remove('guest-only');
+      renderApp();
+      showToast('Sesi dipulihkan. Selamat datang, ' + emp.name + '.', 'success');
+      return;
+    } catch (e) {
+      msg.textContent = 'Login sudah aktif, tetapi sesi karyawan gagal dipulihkan: ' + fbErr(e);
+      msg.classList.remove('hidden');
+      return;
+    }
+  }
+  msg.textContent = 'Silakan masuk menggunakan ID dan password karyawan.';
+  msg.classList.remove('hidden'); form.classList.remove('hidden');
 }
 async function submitEmployeeId() {
   if (loginBusy) return;
