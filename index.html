@@ -765,7 +765,7 @@ const FIREBASE_RULES = `{
         ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
         "$rid": {
           ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && !data.exists() && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val())",
-          ".validate": "newData.hasChildren(['id','uid','empId','type','note','status','ts']) && newData.child('uid').val() === $uid && newData.child('status').val() === 'pending' && newData.child('type').val().matches(/^(permit|sick|leave|late-fix)$/)"
+          ".validate": "newData.hasChildren(['id','uid','empId','type','note','status','ts']) && newData.child('uid').val() === $uid && newData.child('status').val().matches(/^(pending|approved|rejected)$/) && newData.child('type').val().matches(/^(permit|sick|leave|late-fix)$/)"
         }
       }
     }
