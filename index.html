@@ -2083,8 +2083,8 @@ function showEmpSignup(show) {
 async function resolveEmployeeAccess() {
   const msg = $('emp-gate-msg'), form = $('emp-gate-form');
   if (!msg || !form) return;
-  if (!firebaseDb) {
-    msg.textContent = 'Firebase belum tersambung. Hubungkan lewat panel Analitik → Firebase.';
+  if (!firebaseDb || !firebaseAuth) {
+    msg.textContent = 'Menyiapkan koneksi Firebase… Jika pesan ini tidak berubah, minta SPV membuat ulang QR setelah menghubungkan Firebase.';
     msg.classList.remove('hidden'); form.classList.add('hidden'); return;
   }
   if (firebaseAuth?.currentUser && !firebaseAuth.currentUser.isAnonymous) { msg.textContent = 'Sudah login sebagai ' + (firebaseAuth.currentUser.email || 'akun') + '.'; msg.classList.remove('hidden'); form.classList.add('hidden'); }
@@ -2107,8 +2107,25 @@ async function submitEmployeeId() {
       }
       throw e;
     }
-    const emp = findEmp(id);
-    if (!emp) { showToast('Data karyawan tidak ditemukan di perangkat ini.', 'warning'); return; }
+    // HP karyawan tidak memiliki cache localStorage dari perangkat SPV.
+    // Muat profil dari Realtime Database setelah autentikasi berhasil.
+    let emp = findEmp(id);
+    if (!emp && firebaseDb) {
+      try {
+        const snap = await withTimeout(firebaseDb.ref(P_EMP + '/' + id).get(), 12000);
+        const remote = snap.val();
+        if (remote && typeof remote === 'object') {
+          emp = syncEmp({ ...remote, id });
+          employees[id] = emp;
+          lsSet(LS_EMP(id), emp);
+          persistEmployeeIds();
+        }
+      } catch (readErr) {
+        showToast('Login berhasil, tetapi data karyawan gagal dimuat: ' + fbErr(readErr), 'warning');
+        return;
+      }
+    }
+    if (!emp) { showToast('Data karyawan tidak ditemukan di Firebase. Minta SPV sinkronkan data karyawan.', 'warning'); return; }
     selfEmpId = id;
     currentMode = 'employee';
     $('emp-gate')?.classList.add('hidden');
@@ -2254,6 +2271,14 @@ function guestCheckIn() {
 function buildEmployeeShareUrl() {
   const u = new URL(location.href);
   u.search = ''; u.searchParams.set('role', 'employee');
+  // Firebase Web config is public client configuration, not a private service key.
+  const cfg = lsGet(LS_FB_CONFIG, null);
+  if (cfg && cfg.apiKey && cfg.databaseURL) {
+    u.searchParams.set('fb', JSON.stringify({
+      apiKey: String(cfg.apiKey), projectId: String(cfg.projectId || ''),
+      databaseURL: String(cfg.databaseURL), storageBucket: String(cfg.storageBucket || '')
+    }));
+  }
   return u.toString();
 }
 function buildGuestShareUrl() {
@@ -2963,10 +2988,44 @@ if (syncChannel) {
 /* ---------- boot ---------- */
 function boot() {
   loadAll();
+  // QR employee passes public Firebase client config so a new device can connect.
+  const params = new URLSearchParams(location.search);
+  const sharedConfig = params.get('fb');
+  if (sharedConfig) {
+    try {
+      const incoming = JSON.parse(sharedConfig);
+      const validation = validateFbConfig(incoming);
+      if (!validation.errors.length) {
+        lsSet(LS_FB_CONFIG, {
+          apiKey: String(incoming.apiKey), projectId: String(incoming.projectId || ''),
+          databaseURL: String(incoming.databaseURL), storageBucket: String(incoming.storageBucket || '')
+        });
+      } else {
+        const msg = $('emp-gate-msg');
+        if (msg) { msg.textContent = 'Konfigurasi Firebase pada QR tidak valid: ' + validation.errors.join(' '); msg.classList.remove('hidden'); }
+      }
+    } catch (_) {
+      const msg = $('emp-gate-msg');
+      if (msg) { msg.textContent = 'Data konfigurasi QR rusak. Minta SPV membuat ulang QR.'; msg.classList.remove('hidden'); }
+    }
+    params.delete('fb');
+    const cleanUrl = new URL(location.href); cleanUrl.search = params.toString();
+    try { history.replaceState({}, '', cleanUrl); } catch(_) {}
+  }
   detectRole();
   const cfg = lsGet(LS_FB_CONFIG, null);
-  if (cfg) { fillFbConfigForm(cfg); initFirebase(cfg).catch(e => console.warn('initFirebase', e)); }
-  else if ($('firebase-rules-code')) $('firebase-rules-code').textContent = FIREBASE_RULES;
+  if (cfg) {
+    fillFbConfigForm(cfg);
+    initFirebase(cfg).then(() => {
+      if (userRole === 'employee') resolveEmployeeAccess();
+    }).catch(e => {
+      console.warn('initFirebase', e);
+      if (userRole === 'employee') resolveEmployeeAccess();
+    });
+  } else {
+    if ($('firebase-rules-code')) $('firebase-rules-code').textContent = FIREBASE_RULES;
+    if (userRole === 'employee') resolveEmployeeAccess();
+  }
   // dbConnected dikelola oleh listener .info/connected; event jaringan hanya memperbarui tampilan status
   window.addEventListener('online', () => { updateNetBadge(); renderAuthButton(); });
   window.addEventListener('offline', () => { updateNetBadge(); renderAuthButton(); });
