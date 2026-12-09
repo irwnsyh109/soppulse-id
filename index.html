@@ -141,8 +141,7 @@
       <span id="net-status" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-700 text-slate-200">Lokal</span>
       <button type="button" id="btn-refresh" data-refresh onclick="refreshData('all')" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-[11px] font-bold"><span id="refresh-icon" class="inline-block">🔄</span> <span id="btn-refresh-label">Refresh</span></button>
       <div id="auth-bar" class="flex items-center gap-2">
-        <button type="button" id="btn-login" onclick="openLoginModal()" class="hidden px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">🔐 Login</button>
-        <button type="button" id="btn-logout" onclick="doLogout()" class="hidden px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold">🚪 Logout</button>
+        <button type="button" id="btn-auth-toggle" data-auth-state="login" onclick="onAuthToggleClick()" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">🔐 Login</button>
       </div>
       <nav id="spv-main-nav" class="bg-slate-800 p-0.5 sm:p-1 rounded-xl flex items-center gap-0.5 sm:gap-1 border border-slate-700 overflow-x-auto max-w-full">
         <button onclick="setMode('leaderboard')" id="tab-leaderboard" class="px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-sm font-semibold whitespace-nowrap">🏆<span class="hidden sm:inline"> Leaderboard</span></button>
@@ -531,7 +530,7 @@
     <div id="login-error" class="text-[11px] text-rose-600 hidden"></div>
     <div class="flex items-center gap-2">
       <button onclick="closeLoginModal()" class="flex-1 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700">Batal</button>
-      <button onclick="doLogin()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Login</button>
+      <button id="login-submit-btn" onclick="doLogin()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-60">Login</button>
     </div>
   </div>
 </div>
@@ -630,6 +629,7 @@ const LS_PIN_LOCK = LS + 'pin_lock';
 const LS_EMP_TOKEN = LS + 'emp_token_';
 const LS_EMP_IDENTITY = LS + 'emp_identity';
 const LS_FB_CONFIG = LS + 'fb_config';
+const LS_ADMIN_UID = LS + 'admin_uid_verified'; // hanya UID (bukan kredensial) untuk menjaga status admin saat offline
 const LS_EMP_HASH = id => LS + 'hash_' + id;
 const LS_EMP_IDS = LS + 'employee_ids';
 const LS_SPV_PIN_HASH = LS + 'spv_pin_hash';
@@ -721,7 +721,7 @@ const FIREBASE_RULES = `{
             ".validate": "newData.val() === 'pending' || newData.val() === 'approved' || newData.val() === 'rejected' || newData.val() === 'revision'"
           },
           "decisions": { "$did": { ".write": "${ADMIN_COND} && !data.exists()", ".validate": "newData.hasChildren(['action','by','at'])" } },
-          "revisions": { "$n": { ".write": "auth != null && auth.uid === $uid && !data.exists()", ".validate": "newData.hasChildren(['reason','at'])" } }
+          "revisions": { "$n": { ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('soppulse_claims_v11').child($uid).child($cid).child('revisions').numChildren() < 5", ".validate": "newData.hasChildren(['reason','at'])" } }
         }
       }
     },
@@ -810,6 +810,13 @@ let guestState = { verified:false, guestId:'', checkedIn:false };
 let signupBusy = false, loginBusy = false, refreshing = false, warnedNoAdmin = false;
 let authUnsub = null, lastAuthUid = null, authChain = Promise.resolve(), listenerDay = '';
 let dbConnected = false, serverEmpIds = new Set();
+/* v12.1: status autentikasi & koneksi Firebase (satu sumber kebenaran) */
+let authPhase = 'out';          // out | checking | admin | not-admin | error
+let authReason = '', authKnown = false, adminProvisional = false;
+let authBusy = false, authBusyKind = '', spvPinBusy = false;
+let dbConnecting = false, dbAccess = 'unknown', dbReason = ''; // dbAccess: unknown | ok | denied | error
+let connRef = null, connTimer = null, anonTimer = null, anonBlocked = false, authFallbackTimer = null;
+let fbEpoch = 0, authSeq = 0, listenSig = '', probeSeq = 0, fbAnnounce = false;
 const sync = { pending: 0, lastOk: 0, lastErr: '' };
 const compare = { localOnly: 0, localAhead: 0 };
 let pointMeta = null, pointBusy = false, pointTx = null;
@@ -825,19 +832,45 @@ const FB_ERR = {
   'auth/wrong-password': 'ID atau password salah.', 'auth/invalid-credential': 'ID atau password salah.', 'auth/user-not-found': 'ID atau password salah.',
   'auth/too-many-requests': 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.',
   'auth/operation-not-allowed': 'Metode Email/Password belum diaktifkan di Firebase Authentication.',
+  'auth/invalid-api-key': 'API Key tidak valid. Salin ulang Web API Key dari Firebase Console → Project settings → General.',
+  'auth/user-disabled': 'Akun ini dinonaktifkan di Firebase Authentication.',
+  'auth/configuration-not-found': 'Firebase Authentication belum diaktifkan di proyek ini (Build → Authentication → Get started).',
+  'auth/internal-error': 'Kesalahan internal Firebase Auth. Periksa API Key dan pastikan Authentication aktif.',
+  'auth/app-deleted': 'Koneksi Firebase sedang diganti. Coba lagi sebentar.',
+  'auth/missing-password': 'Password wajib diisi.', 'auth/missing-email': 'Email wajib diisi.',
+  'auth/web-storage-unsupported': 'Browser/WebView ini memblokir penyimpanan lokal sehingga sesi login tidak bisa disimpan.',
+  'auth/operation-not-supported-in-this-environment': 'Lingkungan ini (mis. file:// atau WebView tertentu) tidak mendukung Firebase Auth. Buka lewat http(s).',
   'storage/unauthorized': 'Ditolak Storage Rules (login admin SPV / cek rules Storage).', 'storage/retry-limit-exceeded': 'Upload melewati batas waktu (koneksi lemah).', 'storage/canceled': 'Upload dibatalkan.', 'storage/bucket-not-found': 'Storage Bucket tidak ditemukan / Storage belum diaktifkan.',
-  'PERMISSION_DENIED': 'Ditolak aturan Firebase (cek Rules / hak admin SPV).'
+  'PERMISSION_DENIED': 'Ditolak aturan Firebase (cek Rules / hak admin SPV).',
+  'NETWORK_ERROR': 'Koneksi ke Firebase bermasalah atau timeout (NETWORK_ERROR). Cek internet dan Database URL.'
 };
-const fbErr = e => FB_ERR[String(e?.code || '')] || String(e?.code || e?.message || 'Terjadi kesalahan').slice(0, 100);
+const fbErr = e => {
+  const code = String(e?.code || ''), msg = String(e?.message || '');
+  if (FB_ERR[code]) return FB_ERR[code];
+  if (/^auth\/requests-from-referer/.test(code) || /requests from referer .* are blocked/i.test(msg)) return 'API Key dibatasi (HTTP referrer): izinkan domain/aplikasi ini di Google Cloud Console → APIs & Services → Credentials.';
+  if (/permission[_ -]?denied/i.test(code + ' ' + msg)) return FB_ERR.PERMISSION_DENIED;
+  if (/client is offline|network|timeout|failed to fetch|disconnected/i.test(code + ' ' + msg)) return FB_ERR.NETWORK_ERROR;
+  return String(code || msg || 'Terjadi kesalahan').slice(0, 100);
+};
+const isPermErr = e => /permission[_ -]?denied/i.test(String(e?.code || '') + ' ' + String(e?.message || ''));
+const isNetErr = e => /client is offline|network|timeout|failed to fetch|disconnected/i.test(String(e?.code || '') + ' ' + String(e?.message || ''));
 function updateNetBadge() {
   const el = $('net-status'); if (!el) return;
   let t, c;
+  const pend = sync.pending ? ' • ' + sync.pending + ' belum terkirim' : '';
   if (!firebaseDb) { t = 'Lokal'; c = 'bg-slate-700 text-slate-200'; }
-  else if (!navigator.onLine || !dbConnected) { t = 'Offline' + (sync.pending ? ' • ' + sync.pending + ' belum terkirim' : ''); c = 'bg-rose-500/30 text-rose-200'; }
+  else if (!navigator.onLine) { t = 'Offline' + pend; c = 'bg-rose-500/30 text-rose-200'; }
+  else if (!dbConnected) {
+    if (dbConnecting) { t = 'Menghubungkan…'; c = 'bg-amber-500/30 text-amber-200'; }
+    else { t = 'DB terputus' + pend; c = 'bg-rose-500/30 text-rose-200'; }
+  }
   else if (sync.pending) { t = 'Menyimpan… (' + sync.pending + ')'; c = 'bg-amber-500/30 text-amber-200'; }
   else if (sync.lastErr) { t = 'Gagal sinkron'; c = 'bg-rose-500/30 text-rose-200'; }
+  else if (dbAccess === 'denied') { t = 'Terhubung • akses ditolak'; c = 'bg-amber-500/30 text-amber-200'; }
+  else if (dbAccess === 'error') { t = 'Terhubung • gagal baca data'; c = 'bg-amber-500/30 text-amber-200'; }
+  else if (dbAccess !== 'ok') { t = 'Terhubung • memeriksa akses…'; c = 'bg-amber-500/30 text-amber-200'; }
   else { t = 'Online' + (sync.lastOk ? ' • tersimpan ' + new Date(sync.lastOk).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) : ''); c = 'bg-emerald-500/30 text-emerald-200'; }
-  el.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold ' + c; el.textContent = t; el.title = sync.lastErr || '';
+  el.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold ' + c; el.textContent = t; el.title = sync.lastErr || dbReason || '';
 }
 function trackWrite(label, promise) {
   sync.pending++; updateNetBadge();
@@ -1181,40 +1214,42 @@ function resetSpvPinAttempts() {
 }
 
 async function verifySpvPin() {
-  const msg = $('spv-pin-lock-msg');
-  const lockedUntil = spvPinLockedUntil();
-  if (lockedUntil) {
-    msg.textContent = `Terkunci. Coba lagi dalam ${Math.ceil((lockedUntil - Date.now()) / 1000)} detik.`;
-    msg.classList.remove('hidden'); return;
-  }
-  const name = ($('spv-name-input')?.value || '').trim();
-  if (name.length < 2) { msg.textContent = 'Nama SPV wajib diisi (min 2 karakter).'; msg.classList.remove('hidden'); return; }
-  const val = ($('spv-pin-input')?.value || '').trim();
-  const ok = await checkSpvPin(val);
-  if (!ok) {
-    bumpSpvPinAttempt();
-    showToast('PIN salah.', 'warning');
-    const input = $('spv-pin-input');
-    if (input) { input.value = ''; input.classList.add('shake'); setTimeout(() => input.classList.remove('shake'), 400); input.focus(); }
-    return;
-  }
-  resetSpvPinAttempts();
-  spvName = name.slice(0, 40);
-  userRole = 'spv'; isSpvUnlocked = true;
-  try { sessionStorage.setItem(LS_SPV_AUTH, 'true'); localStorage.setItem(LS + 'spv_name', spvName); } catch(_) {}
-  const fbEmail = ($('spv-fb-email')?.value || '').trim(), fbPass = $('spv-fb-pass')?.value || '';
-  if (firebaseAuth && fbEmail && fbPass) {
-    try {
-      if (firebaseAuth.currentUser && !firebaseAuth.currentUser.isAnonymous) await firebaseAuth.signOut();
-      await firebaseAuth.signInWithEmailAndPassword(fbEmail, fbPass);
-      await new Promise(r => setTimeout(r, 0)); await authChain;
-      if (isEmpUser(firebaseAuth.currentUser)) { await firebaseAuth.signOut(); showToast('Akun karyawan tidak boleh dipakai sebagai SPV.', 'warning'); }
-    } catch (e) { showToast('Login Firebase gagal: ' + fbErr(e), 'warning'); }
-  }
-  closePinModal();
-  unlockSpvRole();
-  addLog('LOGIN_SPV', spvName, isAdminSession ? 'Masuk via PIN + admin Firebase' : 'Masuk via PIN');
-  showToast('Selamat datang, ' + spvName + '.' + (isAdminSession ? '' : ' (Belum login admin Firebase: data tidak tersinkron.)'), isAdminSession ? 'success' : 'info');
+  if (spvPinBusy) return;
+  spvPinBusy = true;
+  try {
+    const msg = $('spv-pin-lock-msg');
+    const lockedUntil = spvPinLockedUntil();
+    if (lockedUntil) {
+      msg.textContent = `Terkunci. Coba lagi dalam ${Math.ceil((lockedUntil - Date.now()) / 1000)} detik.`;
+      msg.classList.remove('hidden'); return;
+    }
+    const name = ($('spv-name-input')?.value || '').trim();
+    if (name.length < 2) { msg.textContent = 'Nama SPV wajib diisi (min 2 karakter).'; msg.classList.remove('hidden'); return; }
+    const val = ($('spv-pin-input')?.value || '').trim();
+    const ok = await checkSpvPin(val);
+    if (!ok) {
+      bumpSpvPinAttempt();
+      showToast('PIN salah.', 'warning');
+      const input = $('spv-pin-input');
+      if (input) { input.value = ''; input.classList.add('shake'); setTimeout(() => input.classList.remove('shake'), 400); input.focus(); }
+      return;
+    }
+    resetSpvPinAttempts();
+    spvName = name.slice(0, 40);
+    userRole = 'spv'; isSpvUnlocked = true;
+    try { sessionStorage.setItem(LS_SPV_AUTH, 'true'); localStorage.setItem(LS + 'spv_name', spvName); } catch(_) {}
+    const fbEmail = ($('spv-fb-email')?.value || '').trim(), fbPass = $('spv-fb-pass')?.value || '';
+    if (firebaseAuth && fbEmail && fbPass) {
+      // v12.1: memakai alur login tunggal (tanpa signOut() manual yang memicu login anonim paralel)
+      const r = await signInAdminWithEmail(fbEmail, fbPass);
+      if (!r.ok) showToast('Login Firebase gagal: ' + r.reason, 'warning');
+      else if ($('spv-fb-pass')) $('spv-fb-pass').value = '';
+    }
+    closePinModal();
+    unlockSpvRole();
+    addLog('LOGIN_SPV', spvName, isAdminSession ? 'Masuk via PIN + admin Firebase' : 'Masuk via PIN');
+    showToast('Selamat datang, ' + spvName + '.' + (isAdminSession ? '' : ' (Belum login admin Firebase: data tidak tersinkron.)'), isAdminSession ? 'success' : 'info');
+  } finally { spvPinBusy = false; }
 }
 
 function unlockSpvRole() {
@@ -1226,20 +1261,40 @@ function unlockSpvRole() {
 }
 
 async function doLogout() {
+  if (authBusy) return;
+  authBusy = true; authBusyKind = 'logout'; renderAuthButton();
   const wasEmp = userRole === 'employee';
-  try { pendingListener?.off(); } catch(_) {}
-  pendingListener = null; pendingSignups = {};
-  isSpvUnlocked = false; spvName = ''; warnedNoAdmin = false;
-  try { sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
-  if (wasEmp) { selfEmpId = null; empIdentity = ''; try { localStorage.removeItem(LS_EMP_IDENTITY); localStorage.removeItem(LS + 'emp_token'); } catch(_) {} }
-  userRole = null; currentMode = null;
-  document.body.classList.remove('guest-only');
-  $('emp-gate')?.classList.add('hidden');
-  $('guest-app')?.classList.add('hidden');
-  showRoleLanding(true);
-  try { if (firebaseAuth?.currentUser && !firebaseAuth.currentUser.isAnonymous) await firebaseAuth.signOut(); } catch(_) {}
-  renderApp();
-  showToast('Logout berhasil.', 'info');
+  try {
+    clearTimeout(anonTimer); anonTimer = null;
+    const cu = firebaseAuth?.currentUser;
+    if (cu && !cu.isAnonymous) {
+      // 1) signOut Firebase dulu; status UI baru berubah setelah logout terkonfirmasi
+      try { await withTimeout(firebaseAuth.signOut(), 10000); }
+      catch (e) { showToast('Logout gagal: ' + fbErr(e), 'warning'); return; }
+      await settleAuthFor(null);
+      const still = firebaseAuth.currentUser;
+      if (still && !still.isAnonymous) { showToast('Logout belum terkonfirmasi. Coba lagi.', 'warning'); return; }
+    }
+    // 2) bersihkan sesi SPV/karyawan lokal (konfigurasi Firebase & data TIDAK dihapus)
+    try { pendingListener?.off(); } catch(_) {}
+    pendingListener = null; pendingSignups = {};
+    isAdminSession = false; adminProvisional = false; authPhase = 'out'; authReason = ''; forgetAdminUid();
+    isSpvUnlocked = false; spvName = ''; warnedNoAdmin = false;
+    try { sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
+    if (wasEmp) { selfEmpId = null; empIdentity = ''; try { localStorage.removeItem(LS_EMP_IDENTITY); localStorage.removeItem(LS + 'emp_token'); } catch(_) {} }
+    userRole = null; currentMode = null;
+    document.body.classList.remove('guest-only');
+    $('emp-gate')?.classList.add('hidden');
+    $('guest-app')?.classList.add('hidden');
+    showRoleLanding(true);
+    if (firebaseDb) syncListenersToAuth();
+    renderApp();
+    showToast('Logout berhasil.', 'info');
+  } finally {
+    authBusy = false; authBusyKind = '';
+    if (firebaseAuth && !firebaseAuth.currentUser) scheduleAnonymous();
+    renderAuthButton();
+  }
 }
 
 function setMode(mode) {
@@ -1262,14 +1317,7 @@ function openEmployeeTabDemo() {
 /* ---------- layout ---------- */
 function applyRoleUI() {
   const nav = $('spv-main-nav'), banner = $('employee-readonly-banner'), badge = $('role-badge-container'), preview = $('btn-open-employee-preview');
-  const btnLogin = $('btn-login'), btnLogout = $('btn-logout');
   if (!nav) return;
-
-  // Tombol Login: muncul saat SPV sudah unlock tapi BELUM login Firebase admin
-  if (btnLogin) btnLogin.classList.toggle('hidden', !(userRole === 'spv' && isSpvUnlocked && !isAdminSession && firebaseAuth));
-  // Tombol Logout: muncul saat ada role aktif (SPV/Karyawan), tidak untuk guest
-  if (btnLogout) btnLogout.classList.toggle('hidden', !userRole || userRole === 'guest');
-
   if (!userRole) { nav.classList.add('hidden'); banner?.classList.add('hidden'); preview?.classList.add('hidden'); if (badge) badge.innerHTML = ''; return; }
   if (userRole === 'guest') {
     nav.classList.add('hidden'); banner?.classList.add('hidden'); preview?.classList.add('hidden');
@@ -1282,7 +1330,7 @@ function applyRoleUI() {
     if (badge) badge.innerHTML =
       '<span class="px-2 py-1 rounded-xl text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">🛡️ SPV' +
       (spvName ? ': ' + escapeHtml(spvName) : '') + '</span>' +
-      (!isAdminSession ? '<span class="px-2 py-1 rounded-xl text-[10px] font-bold bg-rose-500/20 text-rose-200 border border-rose-400/30">READ-ONLY</span>' : '');
+      (!isAdminSession ? '<span title="' + escapeHtml(authReason || 'Belum login admin Firebase') + '" class="px-2 py-1 rounded-xl text-[10px] font-bold bg-rose-500/20 text-rose-200 border border-rose-400/30">READ-ONLY</span>' : '');
   }
 }
 
@@ -1552,7 +1600,7 @@ function renderSignupQueue() {
     const u = firebaseAuth?.currentUser;
     list.innerHTML = !firebaseDb ? '<p class="text-[11px] text-emerald-800">Firebase belum tersambung.</p>'
       : (u && !u.isAnonymous && !isEmpUser(u))
-        ? '<p class="text-[11px] text-emerald-800">Akun ini belum terdaftar sebagai admin. Tambahkan <code>soppulse_admins/' + escapeHtml(u.uid) + ' = true</code> di Realtime Database.</p>'
+        ? '<p class="text-[11px] text-emerald-800">' + (authReason ? escapeHtml(authReason) : 'Akun ini belum terverifikasi sebagai admin. Pastikan <code>soppulse_admins/' + escapeHtml(u.uid) + ' = true</code> ada di Realtime Database.') + '</p>'
         : '<p class="text-[11px] text-emerald-800">Login email SPV (Firebase) diperlukan untuk melihat pendaftaran.</p>';
     return;
   }
@@ -2042,7 +2090,7 @@ async function resolveEmployeeAccess() {
     msg.textContent = 'Firebase belum tersambung. Hubungkan lewat panel Analitik → Firebase.';
     msg.classList.remove('hidden'); form.classList.add('hidden'); return;
   }
-  if (firebaseAuth?.currentUser) { msg.textContent = 'Sudah login sebagai ' + (firebaseAuth.currentUser.email || 'akun') + '.'; msg.classList.remove('hidden'); form.classList.add('hidden'); }
+  if (firebaseAuth?.currentUser && !firebaseAuth.currentUser.isAnonymous) { msg.textContent = 'Sudah login sebagai ' + (firebaseAuth.currentUser.email || 'akun') + '.'; msg.classList.remove('hidden'); form.classList.add('hidden'); }
   else { msg.classList.add('hidden'); form.classList.remove('hidden'); }
 }
 async function submitEmployeeId() {
@@ -2273,42 +2321,314 @@ function fillFbConfigForm(cfg) {
   if ($('fb-db-url')) $('fb-db-url').value = cfg.databaseURL || '';
   if ($('fb-bucket')) $('fb-bucket').value = cfg.storageBucket || '';
 }
-function saveFirebaseConfig() {
+async function saveFirebaseConfig() {
   const cfg = readFbConfigForm();
   if (!cfg.apiKey || !cfg.databaseURL) { showToast('API Key dan Database URL wajib.', 'warning'); return; }
+  const v = validateFbConfig(cfg);
+  if (v.errors.length) {
+    dbReason = v.errors.join(' ');
+    setFbBadge('Konfigurasi tidak valid', 'err');
+    showToast('Konfigurasi Firebase tidak valid: ' + v.errors[0], 'warning');
+    return;
+  }
   lsSet(LS_FB_CONFIG, cfg);
-  initFirebase(cfg);
-  showToast('Firebase dihubungkan.', 'success');
+  fbAnnounce = true;
+  const ok = await initFirebase(cfg);
+  if (!ok) { fbAnnounce = false; showToast('Gagal menghubungkan: ' + (dbReason || 'periksa konfigurasi.'), 'warning'); return; }
+  showToast(v.warnings.length ? 'Menghubungkan… Catatan: ' + v.warnings[0] : 'Menghubungkan ke Firebase… status akan tampil di badge.', v.warnings.length ? 'warning' : 'info');
 }
 function clearFirebaseConfig() {
   localStorage.removeItem(LS_FB_CONFIG);
+  fbEpoch++;
+  teardownFirebaseSession();
   if (firebaseDb) { try { firebaseDb.goOffline(); } catch(_) {} }
+  try { if (window.firebase && firebase.apps && firebase.apps.length) firebase.app().delete().catch(() => {}); } catch(_) {}
   firebaseDb = null; firebaseAuth = null; firebaseStorage = null; isFirebaseConnected = false; dbConnected = false;
+  dbConnecting = false; dbAccess = 'unknown'; dbReason = ''; forgetAdminUid();
+  setFbBadge('Lokal', 'off');
   showToast('Firebase diputus.', 'info');
-  updateNetBadge();
+  updateNetBadge(); renderApp();
 }
 function copyFirebaseRules() { copyText(FIREBASE_RULES, 'Rules disalin.'); }
 
-function initFirebase(cfgArg) {
+/* ===== v12.1: validasi konfigurasi, badge, monitor koneksi, verifikasi admin ===== */
+function validateFbConfig(cfg) {
+  const errors = [], warnings = [];
+  const apiKey = String(cfg.apiKey || ''), url = String(cfg.databaseURL || ''), pid = String(cfg.projectId || '');
+  if (!apiKey) errors.push('API Key kosong.');
+  else if (/\s/.test(apiKey)) errors.push('API Key mengandung spasi/baris baru.');
+  else if (!/^AIza[0-9A-Za-z_-]{20,}$/.test(apiKey)) warnings.push('API Key tidak berformat Web API Key Firebase (biasanya diawali "AIza").');
+  if (!url) errors.push('Database URL kosong.');
+  else {
+    let u = null;
+    try { u = new URL(url); } catch(_) { errors.push('Database URL bukan URL yang valid.'); }
+    if (u) {
+      const local = /^(localhost|127\.0\.0\.1)$/.test(u.hostname);
+      if (u.protocol !== 'https:' && !local) errors.push('Database URL harus diawali https://.');
+      if (/console\.firebase\.google\.com$/i.test(u.hostname)) errors.push('Database URL berisi alamat Console, bukan alamat database. Salin dari Realtime Database → Data (di atas tabel data).');
+      if ((u.pathname && u.pathname !== '/') || u.search || /\.json$/i.test(u.pathname)) errors.push('Database URL harus root database saja, tanpa path/query/.json.');
+      if (!local) {
+        const m = u.hostname.match(/^([a-z0-9-]+)\.(?:[a-z0-9-]+\.firebasedatabase\.app|firebaseio\.com)$/i);
+        if (!m) warnings.push('Domain Database URL tidak umum. Format normal: https://<nama>-default-rtdb.<region>.firebasedatabase.app atau https://<nama>.firebaseio.com.');
+        else if (pid && !(m[1] === pid || m[1].startsWith(pid + '-'))) warnings.push('Nama database ("' + m[1] + '") tidak diawali Project ID ("' + pid + '"). Pastikan URL berasal dari proyek yang sama.');
+      }
+    }
+  }
+  if (!pid) warnings.push('Project ID kosong (disarankan diisi).');
+  return { errors, warnings };
+}
+function sameFbConfig(a, b) {
+  const g = (o, k) => String((o && o[k]) || '');
+  return ['apiKey', 'databaseURL', 'projectId', 'storageBucket'].every(k => g(a, k) === g(b, k));
+}
+function setFbBadge(text, kind) {
+  const el = $('firebase-badge-status'); if (!el) return;
+  const cls = { ok: 'bg-emerald-100 text-emerald-700', warn: 'bg-amber-100 text-amber-700', err: 'bg-rose-100 text-rose-700', off: 'bg-slate-100 text-slate-600' };
+  el.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold ' + (cls[kind] || cls.off);
+  el.textContent = text; el.title = dbReason || '';
+}
+function updateFbBadge() {
+  if (!firebaseDb) return;
+  if (dbConnected) {
+    if (dbAccess === 'ok') setFbBadge('Terhubung', 'ok');
+    else if (dbAccess === 'denied') setFbBadge('Terhubung • akses ditolak', 'warn');
+    else if (dbAccess === 'error') setFbBadge('Terhubung • gagal baca data', 'warn');
+    else setFbBadge('Terhubung • memeriksa akses…', 'warn');
+  } else if (dbConnecting) setFbBadge('Menghubungkan…', 'warn');
+  else setFbBadge('Tidak tersambung', 'err');
+}
+const anonPending = () => !!firebaseAuth && !firebaseAuth.currentUser && !anonBlocked; // menunggu login anonim, jangan tandai 'ditolak' dulu
+const rememberAdminUid = uid => { try { localStorage.setItem(LS_ADMIN_UID, uid); } catch(_) {} };
+const recallAdminUid = () => { try { return localStorage.getItem(LS_ADMIN_UID) || ''; } catch(_) { return ''; } };
+const forgetAdminUid = () => { try { localStorage.removeItem(LS_ADMIN_UID); } catch(_) {} };
+
+function teardownFirebaseSession() {
+  try { if (authUnsub) authUnsub(); } catch(_) {}
+  authUnsub = null;
+  try { connRef?.off(); } catch(_) {}
+  connRef = null;
+  clearTimeout(connTimer); connTimer = null;
+  clearTimeout(anonTimer); anonTimer = null;
+  clearTimeout(authFallbackTimer); authFallbackTimer = null;
+  realtimeRefs.forEach(r => { try { r.off(); } catch(_) {} });
+  realtimeRefs = []; listenSig = '';
+  try { pendingListener?.off(); } catch(_) {}
+  pendingListener = null; pendingSignups = {};
+  isAdminSession = false; adminProvisional = false; authPhase = 'out'; authReason = '';
+  authKnown = false; currentUser = null; lastAuthUid = null;
+  authChain = Promise.resolve();
+}
+
+async function initFirebase(cfgArg) {
   const cfg = cfgArg || lsGet(LS_FB_CONFIG, null);
-  if (!cfg) { if ($('firebase-badge-status')) $('firebase-badge-status').textContent = 'Lokal'; return; }
-  if (!window.firebase) { if ($('firebase-badge-status')) $('firebase-badge-status').textContent = 'Firebase SDK tidak dimuat'; return; }
+  if (!cfg) { setFbBadge('Lokal', 'off'); renderAuthButton(); return false; }
+  if (!window.firebase) { dbReason = 'SDK Firebase tidak dimuat (cek internet / pemblokiran gstatic.com).'; setFbBadge('Firebase SDK tidak dimuat', 'err'); renderAuthButton(); return false; }
+  const v = validateFbConfig(cfg);
+  if (v.errors.length) { dbReason = v.errors.join(' '); setFbBadge('Konfigurasi tidak valid', 'err'); renderAuthButton(); return false; }
+  const epoch = ++fbEpoch;
   try {
+    teardownFirebaseSession();
+    const existing = firebase.apps && firebase.apps.length ? firebase.app() : null;
+    // Bila konfigurasi berubah, app lama HARUS dibuang; kalau tidak, SDK memakai API Key/Database URL lama.
+    if (existing && !sameFbConfig(existing.options, cfg)) { try { firebaseDb?.goOffline(); } catch(_) {} await existing.delete(); }
+    if (epoch !== fbEpoch) return false;
     const app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(cfg);
     firebaseDb = firebase.database(app);
     firebaseAuth = firebase.auth(app);
-    if (cfg.storageBucket) firebaseStorage = firebase.storage(app);
-    isFirebaseConnected = true;
-    dbConnected = true;
-    if ($('firebase-badge-status')) { $('firebase-badge-status').textContent = 'Terhubung'; $('firebase-badge-status').className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700'; }
-    attachRealtimeListeners();
+    firebaseStorage = cfg.storageBucket ? firebase.storage(app) : null;
+    isFirebaseConnected = false; dbConnected = false; dbConnecting = true; dbAccess = 'unknown'; dbReason = '';
+    anonBlocked = false;
+    setFbBadge('Menghubungkan…', 'warn');
+    attachConnectionMonitor();
     attachAuthObserver();
     if ($('firebase-rules-code')) $('firebase-rules-code').textContent = FIREBASE_RULES;
-    updateNetBadge();
+    updateNetBadge(); renderAuthButton();
+    return true;
   } catch (e) {
     console.warn('initFirebase', e);
-    if ($('firebase-badge-status')) { $('firebase-badge-status').textContent = 'Gagal'; $('firebase-badge-status').className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700'; }
+    firebaseDb = null; firebaseAuth = null; firebaseStorage = null; dbConnected = false; dbConnecting = false;
+    dbReason = fbErr(e);
+    setFbBadge('Gagal', 'err');
+    updateNetBadge(); renderAuthButton();
+    return false;
   }
+}
+
+/* Konektivitas Realtime Database dibuktikan lewat .info/connected, bukan sekadar SDK ter-inisialisasi. */
+function attachConnectionMonitor() {
+  try { connRef?.off(); } catch(_) {}
+  clearTimeout(connTimer);
+  const epoch = fbEpoch;
+  connRef = firebaseDb.ref('.info/connected');
+  connRef.on('value', snap => {
+    if (epoch !== fbEpoch) return;
+    const c = snap.val() === true, was = dbConnected;
+    dbConnected = c; isFirebaseConnected = c;
+    if (c) {
+      dbConnecting = false; clearTimeout(connTimer);
+      if (!was) {
+        dbReason = '';
+        if (authKnown) probeDbAccess();
+        if (adminProvisional || authPhase === 'error') reverifyAuth();
+        if (fbAnnounce) { fbAnnounce = false; showToast('Terhubung ke Realtime Database.', 'success'); }
+      }
+    } else if (was) {
+      dbConnecting = false;
+      dbReason = navigator.onLine ? 'Koneksi ke Realtime Database terputus. Mencoba menyambung kembali…' : 'Tidak ada koneksi internet.';
+    }
+    updateFbBadge(); updateNetBadge(); renderAuthButton();
+  }, e => { console.warn('.info/connected', e); });
+  connTimer = setTimeout(() => {
+    if (epoch !== fbEpoch || dbConnected) return;
+    dbConnecting = false;
+    dbReason = !navigator.onLine ? 'Tidak ada koneksi internet.' : 'Tidak dapat terhubung ke Realtime Database dalam 15 detik. Periksa Database URL (domain & region), pastikan Realtime Database sudah dibuat, dan cek blokir jaringan.';
+    if (fbAnnounce) { fbAnnounce = false; showToast(dbReason, 'warning'); }
+    updateFbBadge(); updateNetBadge();
+  }, 15000);
+}
+
+/* Bukti akses baca ke database (membedakan "terhubung" vs "boleh membaca"). */
+async function probeDbAccess() {
+  if (!firebaseDb || !dbConnected) return;
+  const seq = ++probeSeq, epoch = fbEpoch;
+  try {
+    await withTimeout(firebaseDb.ref(P_META).get(), 12000);
+    if (seq !== probeSeq || epoch !== fbEpoch) return;
+    dbAccess = 'ok'; dbReason = '';
+  } catch (e) {
+    if (seq !== probeSeq || epoch !== fbEpoch) return;
+    if (isPermErr(e)) { if (anonPending()) return; dbAccess = 'denied'; dbReason = 'Server menolak pembacaan data (PERMISSION_DENIED). ' + (firebaseAuth?.currentUser ? 'Periksa Rules di Firebase Console.' : 'Belum ada sesi Firebase (aktifkan Anonymous atau login).'); }
+    else { dbAccess = 'error'; dbReason = fbErr(e); }
+  }
+  updateFbBadge(); updateNetBadge();
+}
+
+/* Verifikasi hak admin: soppulse_admins/{uid} harus persis boolean true (sama dengan ADMIN_COND di Rules). */
+async function checkAdminRecord(u) {
+  const path = P_ADMINS + '/' + u.uid;
+  try {
+    const snap = await withTimeout(firebaseDb.ref(path).get(), 12000);
+    dbAccess = 'ok';
+    const v = snap.val();
+    if (v === true) return { status: 'admin' };
+    if (v === null || v === undefined) return { status: 'not-admin', reason: 'UID ' + u.uid + ' tidak ditemukan di ' + path + '. Tambahkan node ini = true (boolean) di Realtime Database.' };
+    return { status: 'not-admin', reason: 'Nilai ' + path + ' adalah ' + JSON.stringify(v) + ' (' + typeof v + '), bukan boolean true. Ubah menjadi true tanpa tanda kutip.' };
+  } catch (e) {
+    if (isPermErr(e)) { dbAccess = 'denied'; return { status: 'error', reason: 'Rules menolak pembacaan ' + path + ' untuk akun ini. Pastikan Rules dari panel Analitik sudah dipublikasikan dan path soppulse_admins sesuai.' }; }
+    if (isNetErr(e)) return { status: 'unreachable', reason: 'Tidak dapat menjangkau Realtime Database untuk memverifikasi admin (' + fbErr(e) + ').' };
+    return { status: 'error', reason: 'Gagal membaca ' + path + ': ' + fbErr(e) };
+  }
+}
+
+/* Anonymous sign-in hanya bila benar-benar tidak ada user & tidak sedang proses login/logout (cegah balapan). */
+function scheduleAnonymous() {
+  if (anonBlocked || anonTimer || !firebaseAuth) return;
+  const epoch = fbEpoch;
+  anonTimer = setTimeout(async () => {
+    anonTimer = null;
+    if (epoch !== fbEpoch || !firebaseAuth || firebaseAuth.currentUser || authBusy) return;
+    try { await firebaseAuth.signInAnonymously(); }
+    catch (e) { if (/operation-not-allowed|admin-restricted-operation/.test(String(e?.code || ''))) anonBlocked = true; else console.warn('anonymous', e); }
+  }, 400);
+}
+
+/* Satu-satunya tempat status auth ditetapkan. Diserialkan lewat authChain + token authSeq. */
+async function handleAuthState(u, epoch) {
+  if (epoch !== fbEpoch) return;
+  const seq = ++authSeq;
+  authKnown = true;
+  currentUser = u || null; lastAuthUid = u ? u.uid : null;
+  isAdminSession = false; adminProvisional = false; authReason = '';
+  clearTimeout(authFallbackTimer);
+  if (!u) { authPhase = 'out'; pendingSignups = {}; scheduleAnonymous(); }
+  else if (u.isAnonymous) { authPhase = 'out'; pendingSignups = {}; }
+  else if (isEmpUser(u)) { authPhase = 'out'; authReason = 'Sesi karyawan aktif di perangkat ini (bukan akun admin SPV).'; pendingSignups = {}; }
+  else {
+    authPhase = 'checking';
+    renderAuthButton(); renderSignupQueue();
+    const res = await checkAdminRecord(u);
+    if (seq !== authSeq || epoch !== fbEpoch) return; // hasil basi: ada perubahan auth yang lebih baru
+    if (res.status === 'admin') { authPhase = 'admin'; isAdminSession = true; rememberAdminUid(u.uid); }
+    else if (res.status === 'unreachable' && recallAdminUid() === u.uid) {
+      authPhase = 'admin'; isAdminSession = true; adminProvisional = true;
+      authReason = 'Koneksi ke database terputus — status admin memakai verifikasi terakhir dan akan diverifikasi ulang saat tersambung.';
+    }
+    else if (res.status === 'not-admin') { authPhase = 'not-admin'; authReason = res.reason; forgetAdminUid(); }
+    else { authPhase = 'error'; authReason = res.reason; }
+  }
+  syncListenersToAuth();
+  if (!(authPhase === 'admin' && !adminProvisional)) probeDbAccess();
+  updateFbBadge();
+  renderApp();
+}
+function reverifyAuth() {
+  if (!firebaseAuth || !firebaseAuth.currentUser) return;
+  const epoch = fbEpoch, u = firebaseAuth.currentUser;
+  authChain = authChain.then(() => handleAuthState(u, epoch)).catch(e => console.warn('reverify', e));
+}
+async function settleAuthFor(user) {
+  const want = user ? user.uid : null;
+  for (let i = 0; i < 4; i++) {
+    await new Promise(r => setTimeout(r, 0));
+    await authChain;
+    if (lastAuthUid === want && authPhase !== 'checking') return;
+  }
+  const epoch = fbEpoch, cu = firebaseAuth ? firebaseAuth.currentUser : null;
+  authChain = authChain.then(() => handleAuthState(cu, epoch)).catch(() => {});
+  await authChain;
+}
+
+/* Login admin tunggal (dipakai tombol Login dan form PIN SPV). */
+async function signInAdminWithEmail(email, pw) {
+  if (authBusy) return { ok: false, reason: 'Proses autentikasi masih berjalan. Tunggu sebentar.' };
+  if (!firebaseAuth || !firebaseDb) return { ok: false, reason: 'Firebase belum tersambung. Hubungkan lewat panel Analitik → Firebase.' };
+  email = String(email || '').trim();
+  if (!email || !pw) return { ok: false, reason: 'Email dan password wajib diisi.' };
+  if (email.toLowerCase().endsWith('@' + EMP_EMAIL_DOMAIN)) return { ok: false, reason: 'Akun karyawan tidak boleh dipakai sebagai SPV.' };
+  authBusy = true; authBusyKind = 'login'; renderAuthButton();
+  try {
+    clearTimeout(anonTimer); anonTimer = null;
+    let cred;
+    try { cred = await withTimeout(firebaseAuth.signInWithEmailAndPassword(email, pw), 20000); }
+    catch (e) { return { ok: false, reason: fbErr(e), code: String(e?.code || '') }; }
+    const user = (cred && cred.user) || firebaseAuth.currentUser;
+    await settleAuthFor(user);
+    if (isAdminSession && lastAuthUid === user.uid) return { ok: true, uid: user.uid };
+    const reason = authReason || 'Akun ini tidak terverifikasi sebagai admin SPV.';
+    if (authPhase === 'not-admin') { try { await firebaseAuth.signOut(); } catch(_) {} await settleAuthFor(null); }
+    return { ok: false, reason, code: authPhase };
+  } finally {
+    authBusy = false; authBusyKind = '';
+    if (firebaseAuth && !firebaseAuth.currentUser) scheduleAnonymous();
+    renderAuthButton();
+  }
+}
+
+/* Satu tombol Login/Logout mengikuti status Firebase sebenarnya. */
+function renderAuthButton() {
+  const b = $('btn-auth-toggle'); if (!b) return;
+  const base = 'px-2.5 py-1.5 rounded-lg text-white text-[11px] font-bold ';
+  let state, label, cls, title = '';
+  const loggedIn = !!firebaseAuth && isAdminSession && !!currentUser && !currentUser.isAnonymous;
+  if (authBusy || authPhase === 'checking' || (firebaseAuth && !authKnown)) {
+    state = 'busy';
+    label = authBusyKind === 'logout' ? '⏳ Logout…' : authBusyKind === 'login' ? '⏳ Login…' : '⏳ Memeriksa…';
+    cls = 'bg-slate-600 opacity-80 cursor-wait'; title = 'Memproses autentikasi…';
+  } else if (loggedIn) {
+    state = 'logout'; label = '🚪 Logout'; cls = 'bg-rose-600 hover:bg-rose-700';
+    title = 'Admin: ' + (currentUser.email || currentUser.uid) + (adminProvisional ? ' — ' + authReason : '');
+  } else {
+    state = 'login'; label = '🔐 Login'; cls = 'bg-indigo-600 hover:bg-indigo-700';
+    title = authReason || (firebaseAuth ? 'Login admin SPV (Firebase)' : 'Firebase belum tersambung');
+  }
+  if (b.dataset.authState !== state || b.textContent !== label) { b.dataset.authState = state; b.textContent = label; }
+  b.className = base + cls; b.disabled = state === 'busy'; b.title = title;
+  b.setAttribute('aria-busy', state === 'busy' ? 'true' : 'false');
+}
+function onAuthToggleClick() {
+  const b = $('btn-auth-toggle');
+  if (authBusy || !b || b.dataset.authState === 'busy') return;
+  if (b.dataset.authState === 'logout') doLogout(); else openLoginModal();
 }
 
 function attachRealtimeListeners() {
@@ -2317,7 +2637,16 @@ function attachRealtimeListeners() {
   realtimeRefs = [];
   const on = (path, handler) => {
     const ref = firebaseDb.ref(path);
-    ref.on('value', snap => handler(snap.val()), e => { sync.lastErr = path + ': ' + fbErr(e); updateNetBadge(); });
+    ref.on('value', snap => {
+      if (dbAccess !== 'ok') { dbAccess = 'ok'; updateFbBadge(); }
+      if (sync.lastErr && sync.lastErr.startsWith(path + ':')) sync.lastErr = '';
+      handler(snap.val());
+    }, e => {
+      // listener yang ditolak Rules otomatis dilepas oleh Firebase; akan dipasang ulang saat identitas auth berganti / Refresh
+      if (isPermErr(e) && !anonPending()) { dbAccess = 'denied'; dbReason = 'Rules menolak pembacaan ' + path + '.'; }
+      if (firebaseAuth?.currentUser) sync.lastErr = path + ': ' + fbErr(e);
+      updateFbBadge(); updateNetBadge();
+    });
     realtimeRefs.push(ref);
   };
   on(P_META, v => { if (v && typeof v === 'object') { meta = { ...meta, ...v }; renderApp(); } });
@@ -2331,50 +2660,64 @@ function attachRealtimeListeners() {
     });
     persistEmployeeIds(); renderApp();
   });
-  on(P_LOGS + '/' + todayKey(), v => { logs = toArr(v); renderKPI(); });
-  on(P_REQUESTS + '/' + todayKey(), v => { requests = toArr(v); });
-  on(P_APPEALS + '/' + todayKey(), v => { appeals = toArr(v); renderApprovalQueue(); renderKPI(); });
+  // logs/requests/appeals hanya boleh dibaca admin (ADMIN_COND) -> pasang hanya untuk sesi admin
+  if (isAdminSession) {
+    on(P_LOGS + '/' + todayKey(), v => { logs = toArr(v); renderKPI(); });
+    on(P_REQUESTS + '/' + todayKey(), v => { requests = toArr(v); });
+    on(P_APPEALS + '/' + todayKey(), v => { appeals = toArr(v); renderApprovalQueue(); renderKPI(); });
+  }
+}
+/* Listener dipasang ulang setiap identitas/hak auth berubah (listener yang ditolak Rules tidak hidup lagi sendiri). */
+function syncListenersToAuth() {
+  if (!firebaseDb) return;
+  const sig = (lastAuthUid || '-') + '|' + (isAdminSession ? 'A' : 'U');
+  if (sig === listenSig) return;
+  listenSig = sig;
+  attachRealtimeListeners();
+  if (isAdminSession) attachPendingListener();
+  else { try { pendingListener?.off(); } catch(_) {} pendingListener = null; }
 }
 
 function attachAuthObserver() {
   if (!firebaseAuth) return;
   try { if (authUnsub) authUnsub(); } catch(_) {}
-  authUnsub = firebaseAuth.onAuthStateChanged(async u => {
-    currentUser = u || null;
-    lastAuthUid = u?.uid || null;
-    isAdminSession = false;
-    if (u) {
-      try {
-        const snap = await firebaseDb.ref(P_ADMINS + '/' + u.uid).get();
-        isAdminSession = !!snap.val();
-      } catch(_) {}
-      if (isAdminSession) { attachPendingListener(); }
-      else { pendingSignups = {}; }
-    } else {
-      pendingSignups = {};
-      // sign in anonymously to satisfy `.read: auth != null`
-      try { await firebaseAuth.signInAnonymously(); } catch(e) { /* anonymous not enabled — that's fine */ }
-    }
-    renderApp();
-  }, e => { console.warn('auth observer', e); });
+  const epoch = fbEpoch;
+  authUnsub = firebaseAuth.onAuthStateChanged(u => {
+    if (epoch !== fbEpoch) return;
+    authChain = authChain.then(() => handleAuthState(u, epoch)).catch(e => console.warn('auth observer', e));
+  }, e => {
+    console.warn('auth observer', e);
+    authKnown = true; authPhase = 'error'; authReason = fbErr(e); renderAuthButton();
+  });
+  // cadangan bila callback pertama tidak pernah datang
+  clearTimeout(authFallbackTimer);
+  authFallbackTimer = setTimeout(() => {
+    if (epoch !== fbEpoch || authKnown || !firebaseAuth) return;
+    authChain = authChain.then(() => handleAuthState(firebaseAuth.currentUser, epoch)).catch(() => {});
+  }, 8000);
 }
 
 /* ---------- firebase login modal ---------- */
-function openLoginModal() { $('login-modal')?.classList.remove('hidden'); $('login-modal')?.classList.add('flex'); }
+function openLoginModal() {
+  if (authBusy) return;
+  const err = $('login-error'); if (err) { err.textContent = ''; err.classList.add('hidden'); }
+  $('login-modal')?.classList.remove('hidden'); $('login-modal')?.classList.add('flex');
+}
 function closeLoginModal() { $('login-modal')?.classList.add('hidden'); $('login-modal')?.classList.remove('flex'); }
 async function doLogin() {
+  if (authBusy) return;
   const email = ($('login-email')?.value || '').trim();
   const pw = ($('login-password')?.value || '');
-  const err = $('login-error');
+  const err = $('login-error'), btn = $('login-submit-btn');
   if (err) { err.textContent = ''; err.classList.add('hidden'); }
-  if (!firebaseAuth) { showToast('Firebase belum tersambung.', 'warning'); return; }
-  try {
-    await firebaseAuth.signInWithEmailAndPassword(email, pw);
+  if (btn) { btn.disabled = true; btn.textContent = 'Memproses…'; }
+  const r = await signInAdminWithEmail(email, pw);
+  if (btn) { btn.disabled = false; btn.textContent = 'Login'; }
+  if (r.ok) {
     closeLoginModal();
-    showToast('Login admin berhasil.', 'success');
-  } catch (e) {
-    if (err) { err.textContent = fbErr(e); err.classList.remove('hidden'); }
-  }
+    if ($('login-password')) $('login-password').value = '';
+    showToast('Login admin berhasil.' + (adminProvisional ? ' (Status admin belum diverifikasi ulang: koneksi database terputus.)' : ''), 'success');
+  } else if (err) { err.textContent = r.reason; err.classList.remove('hidden'); }
 }
 
 /* ---------- demo / reset ---------- */
@@ -2440,6 +2783,10 @@ async function refreshData(what = 'all') {
   const icon = $('refresh-icon');
   if (icon) icon.textContent = '⏳';
   try {
+    if (firebaseDb && authKnown) {
+      if (authPhase === 'error') { reverifyAuth(); await authChain; }
+      listenSig = ''; syncListenersToAuth(); // pulihkan listener yang pernah ditolak Rules
+    }
     if (firebaseDb && isAdminSession) {
       const [empSnap, logsSnap, appealSnap] = await Promise.all([
         firebaseDb.ref(P_EMP).get(),
@@ -2471,6 +2818,7 @@ async function refreshData(what = 'all') {
 
 /* ---------- master render ---------- */
 function renderApp() {
+  renderAuthButton();
   applyRoleUI();
   applyLayoutMode();
   renderKPI();
@@ -2505,10 +2853,11 @@ function boot() {
   loadAll();
   detectRole();
   const cfg = lsGet(LS_FB_CONFIG, null);
-  if (cfg) { fillFbConfigForm(cfg); initFirebase(cfg); }
+  if (cfg) { fillFbConfigForm(cfg); initFirebase(cfg).catch(e => console.warn('initFirebase', e)); }
   else if ($('firebase-rules-code')) $('firebase-rules-code').textContent = FIREBASE_RULES;
-  window.addEventListener('online', () => { dbConnected = !!firebaseDb; updateNetBadge(); });
-  window.addEventListener('offline', () => { dbConnected = false; updateNetBadge(); });
+  // dbConnected dikelola oleh listener .info/connected; event jaringan hanya memperbarui tampilan status
+  window.addEventListener('online', () => { updateNetBadge(); renderAuthButton(); });
+  window.addEventListener('offline', () => { updateNetBadge(); renderAuthButton(); });
   setInterval(updateNetBadge, 5000);
   renderApp();
 }
@@ -2517,7 +2866,7 @@ document.addEventListener('DOMContentLoaded', boot);
 
 /* ---------- expose for inline handlers ---------- */
 Object.assign(window, {
-  enterAsEmployee, enterAsSpv, enterAsGuest, doLogout, setMode, setView,
+  enterAsEmployee, enterAsSpv, enterAsGuest, doLogout, onAuthToggleClick, setMode, setView,
   openEmployeeTabDemo, showRoleLanding, requestSpvAccess, closePinModal, verifySpvPin,
   openLoginModal, closeLoginModal, doLogin, openConfirm, closeConfirm,
   copyText, showToast, toggleChecklistRule, adjustDirtyCount, adjustQuizPassCount,
