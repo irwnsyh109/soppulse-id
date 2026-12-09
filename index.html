@@ -2289,22 +2289,23 @@ async function submitEmployeeSignup() {
     const cred = await firebaseAuth.createUserWithEmailAndPassword(emailFor(id), pw);
     const u = cred.user;
     try { await u.updateProfile({ displayName: name }); } catch(_) {}
-    const hash = await hashPw(id, pw);
-    const emp = {
-      id, name, division, shift: 'Pagi', attendanceStatus: 'off',
-      checks: defaultChecks({}), history: [], createdAt: Date.now(),
-      pwHash: hash, firebaseEmail: emailFor(id), authUid: u.uid
-    };
-    employees[id] = syncEmp(emp);
-    lsSet(LS_EMP(id), emp);
-    persistEmployeeIds();
-    try { await firebaseDb.ref(P_PENDING + '/' + id).set({ uid: u.uid, empId: id, name, division, ts: Date.now() }); } catch(_) {}
-    try { await firebaseDb.ref(P_MEMBERS + '/' + u.uid).set({ status: 'pending', empId: id, ts: Date.now() }); } catch(_) {}
-    showToast('Pendaftaran terkirim. Tunggu approval SPV.', 'success');
+    // Tulis kedua node registrasi secara berurutan dan tunggu konfirmasi server.
+    // Profil karyawan baru dibuat SPV setelah pendaftaran disetujui.
+    await withTimeout(firebaseDb.ref(P_PENDING + '/' + id).set({ uid: u.uid, empId: id, name, division, ts: Date.now() }), 12000);
+    await withTimeout(firebaseDb.ref(P_MEMBERS + '/' + u.uid).set({ status: 'pending', empId: id, ts: Date.now() }), 12000);
+    await withTimeout(firebaseAuth.signOut(), 10000);
+    await settleAuthFor(null);
+    if ($('su-pw')) $('su-pw').value = '';
     showEmpSignup(false);
+    if ($('emp-gate-form')) $('emp-gate-form').classList.remove('hidden');
+    if ($('emp-gate-msg')) { $('emp-gate-msg').textContent = 'Pendaftaran terkirim. Tunggu persetujuan SPV, lalu masuk menggunakan ID dan password.'; $('emp-gate-msg').classList.remove('hidden'); }
+    showToast('Pendaftaran terkirim online. Sesi pendaftaran sudah ditutup; tunggu approval SPV.', 'success');
     renderApp();
-  } catch (e) { showToast('Sign up gagal: ' + fbErr(e), 'warning'); }
-  finally { signupBusy = false; }
+  } catch (e) {
+    // Jangan meninggalkan sesi Firebase otomatis aktif setelah registrasi gagal.
+    try { if (firebaseAuth?.currentUser && isEmpUser(firebaseAuth.currentUser)) { await firebaseAuth.signOut(); await settleAuthFor(null); } } catch(_) {}
+    showToast('Sign up belum selesai: ' + fbErr(e) + '. Jika akun sudah terbuat, minta SPV cek antrean pendaftaran sebelum mencoba ID lain.', 'warning');
+  } finally { signupBusy = false; }
 }
 
 /* ---------- employee self check-in/out ---------- */
