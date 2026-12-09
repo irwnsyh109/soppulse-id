@@ -3634,16 +3634,6 @@ document.addEventListener('click', function(ev) {
   if (action === 'employee') enterAsEmployee();
   else if (action === 'spv') enterAsSpv();
 }, true);
-document.addEventListener('pointerup', function(ev) {
-  const target = ev.target && ev.target.closest ? ev.target.closest('[data-role-action]') : null;
-  if (!target || !document.getElementById('role-landing')?.contains(target)) return;
-  if (ev.pointerType === 'touch') {
-    ev.preventDefault();
-    const action = target.getAttribute('data-role-action');
-    if (action === 'employee') enterAsEmployee();
-    else if (action === 'spv') enterAsSpv();
-  }
-}, {capture:true, passive:false});
 window.addEventListener('error', function(ev) {
   console.error('SOPPulse runtime error:', ev.message, ev.filename, ev.lineno);
 });
