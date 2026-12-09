@@ -978,6 +978,31 @@ const FIREBASE_RULES = `{
           ".validate": "newData.hasChildren(['id','uid','empId','type','note','status','ts']) && newData.child('uid').val() === $uid && newData.child('status').val().matches(/^(pending|approved|rejected)$/) && newData.child('type').val().matches(/^(permit|sick|leave|late-fix)$/)"
         }
       }
+    },
+    "soppulse_shift_schedule_v1": {
+      ".read": "auth != null",
+      "$date": {
+        "$empId": {
+          ".write": "${ADMIN_COND}",
+          ".validate": "newData.hasChildren(['date','empId','shift','start','end','updatedAt']) && newData.child('date').val() === $date && newData.child('empId').val() === $empId && $date.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+        }
+      }
+    },
+    "soppulse_notifications_v1": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
+        "$nid": {
+          ".write": "${ADMIN_COND}",
+          ".validate": "newData.hasChildren(['id','title','body','ts','read']) && newData.child('title').val().length <= 100 && newData.child('body').val().length <= 1000"
+        }
+      }
+    },
+    "soppulse_announcements_v1": {
+      ".read": "auth != null",
+      "$id": {
+        ".write": "${ADMIN_COND}",
+        ".validate": "newData.hasChildren(['id','title','body','ts','by']) && newData.child('title').val().length <= 100 && newData.child('body').val().length <= 2000"
+      }
     }
   }
 }`;
@@ -1854,6 +1879,15 @@ async function approveAppeal(id, ok) {
     }
     if (a.uid) updates[P_EMP_REQUESTS + '/' + a.uid + '/' + a.id] = { ...a, status: nextStatus, reviewedAt, reviewedBy };
     else updates[P_APPEALS + '/' + todayKey()] = appeals.map(x => x.id === id ? { ...x, status: nextStatus, reviewedAt, reviewedBy } : x);
+    if (a.uid) {
+      const notificationId = uid('NOTIF');
+      updates['soppulse_notifications_v1/' + a.uid + '/' + notificationId] = {
+        id: notificationId,
+        title: 'Pengajuan ' + (nextStatus === 'approved' ? 'disetujui' : 'ditolak'),
+        body: 'Pengajuan ' + a.type + ' Anda untuk karyawan ' + a.empId + ' telah ' + (nextStatus === 'approved' ? 'disetujui' : 'ditolak') + '.',
+        ts: Date.now(), read: false
+      };
+    }
     // Multi-location update: either every related record is stored, or none are.
     await withTimeout(firebaseDb.ref().update(updates), 15000);
   } catch (e) {
@@ -3663,5 +3697,6 @@ Object.assign(window, {
 })();
 </script>
 <script src="./operational-history.js"></script>
+<script src="./workforce-suite.js"></script>
 </body>
 </html>
