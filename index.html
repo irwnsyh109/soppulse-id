@@ -830,6 +830,7 @@ let spvName = '';
 let firebaseDb = null, firebaseAuth = null, firebaseStorage = null, currentUser = null;
 let isFirebaseConnected = false;
 let pendingListener = null, pendingSignups = {};
+let selfRequestListener = null;
 let empIdentity = '', empToken = '';
 let selfEmpId = null;
 let isAdminSession = false;
@@ -2173,6 +2174,7 @@ async function resolveEmployeeAccess() {
         return;
       }
       userRole = 'employee'; isSpvUnlocked = false; selfEmpId = id; currentMode = 'employee';
+      attachSelfRequestListener(u.uid);
       safeRoleUrl('employee');
       showRoleLanding(false);
       $('guest-app')?.classList.add('hidden');
@@ -2237,6 +2239,7 @@ async function submitEmployeeId() {
     isSpvUnlocked = false;
     selfEmpId = id;
     currentMode = 'employee';
+    attachSelfRequestListener(firebaseAuth.currentUser.uid);
     safeRoleUrl('employee');
     showRoleLanding(false);
     $('guest-app')?.classList.add('hidden');
@@ -2343,6 +2346,16 @@ async function submitSelfRequest(type) {
   } catch (err) {
     showToast('Pengajuan gagal dikirim: ' + fbErr(err), 'warning');
   }
+}
+function attachSelfRequestListener(uid) {
+  if (!firebaseDb || !uid) return;
+  try { selfRequestListener?.off(); } catch(_) {}
+  selfRequestListener = firebaseDb.ref(P_EMP_REQUESTS + '/' + uid);
+  selfRequestListener.on('value', snap => {
+    const own = Object.values(snap.val() || {}).filter(a => a && a.empId === selfEmpId);
+    appeals = [...appeals.filter(a => a.uid !== uid && a.empId !== selfEmpId), ...own];
+    renderSelfRequests();
+  }, e => showToast('Gagal memuat status pengajuan: ' + fbErr(e), 'warning'));
 }
 function renderSelfRequests() {
   const box = $('emp-self-requests'); if (!box) return;
