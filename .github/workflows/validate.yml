@@ -22,10 +22,10 @@ jobs:
           import re
           from pathlib import Path
           html = Path("index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>", html, re.I)
+          scripts = re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script>", html, re.I)
           inline = [s for s in scripts if s.strip()]
-          Path("/tmp/soppulse-inline.js").write_text("\\n".join(inline), encoding="utf-8")
-          for src in re.findall(r'<script[^>]+src=["\\']([^"\\']+)', html, re.I):
+          Path("/tmp/soppulse-inline.js").write_text("\n".join(inline), encoding="utf-8")
+          for src in re.findall(r'<script[^>]+src=["\']([^"\']+)', html, re.I):
               if src.startswith("./") and not Path(src[2:]).exists():
                   raise SystemExit(f"Missing local script: {src}")
           print(f"Found {len(inline)} inline script block(s)")
