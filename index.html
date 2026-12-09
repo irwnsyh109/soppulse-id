@@ -2084,7 +2084,10 @@ async function resolveEmployeeAccess() {
   const msg = $('emp-gate-msg'), form = $('emp-gate-form');
   if (!msg || !form) return;
   if (!firebaseDb || !firebaseAuth) {
-    msg.textContent = 'Menyiapkan koneksi Firebase… Jika pesan ini tidak berubah, minta SPV membuat ulang QR setelah menghubungkan Firebase.';
+    const hasConfig = !!lsGet(LS_FB_CONFIG, null);
+    msg.textContent = hasConfig
+      ? 'Menyiapkan koneksi Firebase… Jika terlalu lama, periksa koneksi internet dan Firebase Realtime Database.'
+      : 'QR ini belum membawa konfigurasi Firebase. Minta SPV hubungkan Firebase lalu buat ulang QR karyawan.';
     msg.classList.remove('hidden'); form.classList.add('hidden'); return;
   }
   if (firebaseAuth?.currentUser && !firebaseAuth.currentUser.isAnonymous) { msg.textContent = 'Sudah login sebagai ' + (firebaseAuth.currentUser.email || 'akun') + '.'; msg.classList.remove('hidden'); form.classList.add('hidden'); }
