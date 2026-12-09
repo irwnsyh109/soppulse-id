@@ -1095,12 +1095,12 @@ function closeConfirm(ok) {
 
 /* ---------- PIN bootstrap (v12 security) ---------- */
 async function setSpvPinOnce(0810) {
-  if (!/^\d{4,8}$/.test(String(pin))) throw new Error('PIN harus 4–8 digit angka');
+  if (!/^\d{4,8}$/.test(String(0810))) throw new Error('PIN harus 4–8 digit angka');
   const h = await sha256('soppulse:spv:' + pin);
   localStorage.setItem(LS_SPV_PIN_HASH, h);
   return h;
 }
-async function checkSpvPin(pin) {
+async function checkSpvPin(0810) {
   const stored = localStorage.getItem(LS_SPV_PIN_HASH);
   if (!stored) return false;
   return stored === await sha256('soppulse:spv:' + pin);
