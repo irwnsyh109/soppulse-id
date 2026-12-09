@@ -646,6 +646,7 @@ const P_MONTHS = ROOT + '/months';
 const P_ADMINS = 'soppulse_admins';
 const P_PENDING = 'soppulse_pending_v11';
 const P_MEMBERS = 'soppulse_members_v11';
+const P_EMP_QR = 'soppulse_employee_qr/current';
 const EMP_EMAIL_DOMAIN = 'karyawan.soppulse.app';
 
 /* ---------- constants ---------- */
@@ -702,6 +703,11 @@ const FIREBASE_RULES = `{
         ".read": "auth != null",
         "$mon": { ".write": "${ADMIN_COND}" }
       }
+    },
+    "soppulse_employee_qr": {
+      ".read": true,
+      ".write": "${ADMIN_COND}",
+      ".validate": "newData.hasChildren(['token','updatedAt']) && newData.child('token').isString() && newData.child('token').val().matches(/^[A-Za-z0-9_-]{12,64}$/)"
     },
     "soppulse_claims_v11": {
       ".read": "${ADMIN_COND}",
@@ -2080,6 +2086,19 @@ function showEmpSignup(show) {
   $('emp-signup-form')?.classList.toggle('hidden', !show);
   $('emp-gate-msg')?.classList.toggle('hidden', show);
 }
+async function validateEmployeeQr() {
+  const token = new URLSearchParams(location.search).get('qr') || '';
+  if (token.length < 12) return { ok:false, reason:'QR karyawan tidak memiliki token yang valid. Minta SPV membuka QR terbaru.' };
+  if (!firebaseDb) return { ok:false, reason:'Firebase belum siap. Periksa koneksi internet lalu muat ulang halaman.' };
+  try {
+    const snap = await withTimeout(firebaseDb.ref(P_EMP_QR).once('value'), 12000);
+    const active = snap.val();
+    if (!active || active.token !== token) return { ok:false, reason:'QR ini sudah kedaluwarsa atau telah diperbarui. Pindai QR terbaru dari SPV.' };
+    return { ok:true, token };
+  } catch (e) {
+    return { ok:false, reason:'Gagal memvalidasi QR ke Firebase: ' + fbErr(e) };
+  }
+}
 async function resolveEmployeeAccess() {
   const msg = $('emp-gate-msg'), form = $('emp-gate-form');
   if (!msg || !form) return;
@@ -2090,6 +2109,9 @@ async function resolveEmployeeAccess() {
       : 'QR ini belum membawa konfigurasi Firebase. Minta SPV hubungkan Firebase lalu buat ulang QR karyawan.';
     msg.classList.remove('hidden'); form.classList.add('hidden'); return;
   }
+  msg.textContent = 'Memeriksa QR ke Firebase…'; msg.classList.remove('hidden'); form.classList.add('hidden');
+  const check = await validateEmployeeQr();
+  if (!check.ok) { msg.textContent = check.reason; return; }
   if (firebaseAuth?.currentUser && !firebaseAuth.currentUser.isAnonymous) { msg.textContent = 'Sudah login sebagai ' + (firebaseAuth.currentUser.email || 'akun') + '.'; msg.classList.remove('hidden'); form.classList.add('hidden'); }
   else { msg.classList.add('hidden'); form.classList.remove('hidden'); }
 }
@@ -2102,6 +2124,8 @@ async function submitEmployeeId() {
     if (!EMP_ID_RE.test(id)) { showToast('Format ID tidak valid.', 'warning'); return; }
     if (pw.length < 6) { showToast('Password minimal 6 karakter.', 'warning'); return; }
     if (!firebaseAuth) { showToast('Firebase belum tersambung.', 'warning'); return; }
+    const qrCheck = await validateEmployeeQr();
+    if (!qrCheck.ok) { showToast(qrCheck.reason, 'warning'); await resolveEmployeeAccess(); return; }
     try {
       await firebaseAuth.signInWithEmailAndPassword(emailFor(id), pw);
     } catch (e) {
@@ -2150,6 +2174,8 @@ async function submitEmployeeSignup() {
     if (!EMP_ID_RE.test(id)) { showToast('ID tidak valid (3–20 huruf/angka/-/_).', 'warning'); return; }
     if (pw.length < 6) { showToast('Password minimal 6 karakter.', 'warning'); return; }
     if (!firebaseAuth || !firebaseDb) { showToast('Firebase belum tersambung.', 'warning'); return; }
+    const qrCheck = await validateEmployeeQr();
+    if (!qrCheck.ok) { showToast(qrCheck.reason, 'warning'); await resolveEmployeeAccess(); return; }
     const cred = await firebaseAuth.createUserWithEmailAndPassword(emailFor(id), pw);
     const u = cred.user;
     try { await u.updateProfile({ displayName: name }); } catch(_) {}
@@ -2271,9 +2297,37 @@ function guestCheckIn() {
 }
 
 /* ---------- QR modals ---------- */
+let employeeQrToken = '';
+function makeEmployeeQrToken() {
+  const bytes = new Uint8Array(9);
+  if (window.crypto?.getRandomValues) window.crypto.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  let binary = ''; bytes.forEach(b => { binary += String.fromCharCode(b); });
+  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/g, '');
+}
+async function ensureEmployeeQrToken(forceNew = false) {
+  if (!firebaseDb || !dbConnected) throw new Error('Firebase Realtime Database belum terhubung.');
+  if (!isAdminSession || adminProvisional || !currentUser || currentUser.isAnonymous) {
+    throw new Error('Login menggunakan akun admin Firebase SPV terlebih dahulu. PIN SPV saja belum cukup untuk memperbarui QR.');
+  }
+  const ref = firebaseDb.ref(P_EMP_QR);
+  if (!forceNew) {
+    const snap = await withTimeout(ref.once('value'), 12000);
+    const saved = snap.val();
+    if (saved && typeof saved.token === 'string' && saved.token.length >= 12) {
+      employeeQrToken = saved.token;
+      return employeeQrToken;
+    }
+  }
+  const token = makeEmployeeQrToken();
+  await withTimeout(ref.set({ token, updatedAt: Date.now() }), 12000);
+  employeeQrToken = token;
+  return employeeQrToken;
+}
 function buildEmployeeShareUrl() {
   const u = new URL(location.href);
   u.search = ''; u.searchParams.set('role', 'employee');
+  if (employeeQrToken) u.searchParams.set('qr', employeeQrToken);
   // Firebase Web config is public client configuration, not a private service key.
   const cfg = lsGet(LS_FB_CONFIG, null);
   if (cfg && cfg.apiKey && cfg.databaseURL) {
@@ -2410,20 +2464,28 @@ async function drawQr(imgId, statusId, url) {
   try { if (window.QRCode && typeof QRCode.toDataURL === 'function') dataUrl = await QRCode.toDataURL(url, { width: 320, margin: 1 }); } catch(_) { dataUrl = ''; }
   if (!dataUrl) {
     // library CDN tidak termuat (offline/diblokir) -> pakai generator bawaan
-    try { dataUrl = qrFallbackDataUrl(url); note = ' (generator offline)'; }
+    try { dataUrl = qrFallbackDataUrl(url); note = ' (generator cadangan lokal; tautan tetap online)'; }
     catch(e) { if (status) status.textContent = 'Gagal membuat QR: ' + e.message; return; }
   }
   img.src = dataUrl;
   const web = /^https?:$/.test(location.protocol);
   if (status) status.textContent = 'QR siap dipindai.' + note + (web ? '' : ' Perhatian: halaman dibuka dari ' + location.protocol + ' sehingga link tidak bisa dibuka dari HP lain. Unggah/host file ini dulu (mis. GitHub Pages atau Firebase Hosting) lalu buka dari alamat https.');
 }
-function openShareEmployeeModal() {
+async function openShareEmployeeModal() {
   const modal = $('share-employee-modal');
   if (!modal) return;
-  const url = buildEmployeeShareUrl();
-  if ($('employee-share-url')) $('employee-share-url').value = url;
   modal.classList.remove('hidden'); modal.classList.add('flex');
-  drawQr('employee-qr-img', 'employee-qr-status', url);
+  const status = $('employee-qr-status');
+  if (status) status.textContent = 'Menyiapkan QR online…';
+  try {
+    await ensureEmployeeQrToken(false);
+    const url = buildEmployeeShareUrl();
+    if ($('employee-share-url')) $('employee-share-url').value = url;
+    await drawQr('employee-qr-img', 'employee-qr-status', url);
+  } catch (e) {
+    if (status) status.textContent = e.message || 'Gagal menyiapkan QR.';
+    showToast(e.message || 'Gagal menyiapkan QR karyawan.', 'warning');
+  }
 }
 function closeShareEmployeeModal() { $('share-employee-modal')?.classList.add('hidden'); $('share-employee-modal')?.classList.remove('flex'); }
 function openGuestShareModal() {
@@ -2435,7 +2497,10 @@ function openGuestShareModal() {
   drawQr('guest-qr-img', 'guest-qr-status', url);
 }
 function closeGuestShareModal() { $('share-guest-modal')?.classList.add('hidden'); $('share-guest-modal')?.classList.remove('flex'); }
-function copyEmployeeLink() { copyText(buildEmployeeShareUrl(), 'Link karyawan disalin.'); }
+async function copyEmployeeLink() {
+  try { await ensureEmployeeQrToken(false); copyText(buildEmployeeShareUrl(), 'Link karyawan disalin.'); }
+  catch (e) { showToast(e.message || 'Gagal menyiapkan link karyawan.', 'warning'); }
+}
 function copyGuestLink() { copyText(buildGuestShareUrl(), 'Link pengunjung disalin.'); }
 function copySpvLink() {
   const u = new URL(location.href); u.search = ''; u.searchParams.set('role', 'spv');
@@ -2443,7 +2508,20 @@ function copySpvLink() {
 }
 function printEmpQr() { window.print(); }
 function printGuestQr() { window.print(); }
-function regenerateEmpQr() { drawQr('employee-qr-img', 'employee-qr-status', buildEmployeeShareUrl()); }
+async function regenerateEmpQr() {
+  const status = $('employee-qr-status');
+  if (status) status.textContent = 'Membuat token baru dan menonaktifkan QR lama…';
+  try {
+    await ensureEmployeeQrToken(true);
+    const url = buildEmployeeShareUrl();
+    if ($('employee-share-url')) $('employee-share-url').value = url;
+    await drawQr('employee-qr-img', 'employee-qr-status', url);
+    showToast('QR baru aktif. QR sebelumnya sudah kedaluwarsa.', 'success');
+  } catch (e) {
+    if (status) status.textContent = e.message || 'Gagal memperbarui QR.';
+    showToast(e.message || 'Gagal memperbarui QR.', 'warning');
+  }
+}
 function regenerateGuestQr() { drawQr('guest-qr-img', 'guest-qr-status', buildGuestShareUrl()); }
 
 /* ---------- firebase ---------- */
