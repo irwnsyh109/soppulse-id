@@ -1609,51 +1609,49 @@ function renderApprovalQueue() {
 }
 
 async function approveAppeal(id, ok) {
-  if (userRole !== 'spv' || !isSpvUnlocked) return;
-  // Keputusan harus dikonfirmasi oleh sesi admin Firebase; PIN SPV saja bukan hak tulis server.
-  if (!firebaseDb || !isAdminSession || adminProvisional) {
-    showToast('Login email admin Firebase SPV diperlukan untuk menyetujui atau menolak pengajuan secara online.', 'warning');
-    return;
-  }
+  if (userRole !== 'spv' || !isSpvUnlocked || !canPush()) return;
   const a = appeals.find(x => x.id === id); if (!a) return;
   const nextStatus = ok ? 'approved' : 'rejected';
-  const reviewedAt = new Date().toISOString();
-  const reviewedBy = spvName;
-  try {
-    if (a.uid) {
-      await withTimeout(firebaseDb.ref(P_EMP_REQUESTS + '/' + a.uid + '/' + a.id).update({
-        status: nextStatus, reviewedAt, reviewedBy
-      }), 12000);
-    } else {
-      await withTimeout(firebaseDb.ref(P_APPEALS + '/' + todayKey()).set(
-        appeals.map(x => x.id === id ? { ...x, status: nextStatus, reviewedAt, reviewedBy } : x)
-      ), 12000);
+  const reviewedAt = new Date().toISOString(), reviewedBy = spvName;
+  const emp = findEmp(a.empId); let updatedEmp = null;
+  if (ok && emp) {
+    updatedEmp = { ...emp, checks: defaultChecks(emp.checks) };
+    if (a.type === 'permit') updatedEmp.attendanceStatus = 'permit';
+    if (a.type === 'sick') updatedEmp.attendanceStatus = 'sick';
+    if (a.type === 'leave') updatedEmp.attendanceStatus = 'leave';
+    if (a.type === 'late-fix') {
+      updatedEmp.checks.lateMinor = false; updatedEmp.checks.lateMajor = false;
+      updatedEmp.lateWaivedOn = todayKey();
     }
+    syncEmp(updatedEmp); updatedEmp.updatedAt = Date.now();
+  }
+  try {
+    if (updatedEmp) {
+      const pub = { ...updatedEmp }; delete pub.pwHash; delete pub.firebaseEmail;
+      await withTimeout(firebaseDb.ref(P_EMP + '/' + a.empId).set(pub), 12000);
+      if (a.uid && ['permit','sick','leave'].includes(a.type)) {
+        const attRef = firebaseDb.ref(P_ATTENDANCE + '/' + a.uid + '/' + todayKey());
+        const prior = (await withTimeout(attRef.get(), 10000)).val() || {};
+        await withTimeout(attRef.set({
+          empId: a.empId, date: todayKey(), checkIn: prior.checkIn || updatedEmp.checkIn || '',
+          checkOut: prior.checkOut || updatedEmp.checkOut || '', status: updatedEmp.attendanceStatus,
+          updatedAt: Date.now()
+        }), 12000);
+      }
+    }
+    if (a.uid) await withTimeout(firebaseDb.ref(P_EMP_REQUESTS + '/' + a.uid + '/' + a.id).update({ status: nextStatus, reviewedAt, reviewedBy }), 12000);
+    else await withTimeout(firebaseDb.ref(P_APPEALS + '/' + todayKey()).set(appeals.map(x => x.id === id ? { ...x, status: nextStatus, reviewedAt, reviewedBy } : x)), 12000);
   } catch (e) {
-    showToast('Keputusan belum tersimpan di Firebase: ' + fbErr(e), 'warning');
+    showToast('Pengajuan belum selesai tersimpan. Keputusan belum dianggap berhasil: ' + fbErr(e), 'warning');
     return;
   }
   a.status = nextStatus; a.reviewedAt = reviewedAt; a.reviewedBy = reviewedBy;
-  const emp = findEmp(a.empId);
-  if (ok && emp) {
-    if (a.type === 'permit') emp.attendanceStatus = 'permit';
-    if (a.type === 'sick') emp.attendanceStatus = 'sick';
-    if (a.type === 'leave') emp.attendanceStatus = 'leave';
-    if (a.type === 'late-fix') {
-      const c = defaultChecks(emp.checks);
-      c.lateMinor = false; c.lateMajor = false;
-      emp.checks = c;
-      emp.lateWaivedOn = todayKey();
-    }
-    pointMeta = { category: 'Pengajuan', reason: 'Pengajuan ' + a.type + ' disetujui', kind: 'auto' };
-    saveEmp(emp);
-  }
+  if (updatedEmp && emp) Object.assign(emp, updatedEmp);
   if (!a.uid) saveAppeals();
   addLog('APPROVE_APPEAL', a.empId, a.type + ' → ' + nextStatus);
   renderApp();
   showToast('Pengajuan ' + (ok ? 'disetujui' : 'ditolak') + ' dan tersimpan online.', ok ? 'success' : 'info');
 }
-
 /* ---------- signup queue ---------- */
 function attachPendingListener() {
   if (!firebaseDb || !isAdminSession) return;
@@ -2120,15 +2118,14 @@ function saveRules() {
 /* ---------- destructive ---------- */
 async function deleteEmployee(id) {
   if (userRole !== 'spv' || !canPush()) return;
-  const yes = await openConfirm('Hapus karyawan?', id + ' akan dihapus.');
+  const yes = await openConfirm('Hapus karyawan?', id + ' akan dihapus dari roster online. Akun Firebase Authentication tidak ikut dihapus.');
   if (!yes) return;
-  delete employees[id];
-  localStorage.removeItem(LS_EMP(id));
-  persistEmployeeIds();
-  if (canPush()) trackWrite('hapus karyawan', firebaseDb.ref(P_EMP + '/' + id).remove()).catch(() => {});
-  addLog('DELETE_EMP', id, 'dihapus');
+  try { await withTimeout(firebaseDb.ref(P_EMP + '/' + id).remove(), 12000); }
+  catch (e) { showToast('Karyawan belum dihapus dari server: ' + fbErr(e), 'warning'); return; }
+  delete employees[id]; localStorage.removeItem(LS_EMP(id)); persistEmployeeIds();
+  addLog('DELETE_EMP', id, 'dihapus dari roster');
   renderApp();
-  showToast('Karyawan dihapus.', 'info');
+  showToast('Karyawan dihapus dari roster online. Akun login Firebase tetap ada.', 'info');
 }
 function resetEmployeePassword(id) {
   const box = $('modal-content'); if (!box) return;
