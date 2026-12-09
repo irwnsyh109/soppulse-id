@@ -3113,7 +3113,7 @@ async function doLogin() {
 
 /* ---------- demo / reset ---------- */
 function simulateBatchEvents() {
-  if (userRole !== 'spv' || !isSpvUnlocked) { showToast('Butuh akses SPV.', 'warning'); return; }
+  if (userRole !== 'spv' || !isSpvUnlocked || !canPush()) { showToast('Butuh akses SPV.', 'warning'); return; }
   const list = empList();
   if (!list.length) { showToast('Tambah karyawan dulu.', 'warning'); return; }
   let changed = 0;
@@ -3151,22 +3151,50 @@ async function toggleStoreClosing() {
 }
 async function resetAllDayData() {
   if (userRole !== 'spv' || !canPush()) return;
-  const yes = await openConfirm('Hari baru?', 'Data hari ini diarsipkan dan direset.');
+  const yes = await openConfirm('Hari baru?', 'Data hari ini diarsipkan dan direset di server. Tindakan ini tidak dapat dibatalkan.');
   if (!yes) return;
-  lsSet(LS_ARCHIVES(todayKey()), { meta, employees, logs, requests, appeals });
-  empList().forEach(e => {
-    e.checkIn = ''; e.checkOut = ''; e.attendanceStatus = 'off';
-    e.checks = defaultChecks({}); e.manualAdj = 0; e.isClosed = false; e.closingScore = 0;
-    saveEmp(e, false);
-  });
-  logs = []; requests = []; appeals = [];
-  meta = { isClosed: false, date: todayKey(), lastUpdated: Date.now() };
-  saveMeta(); saveLogs(); saveAppeals(); saveRequests();
-  addLog('RESET_DAY', '—', 'Hari baru dimulai');
-  renderApp();
-  showToast('Hari baru dimulai.', 'success');
+  const archive = { meta, employees: JSON.parse(JSON.stringify(employees)), logs, requests, appeals };
+  const nextMeta = { isClosed: false, date: todayKey(), lastUpdated: Date.now() };
+  try {
+    const attendanceSnap = await withTimeout(firebaseDb.ref(P_ATTENDANCE).get(), 12000);
+    const updates = {
+      [P_META]: nextMeta,
+      [P_LOGS + '/' + todayKey()]: [],
+      [P_APPEALS + '/' + todayKey()]: [],
+      [P_REQUESTS + '/' + todayKey()]: []
+    };
+    const resetEmployees = {};
+    Object.values(employees).forEach(emp => {
+      const clean = { ...emp, checkIn: '', checkOut: '', attendanceStatus: 'off',
+        checks: defaultChecks({}), manualAdj: 0, isClosed: false, closingScore: 0, updatedAt: Date.now() };
+      syncEmp(clean); resetEmployees[clean.id] = clean;
+      const pub = { ...clean }; delete pub.pwHash; delete pub.firebaseEmail;
+      updates[P_EMP + '/' + clean.id] = pub;
+    });
+    const allAttendance = attendanceSnap.val() || {};
+    Object.entries(allAttendance).forEach(([uid, days]) => {
+      const today = days && days[todayKey()];
+      if (!today || typeof today !== 'object') return;
+      updates[P_ATTENDANCE + '/' + uid + '/' + todayKey()] = {
+        ...today, checkIn: '', checkOut: '', status: 'off', updatedAt: Date.now()
+      };
+    });
+    // Semua node utama diperbarui dalam satu operasi; kegagalan tidak dianggap reset sukses.
+    await withTimeout(firebaseDb.ref().update(updates), 20000);
+    lsSet(LS_ARCHIVES(todayKey()), archive);
+    employees = resetEmployees; persistEmployeeIds();
+    Object.values(employees).forEach(e => lsSet(LS_EMP(e.id), e));
+    meta = nextMeta; logs = []; requests = []; appeals = [];
+    serverLegacyAppeals = []; serverEmployeeRequests = [];
+    lsSet(LS_META, meta); lsSet(LS_LOGS(todayKey()), logs);
+    lsSet(LS_REQUESTS(todayKey()), requests); lsSet(LS_APPEALS(todayKey()), appeals);
+    addLog('RESET_DAY', '—', 'Hari baru dimulai');
+    renderApp();
+    showToast('Hari baru berhasil direset dan tersimpan online.', 'success');
+  } catch (e) {
+    showToast('Reset hari gagal. Data server tidak dianggap berubah: ' + fbErr(e), 'warning');
+  }
 }
-
 /* ---------- refresh ---------- */
 async function refreshData(what = 'all') {
   if (refreshing) return;
