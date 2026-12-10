@@ -553,34 +553,23 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
           </div>
         </div>
         <div id="spv-checklist-controls" class="space-y-3"><div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">2. Checklist Penilaian SOP</span><span class="text-[11px] text-slate-400">Skor dasar = 100</span></div>
-<section class="p-3 sm:p-4 rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 to-white space-y-3 shadow-sm"><div class="flex items-start justify-between gap-2"><div><p class="text-sm font-extrabold text-violet-950">👤 Audit Individu</p><p class="text-[11px] text-slate-600 mt-1">Nilai empat aspek secara terpisah. Setiap perubahan poin wajib disertai alasan.</p></div><span class="text-[10px] font-bold px-2 py-1 rounded-full bg-violet-100 text-violet-800">SPV</span></div><div id="individual-audit-bars" class="grid grid-cols-1 xl:grid-cols-2 gap-3"></div><div class="rounded-xl border border-violet-200 bg-white p-3 space-y-2"><div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-600">Total perubahan poin</span><strong id="individual-audit-total" class="text-xl font-black text-slate-800">0</strong></div><p class="text-[11px] text-slate-600 leading-relaxed">Aturan: nilai awal 0 (sesuai standar). Setiap tap − / + mengubah 5 poin. Ringan ±5 • Sedang ±10 • Berat ±15. Batas tiap aspek −15 sampai +15; alasan wajib diisi jika nilai berubah.</p><div id="individual-audit-save-wrap"><button type="button" onclick="saveIndividualAuditDraft()" class="w-full px-4 py-3 rounded-xl bg-violet-700 hover:bg-violet-800 text-white text-sm font-extrabold shadow-sm">Simpan Hasil Audit Individu</button></div></div></section>
+<section class="p-3 sm:p-4 rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 to-white space-y-3 shadow-sm"><div class="flex items-start justify-between gap-2"><div><p class="text-sm font-extrabold text-violet-950">👤 Audit Individu</p><p class="text-[11px] text-slate-600 mt-1">Evaluasi empat aspek berdasarkan standar SOP.</p></div><span class="text-[10px] font-bold px-2 py-1 rounded-full bg-violet-100 text-violet-800">SPV</span></div><div id="individual-audit-bars" class="grid grid-cols-1 xl:grid-cols-2 gap-3"></div><div class="rounded-xl border border-violet-200 bg-white p-3 space-y-2"><div class="flex items-center justify-between"><span class="text-xs font-bold text-slate-600">Total perubahan poin</span><strong id="individual-audit-total" class="text-xl font-black text-slate-800">0</strong></div><div id="individual-audit-save-wrap"><button type="button" onclick="saveIndividualAuditDraft()" class="w-full px-4 py-3 rounded-xl bg-violet-700 hover:bg-violet-800 text-white text-sm font-extrabold shadow-sm">Simpan Hasil Audit Individu</button></div></div></section>
 <div id="audit-input-lock-notice" class="hidden rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">🔒 Mode lihat saja. Login menggunakan email Firebase yang UID-nya terdaftar sebagai SPV/Admin untuk membuka penginputan penilaian.</div>
 <div class="p-3 rounded-xl border border-rose-200 bg-rose-50/50 space-y-2"><div class="flex items-center justify-between"><p class="text-[11px] font-bold text-slate-800">🧹 Audit Area — Temuan (minus)</p><span class="text-[10px] text-slate-500">Temuan per divisi & brand</span></div>
 <div id="audit-area-inputs" class="space-y-2"><input id="area-division" maxlength="60" placeholder="Nama divisi / area" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/><input id="area-brand" maxlength="60" placeholder="Nama brand" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/>
 <input id="area-note" maxlength="160" placeholder="Keterangan minus (opsional)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><label class="text-[10px] font-semibold text-slate-600">Tingkat temuan<select id="area-severity" class="mt-1 w-full px-2 py-2 rounded-lg border border-slate-300 bg-white text-xs"><option value="ringan">Ringan (−5)</option><option value="sedang">Sedang (−10)</option><option value="berat">Berat (−15)</option></select></label>
 <button type="button" onclick="addAreaFinding()" class="px-2 py-1 rounded-md bg-rose-600 text-white text-[10px] font-bold self-end">＋ Catatan Minus</button></div></div><div id="area-checklist" class="space-y-1.5"></div></div>
 <div class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/50 space-y-2"><p class="text-[11px] font-bold text-emerald-900">🧽 Perbaikan Area — Poin Plus</p><p class="text-[10px] text-slate-600">Poin +5 dicatat tersendiri saat perbaikan selesai, tidak harus bersamaan dengan temuan.</p><div id="area-improvement-inputs" class="space-y-2"><div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><input id="improve-division" maxlength="60" placeholder="Nama divisi / area" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/><input id="improve-brand" maxlength="60" placeholder="Nama brand" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/></div><input id="improve-note" maxlength="160" placeholder="Keterangan perbaikan (opsional)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/><button type="button" onclick="addAreaImprovement()" class="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">＋ Catat Perbaikan (+5)</button></div><div id="area-improvements" class="space-y-1.5"></div></div>
-<div class="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-2">
-            <div class="flex items-center justify-between"><p class="text-[11px] font-bold text-slate-700">🎯 Pop-Quiz SOP</p><span class="text-[11px] text-slate-500">Manual SPV</span></div>
+<div class="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-3">
+            <div class="flex items-center justify-between"><p class="text-[11px] font-bold text-slate-700">🎯 Pop-Quiz SOP</p><span id="pop-quiz-status" class="text-[11px] font-bold text-amber-700">Penilaian berlangsung</span></div>
             <textarea id="pop-quiz-question" data-audit-input rows="2" maxlength="300" oninput="updateQuizQuestion()" placeholder="Tulis pertanyaan..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white outline-none resize-y"></textarea>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
-                <p class="text-xs font-bold text-emerald-800">✓ Tepat</p><p class="text-[10px] text-emerald-700 mb-2">+5/klik</p>
-                <div class="flex items-center justify-center gap-2">
-                  <button type="button" data-audit-input onclick="adjustQuizPassCount(-1)" class="px-4 py-2 rounded-lg bg-white border-2 border-emerald-300 text-emerald-700 font-black text-lg">−</button>
-                  <span id="val-quiz-pass-count" class="text-xl font-black text-emerald-700 min-w-[1.5rem] text-center">0</span>
-                  <button type="button" data-audit-input onclick="adjustQuizPassCount(1)" class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-black text-lg">+</button>
-                </div>
-              </div>
-              <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200">
-                <p class="text-xs font-bold text-rose-800">✗ Gagal</p><p class="text-[10px] text-rose-700 mb-2">-5/klik</p>
-                <div class="flex items-center justify-center gap-2">
-                  <button type="button" data-audit-input onclick="adjustQuizFailCount(-1)" class="px-4 py-2 rounded-lg bg-white border-2 border-rose-300 text-rose-700 font-black text-lg">−</button>
-                  <span id="val-quiz-fail-count" class="text-xl font-black text-rose-700 min-w-[1.5rem] text-center">0</span>
-                  <button type="button" data-audit-input onclick="adjustQuizFailCount(1)" class="px-4 py-2 rounded-lg bg-rose-600 text-white font-black text-lg">+</button>
-                </div>
-              </div>
+              <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200"><p class="text-xs font-bold text-emerald-800">✓ Tepat</p><p class="text-[10px] text-emerald-700 mb-2">+5 poin per jawaban</p><div class="flex items-center justify-center gap-2"><button type="button" data-audit-input data-quiz-control onclick="adjustQuizPassCount(-1)" class="px-4 py-2 rounded-lg bg-white border-2 border-emerald-300 text-emerald-700 font-black text-lg">−</button><span id="val-quiz-pass-count" class="text-xl font-black text-emerald-700 min-w-[1.5rem] text-center">0</span><button type="button" data-audit-input data-quiz-control onclick="adjustQuizPassCount(1)" class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-black text-lg">+</button></div></div>
+              <div class="p-2.5 rounded-xl bg-rose-50 border border-rose-200"><p class="text-xs font-bold text-rose-800">✗ Gagal</p><p class="text-[10px] text-rose-700 mb-2">−5 poin per jawaban</p><div class="flex items-center justify-center gap-2"><button type="button" data-audit-input data-quiz-control onclick="adjustQuizFailCount(-1)" class="px-4 py-2 rounded-lg bg-white border-2 border-rose-300 text-rose-700 font-black text-lg">−</button><span id="val-quiz-fail-count" class="text-xl font-black text-rose-700 min-w-[1.5rem] text-center">0</span><button type="button" data-audit-input data-quiz-control onclick="adjustQuizFailCount(1)" class="px-4 py-2 rounded-lg bg-rose-600 text-white font-black text-lg">+</button></div></div>
             </div>
+            <p id="pop-quiz-draft-points" class="text-[11px] font-semibold text-slate-600">Nilai sesi ini: 0 poin</p>
+            <div class="flex flex-wrap gap-2"><button id="btn-submit-pop-quiz" type="button" data-audit-input onclick="submitPopQuiz()" class="flex-1 px-4 py-3 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">Submit Penilaian</button><button id="btn-next-pop-quiz" type="button" data-audit-input onclick="startNextPopQuiz()" class="hidden flex-1 px-4 py-3 rounded-xl bg-slate-800 text-white text-xs font-extrabold">＋ Kuis Berikutnya</button></div>
+            <div id="pop-quiz-history" class="space-y-1.5"></div>
           </div>
         </div>
         <div class="pt-2 border-t border-slate-200 space-y-2.5">
@@ -1279,8 +1268,12 @@ try { if ('BroadcastChannel' in window) syncChannel = new BroadcastChannel('sopp
 function defaultChecks(raw = {}) {
   const dirtyCount = Math.max(0, Math.min(50, Math.floor(safeNumber(raw.dirtyCount, 0))));
   return {
-    individualAudit: Object.fromEntries(['grooming','uniform','hygiene','posture'].map(k => [k, Math.max(-15,Math.min(15,Math.round(safeNumber(raw.individualAudit?.[k],0)/5)*5))])),
+    individualAudit: Object.fromEntries(['grooming','uniform','hygiene','posture'].map(k => [k, Math.max(-15,Math.min(0,Math.round(safeNumber(raw.individualAudit?.[k],0)/5)*5))])),
     individualAuditHistory: Array.isArray(raw.individualAuditHistory) ? raw.individualAuditHistory.filter(x => x && typeof x === 'object').slice(-100) : [],
+    quizDraftPassCount: Math.max(0, Math.min(50, Math.floor(safeNumber(raw.quizDraftPassCount, 0)))),
+    quizDraftFailCount: Math.max(0, Math.min(50, Math.floor(safeNumber(raw.quizDraftFailCount, 0)))),
+    quizLocked: !!raw.quizLocked,
+    quizSessions: Array.isArray(raw.quizSessions) ? raw.quizSessions.filter(x => x && typeof x === 'object').slice(-100) : [],
     areaFindings: Array.isArray(raw.areaFindings) ? raw.areaFindings.filter(x => x && typeof x === 'object').slice(0,100).map(x => ({ id:String(x.id || uid('AREA')), division:String(x.division || '').slice(0,60), brand:String(x.brand || '').slice(0,60), note:String(x.note || '').slice(0,160), severity:['ringan','sedang','berat'].includes(x.severity) ? x.severity : 'ringan', ts:safeNumber(x.ts,Date.now()) })) : [],
     areaImprovements: Array.isArray(raw.areaImprovements) ? raw.areaImprovements.filter(x => x && typeof x === 'object').slice(0,100).map(x => ({id:String(x.id || uid('FIX')),division:String(x.division||'').slice(0,60),brand:String(x.brand||'').slice(0,60),note:String(x.note||'').slice(0,160),ts:safeNumber(x.ts,Date.now())})) : [],
     dirtyCount,
@@ -2017,27 +2010,63 @@ function renderSelectedEmployee() {
     <button type="button" onclick="deleteEmployee('${escapeHtml(e.id)}')" class="text-[11px] font-bold text-rose-600 hover:underline">🗑 Hapus</button>
   </div>`;
   const set = (id, v) => { const el = $(id); if (el) el.checked = !!v; };
-  if ($('val-quiz-pass-count')) $('val-quiz-pass-count').textContent = b.checks.quizPassCount;
-  if ($('val-quiz-fail-count')) $('val-quiz-fail-count').textContent = b.checks.quizFailCount;
   renderAreaChecklist(e);
   renderIndividualAuditBars(e);
   renderAreaImprovements(e);
   renderQuizQuestion();
+  renderPopQuizPanel(e);
   renderApprovalQueue();
 }
 
 function renderQuizQuestion() {
-  const emp = getSelectedEmployee(), input = $('pop-quiz-question');
-  if (!emp || !input) return;
-  if (document.activeElement !== input) input.value = (emp.checks && emp.checks.quizQuestion) || '';
+  const emp=getSelectedEmployee(),input=$('pop-quiz-question');if(!emp||!input)return;
+  const c=defaultChecks(emp.checks);if(document.activeElement!==input)input.value=c.quizQuestion||'';
+  input.disabled=!canEditAuditInputs()||c.quizLocked;
 }
 function updateQuizQuestion() {
-  if (!canEditAuditInputs() || !canPush()) return;
-  const emp = getSelectedEmployee(), input = $('pop-quiz-question');
-  if (!emp || !input) return;
-  emp.checks = defaultChecks(emp.checks);
-  emp.checks.quizQuestion = input.value.trim();
-  saveEmp(emp, false);
+  if(!canEditAuditInputs()||!canPush())return;
+  const emp=getSelectedEmployee(),input=$('pop-quiz-question');if(!emp||!input)return;
+  emp.checks=defaultChecks(emp.checks);if(emp.checks.quizLocked)return;
+  emp.checks.quizQuestion=input.value.slice(0,300);saveEmp(emp,false);
+}
+function renderPopQuizPanel(emp=getSelectedEmployee()) {
+  if(!emp)return;const c=defaultChecks(emp.checks),locked=!!c.quizLocked,allowed=canEditAuditInputs();
+  const pass=$('val-quiz-pass-count'),fail=$('val-quiz-fail-count');
+  if(pass)pass.textContent=String(c.quizDraftPassCount);if(fail)fail.textContent=String(c.quizDraftFailCount);
+  const status=$('pop-quiz-status');if(status){status.textContent=locked?'Penilaian terkunci':'Penilaian berlangsung';status.className='text-[11px] font-bold '+(locked?'text-emerald-700':'text-amber-700');}
+  const points=c.quizDraftPassCount*5-c.quizDraftFailCount*5,pe=$('pop-quiz-draft-points');if(pe)pe.textContent='Nilai sesi ini: '+(points>0?'+':'')+points+' poin';
+  document.querySelectorAll('[data-quiz-control]').forEach(el=>el.disabled=!allowed||locked);
+  const input=$('pop-quiz-question');if(input)input.disabled=!allowed||locked;
+  const submit=$('btn-submit-pop-quiz'),next=$('btn-next-pop-quiz');
+  if(submit){submit.classList.toggle('hidden',locked);submit.disabled=!allowed||!c.quizQuestion.trim()||c.quizDraftPassCount+c.quizDraftFailCount===0;}
+  if(next)next.classList.toggle('hidden',!locked);
+  const history=$('pop-quiz-history');if(history){const rows=c.quizSessions.slice().reverse().slice(0,8);
+    history.innerHTML=rows.length?'<p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Riwayat kuis</p>'+rows.map(x=>'<div class="rounded-lg border border-slate-200 bg-white p-2 text-[10px]"><div class="flex justify-between gap-2"><b>'+escapeHtml(x.question||'Kuis tanpa judul')+'</b><span class="text-slate-400">'+(x.ts?new Date(x.ts).toLocaleString('id-ID'):'')+'</span></div><p class="mt-1 text-slate-600">Tepat '+Number(x.passCount||0)+' • Gagal '+Number(x.failCount||0)+' • <b>'+(Number(x.points)>0?'+':'')+Number(x.points||0)+' poin</b></p></div>').join(''):'<p class="text-[10px] text-slate-400">Belum ada kuis yang disubmit.</p>';
+  }
+}
+async function submitPopQuiz() {
+  if(!canEditAuditInputs()||!canPush())return;const emp=getSelectedEmployee();if(!emp)return;
+  emp.checks=defaultChecks(emp.checks);const c=emp.checks;
+  if(c.quizLocked){showToast('Penilaian ini sudah terkunci. Mulai kuis berikutnya.','info');return;}
+  const question=String(c.quizQuestion||'').trim(),pass=Number(c.quizDraftPassCount||0),fail=Number(c.quizDraftFailCount||0);
+  if(!question){showToast('Isi pertanyaan kuis sebelum submit.','warning');$('pop-quiz-question')?.focus();return;}
+  if(pass+fail<1){showToast('Isi jumlah jawaban tepat atau gagal terlebih dahulu.','warning');return;}
+  const before=JSON.parse(JSON.stringify(emp)),oldScore=Number(emp.finalScore),ts=Date.now(),points=pass*5-fail*5;
+  c.quizPassCount=Math.min(50,Number(c.quizPassCount||0)+pass);c.quizFailCount=Math.min(50,Number(c.quizFailCount||0)+fail);
+  c.quizSessions.push({id:uid('QUIZ'),question,passCount:pass,failCount:fail,points,ts,by:currentUser?.email||spvName||'SPV'});
+  c.quizSessions=c.quizSessions.slice(-100);c.quizDraftPassCount=0;c.quizDraftFailCount=0;c.quizQuestion='';c.quizLocked=true;
+  const reason='Submit kuis: '+question+' • Tepat '+pass+' • Gagal '+fail;
+  pointMeta={category:'Pop-Quiz',reason,kind:'auto'};syncEmp(emp);emp.updatedAt=ts;lsSet(LS_EMP(emp.id),emp);
+  const pub={...emp};delete pub.pwHash;delete pub.firebaseEmail;
+  try{await withTimeout(firebaseDb.ref(P_EMP+'/'+emp.id).set(pub),15000);
+    if(Number.isFinite(oldScore)&&Number(emp.finalScore)!==oldScore)logPoint(emp,oldScore,Number(emp.finalScore),{category:'Pop-Quiz',reason,kind:'auto'});
+    addLog('POP_QUIZ_SUBMIT',emp.id,'Tepat '+pass+' • Gagal '+fail+' • '+question);pointMeta=null;renderApp();showToast('Penilaian Pop Quiz tersimpan dan terkunci.','success');
+  }catch(err){employees[emp.id]=before;lsSet(LS_EMP(emp.id),before);pointMeta=null;renderApp();showToast('Submit Pop Quiz gagal tersimpan di Firebase: '+fbErr(err),'warning');}
+}
+function startNextPopQuiz() {
+  if(!canEditAuditInputs()||!canPush())return;const emp=getSelectedEmployee();if(!emp)return;emp.checks=defaultChecks(emp.checks);
+  if(!emp.checks.quizLocked)return;emp.checks.quizLocked=false;emp.checks.quizQuestion='';emp.checks.quizDraftPassCount=0;emp.checks.quizDraftFailCount=0;
+  saveEmp(emp,false);renderApp();showToast('Sesi Pop Quiz baru siap dinilai.','success');
 }
 
 /* ---------- checklist toggles ---------- */
@@ -2065,22 +2094,14 @@ function adjustDirtyCount(delta) {
   renderApp();
 }
 function adjustQuizPassCount(delta) {
-  if (!canEditAuditInputs() || !canPush()) return;
-  const emp = getSelectedEmployee(); if (!emp) return;
-  emp.checks = defaultChecks(emp.checks);
-  emp.checks.quizPassCount = Math.max(0, Math.min(50, emp.checks.quizPassCount + delta));
-  pointMeta = { category: 'Pop-Quiz', reason: 'Jawaban tepat', kind: 'auto' };
-  saveEmp(emp);
-  renderApp();
+  if(!canEditAuditInputs()||!canPush())return;const emp=getSelectedEmployee();if(!emp)return;emp.checks=defaultChecks(emp.checks);
+  if(emp.checks.quizLocked)return;emp.checks.quizDraftPassCount=Math.max(0,Math.min(50,emp.checks.quizDraftPassCount+Math.trunc(Number(delta)||0)));
+  saveEmp(emp,false);renderApp();
 }
 function adjustQuizFailCount(delta) {
-  if (!canEditAuditInputs() || !canPush()) return;
-  const emp = getSelectedEmployee(); if (!emp) return;
-  emp.checks = defaultChecks(emp.checks);
-  emp.checks.quizFailCount = Math.max(0, Math.min(50, emp.checks.quizFailCount + delta));
-  pointMeta = { category: 'Pop-Quiz', reason: 'Jawaban gagal', kind: 'auto' };
-  saveEmp(emp);
-  renderApp();
+  if(!canEditAuditInputs()||!canPush())return;const emp=getSelectedEmployee();if(!emp)return;emp.checks=defaultChecks(emp.checks);
+  if(emp.checks.quizLocked)return;emp.checks.quizDraftFailCount=Math.max(0,Math.min(50,emp.checks.quizDraftFailCount+Math.trunc(Number(delta)||0)));
+  saveEmp(emp,false);renderApp();
 }
 function spvSetCheckIn() {
   if (userRole !== 'spv' || !isSpvUnlocked || !canPush()) return;
@@ -2576,8 +2597,8 @@ function renderIndividualAuditBars(emp=getSelectedEmployee()){
    if(!canEditAuditInputs()){
      const labels={grooming:'Grooming',uniform:'Kelengkapan Uniform',hygiene:'Personal Hygiene',posture:'Postur & Stance'};
      const total=Object.values(c.individualAudit).reduce((a,b)=>a+Number(b||0),0),totalEl=$('individual-audit-total');
-     if(totalEl){totalEl.textContent=(total>0?'+':'')+total;totalEl.className='text-xl font-black '+(total<0?'text-rose-700':total>0?'text-emerald-700':'text-slate-800');}
-     root.innerHTML=Object.entries(labels).map(([k,label])=>{const v=Number(c.individualAudit[k]||0),tone=v<0?'text-rose-700 bg-rose-50 border-rose-200':v>0?'text-emerald-700 bg-emerald-50 border-emerald-200':'text-slate-700 bg-slate-50 border-slate-200';return `<article class="rounded-xl border border-slate-200 bg-white p-3 flex items-center justify-between gap-3"><span class="text-xs font-bold text-slate-700">${label}</span><span class="rounded-lg border px-3 py-2 text-sm font-extrabold ${tone}">${v>0?'+':''}${v} poin</span></article>`;}).join('');
+     if(totalEl){totalEl.textContent=String(total);totalEl.className='text-xl font-black '+(total<0?'text-rose-700':'text-slate-800');}
+     root.innerHTML=Object.entries(labels).map(([k,label])=>{const v=Number(c.individualAudit[k]||0),tone=v<0?'text-rose-700 bg-rose-50 border-rose-200':'text-slate-700 bg-slate-50 border-slate-200';return `<article class="rounded-xl border border-slate-200 bg-white p-3 flex items-center justify-between gap-3"><span class="text-xs font-bold text-slate-700">${label}</span><span class="rounded-lg border px-3 py-2 text-sm font-extrabold ${tone}">${v} poin</span></article>`;}).join('');
      const saveWrap=$('individual-audit-save-wrap');if(saveWrap)saveWrap.classList.add('hidden');
      return;
    }
@@ -2589,16 +2610,16 @@ function renderIndividualAuditBars(emp=getSelectedEmployee()){
    else if(!individualAuditDraftDirty){individualAuditDraft={...c.individualAudit};}
    root.innerHTML=Object.entries(labels).map(([k,label],i)=>{
      const v=Number(individualAuditDraft[k]??c.individualAudit[k]??0), old=Number(c.individualAudit[k]||0);
-     const severity=Math.abs(v)===5?'Ringan':Math.abs(v)===10?'Sedang':Math.abs(v)===15?'Berat':'Sesuai standar';
-     const tone=v<0?'text-rose-700 bg-rose-50 border-rose-200':v>0?'text-emerald-700 bg-emerald-50 border-emerald-200':'text-slate-700 bg-slate-50 border-slate-200';
+     const severity=v===-5?'Ringan':v===-10?'Sedang':v===-15?'Berat':'Standar SOP';
+     const tone=v<0?'text-rose-700 bg-rose-50 border-rose-200':'text-slate-700 bg-slate-50 border-slate-200';
      return `<article class="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 shadow-sm space-y-3">
-       <div class="flex items-start justify-between gap-2"><div class="min-w-0"><span class="text-[10px] font-bold text-violet-600">ASPEK 0${i+1}</span><h4 class="text-sm font-extrabold text-slate-900">${label}</h4><p class="text-[11px] text-slate-500 mt-1">${desc[k]}</p></div><span class="shrink-0 rounded-xl border px-3 py-2 text-sm font-extrabold ${tone}">${v>0?'+':''}${v} poin</span></div>
+       <div class="flex items-start justify-between gap-2"><div class="min-w-0"><span class="text-[10px] font-bold text-violet-600">ASPEK 0${i+1}</span><h4 class="text-sm font-extrabold text-slate-900">${label}</h4><p class="text-[11px] text-slate-500 mt-1">${desc[k]}</p></div><span class="shrink-0 rounded-xl border px-3 py-2 text-sm font-extrabold ${tone}">${v} poin</span></div>
        <div class="rounded-xl bg-slate-50 border border-slate-200 p-2.5"><div class="flex items-center justify-between gap-2">
          <button type="button" aria-label="Kurangi 5 poin untuk ${label}" onclick="setIndividualAuditDraft('${k}',${Math.max(-15,v-5)})" class="w-14 h-12 rounded-xl border-2 border-rose-200 bg-white text-rose-700 text-2xl font-black active:scale-95 disabled:opacity-40" ${v<=-15?'disabled':''}>−</button>
-         <div class="text-center min-w-0 flex-1"><div class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Nilai audit</div><div class="text-2xl font-black ${v<0?'text-rose-700':v>0?'text-emerald-700':'text-slate-800'}">${v>0?'+':''}${v}</div><div class="text-[11px] font-bold ${v<0?'text-rose-700':v>0?'text-emerald-700':'text-slate-500'}">${severity}</div></div>
-         <button type="button" aria-label="Tambah 5 poin untuk ${label}" onclick="setIndividualAuditDraft('${k}',${Math.min(15,v+5)})" class="w-14 h-12 rounded-xl border-2 border-emerald-200 bg-white text-emerald-700 text-2xl font-black active:scale-95 disabled:opacity-40" ${v>=15?'disabled':''}>+</button>
-       </div><div class="mt-2 flex justify-between text-[10px] text-slate-400"><span>−15 Berat</span><span>0 Standar</span><span>+15 Berat</span></div></div>
-       <div class="flex items-center justify-between text-[10px] text-slate-500"><span>Nilai tersimpan: <b>${old>0?'+':''}${old}</b></span><span>Perubahan: <b class="${v===old?'text-slate-500':v<old?'text-rose-700':'text-emerald-700'}">${v-old>0?'+':''}${v-old}</b></span></div>
+         <div class="text-center min-w-0 flex-1"><div class="text-[10px] font-bold uppercase tracking-wide text-slate-400">Nilai audit</div><div class="text-2xl font-black ${v<0?'text-rose-700':'text-slate-800'}">${v}</div><div class="text-[11px] font-bold ${v<0?'text-rose-700':'text-slate-500'}">${severity}</div></div>
+         <button type="button" aria-label="Kembalikan nilai ${label} ke standar 0" onclick="setIndividualAuditDraft('${k}',0)" class="px-3 h-12 rounded-xl border border-slate-300 bg-white text-slate-600 text-[10px] font-bold active:scale-95" ${v===0?'disabled':''}>Reset 0</button>
+       </div><div class="mt-2 flex justify-between text-[10px] text-slate-400"><span>0 Standar SOP</span><span>−15 Berat</span></div></div>
+       <div class="flex items-center justify-between text-[10px] text-slate-500"><span>Nilai tersimpan: <b>${old}</b></span><span>Perubahan: <b class="${v===old?'text-slate-500':'text-rose-700'}">${v-old}</b></span></div>
        <label class="block"><span class="block text-[11px] font-bold text-slate-600 mb-1">Alasan / catatan evaluasi ${v!==old?'<span class="text-rose-600">• wajib diisi jika nilai berubah</span>':''}</span><textarea id="individual-reason-${k}" rows="2" maxlength="240" oninput="setIndividualAuditReason('${k}',this.value)" placeholder="Tuliskan temuan yang spesifik dan dapat ditindaklanjuti..." class="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm focus:border-violet-400 focus:ring-2 focus:ring-violet-100">${escapeHtml(individualAuditDraftReasons[k]||'')}</textarea></label>
      </article>`;
    }).join('');
@@ -2608,7 +2629,7 @@ function renderIndividualAuditBars(emp=getSelectedEmployee()){
 }
 function setIndividualAuditReason(key,value){if(!canEditAuditInputs())return;if(!['grooming','uniform','hygiene','posture'].includes(key))return;individualAuditDraftReasons[key]=String(value||'').slice(0,240);}
 function selectPerformanceEmployee(id){const found=employees.find(e=>String(e.id)===String(id));if(!found)return;selectedEmpId=found.id;renderPerformanceTimeline();}
-function setIndividualAuditDraft(key,value){if(!canEditAuditInputs())return;const e=getSelectedEmployee();if(!e||!['grooming','uniform','hygiene','posture'].includes(key))return;if(!individualAuditDraft||individualAuditDraftEmpId!==e.id){individualAuditDraft={...defaultChecks(e.checks).individualAudit};individualAuditDraftReasons={};individualAuditDraftEmpId=e.id;}individualAuditDraft[key]=Math.max(-15,Math.min(15,Math.round(Number(value)/5)*5));individualAuditDraftDirty=true;renderIndividualAuditBars(e);}
+function setIndividualAuditDraft(key,value){if(!canEditAuditInputs())return;const e=getSelectedEmployee();if(!e||!['grooming','uniform','hygiene','posture'].includes(key))return;if(!individualAuditDraft||individualAuditDraftEmpId!==e.id){individualAuditDraft={...defaultChecks(e.checks).individualAudit};individualAuditDraftReasons={};individualAuditDraftEmpId=e.id;}individualAuditDraft[key]=Math.max(-15,Math.min(0,Math.round(Number(value)/5)*5));individualAuditDraftDirty=true;renderIndividualAuditBars(e);}
 async function saveIndividualAuditDraft(){
   if(!canEditAuditInputs()||individualAuditSaving)return;
   if(!canPush())return;
@@ -2628,7 +2649,7 @@ async function saveIndividualAuditDraft(){
   e.checks=defaultChecks(e.checks);
   const values={}, reasons={};
   changes.forEach(k=>{
-    const value=Math.max(-15,Math.min(15,Math.round(Number(draft[k])/5)*5));
+    const value=Math.max(-15,Math.min(0,Math.round(Number(draft[k])/5)*5));
     e.checks.individualAudit[k]=value;
     values[k]=value;
     reasons[k]=String(individualAuditDraftReasons[k]).trim();
@@ -2636,7 +2657,7 @@ async function saveIndividualAuditDraft(){
   const ts=Date.now();
   e.checks.individualAuditHistory.push({id:uid('IAUD'),values,reasons,ts,by:currentUser?.email||spvName||'SPV'});
   e.checks.individualAuditHistory=e.checks.individualAuditHistory.slice(-100);
-  const detail=changes.map(k=>`${labels[k]} ${Number(values[k])>0?'+':''}${values[k]} (${reasons[k]})`).join(' • ');
+  const detail=changes.map(k=>`${labels[k]} ${values[k]} (${reasons[k]})`).join(' • ');
   pointMeta={category:'Audit Individu',reason:detail,kind:'auto'};
   syncEmp(e);
   e.updatedAt=Date.now();
