@@ -29,6 +29,15 @@ jobs:
               if src.startswith("./") and not Path(src[2:]).exists():
                   raise SystemExit(f"Missing local script: {src}")
           print(f"Found {len(inline)} inline script block(s)")
+          exports = re.search(r"Object\.assign\(window,\s*\{([\s\S]*?)\}\);", html)
+          if not exports:
+              raise SystemExit("Missing global inline-handler export map")
+          names = re.findall(r"\b([A-Za-z_$][\w$]*)\b(?=\s*,|\s*$)", exports.group(1))
+          declarations = set(re.findall(r"\b(?:function|const|let|var|class)\s+([A-Za-z_$][\w$]*)", html))
+          missing = sorted(set(names) - declarations - {"window"})
+          if missing:
+              raise SystemExit("Undefined global handler exports: " + ", ".join(missing))
+          print("Global inline-handler exports resolved")
           PY
           node --check /tmp/soppulse-inline.js
       - name: Check expected feature wiring
