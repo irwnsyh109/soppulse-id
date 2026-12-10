@@ -46,6 +46,7 @@ function build(){
  $('p1-publish').addEventListener('click',publish);
  $('p1-month').addEventListener('change',()=>{const m=$('p1-month').value;if(!session?.admin&&!picMonths.includes(m)){toast('PIC tidak ditugaskan untuk bulan tersebut.');$('p1-month').value=month;return}loadDraft()});
  $('p1-emp-month').addEventListener('change',loadEmployeeRoster);
+ $('p1-pic-employee').addEventListener('change',()=>{if(session?.admin)loadPicAssignments()});
  $('p1-review').addEventListener('change',onReviewEdit);
  $('p1-month').addEventListener('change',loadRevisionHistory);
  $('p1-history-refresh').addEventListener('click',loadRevisionHistory);
