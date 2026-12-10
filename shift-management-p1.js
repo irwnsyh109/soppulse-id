@@ -35,6 +35,7 @@ function build(){
  document.body.appendChild(panel);
  $('p1-close').addEventListener('click',close);
  $('p1-save-rules').addEventListener('click',saveRules);
+ $('p1-effective').addEventListener('change',loadRules);
  $('p1-template').addEventListener('click',downloadTemplate);
  $('p1-import').addEventListener('click',importFile);
  $('p1-save-draft').addEventListener('click',saveDraft);
