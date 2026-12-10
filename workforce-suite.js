@@ -59,7 +59,11 @@ async function open(){
   startReminderLoop();
  }catch(e){$('ws-status').textContent='Tidak dapat membuka fitur: '+(e.message||e);$('ws-notifications').innerHTML='<p class="text-sm text-rose-600">'+esc(e.message||e)+'</p>'}
 }
-function close(){panel?.classList.add('hidden')}
+function close(){panel?.classList.add('hidden');if(timer){clearInterval(timer);timer=null}}
+function reset(){
+ if(timer){clearInterval(timer);timer=null}
+ panel?.classList.add('hidden');session=null;employees={};schedules={};announcements=[];notifications=[];
+}
 async function loadSchedules(){
  if(!session)return;const d=db(),date=$('ws-date')?.value||today();
  try{
@@ -117,5 +121,5 @@ function exportCsv(){
 }
 function init(){addButtons();const nav=$('spv-main-nav'),emp=$('panel-employee-att');if(!nav&&!emp)return;build()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
-window.SOPPulseWorkforce={open,close,loadSchedules,loadNotifications};
+window.SOPPulseWorkforce={open,close,reset,loadSchedules,loadNotifications};
 })();
