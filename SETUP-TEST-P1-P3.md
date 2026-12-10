@@ -20,6 +20,15 @@
 - Audit trail SPV berdasarkan log operasional yang tersimpan.
 - Ekspor riwayat ke CSV (Excel) dan cetak/simpan PDF.
 
+### P1 — Shift Management System
+- SPV/Admin menetapkan PIC per bulan dari akun karyawan yang sudah approved.
+- SPV/Admin dapat mencabut penugasan PIC; akses PIC dibatasi pada bulan yang ditetapkan.
+- PIC dapat mengunduh template CSV, mengisi jadwal, mengimpor, memvalidasi, dan menyimpan draft.
+- PIC tidak dapat mengubah aturan shift atau menerbitkan/mengunci jadwal.
+- SPV/Admin tetap memegang kendali aturan shift, review akhir, publish, dan lock.
+- Validasi yang menemukan kesalahan akan menahan penyimpanan draft dan publish.
+- Setelah pembaruan, salin ulang Firebase Rules dari panel Analitik dan Publish di Firebase Console agar izin PIC aktif.
+
 ### P2 — Operasional karyawan
 - SPV menetapkan jadwal shift per karyawan dan tanggal.
 - Karyawan melihat jadwal hariannya.
@@ -40,6 +49,11 @@
 
 ## Checklist uji manual
 
+- [ ] SPV/Admin dapat menetapkan PIC untuk bulan tertentu dan mencabut penugasannya.
+- [ ] PIC hanya dapat membuka dan menyimpan draft pada bulan penugasannya.
+- [ ] PIC tidak dapat mengubah aturan shift atau menekan Publish.
+- [ ] Jadwal dengan kesalahan validasi tidak dapat disimpan sebagai draft atau dipublish.
+- [ ] SPV/Admin dapat meninjau, menerbitkan, dan mengunci jadwal.
 - [ ] SPV dapat membuka menu Operasional.
 - [ ] SPV dapat menyimpan jadwal untuk tanggal dan karyawan yang dipilih.
 - [ ] Karyawan hanya melihat jadwal milik ID karyawannya.
