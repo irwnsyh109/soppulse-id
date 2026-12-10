@@ -2964,6 +2964,7 @@ async function submitEmployeeId() {
     isSpvUnlocked = false;
     selfEmpId = id;
     currentMode = 'employee';
+    syncListenersToAuth();
     attachSelfRequestListener(firebaseAuth.currentUser.uid);
     startEmployeeIdleWatch();
     safeRoleUrl('employee');
@@ -3721,21 +3722,23 @@ function attachRealtimeListeners() {
     realtimeRefs.push(ref);
   };
   on(P_META, v => { if (v && typeof v === 'object') { meta = { ...meta, ...v }; renderApp(); } });
-  const employeePath = isAdminSession ? P_EMP : (selfEmpId ? P_EMP + '/' + selfEmpId : P_EMP);
-  on(employeePath, v => {
-    // Admin membaca roster penuh; karyawan hanya membaca profil miliknya.
-    const sourceEmployees = isAdminSession ? (v || {}) : (v && selfEmpId ? { [selfEmpId]: v } : {});
-    const cloudEmployees = {};
-    Object.keys(sourceEmployees).forEach(id => {
-      if (!EMP_ID_RE.test(id) || !sourceEmployees[id] || typeof sourceEmployees[id] !== 'object') return;
-      const merged = syncEmp({ ...sourceEmployees[id], id });
-      cloudEmployees[id] = merged; lsSet(LS_EMP(id), merged);
+  if (isAdminSession || selfEmpId) {
+    const employeePath = isAdminSession ? P_EMP : P_EMP + '/' + selfEmpId;
+    on(employeePath, v => {
+      // Admin membaca roster penuh; karyawan hanya membaca profil miliknya.
+      const sourceEmployees = isAdminSession ? (v || {}) : (v && selfEmpId ? { [selfEmpId]: v } : {});
+      const cloudEmployees = {};
+      Object.keys(sourceEmployees).forEach(id => {
+        if (!EMP_ID_RE.test(id) || !sourceEmployees[id] || typeof sourceEmployees[id] !== 'object') return;
+        const merged = syncEmp({ ...sourceEmployees[id], id });
+        cloudEmployees[id] = merged; lsSet(LS_EMP(id), merged);
+      });
+      employees = cloudEmployees;
+      persistEmployeeIds();
+      if (!selectedEmpId || !employees[selectedEmpId]) selectedEmpId = Object.keys(employees)[0] || '';
+      renderApp();
     });
-    employees = cloudEmployees;
-    persistEmployeeIds();
-    if (!selectedEmpId || !employees[selectedEmpId]) selectedEmpId = Object.keys(employees)[0] || '';
-    renderApp();
-  });
+  }
   // logs/requests/appeals hanya boleh dibaca admin (ADMIN_COND) -> pasang hanya untuk sesi admin
   if (isAdminSession) {
     on(P_LOGS + '/' + todayKey(), v => { logs = toArr(v); renderKPI(); });
@@ -3772,7 +3775,7 @@ function attachRealtimeListeners() {
 /* Listener dipasang ulang setiap identitas/hak auth berubah (listener yang ditolak Rules tidak hidup lagi sendiri). */
 function syncListenersToAuth() {
   if (!firebaseDb) return;
-  const sig = (lastAuthUid || '-') + '|' + (isAdminSession ? 'A' : 'U');
+  const sig = (lastAuthUid || '-') + '|' + (isAdminSession ? 'A' : 'U') + '|' + (selfEmpId || '-');
   if (sig === listenSig) return;
   listenSig = sig;
   attachRealtimeListeners();
