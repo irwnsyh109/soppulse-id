@@ -66,7 +66,11 @@ async function open(){
   $('p1-pic-card').classList.toggle('hidden',!session.admin);$('p1-rules-card').classList.toggle('hidden',!session.admin);$('p1-history-card').classList.toggle('hidden',!session.admin);
   if(session.canManage){
    employees=session.admin?(await db().ref(EMP).get()).val()||{}:(await db().ref(ROOT+'/employeeDirectory').get()).val()||{};
-   if(session.admin){members=(await db().ref(MEM).get()).val()||{};$('p1-pic-month').value=monthOf(today());renderPICEmployees();await loadPicAssignments();$('p1-effective').value=today()}
+   if(session.admin){
+    const directory=Object.fromEntries(Object.values(employees).filter(e=>e&&e.id).map(e=>[e.id,{id:e.id,name:String(e.name||'').slice(0,60),division:String(e.division||'').slice(0,40)}]));
+    if(Object.keys(directory).length)await db().ref(ROOT+'/employeeDirectory').update(directory);
+    members=(await db().ref(MEM).get()).val()||{};$('p1-pic-month').value=monthOf(today());renderPICEmployees();await loadPicAssignments();$('p1-effective').value=today()
+   }
    $('p1-month').value=session.admin?monthOf(today()):(picMonths.sort().slice(-1)[0]||monthOf(today()));
    if(session.admin||picMonths.includes($('p1-month').value)){await loadRules();await loadDraft();if(session.admin)await loadRevisionHistory()}
    $('p1-save-rules').disabled=!session.admin;
