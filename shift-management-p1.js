@@ -98,6 +98,7 @@ async function importFile(){
   const idx=Object.fromEntries(required.map(x=>[x,head.indexOf(x)])),known=new Set(Object.values(employees).map(e=>String(e.id))),issues=[],parsed=[];
   matrix.forEach((r,n)=>{
    const x=Object.fromEntries(required.map(k=>[k,r[idx[k]]||'']));if(!x.date&&!x.employee_id&&!x.shift_code)return;
+   const configured=rules.find(a=>a.code===x.shift_code);if(configured){if(!x.start)x.start=configured.start;if(!x.end)x.end=configured.end;}
    if(!/^\d{4}-\d{2}-\d{2}$/.test(x.date)||monthOf(x.date)!==($('p1-month').value||monthOf(today())))issues.push('Baris '+(n+2)+': tanggal tidak valid/di luar bulan.');
    if(!known.has(String(x.employee_id)))issues.push('Baris '+(n+2)+': ID karyawan tidak ditemukan.');
    if(!rules.some(a=>a.code===x.shift_code))issues.push('Baris '+(n+2)+': kode shift tidak dikenal.');
