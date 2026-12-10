@@ -100,7 +100,7 @@ async function importFile(){
   matrix.forEach((r,n)=>{
    const x=Object.fromEntries(required.map(k=>[k,r[idx[k]]||'']));if(!x.date&&!x.employee_id&&!x.shift_code)return;
    const configured=rules.find(a=>a.code===x.shift_code);if(configured){if(!x.start)x.start=configured.start;if(!x.end)x.end=configured.end;if(x.start!==configured.start||x.end!==configured.end)issues.push('Baris '+(n+2)+': jam tidak sesuai aturan shift '+x.shift_code+'. Gunakan '+configured.start+'–'+configured.end+'.');}
-   if(!/^\d{4}-\d{2}-\d{2}$/.test(x.date)||monthOf(x.date)!==($('p1-month').value||monthOf(today())))issues.push('Baris '+(n+2)+': tanggal tidak valid/di luar bulan.');
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(x.date)||monthOf(x.date)!==($('p1-month').value||monthOf(today()))||new Date(x.date+'T00:00:00Z').toISOString().slice(0,10)!==x.date)issues.push('Baris '+(n+2)+': tanggal tidak valid/di luar bulan.');
    if(!known.has(String(x.employee_id)))issues.push('Baris '+(n+2)+': ID karyawan tidak ditemukan.');
    if(!rules.some(a=>a.code===x.shift_code))issues.push('Baris '+(n+2)+': kode shift tidak dikenal.');
    if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(x.start)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(x.end)||x.start===x.end)issues.push('Baris '+(n+2)+': jam mulai/selesai tidak valid.');
