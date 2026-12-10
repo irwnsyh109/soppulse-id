@@ -1091,6 +1091,12 @@ const FIREBASE_RULES = `{
           ".write": "${ADMIN_COND} || (auth != null && root.child('soppulse_shift_management_p1').child('picAssignmentsByUid').child(auth.uid).child($month).val() === true)"
         }
       },
+      "revisions": {
+        "$month": {
+          ".read": "${ADMIN_COND}",
+          ".write": "${ADMIN_COND} || (auth != null && root.child('soppulse_shift_management_p1').child('picAssignmentsByUid').child(auth.uid).child($month).val() === true)"
+        }
+      },
       "published": {
         ".read": "${ADMIN_COND}",
         "$month": {
