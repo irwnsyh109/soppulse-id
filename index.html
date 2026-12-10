@@ -960,7 +960,6 @@ const FIREBASE_RULES = `{
       "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": false }
     },
     "soppulse_v11": {
-      ".read": "auth != null",
       "meta": {
         ".read": "auth != null",
         ".write": "${ADMIN_COND}",
@@ -1046,8 +1045,8 @@ const FIREBASE_RULES = `{
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
         "$day": {
-          ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val())",
-          ".validate": "newData.hasChildren(['empId','date','checkIn','checkOut','status','updatedAt']) && newData.child('date').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('status').val().matches(/^(present|permit|leave|sick|absent|off)$/)"
+          ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val() && newData.child('status').val() === 'present' && newData.child('date').val() === $day)",
+          ".validate": "newData.hasChildren(['empId','date','checkIn','checkOut','status','updatedAt']) && newData.child('date').val() === $day && $day.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('status').val().matches(/^(present|permit|leave|sick|absent|off)$/)"
         }
       }
     },
@@ -1056,7 +1055,7 @@ const FIREBASE_RULES = `{
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
         "$rid": {
-          ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && !data.exists() && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val())",
+          ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && !data.exists() && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val() && newData.child('status').val() === 'pending')",
           ".validate": "newData.hasChildren(['id','uid','empId','type','note','status','ts']) && newData.child('uid').val() === $uid && newData.child('status').val().matches(/^(pending|approved|rejected)$/) && newData.child('type').val().matches(/^(permit|sick|leave|late-fix|audit-clarify|point-appeal|recheck)$/)"
         }
       }
@@ -1948,7 +1947,7 @@ function setupUnifiedPanels() {
     const logsPanel = document.createElement('div');
     logsPanel.id = 'report-audit-log';
     logsPanel.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-5';
-    logsPanel.innerHTML = `<div class="flex items-center justify-between gap-2 mb-3"><div><h3 class="text-sm font-extrabold text-slate-900">Log Aktivitas & Audit</h3><p class="text-[11px] text-slate-500">Jejak tindakan SPV dan aktivitas sistem yang sedang tersedia.</p></div><span id="report-log-count" class="text-[11px] text-slate-500"></span></div><div id="report-log-list" class="space-y-2 max-h-[520px] overflow-y-auto custom-scroll"></div>`;
+    logsPanel.innerHTML = `<div class="flex items-center justify-between gap-2 mb-3"><div><h3 class="text-sm font-extrabold text-slate-900">Log Aktivitas Hari Ini</h3><p class="text-[11px] text-slate-500">Jejak tindakan SPV dan aktivitas sistem pada tanggal berjalan.</p></div><span id="report-log-count" class="text-[11px] text-slate-500"></span></div><div id="report-log-list" class="space-y-2 max-h-[520px] overflow-y-auto custom-scroll"></div>`;
     report.appendChild(logsPanel);
   }
 }
@@ -2563,9 +2562,10 @@ function exportMonthlyCsv() {
   showToast('Bulanan CSV diunduh.', 'success');
 }
 function exportArchivesJson() {
-  const data = { schemaVersion: 2, app: 'SOPPulse', exportedAt: new Date().toISOString(),
+  const data = { schemaVersion: 3, app: 'SOPPulse', exportedAt: new Date().toISOString(),
     meta, employees, logs, requests, appeals,
     pendingSignups: isAdminSession ? pendingSignups : undefined,
+    dailyArchives: Object.keys(localStorage).filter(k => k.startsWith(LS_ARCHIVES(''))).reduce((o,k)=>{ const day=k.slice(LS_ARCHIVES('').length); try{o[day]=JSON.parse(localStorage.getItem(k));}catch(_){} return o; },{}),
     monthlyArchives: Object.keys(localStorage).filter(k => k.startsWith(LS_MONTH(''))).reduce((o,k)=>{ try{o[k]=JSON.parse(localStorage.getItem(k));}catch(_){} return o; },{})
   };
   downloadBlob(`soppulse_archive_${todayKey()}.json`, JSON.stringify(data, null, 2), 'application/json');
@@ -4147,7 +4147,7 @@ async function open(){
  panel.classList.remove('hidden');
  $('v18-from').value=$('v18-from').value||new Date(new Date().getFullYear(),new Date().getMonth(),1).toLocaleDateString('en-CA');
  $('v18-to').value=$('v18-to').value||dateKey();
- const isEmp=role()==='employee';$('v18-employee-pick-wrap').classList.toggle('hidden',isEmp);
+ $('v18-employee-pick-wrap').classList.add('hidden');
  await load();
 }
 function close(){
