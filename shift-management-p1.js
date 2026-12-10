@@ -21,7 +21,7 @@ function app(){try{return window.firebase&&firebase.apps&&firebase.apps.length?f
 function db(){const a=app();try{return a?firebase.database(a):null}catch(e){return null}}
 function toast(s){if(typeof window.showToast==='function')window.showToast(s,'info');else alert(s)}
 async function identify(){
- const d=db(),u=window.firebase?.auth?.().currentUser;
+ const d=db(),a=app(),au=a?firebase.auth(a):null,u=au&&au.currentUser;
  if(!d||!u||u.isAnonymous)throw Error('Login Firebase diperlukan.');
  const [a,m]=await Promise.all([d.ref(ADM+'/'+u.uid).get().catch(()=>null),d.ref(MEM+'/'+u.uid).get().catch(()=>null)]);
  const admin=!!(a&&a.val()===true), member=m&&m.val();
@@ -48,7 +48,7 @@ function addEntry(){
  const nav=$('spv-main-nav');
  if(nav&&!$('tab-p1-shifts')){const b=document.createElement('button');b.id='tab-p1-shifts';b.type='button';b.className='px-2 sm:px-3 py-2 rounded-lg text-xs font-bold text-slate-200';b.textContent='🗓️ Shift';b.addEventListener('click',open);nav.appendChild(b)}
  const emp=$('panel-employee-att');
- if(emp&&!$('emp-p1-shifts')){const b=document.createElement('button');b.id='emp-p1-shifts';b.type='button';b.className='w-full px-3 py-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-sm font-bold';b.textContent='🗓️ Jadwal Shift Saya';b.addEventListener('click',open);const anchor=emp.querySelector('.p-3.sm\\:p-5.space-y-3');if(anchor)anchor.appendChild(b)}
+ if(emp&&!$('emp-p1-shifts')){const b=document.createElement('button');b.id='emp-p1-shifts';b.type='button';b.className='w-full px-3 py-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-sm font-bold';b.textContent='🗓️ Jadwal Shift Saya';b.addEventListener('click',open);const anchor=emp.querySelector('.p-3.sm\\:p-5.space-y-3');(anchor||emp).appendChild(b)}
 }
 async function open(){
  build();panel.classList.remove('hidden');
@@ -99,7 +99,7 @@ async function importFile(){
   const idx=Object.fromEntries(required.map(x=>[x,head.indexOf(x)])),known=new Set(Object.values(employees).map(e=>String(e.id))),issues=[],parsed=[];
   matrix.forEach((r,n)=>{
    const x=Object.fromEntries(required.map(k=>[k,r[idx[k]]||'']));if(!x.date&&!x.employee_id&&!x.shift_code)return;
-   const configured=rules.find(a=>a.code===x.shift_code);if(configured){if(!x.start)x.start=configured.start;if(!x.end)x.end=configured.end;}
+   const configured=rules.find(a=>a.code===x.shift_code);if(configured){if(!x.start)x.start=configured.start;if(!x.end)x.end=configured.end;if(x.start!==configured.start||x.end!==configured.end)issues.push('Baris '+(n+2)+': jam tidak sesuai aturan shift '+x.shift_code+'. Gunakan '+configured.start+'–'+configured.end+'.');}
    if(!/^\d{4}-\d{2}-\d{2}$/.test(x.date)||monthOf(x.date)!==($('p1-month').value||monthOf(today())))issues.push('Baris '+(n+2)+': tanggal tidak valid/di luar bulan.');
    if(!known.has(String(x.employee_id)))issues.push('Baris '+(n+2)+': ID karyawan tidak ditemukan.');
    if(!rules.some(a=>a.code===x.shift_code))issues.push('Baris '+(n+2)+': kode shift tidak dikenal.');
@@ -131,7 +131,7 @@ async function publish(){
  try{
   month=$('p1-month').value||monthOf(today());const updates={};
   rows.forEach(x=>{updates['published/'+month+'/'+x.employee_id+'/'+x.date]={...x,month,status:'published',publishedAt:Date.now(),publishedBy:session.uid}});
-  updates['drafts/'+month+'/status']='locked';updates['drafts/'+month+'/lockedAt']=Date.now();updates['drafts/'+month+'/lockedBy']=session.uid;
+  updates['drafts/'+month+'/month']=month;updates['drafts/'+month+'/rows']=rows;updates['drafts/'+month+'/status']='locked';updates['drafts/'+month+'/lockedAt']=Date.now();updates['drafts/'+month+'/lockedBy']=session.uid;
   await db().ref(ROOT).update(updates);state='locked';renderReview();toast('Jadwal berhasil dipublish dan dikunci.'); 
  }catch(e){toast('Publish gagal: '+(e.message||e))}
 }
