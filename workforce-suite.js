@@ -54,11 +54,20 @@ async function open(){
 function close(){panel?.classList.add('hidden')}
 async function loadSchedules(){
  if(!session)return;const d=db(),date=$('ws-date')?.value||today();
- try{schedules=(await d.ref(PATH.SHIFT+'/'+date).get()).val()||{};const list=Object.values(schedules).sort((a,b)=>String(a.empId).localeCompare(String(b.empId)));
+ try{
+  if(session.isAdmin){
+   const ids=Object.keys(employees||{});
+   const entries=await Promise.all(ids.map(async id=>{const snap=await d.ref(PATH.SHIFT+'/'+date+'/'+id).get();return [id,snap.val()]}));
+   schedules=Object.fromEntries(entries.filter(([,v])=>v&&typeof v==='object'));
+  }else{
+   const snap=await d.ref(PATH.SHIFT+'/'+date+'/'+session.empId).get();
+   const mine=snap.val();schedules=mine?{[session.empId]:mine}:{};
+  }
+  const list=Object.values(schedules).sort((a,b)=>String(a.empId).localeCompare(String(b.empId)));
   if(session.isAdmin){$('ws-schedule-list').innerHTML=list.length?'<table class="w-full text-xs mt-3"><thead><tr class="text-left text-slate-500"><th class="p-2">Karyawan</th><th class="p-2">Shift</th><th class="p-2">Jam</th></tr></thead><tbody>'+list.map(x=>'<tr class="border-t"><td class="p-2">'+esc(employees[x.empId]?.name||x.empId)+' • '+esc(x.empId)+'</td><td class="p-2">'+esc(x.shift)+'</td><td class="p-2">'+esc(x.start)+'–'+esc(x.end)+'</td></tr>').join('')+'</tbody></table>':'<p class="text-xs text-slate-400 py-3">Belum ada jadwal pada tanggal ini.</p>';}
   const mine=session.isAdmin?(schedules[$('ws-emp')?.value]||null):(schedules[session.empId]||null);
   $('ws-my-shift').innerHTML=mine?'<b class="text-indigo-700">'+esc(mine.shift)+'</b><p>'+esc(mine.date)+' • '+esc(mine.start)+'–'+esc(mine.end)+'</p>':'Belum ada jadwal untuk '+esc(date)+'.';
- }catch(e){$('ws-status').textContent='Gagal memuat jadwal. Pastikan Firebase Rules versi terbaru sudah diterapkan: '+(e.message||e)}
+ }catch(e){$('ws-status').textContent='Gagal memuat jadwal. Pastikan Firebase Rules terbaru sudah diterapkan: '+(e.message||e)}
 }
 async function saveShift(){
  if(!session?.isAdmin)return;const date=$('ws-date').value,empId=$('ws-emp').value,shift=$('ws-shift').value,start=$('ws-start').value,end=$('ws-end').value;
