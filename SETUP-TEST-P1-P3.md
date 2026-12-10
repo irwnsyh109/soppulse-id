@@ -26,6 +26,9 @@
 - PIC dapat mengunduh template CSV, mengisi jadwal, mengimpor, memvalidasi, dan menyimpan draft.
 - PIC tidak dapat mengubah aturan shift atau menerbitkan/mengunci jadwal.
 - SPV/Admin tetap memegang kendali aturan shift, review akhir, publish, dan lock.
+- SPV/Admin dapat mengoreksi tanggal, kode shift, jam, dan catatan pada tabel review sebelum menyimpan draft.
+- Validasi ulang dilakukan setelah koreksi dan sebelum publish; duplikat, tanggal di luar bulan, ID tidak dikenal, kode shift tidak sah, dan jam yang tidak sesuai aturan ditolak.
+- Riwayat revisi per bulan mulai dicatat saat draft lama ditimpa atau jadwal dipublish.
 - Validasi yang menemukan kesalahan akan menahan penyimpanan draft dan publish.
 - Setelah pembaruan, salin ulang Firebase Rules dari panel Analitik dan Publish di Firebase Console agar izin PIC aktif.
 
@@ -53,7 +56,7 @@
 - [ ] PIC hanya dapat membuka dan menyimpan draft pada bulan penugasannya.
 - [ ] PIC tidak dapat mengubah aturan shift atau menekan Publish.
 - [ ] Jadwal dengan kesalahan validasi tidak dapat disimpan sebagai draft atau dipublish.
-- [ ] SPV/Admin dapat meninjau, menerbitkan, dan mengunci jadwal.
+- [ ] SPV/Admin dapat mengoreksi jadwal pada tabel review, menyimpan draft, meninjau riwayat revisi, menerbitkan, dan mengunci jadwal.
 - [ ] SPV dapat membuka menu Operasional.
 - [ ] SPV dapat menyimpan jadwal untuk tanggal dan karyawan yang dipilih.
 - [ ] Karyawan hanya melihat jadwal milik ID karyawannya.
