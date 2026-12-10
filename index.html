@@ -2548,8 +2548,6 @@ function toCSV(rows) {
    const cell = c => { const value = String(c ?? ''); const safe = /^[\s]*[=+\-@]/.test(value) && !/^\s*-\d+(?:\.\d+)?$/.test(value) ? "'" + value : value; return `"${safe.replace(/"/g, '""')}"`; };
    return rows.map(r => r.map(cell).join(',')).join('\r\n');
  }
-  return rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
-}
 function exportLeaderboardCsv() {
   const list = getSortedEmployees();
   const rows = [['Rank','ID','Nama','Divisi','Shift','Skor']];
