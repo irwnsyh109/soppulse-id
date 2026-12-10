@@ -43,10 +43,17 @@ function addButtons(){
 async function open(){
  build();panel.classList.remove('hidden');
  try{session=await identify();$('ws-status').textContent='Terhubung • akses '+(session.isAdmin?'SPV':'karyawan');$('ws-admin-schedule').classList.toggle('hidden',!session.isAdmin);$('ws-announcement-compose').classList.toggle('hidden',!session.isAdmin);
-  const d=db();employees=(await d.ref(PATH.EMP).get()).val()||{};
-  if(session.isAdmin){const opts=Object.values(employees).filter(e=>e&&e.id).sort((a,b)=>String(a.name).localeCompare(String(b.name),'id'));$('ws-emp').innerHTML=opts.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.name)+' • '+esc(e.id)+'</option>').join('');}
-  else {const e=employees[session.empId]||{};$('ws-profile').innerHTML='<b class="text-sm">'+esc(e.name||session.name)+'</b><p class="text-xs text-slate-500">'+esc(session.empId)+' • '+esc(e.division||'')+' • Shift roster: '+esc(e.shift||'—')+'</p>';}
-  if(session.isAdmin)$('ws-profile').innerHTML='<b class="text-sm">Mode SPV</b><p class="text-xs text-slate-500">Kelola jadwal, pantau pengumuman, dan ekspor data operasional.</p>';
+  const d=db();
+  if(session.isAdmin){
+   employees=(await d.ref(PATH.EMP).get()).val()||{};
+   const opts=Object.values(employees).filter(e=>e&&e.id).sort((a,b)=>String(a.name).localeCompare(String(b.name),'id'));
+   $('ws-emp').innerHTML=opts.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.name)+' • '+esc(e.id)+'</option>').join('');
+   $('ws-profile').innerHTML='<b class="text-sm">Mode SPV</b><p class="text-xs text-slate-500">Kelola jadwal, pantau pengumuman, dan ekspor data operasional.</p>';
+  }else{
+   const snap=await d.ref(PATH.EMP+'/'+session.empId).get(),e=snap.val()||{};
+   employees={[session.empId]:{...e,id:session.empId}};
+   $('ws-profile').innerHTML='<b class="text-sm">'+esc(e.name||session.name)+'</b><p class="text-xs text-slate-500">'+esc(session.empId)+' • '+esc(e.division||'')+' • Shift roster: '+esc(e.shift||'—')+'</p>';
+  }
   await Promise.all([loadSchedules(),loadNotifications(),loadAnnouncements()]);
   startReminderLoop();
  }catch(e){$('ws-status').textContent='Tidak dapat membuka fitur: '+(e.message||e);$('ws-notifications').innerHTML='<p class="text-sm text-rose-600">'+esc(e.message||e)+'</p>'}
