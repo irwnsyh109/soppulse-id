@@ -9,7 +9,14 @@ const { chromium } = require('playwright');
   page.on('console', m => { if (m.type() === 'error') errors.push('CONSOLE: ' + m.text()); });
   try {
     await page.goto('https://irwnsyh109.github.io/soppulse-id/?smoke=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await page.waitForFunction(() => document.querySelector('meta[name="soppulse-build"]')?.content === '2026-12-10-click-hotfix-01', { timeout: 180000 });
+    let deployed = false;
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const marker = await page.locator('meta[name="soppulse-build"]').getAttribute('content').catch(() => null);
+      if (marker === '2026-12-10-click-hotfix-01') { deployed = true; break; }
+      await page.waitForTimeout(10000);
+      await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
+    }
+    if (!deployed) throw new Error('Versi perbaikan belum terbit di GitHub Pages setelah 2 menit.');
     await page.waitForTimeout(800);
     const landing = page.locator('#role-landing');
     results.push({ test: 'landing-visible', pass: await landing.isVisible() });
