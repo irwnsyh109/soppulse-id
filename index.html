@@ -4,13 +4,13 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=5" />
 <meta name="theme-color" content="#0f172a" />
-<meta name="soppulse-build" content="2026-12-10-p1-shift-management-02" />
+<meta name="soppulse-build" content="2026-12-11-v0.9-beta-hardening-01" />
 <meta name="description" content="SOPPulse — sistem absensi, evaluasi SOP, dan leaderboard karyawan." />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="SOPPulse" />
-<title>SOPPulse v14.1 — Retail Operations</title>
+<title>SOPPulse V0.9 Beta — Retail Operations</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -359,7 +359,7 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
   <div class="w-full max-w-sm sm:max-w-md">
     <div class="text-center mb-6">
       <div class="mx-auto mb-3 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-emerald-400 flex items-center justify-center text-xl sm:text-2xl font-black text-white shadow-xl">SP</div>
-      <p class="text-[10px] sm:text-xs font-bold tracking-[.25em] text-indigo-300 uppercase">SOPPulse v14.1</p>
+      <p class="text-[10px] sm:text-xs font-bold tracking-[.25em] text-indigo-300 uppercase">SOPPulse V0.9 Beta</p>
       <h1 class="mt-1.5 text-2xl sm:text-3xl font-black text-white">Pilih peran kamu</h1>
       <p class="mt-2 text-xs sm:text-sm text-slate-400">Masuk sesuai akses yang kamu miliki.</p>
     </div>
@@ -375,7 +375,7 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
         <span class="ml-auto text-slate-400 text-lg shrink-0">›</span>
       </button>
     </div>
-    <p class="text-center text-[10px] text-slate-500 mt-4">SOPPulse v14.1</p>
+    <p class="text-center text-[10px] text-slate-500 mt-4">SOPPulse V0.9 Beta</p>
   </div>
 </section>
 
@@ -941,6 +941,7 @@ const P_MEMBERS = 'soppulse_members_v11';
 const P_EMP_QR = 'soppulse_employee_qr/current';
 const P_ATTENDANCE = 'soppulse_attendance_v11';
 const P_EMP_REQUESTS = 'soppulse_employee_requests_v11';
+const P_ARCHIVES = 'soppulse_archives_v1';
 const EMP_EMAIL_DOMAIN = 'karyawan.soppulse.app';
 
 /* ---------- constants ---------- */
@@ -960,15 +961,15 @@ const FIREBASE_RULES = `{
       "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": false }
     },
     "soppulse_v11": {
-      ".read": "auth != null",
       "meta": {
         ".read": "auth != null",
         ".write": "${ADMIN_COND}",
         ".validate": "newData.hasChildren(['isClosed','date','lastUpdated']) && newData.child('date').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
       },
       "employees": {
-        ".read": "auth != null",
+        ".read": "${ADMIN_COND}",
         "$id": {
+          ".read": "auth != null && (${ADMIN_COND} || (root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === $id))",
           ".write": "${ADMIN_COND}",
           ".validate": "newData.hasChildren(['id','name','division','shift']) && newData.child('id').val() === $id && !newData.child('pwHash').exists() && !newData.child('firebaseEmail').exists()"
         }
@@ -994,7 +995,7 @@ const FIREBASE_RULES = `{
         "$aid": { ".write": "${ADMIN_COND}" }
       },
       "months": {
-        ".read": "auth != null",
+        ".read": "${ADMIN_COND}",
         "$mon": { ".write": "${ADMIN_COND}" }
       }
     },
@@ -1011,19 +1012,19 @@ const FIREBASE_RULES = `{
         ".read": "auth != null && auth.uid === $uid",
         "$cid": {
           "head": {
-            ".write": "auth != null && auth.uid === $uid && !data.exists()",
-            ".validate": "newData.hasChildren(['id','type','empId','uid','createdAt']) && newData.child('uid').val() === $uid && newData.child('type').val().matches(/^(permit|sick|leave|late-fix|audit-clarify|point-appeal|recheck)$/)"
+            ".write": "auth != null && auth.uid === $uid && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val() && !data.exists()",
+            ".validate": "newData.hasChildren(['id','type','empId','uid','createdAt']) && newData.child('uid').val() === $uid && newData.child('empId').val() === root.child('soppulse_members_v11').child($uid).child('empId').val() && newData.child('type').val().matches(/^(permit|sick|leave|late-fix|audit-clarify|point-appeal|recheck)$/)"
           },
           "content": {
-            ".write": "auth != null && auth.uid === $uid && (!data.exists() || root.child('soppulse_claims_v11').child($uid).child($cid).child('status').val() === 'revision')",
+            ".write": "auth != null && auth.uid === $uid && root.child('soppulse_members_v11').child($uid).child('status').val() === 'approved' && root.child('soppulse_claims_v11').child($uid).child($cid).child('head').child('empId').val() === root.child('soppulse_members_v11').child($uid).child('empId').val() && (!data.exists() || root.child('soppulse_claims_v11').child($uid).child($cid).child('status').val() === 'revision')",
             ".validate": "newData.hasChildren(['eventDate','reason','updatedAt','rev']) && newData.child('reason').val().length <= 1000 && newData.child('eventDate').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
           },
           "status": {
-            ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && ((!data.exists() && newData.val() === 'pending') || (data.val() === 'revision' && newData.val() === 'pending')))",
+            ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && root.child('soppulse_members_v11').child($uid).child('status').val() === 'approved' && root.child('soppulse_claims_v11').child($uid).child($cid).child('head').child('empId').val() === root.child('soppulse_members_v11').child($uid).child('empId').val() && ((!data.exists() && newData.val() === 'pending') || (data.val() === 'revision' && newData.val() === 'pending')))",
             ".validate": "newData.val() === 'pending' || newData.val() === 'approved' || newData.val() === 'rejected' || newData.val() === 'revision'"
           },
           "decisions": { "$did": { ".write": "${ADMIN_COND} && !data.exists()", ".validate": "newData.hasChildren(['action','by','at'])" } },
-          "revisions": { "$n": { ".write": "auth != null && auth.uid === $uid && !data.exists()", ".validate": "$n.matches(/^[0-4]$/) && newData.hasChildren(['reason','at'])" } }
+          "revisions": { "$n": { ".write": "auth != null && auth.uid === $uid && root.child('soppulse_members_v11').child($uid).child('status').val() === 'approved' && root.child('soppulse_claims_v11').child($uid).child($cid).child('head').child('empId').val() === root.child('soppulse_members_v11').child($uid).child('empId').val() && !data.exists()", ".validate": "$n.matches(/^[0-4]$/) && newData.hasChildren(['reason','at'])" } }
         }
       }
     },
@@ -1046,8 +1047,8 @@ const FIREBASE_RULES = `{
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
         "$day": {
-          ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val())",
-          ".validate": "newData.hasChildren(['empId','date','checkIn','checkOut','status','updatedAt']) && newData.child('date').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('status').val().matches(/^(present|permit|leave|sick|absent|off)$/)"
+          ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val() && newData.child('status').val() === 'present' && newData.child('date').val() === $day)",
+          ".validate": "newData.hasChildren(['empId','date','checkIn','checkOut','status','updatedAt']) && newData.child('date').val() === $day && $day.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('status').val().matches(/^(present|permit|leave|sick|absent|off)$/)"
         }
       }
     },
@@ -1056,7 +1057,7 @@ const FIREBASE_RULES = `{
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
         "$rid": {
-          ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && !data.exists() && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val())",
+          ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && !data.exists() && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val() && newData.child('status').val() === 'pending')",
           ".validate": "newData.hasChildren(['id','uid','empId','type','note','status','ts']) && newData.child('uid').val() === $uid && newData.child('status').val().matches(/^(pending|approved|rejected)$/) && newData.child('type').val().matches(/^(permit|sick|leave|late-fix|audit-clarify|point-appeal|recheck)$/)"
         }
       }
@@ -1065,7 +1066,7 @@ const FIREBASE_RULES = `{
       "$date": {
         "$empId": {
           ".read": "auth != null && (root.child('soppulse_admins').child(auth.uid).val() === true || (root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === $empId))",
-          ".write": false,
+          ".write": "${ADMIN_COND}",
           ".validate": "newData.hasChildren(['date','empId','shift','start','end','updatedAt']) && newData.child('date').val() === $date && newData.child('empId').val() === $empId && $date.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
         }
       }
@@ -1085,10 +1086,14 @@ const FIREBASE_RULES = `{
           ".write": "${ADMIN_COND}"
         }
       },
+      "employeeDirectory": {
+        ".read": "${ADMIN_COND} || (auth != null && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_shift_management_p1').child('picAssignmentsByUid').child(auth.uid).hasChildren())",
+        ".write": "${ADMIN_COND}"
+      },
       "drafts": {
         "$month": {
           ".read": "${ADMIN_COND} || (auth != null && root.child('soppulse_shift_management_p1').child('picAssignmentsByUid').child(auth.uid).child($month).val() === true)",
-          ".write": "${ADMIN_COND} || (auth != null && root.child('soppulse_shift_management_p1').child('picAssignmentsByUid').child(auth.uid).child($month).val() === true)"
+          ".write": "${ADMIN_COND} || (auth != null && root.child('soppulse_shift_management_p1').child('picAssignmentsByUid').child(auth.uid).child($month).val() === true && (!data.exists() || data.child('status').val() !== 'locked') && newData.child('status').val() === 'draft')"
         }
       },
       "revisions": {
@@ -1098,11 +1103,13 @@ const FIREBASE_RULES = `{
         }
       },
       "published": {
-        ".read": "${ADMIN_COND}",
         "$month": {
           "$empId": {
             ".read": "${ADMIN_COND} || (auth != null && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === $empId)",
-            ".write": "${ADMIN_COND}"
+            ".write": "${ADMIN_COND}",
+            "$date": {
+              ".validate": "newData.hasChildren(['date','employee_id','shift_code','start','end']) && newData.child('date').val() === $date && $date.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('employee_id').val() === $empId"
+            }
           }
         }
       }
@@ -1111,7 +1118,7 @@ const FIREBASE_RULES = `{
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
         "$nid": {
-          ".write": "${ADMIN_COND}",
+          ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && data.exists() && newData.child('id').val() === data.child('id').val() && newData.child('title').val() === data.child('title').val() && newData.child('body').val() === data.child('body').val() && newData.child('ts').val() === data.child('ts').val() && newData.child('read').val() === true)",
           ".validate": "newData.hasChildren(['id','title','body','ts','read']) && newData.child('title').val().length <= 100 && newData.child('body').val().length <= 1000"
         }
       }
@@ -1121,6 +1128,15 @@ const FIREBASE_RULES = `{
       "$id": {
         ".write": "${ADMIN_COND}",
         ".validate": "newData.hasChildren(['id','title','body','ts','by']) && newData.child('title').val().length <= 100 && newData.child('body').val().length <= 2000"
+      }
+    },
+    "soppulse_archives_v1": {
+      "daily": {
+        "$day": {
+          ".read": "${ADMIN_COND}",
+          ".write": "${ADMIN_COND}",
+          ".validate": "$day.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.hasChildren(['meta','employees','logs','requests','appeals'])"
+        }
       }
     }
   }
@@ -1396,6 +1412,7 @@ function saveEmp(emp, broadcast = true) {
     delete pub.pwHash;        // ALWAYS strip hash — never send to RTDB
     delete pub.firebaseEmail;
     trackWrite('karyawan ' + emp.id, firebaseDb.ref(P_EMP + '/' + emp.id).set(pub)).catch(() => {});
+    firebaseDb.ref('soppulse_shift_management_p1/employeeDirectory/' + emp.id).set({ id: emp.id, name: String(emp.name || '').slice(0,60), division: String(emp.division || '').slice(0,40) }).catch(e => console.warn('employee directory sync', e));
   }
   if (broadcast && syncChannel) { try { syncChannel.postMessage({ type:'EMP', id: emp.id }); } catch(_) {} }
 }
@@ -1883,13 +1900,15 @@ function buildRoleNav() {
 }
 const SPV_MORE_ITEMS = [
   ['monthly','▦','Bulanan'],['performance','↗','Timeline'],
-  ['history','🗂','Riwayat'],['shift','🗓','Shift Management'],['admin-settings','⚙','Pengaturan']
+  ['history','🗂','Riwayat'],['shift','🗓','Shift Management'],
+  ['workforce','📣','Operasional'],['admin-settings','⚙','Pengaturan']
 ];
 let spViewOverride = '';
 function spNavigate(mode) {
   if (mode === 'split') mode = 'spv';
   closeMoreMenu();
   if (mode === 'shift') { window.SOPPulseShiftManagement?.open(); return; }
+  if (mode === 'workforce') { window.SOPPulseWorkforce?.open(); return; }
   if (mode === 'history') { spViewOverride = 'history'; window.SOPPulseHistory?.open(); buildRoleNav(); return; }
   window.setMode(mode);
   window.scrollTo({ top: 0 });
@@ -1948,7 +1967,7 @@ function setupUnifiedPanels() {
     const logsPanel = document.createElement('div');
     logsPanel.id = 'report-audit-log';
     logsPanel.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-5';
-    logsPanel.innerHTML = `<div class="flex items-center justify-between gap-2 mb-3"><div><h3 class="text-sm font-extrabold text-slate-900">Log Aktivitas & Audit</h3><p class="text-[11px] text-slate-500">Jejak tindakan SPV dan aktivitas sistem yang sedang tersedia.</p></div><span id="report-log-count" class="text-[11px] text-slate-500"></span></div><div id="report-log-list" class="space-y-2 max-h-[520px] overflow-y-auto custom-scroll"></div>`;
+    logsPanel.innerHTML = `<div class="flex items-center justify-between gap-2 mb-3"><div><h3 class="text-sm font-extrabold text-slate-900">Log Aktivitas Hari Ini</h3><p class="text-[11px] text-slate-500">Jejak tindakan SPV dan aktivitas sistem pada tanggal berjalan.</p></div><span id="report-log-count" class="text-[11px] text-slate-500"></span></div><div id="report-log-list" class="space-y-2 max-h-[520px] overflow-y-auto custom-scroll"></div>`;
     report.appendChild(logsPanel);
   }
 }
@@ -2291,6 +2310,7 @@ async function approveSignup(empId, ok) {
       const emp = syncEmp(existing || { id: empId, name: String(p.name || '').slice(0, 60), division: String(p.division || 'Kasir'), shift: 'Pagi', attendanceStatus: 'off', checks: {}, history: [], createdAt: Date.now() });
       const pub = { ...emp }; delete pub.pwHash; delete pub.firebaseEmail;
       await withTimeout(firebaseDb.ref(P_EMP + '/' + empId).set(pub), 12000);
+      await withTimeout(firebaseDb.ref('soppulse_shift_management_p1/employeeDirectory/' + empId).set({ id: empId, name: String(emp.name || '').slice(0,60), division: String(emp.division || '').slice(0,40) }), 12000);
       await withTimeout(firebaseDb.ref(P_MEMBERS + '/' + p.uid).set({ status: 'approved', empId, ts: Date.now() }), 12000);
       employees[empId] = emp; lsSet(LS_EMP(empId), emp); persistEmployeeIds();
     } else {
@@ -2545,8 +2565,9 @@ function downloadBlob(name, content, mime = 'text/plain') {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function toCSV(rows) {
-  return rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
-}
+   const cell = c => { const value = String(c ?? ''); const safe = /^[\s]*[=+\-@]/.test(value) && !/^\s*-\d+(?:\.\d+)?$/.test(value) ? "'" + value : value; return `"${safe.replace(/"/g, '""')}"`; };
+   return rows.map(r => r.map(cell).join(',')).join('\r\n');
+ }
 function exportLeaderboardCsv() {
   const list = getSortedEmployees();
   const rows = [['Rank','ID','Nama','Divisi','Shift','Skor']];
@@ -2561,10 +2582,17 @@ function exportMonthlyCsv() {
   downloadBlob(`soppulse_monthly_${monthlyMonth}.csv`, toCSV(rows), 'text/csv;charset=utf-8');
   showToast('Bulanan CSV diunduh.', 'success');
 }
-function exportArchivesJson() {
-  const data = { schemaVersion: 2, app: 'SOPPulse', exportedAt: new Date().toISOString(),
+async function exportArchivesJson() {
+  let serverDailyArchives = {};
+  if (firebaseDb && isAdminSession) {
+    try { serverDailyArchives = (await withTimeout(firebaseDb.ref(P_ARCHIVES + '/daily').get(), 15000)).val() || {}; }
+    catch (e) { showToast('Arsip cloud tidak dapat dimuat; ekspor tetap berisi arsip perangkat ini: ' + fbErr(e), 'warning'); }
+  }
+  const data = { schemaVersion: 4, app: 'SOPPulse', exportedAt: new Date().toISOString(),
     meta, employees, logs, requests, appeals,
     pendingSignups: isAdminSession ? pendingSignups : undefined,
+    serverDailyArchives,
+    dailyArchives: Object.keys(localStorage).filter(k => k.startsWith(LS_ARCHIVES(''))).reduce((o,k)=>{ const day=k.slice(LS_ARCHIVES('').length); try{o[day]=JSON.parse(localStorage.getItem(k));}catch(_){} return o; },{}),
     monthlyArchives: Object.keys(localStorage).filter(k => k.startsWith(LS_MONTH(''))).reduce((o,k)=>{ try{o[k]=JSON.parse(localStorage.getItem(k));}catch(_){} return o; },{})
   };
   downloadBlob(`soppulse_archive_${todayKey()}.json`, JSON.stringify(data, null, 2), 'application/json');
@@ -2826,7 +2854,7 @@ async function deleteEmployee(id) {
   if (userRole !== 'spv' || !canPush()) return;
   const yes = await openConfirm('Hapus karyawan?', id + ' akan dihapus dari roster online. Akun Firebase Authentication tidak ikut dihapus.');
   if (!yes) return;
-  try { await withTimeout(firebaseDb.ref(P_EMP + '/' + id).remove(), 12000); }
+  try { await withTimeout(firebaseDb.ref(P_EMP + '/' + id).remove(), 12000); await withTimeout(firebaseDb.ref('soppulse_shift_management_p1/employeeDirectory/' + id).remove(), 12000); }
   catch (e) { showToast('Karyawan belum dihapus dari server: ' + fbErr(e), 'warning'); return; }
   delete employees[id]; localStorage.removeItem(LS_EMP(id)); persistEmployeeIds();
   addLog('DELETE_EMP', id, 'dihapus dari roster');
@@ -2958,6 +2986,7 @@ async function submitEmployeeId() {
     isSpvUnlocked = false;
     selfEmpId = id;
     currentMode = 'employee';
+    syncListenersToAuth();
     attachSelfRequestListener(firebaseAuth.currentUser.uid);
     startEmployeeIdleWatch();
     safeRoleUrl('employee');
@@ -3715,19 +3744,23 @@ function attachRealtimeListeners() {
     realtimeRefs.push(ref);
   };
   on(P_META, v => { if (v && typeof v === 'object') { meta = { ...meta, ...v }; renderApp(); } });
-  on(P_EMP, v => {
-    // Snapshot Firebase (termasuk null) adalah sumber kebenaran; cache lama tidak dipertahankan.
-    const cloudEmployees = {};
-    Object.keys(v || {}).forEach(id => {
-      if (!EMP_ID_RE.test(id) || !v[id] || typeof v[id] !== 'object') return;
-      const merged = syncEmp({ ...v[id], id });
-      cloudEmployees[id] = merged; lsSet(LS_EMP(id), merged);
+  if (isAdminSession || selfEmpId) {
+    const employeePath = isAdminSession ? P_EMP : P_EMP + '/' + selfEmpId;
+    on(employeePath, v => {
+      // Admin membaca roster penuh; karyawan hanya membaca profil miliknya.
+      const sourceEmployees = isAdminSession ? (v || {}) : (v && selfEmpId ? { [selfEmpId]: v } : {});
+      const cloudEmployees = {};
+      Object.keys(sourceEmployees).forEach(id => {
+        if (!EMP_ID_RE.test(id) || !sourceEmployees[id] || typeof sourceEmployees[id] !== 'object') return;
+        const merged = syncEmp({ ...sourceEmployees[id], id });
+        cloudEmployees[id] = merged; lsSet(LS_EMP(id), merged);
+      });
+      employees = cloudEmployees;
+      persistEmployeeIds();
+      if (!selectedEmpId || !employees[selectedEmpId]) selectedEmpId = Object.keys(employees)[0] || '';
+      renderApp();
     });
-    employees = cloudEmployees;
-    persistEmployeeIds();
-    if (!selectedEmpId || !employees[selectedEmpId]) selectedEmpId = Object.keys(employees)[0] || '';
-    renderApp();
-  });
+  }
   // logs/requests/appeals hanya boleh dibaca admin (ADMIN_COND) -> pasang hanya untuk sesi admin
   if (isAdminSession) {
     on(P_LOGS + '/' + todayKey(), v => { logs = toArr(v); renderKPI(); });
@@ -3764,7 +3797,7 @@ function attachRealtimeListeners() {
 /* Listener dipasang ulang setiap identitas/hak auth berubah (listener yang ditolak Rules tidak hidup lagi sendiri). */
 function syncListenersToAuth() {
   if (!firebaseDb) return;
-  const sig = (lastAuthUid || '-') + '|' + (isAdminSession ? 'A' : 'U');
+  const sig = (lastAuthUid || '-') + '|' + (isAdminSession ? 'A' : 'U') + '|' + (selfEmpId || '-');
   if (sig === listenSig) return;
   listenSig = sig;
   attachRealtimeListeners();
@@ -3864,7 +3897,8 @@ async function resetAllDayData() {
       [P_META]: nextMeta,
       [P_LOGS + '/' + todayKey()]: [],
       [P_APPEALS + '/' + todayKey()]: [],
-      [P_REQUESTS + '/' + todayKey()]: []
+      [P_REQUESTS + '/' + todayKey()]: [],
+      [P_ARCHIVES + '/daily/' + todayKey()]: archive
     };
     const resetEmployees = {};
     Object.values(employees).forEach(emp => {
@@ -4110,7 +4144,7 @@ Object.assign(window, {
 </script>
 <script>
 /* digabung dari operational-history.js */
-/* SOPPulse v18: Operational History (read-only, role-scoped) */
+/* SOPPulse V0.9 Beta: Operational History (read-only, role-scoped) */
 (function(){
 'use strict';
 const ROOT='soppulse_v11', ATT='soppulse_attendance_v11', MEMBERS='soppulse_members_v11', REQUESTS='soppulse_employee_requests_v11', EMP='soppulse_v11/employees';
@@ -4127,7 +4161,7 @@ function addEntryPoints(){
 function ensurePanel(){
  if(panel)return panel;
  panel=document.createElement('section');panel.id='v18-history-panel';panel.className='hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden';
- panel.innerHTML='<div class="p-4 sm:p-5 bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 text-white"><div class="flex flex-wrap justify-between gap-3 items-center"><div><p class="text-[10px] uppercase tracking-widest text-indigo-300 font-bold">SOPPulse v18 • P1</p><h2 class="text-xl font-extrabold mt-1">🗂️ Riwayat & Audit Trail</h2><p class="text-xs text-slate-300 mt-1">Riwayat absensi dan pengajuan berdasarkan catatan Firebase.</p></div><button id="v18-history-refresh" class="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-xs font-bold">↻ Muat ulang</button></div></div><div class="p-3 sm:p-5 space-y-4"><div id="v18-employee-pick-wrap" class="hidden"><label class="block text-[11px] font-bold text-slate-500 mb-1">KARYAWAN</label><select id="v18-employee-pick" class="w-full sm:max-w-sm px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"></select></div><div class="rounded-2xl border border-slate-200 overflow-hidden"><div class="p-3 bg-slate-50 border-b flex items-center justify-between gap-2"><button id="v18-cal-prev" type="button" class="px-3 py-2 rounded-lg border bg-white text-xs font-bold">‹</button><b id="v18-cal-title" class="text-sm">Kalender aktivitas</b><button id="v18-cal-next" type="button" class="px-3 py-2 rounded-lg border bg-white text-xs font-bold">›</button></div><div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-500 bg-slate-50"><span class="p-2">Min</span><span class="p-2">Sen</span><span class="p-2">Sel</span><span class="p-2">Rab</span><span class="p-2">Kam</span><span class="p-2">Jum</span><span class="p-2">Sab</span></div><div id="v18-calendar-grid" class="grid grid-cols-7 gap-px bg-slate-200"></div><div class="p-2 text-[10px] text-slate-500">Titik menandakan ada catatan absensi atau pengajuan pada tanggal tersebut.</div></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-[11px] font-bold text-slate-600">DARI TANGGAL<input id="v18-from" type="date" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl"></label><label class="text-[11px] font-bold text-slate-600">SAMPAI TANGGAL<input id="v18-to" type="date" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl"></label></div><div id="v18-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div><div class="flex flex-wrap gap-2"><button id="v18-export-csv" type="button" class="px-3 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">Ekspor Excel (CSV)</button><button id="v18-export-pdf" type="button" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">Cetak / Simpan PDF</button></div><div class="rounded-2xl border border-slate-200 overflow-hidden"><div class="p-3 bg-slate-50 border-b border-slate-200 flex justify-between"><b class="text-sm">📅 Riwayat Absensi</b><span id="v18-count" class="text-[10px] text-slate-500"></span></div><div class="overflow-x-auto"><table class="w-full min-w-[520px] text-left text-xs"><thead class="bg-slate-50 text-slate-500"><tr><th class="p-3">Tanggal</th><th class="p-3">Status</th><th class="p-3">Masuk</th><th class="p-3">Pulang</th><th class="p-3">Update</th></tr></thead><tbody id="v18-att-rows" class="divide-y divide-slate-100"></tbody></table></div></div><div class="rounded-2xl border border-indigo-200 overflow-hidden"><div class="p-3 bg-indigo-50 border-b border-indigo-100"><b class="text-sm text-indigo-950">🧾 Riwayat Pengajuan & Audit</b><p class="text-[10px] text-indigo-700 mt-1">Catatan yang benar-benar tersedia di database; tidak merekonstruksi data yang tidak pernah tersimpan.</p></div><div id="v18-event-rows" class="p-3 space-y-2"></div></div><div id="v18-audit-wrap" class="hidden rounded-2xl border border-amber-200 overflow-hidden"><div class="p-3 bg-amber-50 border-b border-amber-100"><b class="text-sm text-amber-950">🛡️ Audit Trail SPV</b><p class="text-[10px] text-amber-700 mt-1">Aktivitas operasional yang tersimpan di log Firebase.</p></div><div id="v18-audit-rows" class="p-3 space-y-2"></div></div><p id="v18-note" class="text-[10px] text-slate-500"></p><button id="v18-back" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">← Kembali</button></div>';
+ panel.innerHTML='<div class="p-4 sm:p-5 bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 text-white"><div class="flex flex-wrap justify-between gap-3 items-center"><div><p class="text-[10px] uppercase tracking-widest text-indigo-300 font-bold">SOPPulse V0.9 Beta • Riwayat</p><h2 class="text-xl font-extrabold mt-1">🗂️ Riwayat & Audit Trail</h2><p class="text-xs text-slate-300 mt-1">Riwayat absensi dan pengajuan berdasarkan catatan Firebase.</p></div><button id="v18-history-refresh" class="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-xs font-bold">↻ Muat ulang</button></div></div><div class="p-3 sm:p-5 space-y-4"><div id="v18-employee-pick-wrap" class="hidden"><label class="block text-[11px] font-bold text-slate-500 mb-1">KARYAWAN</label><select id="v18-employee-pick" class="w-full sm:max-w-sm px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"></select></div><div class="rounded-2xl border border-slate-200 overflow-hidden"><div class="p-3 bg-slate-50 border-b flex items-center justify-between gap-2"><button id="v18-cal-prev" type="button" class="px-3 py-2 rounded-lg border bg-white text-xs font-bold">‹</button><b id="v18-cal-title" class="text-sm">Kalender aktivitas</b><button id="v18-cal-next" type="button" class="px-3 py-2 rounded-lg border bg-white text-xs font-bold">›</button></div><div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-500 bg-slate-50"><span class="p-2">Min</span><span class="p-2">Sen</span><span class="p-2">Sel</span><span class="p-2">Rab</span><span class="p-2">Kam</span><span class="p-2">Jum</span><span class="p-2">Sab</span></div><div id="v18-calendar-grid" class="grid grid-cols-7 gap-px bg-slate-200"></div><div class="p-2 text-[10px] text-slate-500">Titik menandakan ada catatan absensi atau pengajuan pada tanggal tersebut.</div></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-[11px] font-bold text-slate-600">DARI TANGGAL<input id="v18-from" type="date" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl"></label><label class="text-[11px] font-bold text-slate-600">SAMPAI TANGGAL<input id="v18-to" type="date" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl"></label></div><div id="v18-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div><div class="flex flex-wrap gap-2"><button id="v18-export-csv" type="button" class="px-3 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">Ekspor Excel (CSV)</button><button id="v18-export-pdf" type="button" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">Cetak / Simpan PDF</button></div><div class="rounded-2xl border border-slate-200 overflow-hidden"><div class="p-3 bg-slate-50 border-b border-slate-200 flex justify-between"><b class="text-sm">📅 Riwayat Absensi</b><span id="v18-count" class="text-[10px] text-slate-500"></span></div><div class="overflow-x-auto"><table class="w-full min-w-[520px] text-left text-xs"><thead class="bg-slate-50 text-slate-500"><tr><th class="p-3">Tanggal</th><th class="p-3">Status</th><th class="p-3">Masuk</th><th class="p-3">Pulang</th><th class="p-3">Update</th></tr></thead><tbody id="v18-att-rows" class="divide-y divide-slate-100"></tbody></table></div></div><div class="rounded-2xl border border-indigo-200 overflow-hidden"><div class="p-3 bg-indigo-50 border-b border-indigo-100"><b class="text-sm text-indigo-950">🧾 Riwayat Pengajuan & Audit</b><p class="text-[10px] text-indigo-700 mt-1">Catatan yang benar-benar tersedia di database; tidak merekonstruksi data yang tidak pernah tersimpan.</p></div><div id="v18-event-rows" class="p-3 space-y-2"></div></div><div id="v18-audit-wrap" class="hidden rounded-2xl border border-amber-200 overflow-hidden"><div class="p-3 bg-amber-50 border-b border-amber-100"><b class="text-sm text-amber-950">🛡️ Audit Trail SPV</b><p class="text-[10px] text-amber-700 mt-1">Aktivitas operasional yang tersimpan di log Firebase.</p></div><div id="v18-audit-rows" class="p-3 space-y-2"></div></div><p id="v18-note" class="text-[10px] text-slate-500"></p><button id="v18-back" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">← Kembali</button></div>';
  const main=document.querySelector('main');(main||document.body).appendChild(panel);
  $('v18-history-refresh').addEventListener('click',load);
  $('v18-from').addEventListener('change',render);$('v18-to').addEventListener('change',render);$('v18-cal-prev').addEventListener('click',()=>{calendarMonth.setMonth(calendarMonth.getMonth()-1);renderCalendar()});$('v18-cal-next').addEventListener('click',()=>{calendarMonth.setMonth(calendarMonth.getMonth()+1);renderCalendar()});
@@ -4146,7 +4180,7 @@ async function open(){
  panel.classList.remove('hidden');
  $('v18-from').value=$('v18-from').value||new Date(new Date().getFullYear(),new Date().getMonth(),1).toLocaleDateString('en-CA');
  $('v18-to').value=$('v18-to').value||dateKey();
- const isEmp=role()==='employee';$('v18-employee-pick-wrap').classList.toggle('hidden',isEmp);
+ $('v18-employee-pick-wrap').classList.add('hidden');
  await load();
 }
 function close(){
@@ -4187,7 +4221,7 @@ async function load(){
   render();
  }catch(e){$('v18-note').textContent='Tidak dapat memuat riwayat: '+(e.message||e)+' • Periksa Firebase Rules dan hak akses.';body.innerHTML='<tr><td colspan="5" class="p-4 text-center text-rose-600">'+esc(e.message||e)+'</td></tr>'}
 }
-function exportCsv(){const from=$('v18-from').value||'0000-00-00',to=$('v18-to').value||'9999-99-99',data=rows.filter(x=>x.date>=from&&x.date<=to),req=(window.__soppulseV18Requests||[]).filter(x=>{const t=Number(x.ts||0),day=x.date||(t?new Date(t).toLocaleDateString('en-CA'):'');return day>=from&&day<=to});const out=[['Jenis','Tanggal','Status/Tipe','Masuk','Pulang','Keterangan','Waktu'],...data.map(x=>['Absensi',x.date,x.status||'',x.checkIn||'',x.checkOut||'','',x.updatedAt?new Date(x.updatedAt).toLocaleString('id-ID'):'']),...req.map(x=>['Pengajuan',x.date||(x.ts?new Date(x.ts).toLocaleDateString('en-CA'):''),x.type||'', '', '',x.note||'',x.ts?new Date(x.ts).toLocaleString('id-ID'):''])];const csv='\ufeff'+out.map(r=>r.map(v=>'\"'+String(v==null?'':v).replace(/\"/g,'\"\"')+'\"').join(';')).join('\r\n'),blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SOPPulse-Riwayat-'+from+'-sd-'+to+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url)}
+function exportCsv(){const from=$('v18-from').value||'0000-00-00',to=$('v18-to').value||'9999-99-99',data=rows.filter(x=>x.date>=from&&x.date<=to),req=(window.__soppulseV18Requests||[]).filter(x=>{const t=Number(x.ts||0),day=x.date||(t?new Date(t).toLocaleDateString('en-CA'):'');return day>=from&&day<=to});const out=[['Jenis','Tanggal','Status/Tipe','Masuk','Pulang','Keterangan','Waktu'],...data.map(x=>['Absensi',x.date,x.status||'',x.checkIn||'',x.checkOut||'','',x.updatedAt?new Date(x.updatedAt).toLocaleString('id-ID'):'']),...req.map(x=>['Pengajuan',x.date||(x.ts?new Date(x.ts).toLocaleDateString('en-CA'):''),x.type||'', '', '',x.note||'',x.ts?new Date(x.ts).toLocaleString('id-ID'):''])];const csv='\ufeff'+out.map(r=>r.map(v=>{const value=String(v==null?'':v),safe=/^[\s]*[=+\-@]/.test(value)&&!/^\s*-\d+(?:\.\d+)?$/.test(value)?"'"+value:value;return '"'+safe.replace(/"/g,'""')+'"'}).join(';')).join('\r\n'),blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SOPPulse-Riwayat-'+from+'-sd-'+to+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 function renderCalendar(){const grid=$('v18-calendar-grid');if(!grid)return;const y=calendarMonth.getFullYear(),m=calendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();$('v18-cal-title').textContent=calendarMonth.toLocaleDateString('id-ID',{month:'long',year:'numeric'});const att=new Set(rows.map(x=>String(x.date||'')));const req=new Set((window.__soppulseV18Requests||[]).map(x=>{const t=Number(x.ts||0);return x.date|| (t?new Date(t).toLocaleDateString('en-CA'):'' )}));let html='';for(let i=0;i<first;i++)html+='<div class="min-h-12 bg-white"></div>';for(let d=1;d<=days;d++){const key=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'),has=att.has(key)||req.has(key);html+='<div class="min-h-12 bg-white p-1 text-center"><span class="inline-flex items-center justify-center w-7 h-7 rounded-full text-xs '+(has?'bg-indigo-100 text-indigo-800 font-extrabold':'text-slate-600')+'">'+d+'</span>'+(has?'<span class="block mx-auto mt-0.5 w-1.5 h-1.5 rounded-full bg-indigo-500"></span>':'')+'</div>';}grid.innerHTML=html;}
 function render(){
  renderCalendar();
@@ -4211,5 +4245,6 @@ window.SOPPulseHistory={open,close,load};
 </script>
 <script src="./shift-management-p1.js"></script>
 
+<script src="./workforce-suite.js"></script>
 </body>
 </html>

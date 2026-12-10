@@ -46,6 +46,7 @@ function build(){
  $('p1-publish').addEventListener('click',publish);
  $('p1-month').addEventListener('change',()=>{const m=$('p1-month').value;if(!session?.admin&&!picMonths.includes(m)){toast('PIC tidak ditugaskan untuk bulan tersebut.');$('p1-month').value=month;return}loadDraft()});
  $('p1-emp-month').addEventListener('change',loadEmployeeRoster);
+ $('p1-pic-employee').addEventListener('change',()=>{if(session?.admin)loadPicAssignments()});
  $('p1-review').addEventListener('change',onReviewEdit);
  $('p1-month').addEventListener('change',loadRevisionHistory);
  $('p1-history-refresh').addEventListener('click',loadRevisionHistory);
@@ -65,8 +66,12 @@ async function open(){
   $('p1-admin').classList.toggle('hidden',!session.canManage);$('p1-employee').classList.toggle('hidden',session.canManage);
   $('p1-pic-card').classList.toggle('hidden',!session.admin);$('p1-rules-card').classList.toggle('hidden',!session.admin);$('p1-history-card').classList.toggle('hidden',!session.admin);
   if(session.canManage){
-   employees=(await db().ref(EMP).get()).val()||{};
-   if(session.admin){members=(await db().ref(MEM).get()).val()||{};$('p1-pic-month').value=monthOf(today());renderPICEmployees();await loadPicAssignments();$('p1-effective').value=today()}
+   employees=session.admin?(await db().ref(EMP).get()).val()||{}:(await db().ref(ROOT+'/employeeDirectory').get()).val()||{};
+   if(session.admin){
+    const directory=Object.fromEntries(Object.values(employees).filter(e=>e&&e.id).map(e=>[e.id,{id:e.id,name:String(e.name||'').slice(0,60),division:String(e.division||'').slice(0,40)}]));
+    if(Object.keys(directory).length)await db().ref(ROOT+'/employeeDirectory').update(directory);
+    members=(await db().ref(MEM).get()).val()||{};$('p1-pic-month').value=monthOf(today());renderPICEmployees();await loadPicAssignments();$('p1-effective').value=today()
+   }
    $('p1-month').value=session.admin?monthOf(today()):(picMonths.sort().slice(-1)[0]||monthOf(today()));
    if(session.admin||picMonths.includes($('p1-month').value)){await loadRules();await loadDraft();if(session.admin)await loadRevisionHistory()}
    $('p1-save-rules').disabled=!session.admin;

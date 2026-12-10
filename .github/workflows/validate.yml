@@ -18,6 +18,7 @@ jobs:
         run: |
           node --check operational-history.js
           node --check shift-management-p1.js
+          node --check workforce-suite.js
           python3 - <<'PY'
           import re
           from pathlib import Path
@@ -48,3 +49,12 @@ jobs:
           grep -q 'soppulse_notifications_v1' index.html
           grep -q 'soppulse_announcements_v1' index.html
           grep -q 'v18-calendar-grid' operational-history.js
+          grep -q 'soppulse_archives_v1' index.html
+          grep -q 'employeeDirectory' index.html
+          grep -q 'markNotificationRead' workforce-suite.js
+          grep -q 'reset,loadSchedules' workforce-suite.js
+          ! grep -q '"soppulse_v11": {[[:space:]]*".read": "auth != null"' index.html
+          grep -q '2026-12-11-v0.9-beta-hardening-01' index.html
+          ! grep -q 'SOPPulse v14.1\|SOPPulse v18' index.html
+          grep -q 'safe=' index.html
+          grep -q 'safe=' workforce-suite.js

@@ -12,7 +12,7 @@ const { chromium } = require('playwright');
     let deployed = false;
     for (let attempt = 0; attempt < 12; attempt++) {
       const marker = await page.locator('meta[name="soppulse-build"]').getAttribute('content').catch(() => null);
-      if (marker === '2026-12-10-click-hotfix-01') { deployed = true; break; }
+      if (marker === '2026-12-11-v0.9-beta-hardening-01') { deployed = true; break; }
       await page.waitForTimeout(10000);
       await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
     }
