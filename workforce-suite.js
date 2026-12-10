@@ -99,7 +99,7 @@ function checkReminder(){
 function startReminderLoop(){if(timer)clearInterval(timer);timer=setInterval(checkReminder,30000);checkReminder()}
 function exportCsv(){
  const date=$('ws-date')?.value||today(),list=Object.values(schedules).sort((a,b)=>String(a.empId).localeCompare(String(b.empId))),rows=[['Tanggal','ID Karyawan','Nama','Shift','Mulai','Selesai'],...list.map(x=>[date,x.empId,employees[x.empId]?.name||'',x.shift,x.start,x.end])];
- const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(';')).join('\r\n'),blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SOPPulse-Jadwal-'+date+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url)
+ const csv='\ufeff'+rows.map(r=>r.map(v=>{const value=String(v==null?'':v),safe=/^[\s]*[=+\-@]/.test(value)&&!/^\s*-\d+(?:\.\d+)?$/.test(value)?"'"+value:value;return '"'+safe.replace(/"/g,'""')+'"'}).join(';')).join('\r\n'),blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SOPPulse-Jadwal-'+date+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
 function init(){addButtons();const nav=$('spv-main-nav'),emp=$('panel-employee-att');if(!nav&&!emp)return;build()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
