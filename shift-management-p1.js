@@ -21,7 +21,7 @@ function app(){try{return window.firebase&&firebase.apps&&firebase.apps.length?f
 function db(){const a=app();try{return a?firebase.database(a):null}catch(e){return null}}
 function toast(s){if(typeof window.showToast==='function')window.showToast(s,'info');else alert(s)}
 async function identify(){
- const d=db(),a=app(),au=a?firebase.auth(a):null,u=au&&au.currentUser;
+ const d=db(),firebaseApp=app(),au=firebaseApp?firebase.auth(firebaseApp):null,u=au&&au.currentUser;
  if(!d||!u||u.isAnonymous)throw Error('Login Firebase diperlukan.');
  const [a,m]=await Promise.all([d.ref(ADM+'/'+u.uid).get().catch(()=>null),d.ref(MEM+'/'+u.uid).get().catch(()=>null)]);
  const admin=!!(a&&a.val()===true), member=m&&m.val();
