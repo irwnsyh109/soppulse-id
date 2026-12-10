@@ -966,9 +966,9 @@ const FIREBASE_RULES = `{
         ".validate": "newData.hasChildren(['isClosed','date','lastUpdated']) && newData.child('date').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
       },
       "employees": {
-        ".read": "${ADMIN_COND} || (auth != null && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_shift_management_p1').child('picAssignmentsByUid').child(auth.uid).hasChildren())",
+        ".read": "${ADMIN_COND}",
         "$id": {
-          ".read": "auth != null && (${ADMIN_COND} || (root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && (root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === $id || root.child('soppulse_shift_management_p1').child('picAssignmentsByUid').child(auth.uid).hasChildren())))",
+          ".read": "auth != null && (${ADMIN_COND} || (root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === $id))",
           ".write": "${ADMIN_COND}",
           ".validate": "newData.hasChildren(['id','name','division','shift']) && newData.child('id').val() === $id && !newData.child('pwHash').exists() && !newData.child('firebaseEmail').exists()"
         }
@@ -1084,6 +1084,10 @@ const FIREBASE_RULES = `{
           ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
           ".write": "${ADMIN_COND}"
         }
+      },
+      "employeeDirectory": {
+        ".read": "${ADMIN_COND} || (auth != null && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_shift_management_p1').child('picAssignmentsByUid').child(auth.uid).hasChildren())",
+        ".write": "${ADMIN_COND}"
       },
       "drafts": {
         "$month": {
@@ -1398,6 +1402,7 @@ function saveEmp(emp, broadcast = true) {
     delete pub.pwHash;        // ALWAYS strip hash — never send to RTDB
     delete pub.firebaseEmail;
     trackWrite('karyawan ' + emp.id, firebaseDb.ref(P_EMP + '/' + emp.id).set(pub)).catch(() => {});
+    firebaseDb.ref('soppulse_shift_management_p1/employeeDirectory/' + emp.id).set({ id: emp.id, name: String(emp.name || '').slice(0,60), division: String(emp.division || '').slice(0,40) }).catch(e => console.warn('employee directory sync', e));
   }
   if (broadcast && syncChannel) { try { syncChannel.postMessage({ type:'EMP', id: emp.id }); } catch(_) {} }
 }
@@ -2295,6 +2300,7 @@ async function approveSignup(empId, ok) {
       const emp = syncEmp(existing || { id: empId, name: String(p.name || '').slice(0, 60), division: String(p.division || 'Kasir'), shift: 'Pagi', attendanceStatus: 'off', checks: {}, history: [], createdAt: Date.now() });
       const pub = { ...emp }; delete pub.pwHash; delete pub.firebaseEmail;
       await withTimeout(firebaseDb.ref(P_EMP + '/' + empId).set(pub), 12000);
+      await withTimeout(firebaseDb.ref('soppulse_shift_management_p1/employeeDirectory/' + empId).set({ id: empId, name: String(emp.name || '').slice(0,60), division: String(emp.division || '').slice(0,40) }), 12000);
       await withTimeout(firebaseDb.ref(P_MEMBERS + '/' + p.uid).set({ status: 'approved', empId, ts: Date.now() }), 12000);
       employees[empId] = emp; lsSet(LS_EMP(empId), emp); persistEmployeeIds();
     } else {
@@ -2832,7 +2838,7 @@ async function deleteEmployee(id) {
   if (userRole !== 'spv' || !canPush()) return;
   const yes = await openConfirm('Hapus karyawan?', id + ' akan dihapus dari roster online. Akun Firebase Authentication tidak ikut dihapus.');
   if (!yes) return;
-  try { await withTimeout(firebaseDb.ref(P_EMP + '/' + id).remove(), 12000); }
+  try { await withTimeout(firebaseDb.ref(P_EMP + '/' + id).remove(), 12000); await withTimeout(firebaseDb.ref('soppulse_shift_management_p1/employeeDirectory/' + id).remove(), 12000); }
   catch (e) { showToast('Karyawan belum dihapus dari server: ' + fbErr(e), 'warning'); return; }
   delete employees[id]; localStorage.removeItem(LS_EMP(id)); persistEmployeeIds();
   addLog('DELETE_EMP', id, 'dihapus dari roster');
