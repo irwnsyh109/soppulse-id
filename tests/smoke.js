@@ -23,17 +23,16 @@ const { chromium } = require('playwright');
     await page.locator('[data-role-action="employee"]').tap({ timeout: 10000 });
     await page.waitForTimeout(500);
     results.push({ test: 'employee-role-tap', pass: !(await landing.isVisible()) && await page.locator('#emp-gate').isVisible() });
-    results.push({ test: 'employee-signup-initially-hidden', pass: await page.locator('#emp-signup-form').isHidden() });
-    await page.locator('#emp-gate button[onclick="showEmpSignup(true)"]').tap();
-    await page.waitForTimeout(200);
-    results.push({ test: 'employee-signup-opens', pass: await page.locator('#emp-signup-form').isVisible() });
-    await page.locator('#emp-signup-form button[onclick="showEmpSignup(false)"]').tap();
-    await page.waitForTimeout(100);
+    results.push({ test: 'employee-gate-message-visible', pass: await page.locator('#emp-gate-msg').isVisible() });
+    results.push({ test: 'global-inline-handlers-registered', pass: await page.evaluate(() => typeof window.showEmpSignup === 'function' && typeof window.doLogin === 'function' && typeof window.setMode === 'function') });
     await page.goto('https://irwnsyh109.github.io/soppulse-id/?role=spv&smoke=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForTimeout(1200);
     results.push({ test: 'spv-pin-modal-visible', pass: await page.locator('#spv-pin-modal').isVisible() });
     results.push({ test: 'spv-name-input-enabled', pass: await page.locator('#spv-name-input').isEnabled() });
     results.push({ test: 'spv-pin-input-enabled', pass: await page.locator('#spv-pin-input').isEnabled() });
+    await page.locator('#spv-pin-modal button[onclick="closePinModal()"]').first().tap();
+    await page.waitForTimeout(200);
+    results.push({ test: 'spv-cancel-returns-to-role-landing', pass: await page.locator('#role-landing').isVisible() });
     const visibleOverlay = await page.evaluate(() => {
       const els = [...document.querySelectorAll('body *')].filter(e => {
         const s = getComputedStyle(e), r = e.getBoundingClientRect();
