@@ -9,13 +9,14 @@ const { chromium } = require('playwright');
   page.on('console', m => { if (m.type() === 'error') errors.push('CONSOLE: ' + m.text()); });
   try {
     await page.goto('https://irwnsyh109.github.io/soppulse-id/?smoke=' + Date.now(), { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await page.waitForTimeout(2500);
+    await page.waitForFunction(() => document.querySelector('meta[name="soppulse-build"]')?.content === '2026-12-10-click-hotfix-01', { timeout: 180000 });
+    await page.waitForTimeout(800);
     const landing = page.locator('#role-landing');
     results.push({ test: 'landing-visible', pass: await landing.isVisible() });
     await page.locator('[data-role-action="employee"]').tap({ timeout: 10000 });
     await page.waitForTimeout(500);
     results.push({ test: 'employee-role-tap', pass: !(await landing.isVisible()) && await page.locator('#emp-gate').isVisible() });
-    results.push({ test: 'employee-signup-button-click', pass: await page.locator('#emp-signup-form').isHidden() });
+    results.push({ test: 'employee-signup-initially-hidden', pass: await page.locator('#emp-signup-form').isHidden() });
     await page.locator('#emp-gate button[onclick="showEmpSignup(true)"]').tap();
     await page.waitForTimeout(200);
     results.push({ test: 'employee-signup-opens', pass: await page.locator('#emp-signup-form').isVisible() });
