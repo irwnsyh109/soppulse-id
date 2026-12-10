@@ -994,7 +994,7 @@ const FIREBASE_RULES = `{
         "$aid": { ".write": "${ADMIN_COND}" }
       },
       "months": {
-        ".read": "auth != null",
+        ".read": "${ADMIN_COND}",
         "$mon": { ".write": "${ADMIN_COND}" }
       }
     },
@@ -1117,7 +1117,7 @@ const FIREBASE_RULES = `{
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
         "$nid": {
-          ".write": "${ADMIN_COND}",
+          ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && data.exists() && newData.child('id').val() === data.child('id').val() && newData.child('title').val() === data.child('title').val() && newData.child('body').val() === data.child('body').val() && newData.child('ts').val() === data.child('ts').val() && newData.child('read').val() === true)",
           ".validate": "newData.hasChildren(['id','title','body','ts','read']) && newData.child('title').val().length <= 100 && newData.child('body').val().length <= 1000"
         }
       }
