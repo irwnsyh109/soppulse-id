@@ -1865,13 +1865,13 @@ function buildRoleNav() {
 }
 const SPV_MORE_ITEMS = [
   ['monthly','▦','Bulanan'],['performance','↗','Timeline'],
-  ['history','🗂','Riwayat'],['workforce','📣','Operasional'],['admin-settings','⚙','Pengaturan']
+  ['history','🗂','Riwayat'],['shift','🗓','Shift Management'],['admin-settings','⚙','Pengaturan']
 ];
 let spViewOverride = '';
 function spNavigate(mode) {
   if (mode === 'split') mode = 'spv';
   closeMoreMenu();
-  if (mode === 'workforce') { window.SOPPulseWorkforce?.open(); return; }
+  if (mode === 'shift') { window.SOPPulseShiftManagement?.open(); return; }
   if (mode === 'history') { spViewOverride = 'history'; window.SOPPulseHistory?.open(); buildRoleNav(); return; }
   window.setMode(mode);
   window.scrollTo({ top: 0 });
