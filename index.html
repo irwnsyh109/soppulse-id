@@ -1011,19 +1011,19 @@ const FIREBASE_RULES = `{
         ".read": "auth != null && auth.uid === $uid",
         "$cid": {
           "head": {
-            ".write": "auth != null && auth.uid === $uid && !data.exists()",
-            ".validate": "newData.hasChildren(['id','type','empId','uid','createdAt']) && newData.child('uid').val() === $uid && newData.child('type').val().matches(/^(permit|sick|leave|late-fix|audit-clarify|point-appeal|recheck)$/)"
+            ".write": "auth != null && auth.uid === $uid && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val() && !data.exists()",
+            ".validate": "newData.hasChildren(['id','type','empId','uid','createdAt']) && newData.child('uid').val() === $uid && newData.child('empId').val() === root.child('soppulse_members_v11').child($uid).child('empId').val() && newData.child('type').val().matches(/^(permit|sick|leave|late-fix|audit-clarify|point-appeal|recheck)$/)"
           },
           "content": {
-            ".write": "auth != null && auth.uid === $uid && (!data.exists() || root.child('soppulse_claims_v11').child($uid).child($cid).child('status').val() === 'revision')",
+            ".write": "auth != null && auth.uid === $uid && root.child('soppulse_members_v11').child($uid).child('status').val() === 'approved' && root.child('soppulse_claims_v11').child($uid).child($cid).child('head').child('empId').val() === root.child('soppulse_members_v11').child($uid).child('empId').val() && (!data.exists() || root.child('soppulse_claims_v11').child($uid).child($cid).child('status').val() === 'revision')",
             ".validate": "newData.hasChildren(['eventDate','reason','updatedAt','rev']) && newData.child('reason').val().length <= 1000 && newData.child('eventDate').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
           },
           "status": {
-            ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && ((!data.exists() && newData.val() === 'pending') || (data.val() === 'revision' && newData.val() === 'pending')))",
+            ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && root.child('soppulse_members_v11').child($uid).child('status').val() === 'approved' && root.child('soppulse_claims_v11').child($uid).child($cid).child('head').child('empId').val() === root.child('soppulse_members_v11').child($uid).child('empId').val() && ((!data.exists() && newData.val() === 'pending') || (data.val() === 'revision' && newData.val() === 'pending')))",
             ".validate": "newData.val() === 'pending' || newData.val() === 'approved' || newData.val() === 'rejected' || newData.val() === 'revision'"
           },
           "decisions": { "$did": { ".write": "${ADMIN_COND} && !data.exists()", ".validate": "newData.hasChildren(['action','by','at'])" } },
-          "revisions": { "$n": { ".write": "auth != null && auth.uid === $uid && !data.exists()", ".validate": "$n.matches(/^[0-4]$/) && newData.hasChildren(['reason','at'])" } }
+          "revisions": { "$n": { ".write": "auth != null && auth.uid === $uid && root.child('soppulse_members_v11').child($uid).child('status').val() === 'approved' && root.child('soppulse_claims_v11').child($uid).child($cid).child('head').child('empId').val() === root.child('soppulse_members_v11').child($uid).child('empId').val() && !data.exists()", ".validate": "$n.matches(/^[0-4]$/) && newData.hasChildren(['reason','at'])" } }
         }
       }
     },
@@ -1092,7 +1092,7 @@ const FIREBASE_RULES = `{
       "drafts": {
         "$month": {
           ".read": "${ADMIN_COND} || (auth != null && root.child('soppulse_shift_management_p1').child('picAssignmentsByUid').child(auth.uid).child($month).val() === true)",
-          ".write": "${ADMIN_COND} || (auth != null && root.child('soppulse_shift_management_p1').child('picAssignmentsByUid').child(auth.uid).child($month).val() === true)"
+          ".write": "${ADMIN_COND} || (auth != null && root.child('soppulse_shift_management_p1').child('picAssignmentsByUid').child(auth.uid).child($month).val() === true && (!data.exists() || data.child('status').val() !== 'locked') && newData.child('status').val() === 'draft')"
         }
       },
       "revisions": {
