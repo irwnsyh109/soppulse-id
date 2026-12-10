@@ -11,6 +11,13 @@
 
 > Perubahan kode saja tidak dapat menerbitkan Firebase Security Rules ke proyek Firebase milik pengguna. Langkah Publish harus dilakukan oleh pemilik proyek Firebase.
 
+> Setelah perubahan aturan keamanan, wajib salin ulang seluruh **Firebase Rules** dari panel Pengaturan SOPPulse dan Publish di Firebase Console. Aturan yang tersimpan di Firebase tidak berubah otomatis saat file HTML diperbarui. Sampai Rules baru dipublikasikan, jangan anggap pembatasan akses terbaru sudah aktif.
+
+## Arsip harian cloud
+- Saat SPV menjalankan **Hari baru**, snapshot harian disimpan ke node `soppulse_archives_v1/daily/YYYY-MM-DD` sebelum data hari aktif direset.
+- Ekspor **Arsip JSON** menyertakan arsip harian dari Firebase (saat admin terhubung) serta arsip lokal perangkat.
+- Data arsip cloud hanya dapat dibaca dan ditulis oleh SPV/Admin.
+
 ## Fitur yang ditambahkan
 
 ### P1 — Riwayat operasional
