@@ -62,7 +62,8 @@ async function open(){
   $('p1-admin').classList.toggle('hidden',!session.canManage);$('p1-employee').classList.toggle('hidden',session.canManage);
   $('p1-pic-card').classList.toggle('hidden',!session.admin);$('p1-rules-card').classList.toggle('hidden',!session.admin);
   if(session.canManage){
-   if(session.admin){employees=(await db().ref(EMP).get()).val()||{};members=(await db().ref(MEM).get()).val()||{};$('p1-pic-month').value=monthOf(today());renderPICEmployees();await loadPicAssignments();$('p1-effective').value=today()}
+   employees=(await db().ref(EMP).get()).val()||{};
+   if(session.admin){members=(await db().ref(MEM).get()).val()||{};$('p1-pic-month').value=monthOf(today());renderPICEmployees();await loadPicAssignments();$('p1-effective').value=today()}
    $('p1-month').value=session.admin?monthOf(today()):(picMonths.sort().slice(-1)[0]||monthOf(today()));
    if(session.admin||picMonths.includes($('p1-month').value)){await loadRules();await loadDraft()}
    $('p1-save-rules').disabled=!session.admin;
