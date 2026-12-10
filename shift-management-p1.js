@@ -63,8 +63,10 @@ function renderRules(){
  $('p1-rules').innerHTML=rules.map((r,i)=>'<div class="rounded-xl border p-3 space-y-2"><b class="text-sm">'+esc(r.name)+'</b><label class="block text-[11px] font-semibold">Nama shift<input data-rname="'+i+'" value="'+esc(r.name)+'" class="mt-1 w-full border rounded-lg p-2"></label><div class="grid grid-cols-2 gap-2"><label class="text-[11px] font-semibold">Mulai<input type="time" data-rstart="'+i+'" value="'+esc(r.start)+'" class="mt-1 w-full border rounded-lg p-2"></label><label class="text-[11px] font-semibold">Selesai<input type="time" data-rend="'+i+'" value="'+esc(r.end)+'" class="mt-1 w-full border rounded-lg p-2"></label></div><span class="text-[10px] text-slate-400">'+esc(r.code)+'</span></div>').join('');
 }
 async function loadRules(){
- const snap=await db().ref(ROOT+'/rules').get(),raw=snap.val();
- rules=Array.isArray(raw)&&raw.length?raw:defaults.map(x=>({...x}));
+ const snap=await db().ref(ROOT+'/rules').get(),raw=snap.val()||{};
+ const effective=$('p1-effective').value||today();
+ const versions=Object.values(raw).filter(v=>v&&v.effectiveDate&&v.effectiveDate<=effective).sort((a,b)=>String(b.effectiveDate).localeCompare(String(a.effectiveDate)));
+ rules=versions[0]?.items?.length?versions[0].items:defaults.map(x=>({...x}));
  renderRules();
 }
 async function saveRules(){
