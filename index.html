@@ -1703,6 +1703,7 @@ async function doLogout() {
 }
 
 function setMode(mode) {
+  if (mode === 'split') mode = 'spv';
   const employeeModes = ['leaderboard','employee','monthly','performance','requests','profile'];
   const guestModes = ['leaderboard','monthly','performance'];
   if (userRole === 'guest' && !guestModes.includes(mode)) { showToast('Mode pengunjung hanya dapat melihat leaderboard demo.', 'info'); return; }
@@ -2613,7 +2614,7 @@ function renderIndividualAuditBars(emp=getSelectedEmployee()){
      const tone=v<0?'text-rose-700 bg-rose-50 border-rose-200':'text-slate-700 bg-slate-50 border-slate-200';
      return `<article class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-2">
        <div class="flex items-center justify-between gap-2"><div class="min-w-0"><h4 class="text-xs font-extrabold text-slate-900">${label}</h4><span class="text-[10px] text-slate-500">${severity}</span></div><strong class="text-sm font-extrabold ${v<0?'text-rose-700':'text-slate-700'}">${v} poin</strong></div>
-       <input type="range" min="-15" max="0" step="5" value="${v}" aria-label="Nilai audit ${label}" oninput="setIndividualAuditDraft('${k}',this.value)" class="w-full h-2 rounded-full appearance-none cursor-pointer accent-rose-600" style="background:linear-gradient(to right,#e11d48 ${Math.abs(v)/15*100}%,#e2e8f0 ${Math.abs(v)/15*100}%)" />
+       <input type="range" min="-15" max="0" step="5" value="${v}" aria-label="Nilai audit ${label}" onchange="setIndividualAuditDraft('${k}',this.value)" class="w-full h-2 rounded-full appearance-none cursor-pointer accent-rose-600" style="background:linear-gradient(to right,#e11d48 ${Math.abs(v)/15*100}%,#e2e8f0 ${Math.abs(v)/15*100}%)" />
        <div class="flex justify-between text-[9px] font-semibold text-slate-400"><span>−15 Berat</span><span>−10 Sedang</span><span>−5 Ringan</span><span>0 SOP</span></div>
        <div class="text-[10px] text-slate-500">Tersimpan: <b>${old}</b> • Perubahan: <b class="${v===old?'text-slate-500':'text-rose-700'}">${v-old}</b></div>
        <label class="block"><span class="block text-[10px] font-bold text-slate-600 mb-1">Catatan temuan ${v!==old?'<span class="text-rose-600">• wajib</span>':''}</span><input id="individual-reason-${k}" maxlength="240" oninput="setIndividualAuditReason('${k}',this.value)" placeholder="Catatan singkat..." value="${escapeHtml(individualAuditDraftReasons[k]||'')}" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs focus:border-violet-400 focus:ring-1 focus:ring-violet-100" /></label>
