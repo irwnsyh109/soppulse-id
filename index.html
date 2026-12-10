@@ -1101,7 +1101,10 @@ const FIREBASE_RULES = `{
         "$month": {
           "$empId": {
             ".read": "${ADMIN_COND} || (auth != null && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === $empId)",
-            ".write": "${ADMIN_COND}"
+            ".write": "${ADMIN_COND}",
+            "$date": {
+              ".validate": "newData.hasChildren(['date','employee_id','shift_code','start','end']) && newData.child('date').val() === $date && $date.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('employee_id').val() === $empId"
+            }
           }
         }
       }
