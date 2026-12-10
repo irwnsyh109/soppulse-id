@@ -941,6 +941,7 @@ const P_MEMBERS = 'soppulse_members_v11';
 const P_EMP_QR = 'soppulse_employee_qr/current';
 const P_ATTENDANCE = 'soppulse_attendance_v11';
 const P_EMP_REQUESTS = 'soppulse_employee_requests_v11';
+const P_ARCHIVES = 'soppulse_archives_v1';
 const EMP_EMAIL_DOMAIN = 'karyawan.soppulse.app';
 
 /* ---------- constants ---------- */
@@ -1127,6 +1128,15 @@ const FIREBASE_RULES = `{
       "$id": {
         ".write": "${ADMIN_COND}",
         ".validate": "newData.hasChildren(['id','title','body','ts','by']) && newData.child('title').val().length <= 100 && newData.child('body').val().length <= 2000"
+      }
+    },
+    "soppulse_archives_v1": {
+      "daily": {
+        "$day": {
+          ".read": "${ADMIN_COND}",
+          ".write": "${ADMIN_COND}",
+          ".validate": "$day.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.hasChildren(['meta','employees','logs','requests','appeals'])"
+        }
       }
     }
   }
@@ -2572,10 +2582,16 @@ function exportMonthlyCsv() {
   downloadBlob(`soppulse_monthly_${monthlyMonth}.csv`, toCSV(rows), 'text/csv;charset=utf-8');
   showToast('Bulanan CSV diunduh.', 'success');
 }
-function exportArchivesJson() {
-  const data = { schemaVersion: 3, app: 'SOPPulse', exportedAt: new Date().toISOString(),
+async function exportArchivesJson() {
+  let serverDailyArchives = {};
+  if (firebaseDb && isAdminSession) {
+    try { serverDailyArchives = (await withTimeout(firebaseDb.ref(P_ARCHIVES + '/daily').get(), 15000)).val() || {}; }
+    catch (e) { showToast('Arsip cloud tidak dapat dimuat; ekspor tetap berisi arsip perangkat ini: ' + fbErr(e), 'warning'); }
+  }
+  const data = { schemaVersion: 4, app: 'SOPPulse', exportedAt: new Date().toISOString(),
     meta, employees, logs, requests, appeals,
     pendingSignups: isAdminSession ? pendingSignups : undefined,
+    serverDailyArchives,
     dailyArchives: Object.keys(localStorage).filter(k => k.startsWith(LS_ARCHIVES(''))).reduce((o,k)=>{ const day=k.slice(LS_ARCHIVES('').length); try{o[day]=JSON.parse(localStorage.getItem(k));}catch(_){} return o; },{}),
     monthlyArchives: Object.keys(localStorage).filter(k => k.startsWith(LS_MONTH(''))).reduce((o,k)=>{ try{o[k]=JSON.parse(localStorage.getItem(k));}catch(_){} return o; },{})
   };
@@ -3881,7 +3897,8 @@ async function resetAllDayData() {
       [P_META]: nextMeta,
       [P_LOGS + '/' + todayKey()]: [],
       [P_APPEALS + '/' + todayKey()]: [],
-      [P_REQUESTS + '/' + todayKey()]: []
+      [P_REQUESTS + '/' + todayKey()]: [],
+      [P_ARCHIVES + '/daily/' + todayKey()]: archive
     };
     const resetEmployees = {};
     Object.values(employees).forEach(emp => {
