@@ -17,7 +17,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check operational-history.js
-          node --check workforce-suite.js
+          node --check shift-management-p1.js
           python3 - <<'PY'
           import re
           from pathlib import Path
@@ -42,7 +42,8 @@ jobs:
           node --check /tmp/soppulse-inline.js
       - name: Check expected feature wiring
         run: |
-          grep -q 'workforce-suite.js' index.html
+          grep -q 'shift-management-p1.js' index.html
+          grep -q 'soppulse_shift_management_p1' index.html
           grep -q 'soppulse_shift_schedule_v1' index.html
           grep -q 'soppulse_notifications_v1' index.html
           grep -q 'soppulse_announcements_v1' index.html
