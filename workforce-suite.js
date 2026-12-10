@@ -26,6 +26,7 @@ function build(){
  $('ws-close').addEventListener('click',close);
  $('ws-date').value=today();
  $('ws-date').addEventListener('change',loadSchedules);
+ $('ws-emp').addEventListener('change',loadSchedules);
  $('ws-shift').addEventListener('change',()=>{const v=$('ws-shift').value,defs={Pagi:['07:00','15:00'],Siang:['15:00','23:00'],Malam:['23:00','07:00']};if(defs[v]){$('ws-start').value=defs[v][0];$('ws-end').value=defs[v][1]}});
  $('ws-save-shift').addEventListener('click',saveShift);
  $('ws-publish-ann').addEventListener('click',publishAnnouncement);
@@ -83,7 +84,7 @@ async function saveShift(){
  try{await db().ref(PATH.SHIFT+'/'+date+'/'+empId).set(payload);toast('Jadwal shift tersimpan.');await loadSchedules()}catch(e){toast('Gagal menyimpan jadwal: '+(e.message||e))}
 }
 async function loadNotifications(){
- if(!session)return;try{const raw=(await db().ref(PATH.NOTIF+'/'+session.uid).get()).val()||{};notifications=Object.values(raw).sort((a,b)=>(b.ts||0)-(a.ts||0));const unread=notifications.filter(x=>!x.read).length;$('ws-unread').textContent=unread?unread+' belum dibaca':'Semua sudah dibaca';$('ws-notifications').innerHTML=notifications.length?notifications.slice(0,30).map(x=>'<article class="rounded-xl border p-3"><div class="flex justify-between gap-2"><b class="text-xs">'+esc(x.title||'Notifikasi')+'</b><span class="text-[10px] text-slate-400">'+(x.ts?new Date(x.ts).toLocaleString('id-ID'):'')+'</span></div><p class="text-xs text-slate-600 mt-1">'+esc(x.body||'')+'</p></article>').join(''):'<p class="text-xs text-slate-400">Belum ada notifikasi.</p>'}catch(e){$('ws-notifications').innerHTML='<p class="text-xs text-amber-700">Notifikasi belum dapat dibaca. Periksa Rules Firebase.</p>'}
+ if(!session)return;try{const raw=(await db().ref(PATH.NOTIF+'/'+session.uid).get()).val()||{};notifications=Object.values(raw).sort((a,b)=>(b.ts||0)-(a.ts||0));const unread=notifications.filter(x=>!x.read).length;$('ws-unread').textContent=unread?unread+' belum dibaca':'Semua sudah dibaca';$('ws-notifications').innerHTML=notifications.length?notifications.slice(0,30).map(x=>'<article class="rounded-xl border p-3 '+(x.read?'bg-white':'bg-indigo-50 border-indigo-200')+'"><div class="flex justify-between gap-2"><b class="text-xs">'+esc(x.title||'Notifikasi')+'</b><span class="text-[10px] text-slate-400">'+(x.ts?new Date(x.ts).toLocaleString('id-ID'):'')+'</span></div><p class="text-xs text-slate-600 mt-1">'+esc(x.body||'')+'</p>'+(x.read?'':'<button type="button" data-ws-read="'+esc(x.id)+'" class="mt-2 rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-[10px] font-bold text-indigo-700">Tandai dibaca</button>')+'</article>').join(''):'<p class="text-xs text-slate-400">Belum ada notifikasi.</p>';document.querySelectorAll('[data-ws-read]').forEach(b=>b.addEventListener('click',()=>markNotificationRead(b.dataset.wsRead)))}catch(e){$('ws-notifications').innerHTML='<p class="text-xs text-amber-700">Notifikasi belum dapat dibaca. Periksa Rules Firebase.</p>'}
 }
 async function loadAnnouncements(){
  if(!session)return;try{const raw=(await db().ref(PATH.ANN).get()).val()||{};announcements=Object.values(raw).sort((a,b)=>(b.ts||0)-(a.ts||0));$('ws-announcements').innerHTML=announcements.length?announcements.slice(0,30).map(x=>'<article class="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3"><div class="flex justify-between gap-2"><b class="text-xs">'+esc(x.title)+'</b><span class="text-[10px] text-slate-400">'+(x.ts?new Date(x.ts).toLocaleDateString('id-ID'):'')+'</span></div><p class="text-xs text-slate-700 mt-1 whitespace-pre-wrap">'+esc(x.body)+'</p><p class="text-[10px] text-slate-400 mt-2">Oleh '+esc(x.by||'SPV')+'</p></article>').join(''):'<p class="text-xs text-slate-400">Belum ada pengumuman.</p>'}catch(e){$('ws-announcements').innerHTML='<p class="text-xs text-amber-700">Pengumuman belum dapat dimuat. Periksa Rules Firebase.</p>'}
@@ -104,6 +105,12 @@ function checkReminder(){
  [{kind:'masuk',at:toMin(s.start),lead:15},{kind:'pulang',at:toMin(s.end),lead:10}].forEach(x=>{const key='soppulse_reminder_'+s.date+'_'+session.empId+'_'+x.kind;if(x.at>=0&&cur>=x.at-x.lead&&cur<=x.at-x.lead+1&&!localStorage.getItem(key)){new Notification('Pengingat absensi SOPPulse',{body:'Waktunya persiapan absen '+x.kind+' • '+s.start+'–'+s.end});localStorage.setItem(key,'1')}})
 }
 function startReminderLoop(){if(timer)clearInterval(timer);timer=setInterval(checkReminder,30000);checkReminder()}
+async function markNotificationRead(id){
+ if(!session||session.isAdmin||!id)return;
+ const item=notifications.find(x=>x&&x.id===id);if(!item||item.read)return;
+ try{await db().ref(PATH.NOTIF+'/'+session.uid+'/'+id+'/read').set(true);item.read=true;loadNotifications()}
+ catch(e){toast('Gagal memperbarui notifikasi: '+(e.message||e))}
+}
 function exportCsv(){
  const date=$('ws-date')?.value||today(),list=Object.values(schedules).sort((a,b)=>String(a.empId).localeCompare(String(b.empId))),rows=[['Tanggal','ID Karyawan','Nama','Shift','Mulai','Selesai'],...list.map(x=>[date,x.empId,employees[x.empId]?.name||'',x.shift,x.start,x.end])];
  const csv='\ufeff'+rows.map(r=>r.map(v=>{const value=String(v==null?'':v),safe=/^[\s]*[=+\-@]/.test(value)&&!/^\s*-\d+(?:\.\d+)?$/.test(value)?"'"+value:value;return '"'+safe.replace(/"/g,'""')+'"'}).join(';')).join('\r\n'),blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SOPPulse-Jadwal-'+date+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)
