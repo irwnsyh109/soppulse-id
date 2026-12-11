@@ -1,0 +1,24 @@
+name: Point Ledger Tests
+
+on:
+  push:
+    branches:
+      - feature/net-points-migration
+  pull_request:
+    branches:
+      - main
+      - feature/net-points-migration
+
+jobs:
+  point-ledger-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run ledger and identity tests
+        working-directory: functions
+        run: npm test
