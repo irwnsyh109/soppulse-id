@@ -8,7 +8,8 @@
   "scripts": {
     "serve": "firebase emulators:start --only functions,database",
     "deploy": "firebase deploy --only functions:commitPointLedgerTransaction,functions:getMyPointSummary",
-    "test": "node ../tests/employee-identity.test.js && node ../tests/point-ledger.test.js"
+    "test": "node ../tests/employee-identity.test.js && node ../tests/point-ledger.test.js",
+    "test:emulator": "firebase emulators:exec --only auth,database,functions --project demo-soppulse --config ../firebase.json \"node ../tests/point-ledger-emulator.test.js\""
   },
   "dependencies": {
     "firebase-admin": "^13.0.0",
