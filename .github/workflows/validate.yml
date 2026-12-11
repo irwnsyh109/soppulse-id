@@ -40,6 +40,10 @@ jobs:
           print("Global inline-handler exports resolved")
           PY
           node --check /tmp/soppulse-inline.js
+      - name: Check SPV authentication gate
+        run: |
+          node --check workers/spv-auth.mjs
+          node tests/spv-auth.test.mjs
       - name: Check Firebase Rules security structure
         run: node tests/security-rules.js
       - name: Check expected feature wiring
