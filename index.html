@@ -1444,9 +1444,30 @@ function addLog(action, target = '', detail = '', actorOverride = null) {
   return entry;
 }
 function logPoint(emp, before, after, metaInfo) {
-  if (!firebaseDb || !canPush(true) || !emp) return;
-  const entry = { ts: Date.now(), before, after, delta: after - before, category: (metaInfo && metaInfo.category) || 'Penyesuaian', reason: (metaInfo && metaInfo.reason) || 'Perubahan skor', by: spvName || 'sistem' };
-  try { firebaseDb.ref(P_EMP + '/' + emp.id + '/pointlog/' + uid('TX')).set(entry).catch(() => {}); } catch(_) {}
+  if (!emp) return Promise.resolve(false);
+  const txId = String((metaInfo && metaInfo.txId) || uid('TX')).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80);
+  const existing = emp.pointlog && typeof emp.pointlog === 'object' ? emp.pointlog : {};
+  const ledger = Array.isArray(existing)
+    ? Object.fromEntries(existing.map((item, index) => [String(item && item.id || 'legacy_' + index), item]))
+    : { ...existing };
+  if (ledger[txId]) return Promise.resolve(false);
+  const entry = {
+    id: txId, ts: Date.now(), before, after, delta: after - before,
+    category: (metaInfo && metaInfo.category) || 'Penyesuaian',
+    reason: (metaInfo && metaInfo.reason) || 'Perubahan skor',
+    by: spvName || 'sistem'
+  };
+  ledger[txId] = entry;
+  emp.pointlog = ledger;
+  lsSet(LS_EMP(emp.id), emp);
+  if (!firebaseDb || !canPush(true)) return Promise.resolve(false);
+  return firebaseDb.ref(P_EMP + '/' + emp.id + '/pointlog/' + txId).set(entry)
+    .then(() => true)
+    .catch(err => {
+      console.error('Point ledger write failed:', err);
+      showToast('Skor berubah, tetapi riwayat poin belum tersinkron. Coba refresh koneksi dan periksa riwayat.', 'warning');
+      return false;
+    });
 }
 
 /* ---------- queries ---------- */
@@ -2089,13 +2110,13 @@ async function submitPopQuiz() {
   if(pass+fail<1){showToast('Isi jumlah jawaban tepat atau gagal terlebih dahulu.','warning');return;}
   const before=JSON.parse(JSON.stringify(emp)),oldScore=Number(emp.finalScore),ts=Date.now(),points=pass*5-fail*5;
   c.quizPassCount=Math.min(50,Number(c.quizPassCount||0)+pass);c.quizFailCount=Math.min(50,Number(c.quizFailCount||0)+fail);
-  c.quizSessions.push({id:uid('QUIZ'),question,passCount:pass,failCount:fail,points,ts,by:currentUser?.email||spvName||'SPV'});
+  const quizSessionId=uid('QUIZ');c.quizSessions.push({id:quizSessionId,question,passCount:pass,failCount:fail,points,ts,by:currentUser?.email||spvName||'SPV'});
   c.quizSessions=c.quizSessions.slice(-100);c.quizDraftPassCount=0;c.quizDraftFailCount=0;c.quizQuestion='';c.quizLocked=true;
   const reason='Submit kuis: '+question+' • Tepat '+pass+' • Gagal '+fail;
-  pointMeta={category:'Pop-Quiz',reason,kind:'auto'};syncEmp(emp);emp.updatedAt=ts;lsSet(LS_EMP(emp.id),emp);
+  pointMeta = {category:'Pop-Quiz',reason,kind:'auto', txId: uid('TX')};syncEmp(emp);emp.updatedAt=ts;lsSet(LS_EMP(emp.id),emp);
   const pub={...emp};delete pub.pwHash;delete pub.firebaseEmail;
   try{await withTimeout(firebaseDb.ref(P_EMP+'/'+emp.id).set(pub),15000);
-    if(Number.isFinite(oldScore)&&Number(emp.finalScore)!==oldScore)logPoint(emp,oldScore,Number(emp.finalScore),{category:'Pop-Quiz',reason,kind:'auto'});
+    if(Number.isFinite(oldScore)&&Number(emp.finalScore)!==oldScore)logPoint(emp,oldScore,Number(emp.finalScore),{category:'Pop-Quiz',reason,kind:'auto',txId:quizSessionId});
     addLog('POP_QUIZ_SUBMIT',emp.id,'Tepat '+pass+' • Gagal '+fail+' • '+question);pointMeta=null;renderApp();showToast('Penilaian Pop Quiz tersimpan dan terkunci.','success');
   }catch(err){employees[emp.id]=before;lsSet(LS_EMP(emp.id),before);pointMeta=null;renderApp();showToast('Submit Pop Quiz gagal tersimpan di Firebase: '+fbErr(err),'warning');}
 }
@@ -2115,7 +2136,7 @@ function toggleChecklistRule(key) {
   } else {
     emp.checks[key] = !!$('chk-' + (key === 'lateMinor' ? 'late-minor' : 'late-major'))?.checked;
   }
-  pointMeta = { category: 'Ceklis SPV', reason: key, kind: 'auto' };
+  pointMeta = { category: 'Ceklis SPV', reason: key, kind: 'auto' , txId: uid('TX')};
   saveEmp(emp);
   renderApp();
 }
@@ -2125,7 +2146,7 @@ function adjustDirtyCount(delta) {
   emp.checks = defaultChecks(emp.checks);
   emp.checks.dirtyCount = Math.max(0, Math.min(50, emp.checks.dirtyCount + delta));
   if (emp.checks.dirtyCount === 0) emp.checks.remedialFixed = false;
-  pointMeta = { category: 'Ceklis SPV', reason: 'Area kotor', kind: 'auto' };
+  pointMeta = { category: 'Ceklis SPV', reason: 'Area kotor', kind: 'auto' , txId: uid('TX')};
   saveEmp(emp);
   renderApp();
 }
@@ -2146,7 +2167,7 @@ function spvSetCheckIn() {
   if (v && toMin(v) === null) { showToast('Format jam tidak valid.', 'warning'); return; }
   emp.checkIn = v;
   if (emp.attendanceStatus === 'off') emp.attendanceStatus = 'present';
-  pointMeta = { category: 'Absensi', reason: 'SPV mengisi jam masuk', kind: 'auto' };
+  pointMeta = { category: 'Absensi', reason: 'SPV mengisi jam masuk', kind: 'auto' , txId: uid('TX')};
   saveEmp(emp);
   renderApp();
   showToast('Jam masuk tersimpan.', 'success');
@@ -2502,9 +2523,9 @@ function renderRoster() {
     summary.innerHTML = ATT_STATUS.map(s => `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${attLabel(s)}: ${counts[s] || 0}</span>`).join('');
   }
 }
-function changeEmpShift(id, v) { if (!canPush()) return; const e = findEmp(id); if (!e) return; e.shift = v; pointMeta = { category:'Roster', reason:'Ganti shift' }; saveEmp(e); renderApp(); }
-function changeEmpStatus(id, v) { if (!canPush()) return; const e = findEmp(id); if (!e) return; e.attendanceStatus = normStatus(v); pointMeta = { category:'Roster', reason:'Ubah status' }; saveEmp(e); renderApp(); }
-function changeEmpTime(id, kind, v) { if (!canPush()) return; const e = findEmp(id); if (!e) return; if (kind === 'in') e.checkIn = v; else e.checkOut = v; pointMeta = { category:'Roster', reason:'Ubah jam ' + kind }; saveEmp(e); renderApp(); }
+function changeEmpShift(id, v) { if (!canPush()) return; const e = findEmp(id); if (!e) return; e.shift = v; pointMeta = { category:'Roster', reason:'Ganti shift' , txId: uid('TX')}; saveEmp(e); renderApp(); }
+function changeEmpStatus(id, v) { if (!canPush()) return; const e = findEmp(id); if (!e) return; e.attendanceStatus = normStatus(v); pointMeta = { category:'Roster', reason:'Ubah status' , txId: uid('TX')}; saveEmp(e); renderApp(); }
+function changeEmpTime(id, kind, v) { if (!canPush()) return; const e = findEmp(id); if (!e) return; if (kind === 'in') e.checkIn = v; else e.checkOut = v; pointMeta = { category:'Roster', reason:'Ubah jam ' + kind , txId: uid('TX')}; saveEmp(e); renderApp(); }
 
 /* ---------- analytics ---------- */
 function renderAnalytics() {
@@ -2618,7 +2639,7 @@ function openIndividualAudit(){
   $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
 }
 function renderAreaChecklist(emp=getSelectedEmployee()){const list=$('area-checklist');if(!list||!emp)return;const rows=defaultChecks(emp.checks).areaFindings,canEdit=canEditAuditInputs();list.innerHTML=rows.length?rows.slice().reverse().map(f=>`<div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border text-[10px]"><span class="min-w-0"><b class="block truncate">${escapeHtml(f.division)} • ${escapeHtml(f.brand)}</b><span class="text-slate-500">${f.severity} • ${escapeHtml(f.note||'Tanpa keterangan')}</span></span><b>${f.severity==='berat'?-15:f.severity==='sedang'?-10:-5}</b>${canEdit?`<button onclick="removeAreaFinding('${f.id}')" class="text-rose-600 px-2">✕</button>`:''}</div>`).join(''):'<p class="text-[10px] text-slate-400">Belum ada checklist temuan.</p>'; }
-function addAreaFinding(){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;const division=($('area-division')?.value||'').trim(),brand=($('area-brand')?.value||'').trim(),note=($('area-note')?.value||'').trim();if(!division||!brand){showToast('Isi divisi dan brand.','warning');return;}const severity=$('area-severity')?.value||'ringan';e.checks=defaultChecks(e.checks);e.checks.areaFindings.push({id:uid('AREA'),division,brand,note,severity,ts:Date.now()});pointMeta={category:'Audit Area',reason:division+' / '+brand+' • '+severity+(note?' • '+note:''),kind:'auto'};saveEmp(e);addLog('AUDIT_AREA',e.id,division+' / '+brand+' • '+severity+(note?' • '+note:''));$('area-division').value='';$('area-brand').value='';$('area-note').value='';renderApp();showToast('Temuan Audit Area tersimpan.','success');}
+function addAreaFinding(){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;const division=($('area-division')?.value||'').trim(),brand=($('area-brand')?.value||'').trim(),note=($('area-note')?.value||'').trim();if(!division||!brand){showToast('Isi divisi dan brand.','warning');return;}const severity=$('area-severity')?.value||'ringan';e.checks=defaultChecks(e.checks);e.checks.areaFindings.push({id:uid('AREA'),division,brand,note,severity,ts:Date.now()});pointMeta = {category:'Audit Area',reason:division+' / '+brand+' • '+severity+(note?' • '+note:''),kind:'auto', txId: uid('TX')};saveEmp(e);addLog('AUDIT_AREA',e.id,division+' / '+brand+' • '+severity+(note?' • '+note:''));$('area-division').value='';$('area-brand').value='';$('area-note').value='';renderApp();showToast('Temuan Audit Area tersimpan.','success');}
 function renderIndividualAuditEmpty(){
   const root=$('individual-audit-bars'); if(!root)return;
   const total=$('individual-audit-total'); if(total)total.textContent='0';
@@ -2688,10 +2709,10 @@ async function saveIndividualAuditDraft(){
     reasons[k]=String(individualAuditDraftReasons[k]).trim();
   });
   const ts=Date.now();
-  e.checks.individualAuditHistory.push({id:uid('IAUD'),values,reasons,ts,by:currentUser?.email||spvName||'SPV'});
+  const auditEventId=uid('IAUD');e.checks.individualAuditHistory.push({id:auditEventId,values,reasons,ts,by:currentUser?.email||spvName||'SPV'});
   e.checks.individualAuditHistory=e.checks.individualAuditHistory.slice(-100);
   const detail=changes.map(k=>`${labels[k]} ${values[k]} (${reasons[k]})`).join(' • ');
-  pointMeta={category:'Audit Individu',reason:detail,kind:'auto'};
+  pointMeta = {category:'Audit Individu',reason:detail,kind:'auto', txId: uid('TX')};
   syncEmp(e);
   e.updatedAt=Date.now();
   lsSet(LS_EMP(e.id),e);
@@ -2699,7 +2720,7 @@ async function saveIndividualAuditDraft(){
   individualAuditSaving=true;
   try {
     await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id).set(pub),15000);
-    if(Number.isFinite(oldFinal) && Number(e.finalScore)!==oldFinal) logPoint(e,oldFinal,Number(e.finalScore),{category:'Audit Individu',reason:detail,kind:'auto'});
+    if(Number.isFinite(oldFinal) && Number(e.finalScore)!==oldFinal) logPoint(e,oldFinal,Number(e.finalScore),{category:'Audit Individu',reason:detail,kind:'auto',txId:auditEventId});
     addLog('AUDIT_INDIVIDU',e.id,detail);
     individualAuditDraft={...e.checks.individualAudit};
     individualAuditDraftReasons={};
@@ -2715,9 +2736,9 @@ async function saveIndividualAuditDraft(){
   } finally { pointMeta=null; individualAuditSaving=false; }
 }
 function renderAreaImprovements(emp=getSelectedEmployee()){const root=$('area-improvements');if(!root||!emp)return;const rows=defaultChecks(emp.checks).areaImprovements,canEdit=canEditAuditInputs();root.innerHTML=rows.length?rows.slice().reverse().map(x=>`<div class="flex justify-between gap-2 p-2 rounded-lg bg-white border text-[10px]"><span><b>${escapeHtml(x.division)} • ${escapeHtml(x.brand)}</b><span class="block text-slate-500">${escapeHtml(x.note||'Perbaikan selesai')}</span></span><b class="text-emerald-700">+5</b>${canEdit?`<button onclick="removeAreaImprovement('${x.id}')" class="text-rose-600 px-2">✕</button>`:''}</div>`).join(''):'<p class="text-[10px] text-slate-400">Belum ada perbaikan tercatat.</p>';}
-function addAreaImprovement(){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;const division=($('improve-division')?.value||'').trim(),brand=($('improve-brand')?.value||'').trim(),note=($('improve-note')?.value||'').trim();if(!division||!brand){showToast('Isi divisi dan brand.','warning');return;}e.checks=defaultChecks(e.checks);e.checks.areaImprovements.push({id:uid('FIX'),division,brand,note,ts:Date.now()});pointMeta={category:'Perbaikan Area',reason:division+' / '+brand+' selesai (+5)',kind:'auto'};saveEmp(e);addLog('AREA_IMPROVEMENT',e.id,division+' / '+brand);renderApp();showToast('Perbaikan area dicatat: +5 poin.','success');}
-function removeAreaImprovement(id){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;e.checks=defaultChecks(e.checks);const i=e.checks.areaImprovements.findIndex(x=>x.id===id);if(i<0)return;if(!confirm('Hapus catatan perbaikan ini?'))return;const x=e.checks.areaImprovements[i];e.checks.areaImprovements.splice(i,1);pointMeta={category:'Perbaikan Area',reason:'Hapus '+x.division+' / '+x.brand,kind:'auto'};saveEmp(e);renderApp();}
-function removeAreaFinding(id){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;e.checks=defaultChecks(e.checks);const i=e.checks.areaFindings.findIndex(f=>f.id===id);if(i<0)return;const f=e.checks.areaFindings[i];if(!confirm('Hapus temuan '+f.division+' / '+f.brand+'?'))return;e.checks.areaFindings.splice(i,1);pointMeta={category:'Audit Area',reason:'Hapus temuan '+f.division+' / '+f.brand,kind:'auto'};saveEmp(e);renderApp();showToast('Temuan dihapus.','info');}
+function addAreaImprovement(){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;const division=($('improve-division')?.value||'').trim(),brand=($('improve-brand')?.value||'').trim(),note=($('improve-note')?.value||'').trim();if(!division||!brand){showToast('Isi divisi dan brand.','warning');return;}e.checks=defaultChecks(e.checks);e.checks.areaImprovements.push({id:uid('FIX'),division,brand,note,ts:Date.now()});pointMeta = {category:'Perbaikan Area',reason:division+' / '+brand+' selesai (+5)',kind:'auto', txId: uid('TX')};saveEmp(e);addLog('AREA_IMPROVEMENT',e.id,division+' / '+brand);renderApp();showToast('Perbaikan area dicatat: +5 poin.','success');}
+function removeAreaImprovement(id){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;e.checks=defaultChecks(e.checks);const i=e.checks.areaImprovements.findIndex(x=>x.id===id);if(i<0)return;if(!confirm('Hapus catatan perbaikan ini?'))return;const x=e.checks.areaImprovements[i];e.checks.areaImprovements.splice(i,1);pointMeta = {category:'Perbaikan Area',reason:'Hapus '+x.division+' / '+x.brand,kind:'auto', txId: uid('TX')};saveEmp(e);renderApp();}
+function removeAreaFinding(id){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;e.checks=defaultChecks(e.checks);const i=e.checks.areaFindings.findIndex(f=>f.id===id);if(i<0)return;const f=e.checks.areaFindings[i];if(!confirm('Hapus temuan '+f.division+' / '+f.brand+'?'))return;e.checks.areaFindings.splice(i,1);pointMeta = {category:'Audit Area',reason:'Hapus temuan '+f.division+' / '+f.brand,kind:'auto', txId: uid('TX')};saveEmp(e);renderApp();showToast('Temuan dihapus.','info');}
 function openClaimsList() {
   const box = $('modal-content');
   if (!box) return;
@@ -2758,7 +2779,7 @@ function applyPointCorrection() {
   const adj = Math.round(safeNumber($('pc-adj')?.value, 0));
   const reason = ($('pc-reason')?.value || 'Koreksi manual').slice(0, 200);
   e.manualAdj = adj;
-  pointMeta = { category: 'Koreksi Poin', reason, kind: 'manual' };
+  pointMeta = { category: 'Koreksi Poin', reason, kind: 'manual' , txId: uid('TX')};
   saveEmp(e);
   addLog('POINT_CORRECTION', e.id, reason + ' → ' + adj);
   closeEmployeeModal();
@@ -3824,7 +3845,7 @@ function simulateBatchEvents() {
     e.checks = defaultChecks(e.checks);
     if (Math.random() < 0.5) e.checks.areaFindings.push({ id:uid('AREA'), division:e.division || 'Divisi Demo', brand:'Brand Demo', severity:['ringan','sedang','berat'][Math.floor(Math.random()*3)], cleanedUnder15:false, ts:Date.now() });
     else e.checks.quizFailCount = Math.min(3, e.checks.quizFailCount + 1);
-    pointMeta = { category: 'Demo', reason: 'Simulasi audit', kind: 'auto' };
+    pointMeta = { category: 'Demo', reason: 'Simulasi audit', kind: 'auto' , txId: uid('TX')};
     saveEmp(e, false);
     changed++;
   }
