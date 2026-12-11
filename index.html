@@ -1266,7 +1266,8 @@ function getRules() {
   } };
 }
 function scoreBreakdown(emp) {
-  const checkedInToday = !!todayAttendanceByEmp[emp.id] && (meta.date === todayKey() || snapshotDateOverride === meta.date);
+  const effectiveDate = snapshotDateOverride || todayKey();
+  const checkedInToday = !!todayAttendanceByEmp[emp.id] && emp.scoreDate === effectiveDate && (meta.date === todayKey() || snapshotDateOverride === meta.date);
   const status = checkedInToday ? 'present' : 'off';
   const absent = false;
   const excused = !checkedInToday;
@@ -1285,6 +1286,7 @@ function syncEmp(emp) {
   emp.checks = defaultChecks(emp.checks);
   emp.attendanceStatus = normStatus(emp.attendanceStatus);
   emp.checkIn = toMin(emp.checkIn) !== null ? String(emp.checkIn) : '';
+  emp.scoreDate = /^\d{4}-\d{2}-\d{2}$/.test(String(emp.scoreDate || '')) ? String(emp.scoreDate) : '';
   delete emp.checkOut; delete emp.shift; delete emp.lateWaivedOn;
   const b = scoreBreakdown(emp);
   emp.baseScore = b.base; emp.finalScore = b.score; emp.liveScore = b.score;
@@ -2306,7 +2308,7 @@ async function maybeRolloverDay() {
       if (attendance) { emp.checkIn = attendance.checkIn; emp.attendanceStatus = 'present'; todayAttendanceByEmp[id] = true; }
       else { emp.checkIn = ''; emp.attendanceStatus = 'off'; }
       upsertDailySnapshot(emp, priorDate);
-      emp.checkIn = ''; emp.attendanceStatus = 'off';
+      emp.checkIn = ''; emp.attendanceStatus = 'off'; emp.scoreDate = nextDate;
       emp.manualAdj = 0; emp.isClosed = false;
       emp.checks = defaultChecks({ individualAuditHistory: emp.checks?.individualAuditHistory, quizSessions: emp.checks?.quizSessions });
       syncEmp(emp); emp.updatedAt = Date.now();
@@ -2940,6 +2942,7 @@ async function submitEmployeeId() {
     isSpvUnlocked = false;
     selfEmpId = id;
     currentMode = 'employee';
+    listenSig = ''; syncListenersToAuth();
     attachSelfRequestListener(firebaseAuth.currentUser.uid);
     startEmployeeIdleWatch();
     safeRoleUrl('employee');
@@ -3659,20 +3662,30 @@ function attachRealtimeListeners() {
     realtimeRefs.push(ref);
   };
   on(P_META, v => { if (v && typeof v === 'object') { meta = { ...meta, ...v }; renderApp(); if (meta.date !== todayKey()) maybeRolloverDay(); } });
-  on(P_EMP, v => {
-    // Snapshot Firebase (termasuk null) adalah sumber kebenaran; cache lama tidak dipertahankan.
-    const cloudEmployees = {};
-    Object.keys(v || {}).forEach(id => {
-      if (!EMP_ID_RE.test(id) || !v[id] || typeof v[id] !== 'object') return;
-      const merged = syncEmp({ ...v[id], id });
-      cloudEmployees[id] = merged; lsSet(LS_EMP(id), merged);
+  if (isAdminSession) {
+    on(P_EMP, v => {
+      // Admin membaca direktori; employee tidak pernah subscribe ke seluruh direktori.
+      const cloudEmployees = {};
+      Object.keys(v || {}).forEach(id => {
+        if (!EMP_ID_RE.test(id) || !v[id] || typeof v[id] !== 'object') return;
+        const merged = syncEmp({ ...v[id], id });
+        cloudEmployees[id] = merged; lsSet(LS_EMP(id), merged);
+      });
+      employees = cloudEmployees;
+      persistEmployeeIds();
+      if (meta.date !== todayKey()) maybeRolloverDay();
+      if (!selectedEmpId || !employees[selectedEmpId]) selectedEmpId = Object.keys(employees)[0] || '';
+      renderApp();
     });
-    employees = cloudEmployees;
-    persistEmployeeIds();
-    if (meta.date !== todayKey()) maybeRolloverDay();
-    if (!selectedEmpId || !employees[selectedEmpId]) selectedEmpId = Object.keys(employees)[0] || '';
-    renderApp();
-  });
+  } else if (isEmpUser(firebaseAuth?.currentUser) && selfEmpId) {
+    on(P_EMP + '/' + selfEmpId, v => {
+      if (!v || typeof v !== 'object') return;
+      const emp = syncEmp({ ...v, id:selfEmpId });
+      employees = { ...employees, [selfEmpId]:emp };
+      lsSet(LS_EMP(selfEmpId), emp);
+      renderApp();
+    });
+  }
   // logs/requests/appeals hanya boleh dibaca admin (ADMIN_COND) -> pasang hanya untuk sesi admin
   if (isAdminSession) {
     on(P_LOGS + '/' + todayKey(), v => { logs = toArr(v); renderKPI(); });
@@ -3692,6 +3705,15 @@ function attachRealtimeListeners() {
         if (emp) { emp.checkIn = a.checkIn; emp.attendanceStatus = 'present'; }
       });
       todayAttendanceByEmp = nextAttendance;
+      if (meta.date === todayKey()) {
+        Object.entries(nextAttendance).forEach(([id]) => {
+          const emp = employees[id]; if (!emp || emp.scoreDate === todayKey()) return;
+          const oldChecks = emp.checks || {};
+          emp.checks = defaultChecks({ individualAuditHistory:oldChecks.individualAuditHistory, quizSessions:oldChecks.quizSessions });
+          emp.manualAdj = 0; emp.isClosed = false; emp.scoreDate = todayKey();
+          saveEmp(emp,false);
+        });
+      }
       Object.values(employees).forEach(syncEmp);
       renderApp();
     });
