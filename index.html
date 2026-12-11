@@ -1298,6 +1298,7 @@ function syncEmp(emp) {
 
 function activeScore(emp) {
   const b = scoreBreakdown(emp);
+  if (!b.checkedInToday) return 0;
   return (meta.isClosed || emp.isClosed) ? safeNumber(emp.closingScore, b.score) : b.score;
 }
 
