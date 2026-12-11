@@ -99,8 +99,10 @@ assert(monthlyStart >= 0 && monthlyEnd > monthlyStart, 'monthly aggregate must e
 assert(monthlyCode.includes('sum + Number(s.netScore)'), 'monthly total must sum daily net snapshots');
 assert(monthlyCode.includes("source: 'legacy_average'"), 'legacy averages must be marked as non-convertible');
 assert(!monthlyCode.includes('avg -'), 'monthly rank must not use legacy averages');
-assert(monthlyCode.includes('if (aRankable !== bRankable)'), 'employees without snapshots must not outrank employees with negative net totals');
-assert(monthlyCode.includes("r.rank || '—'"), 'only employees with a monthly snapshot may receive a rank number');
+const monthlyUiEnd = html.indexOf('function onLbFilter', monthlyEnd);
+const monthlyUiCode = html.slice(monthlyEnd, monthlyUiEnd);
+assert(monthlyUiCode.includes('if (aRankable !== bRankable)'), 'employees without snapshots must not outrank employees with negative net totals');
+assert(monthlyUiCode.includes("r.rank || '—'"), 'only employees with a monthly snapshot may receive a rank number');
 assert(html.includes('upsertDailySnapshot(e, meta.date || todayKey())'), 'store close must persist daily snapshots');
 assert(html.includes('upsertDailySnapshot(emp, closingDate)'), 'day reset must snapshot before clearing daily data');
 assert(html.includes("['ID','Nama','Divisi','Hari Tercatat','Total Poin Bersih','Sumber']"), 'monthly export must report net totals and provenance');
