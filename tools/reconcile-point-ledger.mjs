@@ -98,8 +98,8 @@ function inspectEmployee(id, emp, date, pts, attendance, separatePointlog) {
   const att = attendance.get(String(id)) || { checkedIn: false, mappingValid: false, mappingStatus: 'attendance_missing' };
   const scoreDateMatches = String(emp?.scoreDate || '') === date;
   const eligibleByLegacyLogic = att.checkedIn && scoreDateMatches;
-  const areaFindings = asRows(c.areaFindings);
-  const areaImprovements = asRows(c.areaImprovements);
+  const areaFindings = asRows(c.areaFindings).slice(0, 100);
+  const areaImprovements = asRows(c.areaImprovements).slice(0, 100);
   const individual = c.individualAudit || {};
   const individualDelta = ['grooming', 'uniform', 'hygiene', 'posture']
     .reduce((sum, key) => sum + clamp(Math.round(number(individual[key], 0) / 5) * 5, -15, 0), 0);
@@ -156,10 +156,11 @@ function inspectEmployee(id, emp, date, pts, attendance, separatePointlog) {
     separatePointlog: separateStats,
     areaFindingCount: areaFindings.length,
     areaImprovementCount: areaImprovements.length,
-    individualAuditHistoryCount: asRows(c.individualAuditHistory).length,
-    quizSessionCount: asRows(c.quizSessions).length,
+    individualAuditHistoryCount: asRows(c.individualAuditHistory).slice(-100).length,
+    quizSessionCount: asRows(c.quizSessions).slice(-100).length,
     missingReasons,
     duplicateTransactionIds: duplicateIds,
+    duplicateIdScope: 'Potential duplicate IDs across embedded and separate legacy paths; review before treating as duplicate application.',
     discrepancies,
   };
 }
