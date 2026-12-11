@@ -133,7 +133,7 @@
         resultRecord = existingId && latest.transactions && latest.transactions[existingId];
       }
       if (!resultRecord) throw new Error('Ledger tersimpan, tetapi hasil transaksi tidak dapat dibaca.');
-      return { created: resultRecord.transactionId === record.transactionId, transaction: resultRecord };
+      return { created: !wasExisting, transaction: resultRecord };
     }
 
     async function list(subjectType, subjectId, periodKey) {
