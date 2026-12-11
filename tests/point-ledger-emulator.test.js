@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const PROJECT_ID = process.env.GCLOUD_PROJECT || 'demo-soppulse';
 const AUTH_URL = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1';
 const DB_URL = 'http://127.0.0.1:9000';
-const DB_NAMESPACES = [PROJECT_ID, PROJECT_ID + '-default-rtdb'];
+const DB_NAMESPACES = [PROJECT_ID + '-default-rtdb'];
 const FUNCTIONS_URL = 'http://127.0.0.1:5001/' + PROJECT_ID + '/us-central1';
 const PERIOD_ID = 'emulator-test-period';
 
