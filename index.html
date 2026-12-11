@@ -4,13 +4,13 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=5" />
 <meta name="theme-color" content="#0f172a" />
-<meta name="soppulse-build" content="2026-12-10-p1-shift-management-02" />
+<meta name="soppulse-build" content="2026-12-11-v0.9-qr-attendance" />
 <meta name="description" content="SOPPulse — sistem absensi, evaluasi SOP, dan leaderboard karyawan." />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="SOPPulse" />
-<title>SOPPulse v14.1 — Retail Operations</title>
+<title>SOPPulse v0.9 — Beta</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -921,7 +921,6 @@ const LS_ARCHIVES = day => LS + 'arch_' + day;
 const LS_MONTH = mon => LS + 'month_' + mon;
 const LS_REQUESTS = day => LS + 'req_' + day;
 const LS_APPEALS = day => LS + 'appeal_' + day;
-const LS_SHIFTS = LS + 'shifts';
 const LS_SPV_AUTH = LS + 'spv_authed';
 const LS_PIN_ATTEMPTS = LS + 'pin_attempts';
 const LS_PIN_LOCK = LS + 'pin_lock';
@@ -958,7 +957,6 @@ const MONTHLY_PER_PAGE = 20;
 const DEPARTMENTS = ['Kasir','Display','Gudang','Admin','Layanan'];
 const ATT_STATUS = ['present','permit','leave','sick','absent','off'];
 const ATT_LABEL = { present:'Hadir', permit:'Izin', leave:'Cuti', sick:'Sakit', absent:'Alpa', off:'Libur' };
-const DEFAULT_SHIFTS = { Pagi:{start:'07:00',end:'15:00',grace:0}, Siang:{start:'15:00',end:'23:00',grace:0}, Malam:{start:'23:00',end:'07:00',grace:0} };
 
 const ADMIN_COND = "root.child('soppulse_admins').child(auth.uid).val() === true";
 const FIREBASE_RULES = `{
@@ -976,7 +974,7 @@ const FIREBASE_RULES = `{
         ".read": "${ADMIN_COND}",
         "$id": {
           ".write": "${ADMIN_COND}",
-          ".validate": "newData.hasChildren(['id','name','division','shift']) && newData.child('id').val() === $id && !newData.child('pwHash').exists() && !newData.child('firebaseEmail').exists()"
+          ".validate": "newData.hasChildren(['id','name','division']) && newData.child('id').val() === $id && !newData.child('pwHash').exists() && !newData.child('firebaseEmail').exists()"
         }
       },
       "logs": {
@@ -1067,52 +1065,6 @@ const FIREBASE_RULES = `{
         }
       }
     },
-    "soppulse_shift_schedule_v1": {
-      "$date": {
-        "$empId": {
-          ".read": "auth != null && (root.child('soppulse_admins').child(auth.uid).val() === true || (root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === $empId))",
-          ".write": false,
-          ".validate": "newData.hasChildren(['date','empId','shift','start','end','updatedAt']) && newData.child('date').val() === $date && newData.child('empId').val() === $empId && $date.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
-        }
-      }
-    },
-    "soppulse_shift_management_p1": {
-      "rules": {
-        ".read": "auth != null",
-        ".write": "${ADMIN_COND}"
-      },
-      "picAssignments": {
-        ".read": "${ADMIN_COND}",
-        ".write": "${ADMIN_COND}"
-      },
-      "picAssignmentsByUid": {
-        "$uid": {
-          ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
-          ".write": "${ADMIN_COND}"
-        }
-      },
-      "drafts": {
-        "$month": {
-          ".read": "${ADMIN_COND} || (auth != null && root.child('soppulse_shift_management_p1').child('picAssignmentsByUid').child(auth.uid).child($month).val() === true)",
-          ".write": "${ADMIN_COND} || (auth != null && root.child('soppulse_shift_management_p1').child('picAssignmentsByUid').child(auth.uid).child($month).val() === true)"
-        }
-      },
-      "revisions": {
-        "$month": {
-          ".read": "${ADMIN_COND}",
-          ".write": "${ADMIN_COND} || (auth != null && root.child('soppulse_shift_management_p1').child('picAssignmentsByUid').child(auth.uid).child($month).val() === true)"
-        }
-      },
-      "published": {
-        ".read": "${ADMIN_COND}",
-        "$month": {
-          "$empId": {
-            ".read": "${ADMIN_COND} || (auth != null && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === $empId)",
-            ".write": "${ADMIN_COND}"
-          }
-        }
-      }
-    },
     "soppulse_notifications_v1": {
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
@@ -1158,19 +1110,6 @@ async function sha256(text) {
 }
 const hashPw = (id, pw) => sha256('soppulse:' + id + ':' + pw);
 
-function normalizeShiftDefs(raw) {
-  const out = {};
-  if (raw && typeof raw === 'object') {
-    Object.keys(raw).forEach(k => {
-      const d = raw[k];
-      if (d && toMin(d.start) !== null && toMin(d.end) !== null) {
-        out[String(k)] = { start:d.start, end:d.end, grace: Math.max(0, Math.min(60, Math.floor(safeNumber(d.grace,0)))) };
-      }
-    });
-  }
-  return Object.keys(out).length ? out : JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
-}
-
 function lsGet(key, fallback) {
   try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch(_) { return fallback; }
 }
@@ -1184,7 +1123,6 @@ let rolloverBusy = false, rolloverTimerStarted = false;
 let logs = [];
 let requests = [];
 let appeals = [];
-let shiftDefs = JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
 let selectedEmpId = '';
 let lbPage = 1, monthlyPage = 1, monthlyMonth = thisMonth();
 let currentMode = 'spv';
@@ -1293,7 +1231,7 @@ function canPush(silent = false) {
 // terverifikasi sebagai admin pada soppulse_admins/{uid}.
 function isSelectedEmployeeCheckedIn() {
   const emp = getSelectedEmployee();
-  return !!(emp && (todayAttendanceByEmp[emp.id] || emp.checkIn));
+  return !!(emp && todayAttendanceByEmp[emp.id]);
 }
 function canEditAuditInputs() {
   return userRole === 'spv' && isSpvUnlocked && canPush(true) && isSelectedEmployeeCheckedIn();
@@ -1335,49 +1273,27 @@ function defaultChecks(raw = {}) {
   };
 }
 
-const DEFAULT_RULES = { autoLate: true, tolerance: 0,
-  lateTiers: [{ label: 'Ringan', upTo: 10, pts: -10 }, { label: 'Sedang', upTo: null, pts: -25 }],
-  pts: { dirtyLight: -5, dirtyMedium: -10, dirtyHeavy: -15, remedial: 5, quizPass: 5, quizFail: -5 } };
-function getRules() {
-  const r = meta.rules || {}, d = DEFAULT_RULES, p = r.pts || {};
-  const n = (v, f, lo, hi) => Math.max(lo, Math.min(hi, Math.round(safeNumber(v, f))));
-  const lateTiers = [0, 1].map(i => { const t = (r.lateTiers || [])[i] || {}; return { label: String(t.label || d.lateTiers[i].label).slice(0, 20), upTo: i === 0 ? n(t.upTo, 10, 1, 600) : null, pts: n(t.pts, d.lateTiers[i].pts, -200, 0) }; });
-  return { autoLate: r.autoLate !== false, tolerance: n(r.tolerance, 0, 0, 60), lateTiers,
-    pts: { dirtyLight: n(p.dirtyLight, -5, -100, 0), dirtyMedium: n(p.dirtyMedium, -10, -100, 0), dirtyHeavy: n(p.dirtyHeavy, -15, -100, 0), remedial: n(p.remedial, 5, 0, 100), quizPass: n(p.quizPass, 5, 0, 100), quizFail: n(p.quizFail, -5, -100, 0) } };
-}
-function lateInfo(emp) {
-  const R = getRules(), out = { known: false, minutes: 0, tier: '', pts: 0 };
-  if (emp.lateWaivedOn && emp.lateWaivedOn === todayKey()) return out;
-  const ci = toMin(emp.checkIn), sd = shiftDefs[emp.shift], st = sd ? toMin(sd.start) : null;
-  if (!R.autoLate || ci === null || st === null) return out;
-  out.known = true;
-  let diff = (ci - st + 1440) % 1440; if (diff > 720) diff = 0;
-  const m = diff - R.tolerance - safeNumber(sd.grace, 0);
-  if (m <= 0) return out;
-  const t = R.lateTiers.find(t => t.upTo == null || m <= t.upTo) || R.lateTiers[1];
-  out.minutes = m; out.tier = t.label; out.pts = t.pts; return out;
-}
-
 function scoreBreakdown(emp) {
-  const status = normStatus(emp.attendanceStatus);
-  const absent = status === 'absent';
-  const excused = status !== 'present' && !absent;
-  const inactive = absent || excused;
+  const checkedInToday = !!todayAttendanceByEmp[emp.id];
+  const status = checkedInToday ? 'present' : 'off';
+  const absent = false;
+  const excused = !checkedInToday;
+  const inactive = !checkedInToday;
   const base = 0;
-  const c = defaultChecks(emp.checks), R = getRules(), late = lateInfo(emp);
+  const c = defaultChecks(emp.checks), R = getRules();
   const areaDelta = c.areaFindings.reduce((sum, f) => sum + (f.severity === 'berat' ? R.pts.dirtyHeavy : f.severity === 'sedang' ? R.pts.dirtyMedium : R.pts.dirtyLight), 0);
   const improvementDelta = c.areaImprovements.length * R.pts.remedial;
   const individualDelta = Object.values(c.individualAudit).reduce((sum,v)=>sum+v,0);
   const delta = inactive ? 0 : areaDelta + improvementDelta + individualDelta + c.quizPassCount * R.pts.quizPass + c.quizFailCount * R.pts.quizFail + Math.round(safeNumber(emp.manualAdj, 0));
   const raw = base + delta;
-  return { base, delta, raw, score: raw, checks: c, areaDelta, improvementDelta, individualDelta, absent, excused, status, late };
+  return { base, delta, raw, score: raw, checks: c, areaDelta, improvementDelta, individualDelta, absent, excused, status, checkedInToday };
 }
 
 function syncEmp(emp) {
   emp.checks = defaultChecks(emp.checks);
   emp.attendanceStatus = normStatus(emp.attendanceStatus);
   emp.checkIn = toMin(emp.checkIn) !== null ? String(emp.checkIn) : '';
-  emp.checkOut = toMin(emp.checkOut) !== null ? String(emp.checkOut) : '';
+  delete emp.checkOut; delete emp.shift; delete emp.lateWaivedOn;
   const b = scoreBreakdown(emp);
   emp.baseScore = b.base; emp.finalScore = b.score; emp.liveScore = b.score;
   emp.closingScore = b.score;
@@ -1432,7 +1348,6 @@ function persistEmployeeIds() { lsSet(LS_EMP_IDS, Object.keys(employees)); }
 function loadAll() {
   meta = lsGet(LS_META, { isClosed:false, date:todayKey(), lastUpdated:Date.now() });
   if (meta.date !== todayKey()) { meta.date = todayKey(); meta.isClosed = false; }
-  shiftDefs = normalizeShiftDefs(lsGet(LS_SHIFTS, DEFAULT_SHIFTS));
   // Daftar karyawan resmi hanya dimuat dari Firebase; cache prototype lama diabaikan.
   employees = {};
   logs = lsGet(LS_LOGS(todayKey()), []);
@@ -1486,7 +1401,7 @@ function getSelectedEmployee() { return findEmp(selectedEmpId) || empList()[0] |
 
 function getSortedEmployees() {
   return empList()
-    .filter(e => !!(todayAttendanceByEmp[e.id] || e.checkIn))
+    .filter(e => !!todayAttendanceByEmp[e.id])
     .filter(e => !scoreBreakdown(e).excused)
     .sort((a, b) => activeScore(b) - activeScore(a) || a.name.localeCompare(b.name, 'id') || a.id.localeCompare(b.id));
 }
@@ -2147,7 +2062,7 @@ function toggleChecklistRule(key) {
   renderApp();
 }
 function adjustDirtyCount(delta) {
-  if (userRole !== 'spv' || !isSpvUnlocked || !canPush()) return;
+  if (!canEditAuditInputs() || !canPush()) return;
   const emp = getSelectedEmployee(); if (!emp) return;
   emp.checks = defaultChecks(emp.checks);
   emp.checks.dirtyCount = Math.max(0, Math.min(50, emp.checks.dirtyCount + delta));
@@ -3103,7 +3018,7 @@ async function submitEmployeeId() {
     const attendancePayload = { empId:id, date:attendanceDate, checkIn:checkInAt, checkOut:'', status:'present', updatedAt:Date.now(), source:'spv_qr_login' };
     const attendanceResult = await withTimeout(attendanceRef.transaction(current => current || attendancePayload, undefined, false), 12000);
     const attendanceRecord = attendanceResult?.snapshot?.val();
-    if (!attendanceResult?.committed || !attendanceRecord || attendanceRecord.empId !== id || attendanceRecord.date !== attendanceDate || attendanceRecord.status !== 'present' || !attendanceRecord.checkIn) {
+    if (!attendanceRecord || attendanceRecord.empId !== id || attendanceRecord.date !== attendanceDate || attendanceRecord.status !== 'present' || !attendanceRecord.checkIn) {
       await firebaseAuth.signOut(); await settleAuthFor(null);
       throw new Error('Check-in otomatis tidak berhasil diverifikasi. Pindai ulang QR SPV dan coba lagi.');
     }
