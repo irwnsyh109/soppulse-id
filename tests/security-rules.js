@@ -62,8 +62,22 @@ assert(logPointMatch[1].includes('if (ledger[txId])'),
   'ledger must reject duplicate transaction IDs');
 assert(logPointMatch[1].includes('emp.pointlog = ledger'),
   'ledger entry must be included in the employee record');
-assert(logPointMatch[1].includes('showToast('),
-  'ledger write failures must be visible instead of silently swallowed');
+
+assert(logPointMatch[1].includes('lsSet(LS_EMP(emp.id), emp)'),
+  'ledger changes must be persisted in the local employee record');
+assert(!logPointMatch[1].includes('firebaseDb.ref('),
+  'ledger must be included in the parent employee write to avoid racing separate writes');
+const quizStart = html.indexOf('async function submitPopQuiz()');
+const quizLedger = html.indexOf('logPoint(emp,oldScore', quizStart);
+const quizWrite = html.indexOf("firebaseDb.ref(P_EMP+'/'+emp.id).set(pub)", quizStart);
+assert(quizLedger > quizStart && quizWrite > quizLedger,
+  'Pop Quiz ledger entry must be prepared before the atomic employee write');
+const auditStart = html.indexOf('async function saveIndividualAudit');
+const auditLedger = html.indexOf('logPoint(e,oldFinal', auditStart);
+const auditWrite = html.indexOf("firebaseDb.ref(P_EMP+'/'+e.id).set(pub)", auditStart);
+assert(auditLedger > auditStart && auditWrite > auditLedger,
+  'Individual Audit ledger entry must be prepared before the atomic employee write');
+
 assert(!logPointMatch[1].includes('.catch(() => {})'),
   'ledger write failures must not be silently swallowed');
 assert(/txId:\s*quizSessionId/.test(html),
