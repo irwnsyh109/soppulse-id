@@ -2312,7 +2312,7 @@ async function maybeRolloverDay() {
       else { emp.checkIn = ''; emp.attendanceStatus = 'off'; }
       upsertDailySnapshot(emp, priorDate);
       Object.keys(employeeAttendance).forEach(day => {
-        if (day !== priorDate && !emp.dailySnapshots[day]) emp.dailySnapshots[day] = { date:day, netScore:0, attendanceStatus:'present', countedDay:true, snapshotAt:Date.now(), schemaVersion:1 };
+        if (day !== priorDate && !emp.dailySnapshots[day]) emp.dailySnapshots[day] = { date:day, netScore:0, attendanceStatus:'present', countedDay:true, snapshotAt:Date.now(), schemaVersion:2, source:'qr_attendance_v2' };
       });
       emp.checkIn = ''; emp.attendanceStatus = 'off'; emp.scoreDate = nextDate;
       emp.manualAdj = 0; emp.isClosed = false;
@@ -2353,7 +2353,7 @@ function upsertDailySnapshot(emp, date = todayKey()) {
     date, netScore: checkedIn && breakdown.checkedInToday ? (Number(breakdown.score) || 0) : 0,
     attendanceStatus: checkedIn ? 'present' : 'off',
     countedDay: checkedIn,
-    snapshotAt: Date.now(), schemaVersion: 1
+    snapshotAt: Date.now(), schemaVersion: 2, source: 'qr_attendance_v2'
   };
   // One key per employee/date: re-closing revises the same snapshot instead of double-counting.
   snapshots[date] = snapshot;
@@ -2365,7 +2365,7 @@ function monthAggregate(mon) {
   const aggregate = {};
   empList().forEach(emp => {
     const snapshots = Object.values(emp.dailySnapshots || {})
-      .filter(s => s && s.date && String(s.date).slice(0, 7) === mon && Number.isFinite(Number(s.netScore)));
+      .filter(s => s && s.schemaVersion >= 2 && s.source === 'qr_attendance_v2' && s.date && String(s.date).slice(0, 7) === mon && Number.isFinite(Number(s.netScore)));
     const demoEmployee = legacy && legacy.demo && legacy.employees ? legacy.employees[emp.id] : null;
     const todaySnapshotExists = snapshots.some(s => s.date === todayKey());
     const liveToday = mon === thisMonth() && !!todayAttendanceByEmp[emp.id] && !todaySnapshotExists ? scoreBreakdown(emp).score : 0;
