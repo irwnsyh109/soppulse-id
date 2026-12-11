@@ -102,11 +102,12 @@ async function main() {
 
   const duplicate = await call('commitPointLedgerTransaction', admin.token, payload);
   assert.equal(duplicate.body.result?.created, false, 'idempotent retry must not create another transaction');
-  const transactionCounts = await Promise.all(DB_NAMESPACES.map(async namespace => {
+  const transactionSnapshots = await Promise.all(DB_NAMESPACES.map(async namespace => {
     const result = await databaseRequest('soppulse_points_v1/transactions', 'GET', undefined, admin.token, namespace);
-    return Object.keys(result.body || {}).length;
+    return { namespace, count: Object.keys(result.body || {}).length };
   }));
-  assert.equal(transactionCounts.reduce((sum, count) => sum + count, 0), 1, 'idempotent retry must leave exactly one ledger transaction across emulator namespaces');
+  assert.equal(transactionSnapshots.reduce((sum, item) => sum + item.count, 0), 1, 'idempotent retry must leave exactly one ledger transaction across emulator namespaces');
+  const activeNamespace = transactionSnapshots.find(item => item.count === 1).namespace;
 
   const nonAdminWrite = await call('commitPointLedgerTransaction', employee.token, {
     ...payload,
