@@ -12,11 +12,11 @@ const { chromium } = require('playwright');
     let deployed = false;
     for (let attempt = 0; attempt < 12; attempt++) {
       const marker = await page.locator('meta[name="soppulse-build"]').getAttribute('content').catch(() => null);
-      if (marker === '2026-12-10-click-hotfix-01') { deployed = true; break; }
+      if (marker === '2026-12-10-p1-shift-management-02') { deployed = true; break; }
       await page.waitForTimeout(10000);
       await page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 });
     }
-    if (!deployed) throw new Error('Versi perbaikan belum terbit di GitHub Pages setelah 2 menit.');
+    if (!deployed) throw new Error('Build marker 2026-12-10-p1-shift-management-02 belum tersedia di GitHub Pages setelah 2 menit.');
     await page.waitForTimeout(800);
     const landing = page.locator('#role-landing');
     results.push({ test: 'landing-visible', pass: await landing.isVisible() });
