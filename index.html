@@ -1350,7 +1350,7 @@ async function commitNetPointSource(input) {
   const sourceType = input.sourceType, subjectType = input.subjectType || 'employee';
   const subjectId = ledgerSafeId(input.subjectId), sourceId = ledgerSafeId(input.sourceId);
   const migrationPeriod = String(config.activePeriod);
-  const idempotencyKey = ledgerSafeId([migrationPeriod,sourceType,sourceId,subjectType,subjectId].join('__'));
+  const idempotencyKey = ledgerSafeId([migrationPeriod,sourceType,sourceId,...(sourceType==='spv_appreciation'?[]:[subjectType,subjectId])].join('__'));
   const ledger = window.SOPPulsePointLedger.create({database:firebaseDb});
   try {
     const result = await ledger.commit({
@@ -2977,10 +2977,12 @@ async function submitSpvAppreciation(){
   const eventRef=($('spv-appreciation-event')?.value||'').trim();
   const amount=Number($('spv-appreciation-points')?.value||3);
   if(!category||!reason||!evidence||!eventRef){showToast('Kategori, alasan, bukti, dan ID kejadian wajib diisi.','warning');return;}
+  if(!/^[A-Za-z0-9_-]{3,100}$/.test(eventRef)){showToast('ID kejadian hanya boleh huruf, angka, garis bawah, atau tanda hubung (3–100 karakter).','warning');return;}
   try{const parsed=new URL(evidence);if(!['https:','http:'].includes(parsed.protocol))throw new Error('URL bukti harus http/https.');}catch(_){showToast('URL bukti tidak valid.','warning');return;}
   if(![3,5,6,7,8,9,10].includes(amount)){showToast('Nilai apresiasi tidak valid.','warning');return;}
   emp.checks=defaultChecks(emp.checks);
-  if(emp.checks.spvAppreciations.some(x=>String(x.eventRef||'').toLowerCase()===eventRef.toLowerCase())){showToast('Kejadian ini sudah pernah diberi apresiasi.','warning');return;}
+  const duplicateEvent=empList().some(member=>defaultChecks(member.checks).spvAppreciations.some(x=>String(x.eventRef||'').toLowerCase()===eventRef.toLowerCase()));
+  if(duplicateEvent){showToast('ID kejadian ini sudah pernah diberi apresiasi pada karyawan lain atau karyawan ini.','warning');return;}
   const ts=Date.now(),entry={id:uid('APP'),eventRef,category,amount,reason,evidenceRefs:[evidence],by:spvName||currentUser?.email||'SPV',ts,ledgerStatus:'awaiting_activation'};
   emp.checks.spvAppreciations.push(entry);
   try{
