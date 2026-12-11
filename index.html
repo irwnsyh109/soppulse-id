@@ -2749,11 +2749,18 @@ function downloadBlob(name, content, mime = 'text/plain') {
 function toCSV(rows) {
   return rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
 }
-function exportLeaderboardCsv() {
-  const list = getSortedEmployees();
-  const rows = [['Rank','ID','Nama','Divisi','Shift','Skor']];
-  list.forEach((e, i) => { const b = scoreBreakdown(e); rows.push([i+1, e.id, e.name, e.division, e.shift, b.excused ? '' : b.score]); });
-  downloadBlob(`soppulse_leaderboard_${todayKey()}.csv`, toCSV(rows), 'text/csv;charset=utf-8');
+async function exportLeaderboardCsv() {
+  const snapshot=await loadNetLedgerSnapshot();
+  if(snapshot.active){
+    const data=netEmployeeRows(snapshot.rows,ledgerPeriodKey(Date.now()),ledgerDateKey(Date.now()),{query:'',dept:'ALL'});
+    const rows=[['Rank','ID','Nama','Divisi','Transaksi','Net Poin']];
+    data.forEach((r,i)=>rows.push([i+1,r.emp.id,r.emp.name,r.emp.division,r.transactions,r.net]));
+    downloadBlob(`soppulse_leaderboard_${todayKey()}_net-points.csv`,toCSV(rows),'text/csv;charset=utf-8');
+  }else{
+    const list=getSortedEmployees(),rows=[['Rank','ID','Nama','Divisi','Shift','Skor']];
+    list.forEach((e,i)=>{const b=scoreBreakdown(e);rows.push([i+1,e.id,e.name,e.division,e.shift,b.excused?'':b.score]);});
+    downloadBlob(`soppulse_leaderboard_${todayKey()}.csv`,toCSV(rows),'text/csv;charset=utf-8');
+  }
   showToast('Rekap CSV diunduh.', 'success');
 }
 async function exportMonthlyCsv() {
