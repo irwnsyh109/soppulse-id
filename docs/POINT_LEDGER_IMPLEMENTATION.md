@@ -127,3 +127,13 @@ Do not guess the cutover date. Sessions with timestamps earlier than `cutoverAt`
 - This is a deployment scaffold only. No Firebase project was selected, no npm dependencies were installed in the project environment, no emulator was run, and no Cloud Function was deployed.
 - Cloud Functions deployment may require Blaze billing. Do not enable billing or deploy until the owner explicitly approves it and verifies expected cost.
 - Employee reads remain closed. Current employee authentication does not yet have a server-trusted UID-to-employee mapping, so opening per-employee ledger reads now would risk exposing other employees' point histories.
+
+
+## Employee-scoped balance read
+
+- Added callable `getMyPointSummary`. It accepts no employee ID from the client; it derives identity from the authenticated Firebase token email ending in `@karyawan.soppulse.app`.
+- The function normalizes the email local-part using the same rule as the existing `emailFor(id)` helper, then requires exactly one matching employee record in `soppulse_v11/employees`.
+- It returns only the authenticated employee's net points for today and the current month, with transaction counts. It does not return other employees' transactions or balances.
+- The employee profile card now displays the daily and monthly net ledger summary separately from the legacy score. The legacy score remains labelled as historical/legacy and is not silently replaced.
+- The mapping is guarded against ambiguous normalized employee IDs. If there is no unique match, the function denies access rather than guessing.
+- Both callables must be deployed together: `commitPointLedgerTransaction` and `getMyPointSummary`. They remain undeployed in this change.
