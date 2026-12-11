@@ -21,6 +21,6 @@
     }
   },
   "database": {
-    "rules": "tests/emulator.database.rules.json"
+    "rules": "database.rules.json"
   }
 }
