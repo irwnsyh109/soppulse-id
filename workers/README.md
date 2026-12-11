@@ -22,5 +22,5 @@ The service account credential is highly privileged. Keep it only in Cloudflare'
 
 - Cloudflare Cron Triggers run in UTC; 17:00 UTC is 00:00 the next day in Jakarta.
 - The Free plan has a 10 ms CPU-time limit per Cron invocation. This implementation is intentionally dependency-free, but a very large employee roster or unusually large employee records could exceed that limit. Monitor Worker logs after deployment.
-- Cron trigger configuration can take several minutes to propagate. The app's Firebase-backed rollover remains available when an authorized SPV session reconnects.
+- Cron trigger changes can take up to 15 minutes to propagate; scheduled invocations may be missed until propagation finishes. The app's Firebase-backed rollover remains available when an authorized SPV session reconnects.
 - No Firebase Blaze upgrade or paid Firebase scheduler is required for this Worker.
