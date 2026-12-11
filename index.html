@@ -1325,7 +1325,7 @@ function ledgerPeriodKey(ts=Date.now()) {
   return p.year+'-'+p.month;
 }
 function ledgerSafeId(value) {
-  return String(value||'').trim().replace(/[.#$\\[\\]/]/g,'_').replace(/[^A-Za-z0-9_-]/g,'_').slice(0,100) || 'UNKNOWN';
+  return String(value||'').trim().replace(/[.#$]/g,'_').replace(/[\\/\\[\\]]/g,'_').replace(/[^A-Za-z0-9_-]/g,'_').slice(0,100) || 'UNKNOWN';
 }
 async function commitNetPointSource(input) {
   if (!firebaseDb || !currentUser || !isAdminSession || !window.SOPPulsePointLedger) return {status:'not_ready'};
