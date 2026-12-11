@@ -71,7 +71,7 @@ async function main() {
     soppulse_members_v11: {
       [employee.uid]: { status: 'approved', empId: 'EMP-001', ts: now },
       [pending.uid]: { status: 'pending', empId: 'EMP-003', ts: now },
-      [mismatch.uid]: { status: 'approved', empId: 'EMP-002', ts: now }
+      [mismatch.uid]: { status: 'approved', empId: 'EMP-001', ts: now }
     },
     soppulse_points_v1: {
       config: { migration: { status: 'active', activePeriod: PERIOD_ID, cutoverAt: 1 } }
