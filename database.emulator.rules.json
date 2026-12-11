@@ -1,0 +1,15 @@
+{
+  "rules": {
+    ".write": "auth != null && auth.token.email === 'ledger-admin@example.test'",
+    "soppulse_admins": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": false
+      }
+    },
+    "soppulse_points_v1": {
+      ".read": "auth != null && auth.token.email === 'ledger-admin@example.test'",
+      ".write": false
+    }
+  }
+}
