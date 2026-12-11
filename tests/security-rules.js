@@ -119,6 +119,8 @@ assert(html.includes("meta.date !== todayKey()"), 'writes must remain locked unt
 assert(html.includes("attendancePayload = { empId:id, date:attendanceDate, checkIn:checkInAt, status:'present'"), 'employee login must write a daily attendance record');
 assert(html.includes("source:'spv_qr_login'"), 'check-in must originate from the SPV QR login flow');
 assert(html.includes('async function maybeRolloverDay()') && html.includes('rolloverLock'), 'daily rollover must be idempotently locked across clients');
+assert(html.includes('attendanceByEmployee[a.empId][day] = a'), 'client rollover must preserve attendance dates missed while SPV devices were offline');
+assert(html.includes('netScore:0, attendanceStatus:\'present\', countedDay:true'), 'missed check-in dates without assessment must be recorded with zero net points');
 assert(html.includes("timeZone:WIB_TZ") && html.includes("const WIB_TZ = 'Asia/Jakarta'"), 'operational date must use WIB');
 assert(!html.includes('function selfCheckIn()') && !html.includes('function selfCheckOut()'), 'manual attendance functions must be removed');
 assert(!html.includes('function resetAllDayData()'), 'manual day reset must be removed');
