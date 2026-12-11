@@ -2514,7 +2514,7 @@ function changeMonthlyPage(d) { monthlyPage += d; renderMonthly(); }
 function closeMonth() {
   if (userRole !== 'spv' || !canPush()) return;
   meta.isClosed = true; saveMeta();
-  empList().forEach(e => { e.isClosed = true; e.closingScore = scoreBreakdown(e).score; saveEmp(e, false); });
+  empList().forEach(e => { e.isClosed = true; e.closingScore = scoreBreakdown(e).score; upsertDailySnapshot(e, meta.date || todayKey()); saveEmp(e, false); });
   addLog('CLOSE_MONTH', monthlyMonth, 'Bulan dikunci');
   renderApp();
   showToast('Bulan dikunci.', 'success');
