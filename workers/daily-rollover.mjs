@@ -149,7 +149,7 @@ async function releaseLock(base, token, owner) {
 
 function validAttendance(record, date) {
   return !!(record && record.date === date && record.status === 'present' &&
-    record.checkIn && /^[A-Za-z0-9_-]{2,40}$/.test(String(record.empId || '')));
+    record.checkIn && /^[A-Z0-9_-]{3,20}$/.test(String(record.empId || '')));
 }
 
 export async function runRollover(env, scheduledTime=Date.now()) {
@@ -174,7 +174,7 @@ export async function runRollover(env, scheduledTime=Date.now()) {
     return {status:'another-rollover-running',date:priorDate};
   }
   const lockWrite = await putJson(base,LOCK_PATH,token,
-    {date:priorDate,owner,startedAt:now},lockRead.etag || '"null_etag"');
+    {date:priorDate,owner,startedAt:now},lockRead.etag || 'null_etag');
   if (lockWrite.status === 412) return {status:'lock-conflict',date:priorDate};
   if (!lockWrite.ok) throw new Error('Could not acquire rollover lock: HTTP ' + lockWrite.status);
 
