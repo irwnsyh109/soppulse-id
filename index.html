@@ -3640,6 +3640,36 @@ function onAuthToggleClick() {
   if (b.dataset.authState === 'logout') doLogout(); else openLoginModal();
 }
 
+function ensureDailyScoreDateForCheckedIn() {
+  if (!isAdminSession || meta.date !== todayKey()) return;
+  Object.keys(todayAttendanceByEmp).forEach(id => {
+    const emp = employees[id]; if (!emp || emp.scoreDate === todayKey()) return;
+    const oldChecks = emp.checks || {};
+    emp.checks = defaultChecks({ individualAuditHistory:oldChecks.individualAuditHistory, quizSessions:oldChecks.quizSessions });
+    emp.manualAdj = 0; emp.isClosed = false; emp.scoreDate = todayKey();
+    saveEmp(emp,false);
+  });
+  Object.values(employees).forEach(syncEmp);
+}
+function applyTodayAttendanceSnapshot(value) {
+  const nextAttendance = {};
+  Object.entries(value || {}).forEach(([uid,days]) => {
+    const a = days && days[todayKey()];
+    if (!a || a.date !== todayKey() || a.status !== 'present' || !a.checkIn || !EMP_ID_RE.test(String(a.empId || ''))) return;
+    nextAttendance[a.empId] = true;
+    const emp = employees[a.empId];
+    if (emp) { emp.checkIn = a.checkIn; emp.attendanceStatus = 'present'; }
+  });
+  todayAttendanceByEmp = nextAttendance;
+  ensureDailyScoreDateForCheckedIn();
+  Object.values(employees).forEach(syncEmp);
+  renderApp();
+}
+async function refreshTodayAttendance() {
+  if (!firebaseDb || !isAdminSession) return;
+  try { const snap = await withTimeout(firebaseDb.ref(P_ATTENDANCE).get(),12000); applyTodayAttendanceSnapshot(snap.val()); }
+  catch (e) { console.warn('attendance refresh', fbErr(e)); }
+}
 function attachRealtimeListeners() {
   if (!firebaseDb) return;
   if (isAdminSession) startDailyRolloverWatch();
@@ -3662,7 +3692,7 @@ function attachRealtimeListeners() {
     });
     realtimeRefs.push(ref);
   };
-  on(P_META, v => { if (v && typeof v === 'object') { meta = { ...meta, ...v }; renderApp(); if (meta.date !== todayKey()) maybeRolloverDay(); } });
+  on(P_META, v => { if (v && typeof v === 'object') { meta = { ...meta, ...v }; renderApp(); if (meta.date !== todayKey()) maybeRolloverDay(); else if (isAdminSession) refreshTodayAttendance(); } });
   if (isAdminSession) {
     on(P_EMP, v => {
       // Admin membaca direktori; employee tidak pernah subscribe ke seluruh direktori.
@@ -3674,6 +3704,7 @@ function attachRealtimeListeners() {
       });
       employees = cloudEmployees;
       persistEmployeeIds();
+      ensureDailyScoreDateForCheckedIn();
       if (meta.date !== todayKey()) maybeRolloverDay();
       if (!selectedEmpId || !employees[selectedEmpId]) selectedEmpId = Object.keys(employees)[0] || '';
       renderApp();
@@ -3696,28 +3727,7 @@ function attachRealtimeListeners() {
       appeals = [...serverEmployeeRequests, ...serverLegacyAppeals].sort((a,b) => safeNumber(b.ts,0)-safeNumber(a.ts,0));
       renderApprovalQueue(); renderKPI();
     });
-    on(P_ATTENDANCE, v => {
-      const nextAttendance = {};
-      Object.entries(v || {}).forEach(([uid, days]) => {
-        const a = days && days[todayKey()];
-        if (!a || a.date !== todayKey() || a.status !== 'present' || !a.checkIn || !EMP_ID_RE.test(String(a.empId || ''))) return;
-        nextAttendance[a.empId] = true;
-        const emp = employees[a.empId];
-        if (emp) { emp.checkIn = a.checkIn; emp.attendanceStatus = 'present'; }
-      });
-      todayAttendanceByEmp = nextAttendance;
-      if (meta.date === todayKey()) {
-        Object.entries(nextAttendance).forEach(([id]) => {
-          const emp = employees[id]; if (!emp || emp.scoreDate === todayKey()) return;
-          const oldChecks = emp.checks || {};
-          emp.checks = defaultChecks({ individualAuditHistory:oldChecks.individualAuditHistory, quizSessions:oldChecks.quizSessions });
-          emp.manualAdj = 0; emp.isClosed = false; emp.scoreDate = todayKey();
-          saveEmp(emp,false);
-        });
-      }
-      Object.values(employees).forEach(syncEmp);
-      renderApp();
-    });
+    on(P_ATTENDANCE, applyTodayAttendanceSnapshot);
     on(P_EMP_REQUESTS, v => {
       const rows = [];
       Object.entries(v || {}).forEach(([uid, items]) => Object.entries(items || {}).forEach(([id, a]) => {
