@@ -2113,7 +2113,7 @@ async function submitPopQuiz() {
   const quizSessionId=uid('QUIZ');c.quizSessions.push({id:quizSessionId,question,passCount:pass,failCount:fail,points,ts,by:currentUser?.email||spvName||'SPV'});
   c.quizSessions=c.quizSessions.slice(-100);c.quizDraftPassCount=0;c.quizDraftFailCount=0;c.quizQuestion='';c.quizLocked=true;
   const reason='Submit kuis: '+question+' • Tepat '+pass+' • Gagal '+fail;
-  pointMeta = {category:'Pop-Quiz',reason,kind:'auto', txId: uid('TX')};syncEmp(emp);emp.updatedAt=ts;lsSet(LS_EMP(emp.id),emp);
+  pointMeta = {category:'Pop-Quiz',reason,kind:'auto', txId: quizSessionId};syncEmp(emp);emp.updatedAt=ts;lsSet(LS_EMP(emp.id),emp);
   const pub={...emp};delete pub.pwHash;delete pub.firebaseEmail;
   try{await withTimeout(firebaseDb.ref(P_EMP+'/'+emp.id).set(pub),15000);
     if(Number.isFinite(oldScore)&&Number(emp.finalScore)!==oldScore)logPoint(emp,oldScore,Number(emp.finalScore),{category:'Pop-Quiz',reason,kind:'auto',txId:quizSessionId});
@@ -2712,7 +2712,7 @@ async function saveIndividualAuditDraft(){
   const auditEventId=uid('IAUD');e.checks.individualAuditHistory.push({id:auditEventId,values,reasons,ts,by:currentUser?.email||spvName||'SPV'});
   e.checks.individualAuditHistory=e.checks.individualAuditHistory.slice(-100);
   const detail=changes.map(k=>`${labels[k]} ${values[k]} (${reasons[k]})`).join(' • ');
-  pointMeta = {category:'Audit Individu',reason:detail,kind:'auto', txId: uid('TX')};
+  pointMeta = {category:'Audit Individu',reason:detail,kind:'auto', txId: auditEventId};
   syncEmp(e);
   e.updatedAt=Date.now();
   lsSet(LS_EMP(e.id),e);
