@@ -558,7 +558,19 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
 <div id="audit-area-inputs" class="space-y-2"><input id="area-division" maxlength="60" placeholder="Nama divisi / area" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/><input id="area-brand" maxlength="60" placeholder="Nama brand" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/>
 <input id="area-note" maxlength="160" placeholder="Keterangan minus (opsional)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/><div class="grid grid-cols-1 sm:grid-cols-3 gap-2"><label class="text-[10px] font-semibold text-slate-600">Tingkat temuan<select id="area-severity" class="mt-1 w-full px-2 py-2 rounded-lg border border-slate-300 bg-white text-xs"><option value="ringan">Ringan (−5)</option><option value="sedang">Sedang (−10)</option><option value="berat">Berat (−15)</option></select></label>
 <button type="button" onclick="addAreaFinding()" class="px-2 py-1 rounded-md bg-rose-600 text-white text-[10px] font-bold self-end">＋ Catatan Minus</button></div></div><div id="area-checklist" class="space-y-1.5"></div></div>
-<div class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/50 space-y-2"><p class="text-[11px] font-bold text-emerald-900">🧽 Perbaikan Area — Poin Plus</p><p class="text-[10px] text-slate-600">Poin +5 dicatat tersendiri saat perbaikan selesai, tidak harus bersamaan dengan temuan.</p><div id="area-improvement-inputs" class="space-y-2"><div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><input id="improve-division" maxlength="60" placeholder="Nama divisi / area" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/><input id="improve-brand" maxlength="60" placeholder="Nama brand" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/></div><input id="improve-note" maxlength="160" placeholder="Keterangan perbaikan (opsional)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/><button type="button" onclick="addAreaImprovement()" class="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">＋ Catat Perbaikan (+5)</button></div><div id="area-improvements" class="space-y-1.5"></div></div>
+<div class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/50 space-y-2"><p class="text-[11px] font-bold text-emerald-900">🧽 Perbaikan Area — Poin Plus</p><p class="text-[10px] text-slate-600">Poin +5 dicatat tersendiri saat perbaikan selesai, tidak harus bersamaan dengan temuan.</p><div id="area-improvement-inputs" class="space-y-2"><div class="grid grid-cols-1 sm:grid-cols-2 gap-2"><input id="improve-division" maxlength="60" placeholder="Nama divisi / area" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/><input id="improve-brand" maxlength="60" placeholder="Nama brand" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/></div><input id="improve-note" maxlength="160" placeholder="Keterangan perbaikan (opsional)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/><button type="button" onclick="addAreaImprovement()" class="px-3 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold">＋ Catat Perbaikan (+5)</button></div><div id="area-improvements" class="space-y-1.5"></div>40288</div>
+<div class="p-3 rounded-xl border border-amber-200 bg-amber-50/60 space-y-2">
+  <div><p class="text-[11px] font-extrabold text-amber-950">🌟 Apresiasi SPV</p><p class="text-[10px] text-slate-600">Reward positif berdasarkan kejadian nyata. Wajib alasan dan bukti; satu kejadian hanya boleh diapresiasi sekali.</p></div>
+  <input id="spv-appreciation-category" maxlength="60" placeholder="Kategori (mis. Pelayanan pelanggan)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/>
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+    <select id="spv-appreciation-points" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"><option value="3">Apresiasi biasa +3</option><option value="5">Istimewa +5</option><option value="6">Istimewa +6</option><option value="7">Istimewa +7</option><option value="8">Istimewa +8</option><option value="9">Istimewa +9</option><option value="10">Istimewa +10</option></select>
+    <input id="spv-appreciation-event" maxlength="100" placeholder="ID / referensi kejadian unik" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/>
+  </div>
+  <textarea id="spv-appreciation-reason" rows="2" maxlength="300" placeholder="Alasan apresiasi (wajib)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"></textarea>
+  <input id="spv-appreciation-evidence" type="url" maxlength="500" placeholder="URL bukti foto / dokumen (wajib)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 bg-white"/>
+  <button type="button" onclick="submitSpvAppreciation()" class="w-full px-3 py-2.5 rounded-lg bg-amber-600 text-white text-xs font-extrabold">＋ Simpan Apresiasi</button>
+  <div id="spv-appreciation-history" class="space-y-1.5"></div>
+</div>
 <div class="p-3 rounded-xl border border-slate-200 bg-slate-50/60 space-y-3">
             <div class="flex items-center justify-between"><p class="text-[11px] font-bold text-slate-700">🎯 Pop-Quiz SOP</p><span id="pop-quiz-status" class="text-[11px] font-bold text-amber-700">Penilaian berlangsung</span></div>
             <textarea id="pop-quiz-question" data-audit-input rows="2" maxlength="300" oninput="updateQuizQuestion()" placeholder="Tulis pertanyaan..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 bg-white outline-none resize-y"></textarea>
@@ -1428,7 +1440,8 @@ function defaultChecks(raw = {}) {
     quizLocked: !!raw.quizLocked,
     quizSessions: Array.isArray(raw.quizSessions) ? raw.quizSessions.filter(x => x && typeof x === 'object').slice(-100) : [],
     areaFindings: Array.isArray(raw.areaFindings) ? raw.areaFindings.filter(x => x && typeof x === 'object').slice(0,100).map(x => ({ id:String(x.id || uid('AREA')), division:String(x.division || '').slice(0,60), brand:String(x.brand || '').slice(0,60), note:String(x.note || '').slice(0,160), severity:['ringan','sedang','berat'].includes(x.severity) ? x.severity : 'ringan', ts:safeNumber(x.ts,Date.now()) })) : [],
-    areaImprovements: Array.isArray(raw.areaImprovements) ? raw.areaImprovements.filter(x => x && typeof x === 'object').slice(0,100).map(x => ({id:String(x.id || uid('FIX')),division:String(x.division||'').slice(0,60),brand:String(x.brand||'').slice(0,60),note:String(x.note||'').slice(0,160),ts:safeNumber(x.ts,Date.now())})) : [],
+    areaImprovements: Array.isArray(raw.areaImprovements) ? raw.areaImprovements.filter(x => x && typeof x === 'object').slice(0,100).map(x => ({id:String(x.id || uid('FIX')),division:String(x.division||'').slice(0,60),brand:String(x.brand||'').slice(0,60),note:String(x.note||'').slice(0,160),ts:safeNumber(x.ts,Date.now()),ledgerStatus:String(x.ledgerStatus||'legacy')})) : [],
+    spvAppreciations: Array.isArray(raw.spvAppreciations) ? raw.spvAppreciations.filter(x=>x&&typeof x==='object').slice(-100).map(x=>({...x})) : [],
     dirtyCount,
     remedialFixed: dirtyCount > 0 && !!raw.remedialFixed,
     quizPassCount: Math.max(0, Math.min(50, Math.floor(safeNumber(raw.quizPassCount ?? raw.quizPass, 0)))),
@@ -2167,6 +2180,7 @@ function renderSelectedEmployee() {
   renderAreaChecklist(e);
   renderIndividualAuditBars(e);
   renderAreaImprovements(e);
+  renderSpvAppreciations(e);
   renderQuizQuestion();
   renderPopQuizPanel(e);
   renderApprovalQueue();
@@ -2943,6 +2957,48 @@ async function saveIndividualAuditDraft(){
     renderApp();
     showToast('Audit individu gagal tersimpan di Firebase: '+fbErr(err),'warning');
   } finally { pointMeta=null; individualAuditSaving=false; }
+}
+function renderSpvAppreciations(emp=getSelectedEmployee()){
+  const root=$('spv-appreciation-history');if(!root||!emp)return;
+  const rows=defaultChecks(emp.checks).spvAppreciations;
+  root.innerHTML=rows.length?rows.slice().reverse().map(x=>`<article class="rounded-lg border border-amber-200 bg-white p-2 text-[10px]"><div class="flex justify-between gap-2"><b>${escapeHtml(x.category||'Apresiasi')} • +${Number(x.amount||0)}</b><span class="text-slate-500">${escapeHtml(x.ledgerStatus||'pending')}</span></div><p class="text-slate-600 mt-1">${escapeHtml(x.reason||'')}</p><p class="text-slate-400 mt-1">Oleh ${escapeHtml(x.by||'SPV')} • ${x.ts?new Date(x.ts).toLocaleString('id-ID'):''}</p>${x.ledgerStatus!=='committed'?'<button type="button" onclick="retrySpvAppreciation(\''+x.id+'\')" class="mt-1 text-indigo-700 font-bold">Coba sinkronkan</button>':''}</article>`).join(''):'<p class="text-[10px] text-slate-400">Belum ada apresiasi.</p>';
+}
+async function persistSpvAppreciation(emp){
+  syncEmp(emp);emp.updatedAt=Date.now();lsSet(LS_EMP(emp.id),emp);
+  const pub={...emp};delete pub.pwHash;delete pub.firebaseEmail;
+  await withTimeout(firebaseDb.ref(P_EMP+'/'+emp.id).set(pub),15000);
+}
+async function submitSpvAppreciation(){
+  if(!canEditAuditInputs()||!canPush())return;
+  const emp=getSelectedEmployee();if(!emp)return;
+  const category=($('spv-appreciation-category')?.value||'').trim();
+  const reason=($('spv-appreciation-reason')?.value||'').trim();
+  const evidence=($('spv-appreciation-evidence')?.value||'').trim();
+  const eventRef=($('spv-appreciation-event')?.value||'').trim();
+  const amount=Number($('spv-appreciation-points')?.value||3);
+  if(!category||!reason||!evidence||!eventRef){showToast('Kategori, alasan, bukti, dan ID kejadian wajib diisi.','warning');return;}
+  try{const parsed=new URL(evidence);if(!['https:','http:'].includes(parsed.protocol))throw new Error('URL bukti harus http/https.');}catch(_){showToast('URL bukti tidak valid.','warning');return;}
+  if(![3,5,6,7,8,9,10].includes(amount)){showToast('Nilai apresiasi tidak valid.','warning');return;}
+  emp.checks=defaultChecks(emp.checks);
+  if(emp.checks.spvAppreciations.some(x=>String(x.eventRef||'').toLowerCase()===eventRef.toLowerCase())){showToast('Kejadian ini sudah pernah diberi apresiasi.','warning');return;}
+  const ts=Date.now(),entry={id:uid('APP'),eventRef,category,amount,reason,evidenceRefs:[evidence],by:spvName||currentUser?.email||'SPV',ts,ledgerStatus:'awaiting_activation'};
+  emp.checks.spvAppreciations.push(entry);
+  try{
+    await persistSpvAppreciation(emp);
+    const lr=await commitNetPointSource({subjectType:'employee',subjectId:emp.id,sourceType:'spv_appreciation',sourceId:eventRef,amount,createdAt:ts,reason:category+' • '+reason+' • Apresiasi oleh '+entry.by,evidenceRefs:[evidence],metadata:{category,eventRef,spvName:entry.by}});
+    entry.ledgerStatus=lr.status;if(lr.transactionId)entry.ledgerTransactionId=lr.transactionId;if(lr.error)entry.ledgerError=lr.error;
+    await persistSpvAppreciation(emp);
+    $('spv-appreciation-category').value='';$('spv-appreciation-reason').value='';$('spv-appreciation-evidence').value='';$('spv-appreciation-event').value='';
+    renderApp();showToast('Apresiasi disimpan ('+entry.ledgerStatus+').','success');
+  }catch(err){entry.ledgerStatus='pending';entry.ledgerError=String(err?.message||err).slice(0,180);try{await persistSpvAppreciation(emp)}catch(_){}renderApp();showToast('Apresiasi tersimpan lokal / perlu sinkronisasi: '+String(err?.message||err),'warning');}
+}
+async function retrySpvAppreciation(id){
+  if(!canEditAuditInputs()||!canPush())return;
+  const emp=getSelectedEmployee();if(!emp)return;emp.checks=defaultChecks(emp.checks);
+  const entry=emp.checks.spvAppreciations.find(x=>x.id===id);if(!entry||entry.ledgerStatus==='committed')return;
+  const lr=await commitNetPointSource({subjectType:'employee',subjectId:emp.id,sourceType:'spv_appreciation',sourceId:entry.eventRef,amount:Number(entry.amount),createdAt:Number(entry.ts),reason:entry.category+' • '+entry.reason+' • Apresiasi oleh '+entry.by,evidenceRefs:entry.evidenceRefs||[],metadata:{category:entry.category,eventRef:entry.eventRef,spvName:entry.by}});
+  entry.ledgerStatus=lr.status;if(lr.transactionId)entry.ledgerTransactionId=lr.transactionId;if(lr.error)entry.ledgerError=lr.error;
+  await persistSpvAppreciation(emp);renderApp();showToast('Status sinkronisasi apresiasi: '+lr.status,'info');
 }
 function renderAreaImprovements(emp=getSelectedEmployee()){const root=$('area-improvements');if(!root||!emp)return;const rows=defaultChecks(emp.checks).areaImprovements,canEdit=canEditAuditInputs();root.innerHTML=rows.length?rows.slice().reverse().map(x=>`<div class="flex justify-between gap-2 p-2 rounded-lg bg-white border text-[10px]"><span><b>${escapeHtml(x.division)} • ${escapeHtml(x.brand)}</b><span class="block text-slate-500">${escapeHtml(x.note||'Perbaikan selesai')}</span></span><b class="text-emerald-700">+5</b>${canEdit?`<button onclick="removeAreaImprovement('${x.id}')" class="text-rose-600 px-2">✕</button>`:''}</div>`).join(''):'<p class="text-[10px] text-slate-400">Belum ada perbaikan tercatat.</p>';}
 async function addAreaImprovement(){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;const division=($('improve-division')?.value||'').trim(),brand=($('improve-brand')?.value||'').trim(),note=($('improve-note')?.value||'').trim();if(!division||!brand){showToast('Isi divisi dan brand.','warning');return;}const ts=Date.now(),improvement={id:uid('FIX'),division,brand,note,ts,ledgerStatus:'awaiting_activation'};e.checks=defaultChecks(e.checks);e.checks.areaImprovements.push(improvement);pointMeta={category:'Perbaikan Area',reason:division+' / '+brand+' selesai (+5)',kind:'auto'};saveEmp(e);try{const teamId=ledgerTeamId(division);const lr=await commitNetPointSource({subjectType:'team',subjectId:teamId,teamId,sourceType:'area_improvement',sourceId:improvement.id,amount:5,createdAt:ts,reason:division+' / '+brand+' selesai (+5)',metadata:{division,brand,employeeContext:e.id}});improvement.ledgerStatus=lr.status;if(lr.transactionId)improvement.ledgerTransactionId=lr.transactionId;if(lr.error)improvement.ledgerError=lr.error;const pub={...e};delete pub.pwHash;delete pub.firebaseEmail;await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id).set(pub),15000);}catch(err){improvement.ledgerStatus='pending';improvement.ledgerError=String(err?.message||err).slice(0,180);}addLog('AREA_IMPROVEMENT',e.id,division+' / '+brand+' • Ledger: '+improvement.ledgerStatus);renderApp();showToast('Perbaikan area dicatat sebagai transaksi tim ('+improvement.ledgerStatus+').','success');}
