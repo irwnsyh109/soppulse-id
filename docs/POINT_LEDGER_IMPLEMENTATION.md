@@ -58,7 +58,7 @@ The application does not activate the migration automatically. Keep `soppulse_po
 
 - Pure identity and point-ledger unit tests exist under `tests/`.
 - Emulator integration tests cover admin callable commit, approved SPV operational commit, concurrent commits from two distinct SPV UIDs, immediate allowlist revocation, SPV manual-correction denial, positive Individual Audit denial, forged Pop Quiz amount/rubric rejection, idempotent retry, non-admin denial, employee-scoped summary, direct client write denial, and direct employee read denial.
-- Emulator/live Firebase tests have not been executed in this work session. Browser smoke tests are separate and do not verify ledger security.
+- Firebase Emulator integration and pure unit tests passed in GitHub Actions run #60 for commit `1ae48b1`. This verifies the isolated emulator configuration only; it does not verify the production Firebase project, browser SPV workflow, live rules, deployment, or real multi-device behavior.
 - No Firebase project was selected, no billing was enabled, and no Cloud Function was deployed.
 
 ## Security correction — isolate emulator rules
