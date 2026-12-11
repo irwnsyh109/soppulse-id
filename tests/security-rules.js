@@ -93,7 +93,7 @@ const snapshotStart = html.indexOf('function upsertDailySnapshot');
 assert(snapshotStart >= 0, 'daily snapshot upsert must exist');
 const snapshotCode = html.slice(snapshotStart, html.indexOf('function monthAggregate', snapshotStart));
 assert(snapshotCode.includes('snapshots[date] = snapshot'), 'daily snapshot must use a stable employee/date key');
-assert(snapshotCode.includes('netScore: Number(breakdown.score)'), 'daily snapshot must capture net score');
+assert(snapshotCode.includes('netScore: checkedIn && breakdown.checkedInToday'), 'daily snapshot must capture net score only for a verified attendance day');
 const monthlyStart = html.indexOf('function monthAggregate');
 const monthlyEnd = html.indexOf('function renderMonthly', monthlyStart);
 const monthlyCode = html.slice(monthlyStart, monthlyEnd);
