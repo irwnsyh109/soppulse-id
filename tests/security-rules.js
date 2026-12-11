@@ -110,6 +110,7 @@ assert(!monthlyCode.includes('avg -'), 'monthly rank must not use legacy average
 const monthlyUiEnd = html.indexOf('function onLbFilter', monthlyEnd);
 const monthlyUiCode = html.slice(monthlyEnd, monthlyUiEnd);
 assert(monthlyUiCode.includes('if (aRankable !== bRankable)'), 'employees without snapshots must not outrank employees with negative net totals');
+assert(monthlyUiCode.includes('a.days > 0') && monthlyUiCode.includes('r.days > 0'), 'employees with no verified check-in days must not receive monthly ranks');
 assert(monthlyUiCode.includes("r.rank || '—'"), 'only employees with a monthly snapshot may receive a rank number');
 assert(html.includes('upsertDailySnapshot(e, meta.date || todayKey())'), 'store close must persist daily snapshots');
 assert(html.includes('upsertDailySnapshot(emp, priorDate)'), 'automatic rollover must snapshot the date being closed');
