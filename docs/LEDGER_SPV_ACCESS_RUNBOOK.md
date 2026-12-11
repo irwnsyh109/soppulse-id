@@ -25,6 +25,8 @@ Using a trusted Firebase Admin SDK process or an authorized administrator-only d
 
 Do not add an SPV to `soppulse_admins` unless that person is genuinely an application administrator. The SPV writer allowlist is a separate, narrower permission.
 
+**Current integration limitation:** this allowlist authorizes the callable ledger endpoint only. The existing SOPPulse browser app still gates operational editing on a verified Firebase admin session, and the current employee-record RTDB rule grants writes only to application admins. Therefore, an allowlisted non-admin SPV cannot yet complete the full browser workflow end-to-end. Do not solve this by granting SPV UIDs broad write access to `soppulse_v11/employees`; a separate narrowly scoped operational-write API and UI authorization flow must be designed and tested first.
+
 ## Permissions
 
 An allowlisted SPV may submit:
