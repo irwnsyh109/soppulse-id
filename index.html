@@ -1100,7 +1100,7 @@ function lsSet(key, val) { try { localStorage.setItem(key, JSON.stringify(val));
 let meta = { isClosed:false, date:todayKey(), lastUpdated:Date.now() };
 let employees = {};
 let todayAttendanceByEmp = {};
-let rolloverBusy = false, rolloverTimerStarted = false;
+let rolloverBusy = false, rolloverTimerStarted = false, snapshotDateOverride = '';
 let logs = [];
 let requests = [];
 let appeals = [];
@@ -1213,7 +1213,7 @@ function canPush(silent = false) {
 // terverifikasi sebagai admin pada soppulse_admins/{uid}.
 function isSelectedEmployeeCheckedIn() {
   const emp = getSelectedEmployee();
-  return !!(emp && todayAttendanceByEmp[emp.id]);
+  return !!(emp && scoreBreakdown(emp).checkedInToday);
 }
 function canEditAuditInputs() {
   return userRole === 'spv' && isSpvUnlocked && canPush(true) && isSelectedEmployeeCheckedIn();
@@ -1266,7 +1266,7 @@ function getRules() {
   } };
 }
 function scoreBreakdown(emp) {
-  const checkedInToday = !!todayAttendanceByEmp[emp.id];
+  const checkedInToday = !!todayAttendanceByEmp[emp.id] && (meta.date === todayKey() || snapshotDateOverride === meta.date);
   const status = checkedInToday ? 'present' : 'off';
   const absent = false;
   const excused = !checkedInToday;
@@ -1389,7 +1389,7 @@ function getSelectedEmployee() { return findEmp(selectedEmpId) || empList()[0] |
 
 function getSortedEmployees() {
   return empList()
-    .filter(e => !!todayAttendanceByEmp[e.id])
+    .filter(e => scoreBreakdown(e).checkedInToday)
     .filter(e => !scoreBreakdown(e).excused)
     .sort((a, b) => activeScore(b) - activeScore(a) || a.name.localeCompare(b.name, 'id') || a.id.localeCompare(b.id));
 }
@@ -2295,6 +2295,7 @@ async function maybeRolloverDay() {
       const a = days && days[priorDate];
       if (a && a.date === priorDate && a.status === 'present' && a.checkIn && EMP_ID_RE.test(String(a.empId || ''))) previousAttendance[a.empId] = a;
     });
+    snapshotDateOverride = priorDate;
     todayAttendanceByEmp = {};
     const nextEmployees = {};
     const updates = {};
@@ -2329,6 +2330,7 @@ async function maybeRolloverDay() {
     showToast('Pergantian hari belum tersimpan. Data lama dipertahankan: ' + fbErr(e), 'warning');
   } finally {
     if (lockOwned) { try { await withTimeout(lockRef.transaction(current => current?.owner === owner ? null : current, undefined, false), 8000); } catch(_) {} }
+    snapshotDateOverride = '';
     rolloverBusy = false;
   }
 }
@@ -2340,8 +2342,8 @@ function upsertDailySnapshot(emp, date = todayKey()) {
     ? emp.dailySnapshots : {};
   const snapshot = {
     date, netScore: Number(breakdown.score) || 0,
-    attendanceStatus: todayAttendanceByEmp[emp.id] ? 'present' : 'off',
-    countedDay: !!todayAttendanceByEmp[emp.id],
+    attendanceStatus: breakdown.checkedInToday ? 'present' : 'off',
+    countedDay: breakdown.checkedInToday,
     snapshotAt: Date.now(), schemaVersion: 1
   };
   // One key per employee/date: re-closing revises the same snapshot instead of double-counting.
