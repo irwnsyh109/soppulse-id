@@ -76,7 +76,7 @@ async function main() {
       [mismatch.uid]: { status: 'approved', empId: 'EMP-001', ts: now }
     },
     soppulse_points_v1: {
-      config: { migration: { status: 'active', activePeriod: PERIOD_ID, cutoverAt: 1 } }
+      config: { migration: { status: 'active', activePeriod: PERIOD_ID, cutoverAt: 1 }, quizRubric: { version: 'test-v1', pointsPerCorrect: 5, pointsPerWrong: -5 } }
     }
   };
   for (const namespace of DB_NAMESPACES) {
@@ -90,7 +90,7 @@ async function main() {
     sourceType: 'pop_quiz_session',
     sourceId: 'EMULATOR-QUIZ-001',
     sessionId: 'EMULATOR-QUIZ-001',
-    amount: 4,
+    amount: 5,
     reason: 'Emulator integration test',
     createdAt: now,
     periodKey,
@@ -102,6 +102,22 @@ async function main() {
   const committed = await call('commitPointLedgerTransaction', admin.token, payload);
   assert.equal(committed.body.result?.status, 'committed', 'admin callable commit should succeed: ' + JSON.stringify(committed.body));
   assert.equal(committed.body.result?.created, true);
+
+  const forgedQuizAmount = await call('commitPointLedgerTransaction', admin.token, {
+    ...payload,
+    sourceId: 'EMULATOR-QUIZ-FORGED-AMOUNT',
+    idempotencyKey: PERIOD_ID + '__pop_quiz_session__EMULATOR-QUIZ-FORGED-AMOUNT__employee__EMP-001',
+    amount: 500
+  });
+  assert.equal(forgedQuizAmount.body.error?.status, 'INVALID_ARGUMENT', 'server must reject a Pop Quiz amount not derived from the trusted rubric');
+
+  const forgedQuizRubric = await call('commitPointLedgerTransaction', admin.token, {
+    ...payload,
+    sourceId: 'EMULATOR-QUIZ-FORGED-RUBRIC',
+    idempotencyKey: PERIOD_ID + '__pop_quiz_session__EMULATOR-QUIZ-FORGED-RUBRIC__employee__EMP-001',
+    metadata: { correctCount: 1, wrongCount: 0, rubricVersion: 'browser-invented' }
+  });
+  assert.equal(forgedQuizRubric.body.error?.status, 'FAILED_PRECONDITION', 'server must reject a browser-invented Pop Quiz rubric version');
 
   const duplicate = await call('commitPointLedgerTransaction', admin.token, payload);
   assert.equal(duplicate.body.result?.created, false, 'idempotent retry must not create another transaction');
@@ -187,8 +203,8 @@ async function main() {
   const summary = await call('getMyPointSummary', employee.token);
   assert.equal(summary.body.result?.status, 'active', 'approved employee summary should succeed: ' + JSON.stringify(summary.body));
   assert.equal(summary.body.result?.employeeId, 'EMP-001');
-  assert.equal(summary.body.result?.todayNet, 6);
-  assert.equal(summary.body.result?.monthNet, 6);
+  assert.equal(summary.body.result?.todayNet, 8);
+  assert.equal(summary.body.result?.monthNet, 8);
 
   const pendingSummary = await call('getMyPointSummary', pending.token);
   assert.ok(pendingSummary.body.error, 'pending employee must not read ledger summary');
