@@ -87,15 +87,18 @@ assert(/txId:\s*auditEventId/.test(html),
 
 
 
-const dailySnapshotMatch = html.match(/function upsertDailySnapshot\(emp, date = todayKey\(\)\) \{([\\s\\S]*?)\\n\}/);
-assert(dailySnapshotMatch, 'daily snapshot upsert must exist');
-assert(dailySnapshotMatch[1].includes('snapshots[date] = snapshot'), 'daily snapshot must use a stable employee/date key');
-assert(dailySnapshotMatch[1].includes('netScore: Number(breakdown.score)'), 'daily snapshot must capture net score');
-const monthlyMatch = html.match(/function monthAggregate\(mon\) \{([\\s\\S]*?)\\n\}/);
-assert(monthlyMatch, 'monthly aggregate must exist');
-assert(monthlyMatch[1].includes('sum + Number(s.netScore)'), 'monthly total must sum daily net snapshots');
-assert(monthlyMatch[1].includes("source: 'legacy_average'"), 'legacy averages must be marked as non-convertible');
-assert(!monthlyMatch[1].includes('avg -'), 'monthly rank must not use legacy averages');
+const snapshotStart = html.indexOf('function upsertDailySnapshot');
+assert(snapshotStart >= 0, 'daily snapshot upsert must exist');
+const snapshotCode = html.slice(snapshotStart, html.indexOf('function monthAggregate', snapshotStart));
+assert(snapshotCode.includes('snapshots[date] = snapshot'), 'daily snapshot must use a stable employee/date key');
+assert(snapshotCode.includes('netScore: Number(breakdown.score)'), 'daily snapshot must capture net score');
+const monthlyStart = html.indexOf('function monthAggregate');
+const monthlyEnd = html.indexOf('function renderMonthly', monthlyStart);
+const monthlyCode = html.slice(monthlyStart, monthlyEnd);
+assert(monthlyStart >= 0 && monthlyEnd > monthlyStart, 'monthly aggregate must exist');
+assert(monthlyCode.includes('sum + Number(s.netScore)'), 'monthly total must sum daily net snapshots');
+assert(monthlyCode.includes("source: 'legacy_average'"), 'legacy averages must be marked as non-convertible');
+assert(!monthlyCode.includes('avg -'), 'monthly rank must not use legacy averages');
 assert(html.includes('upsertDailySnapshot(e, meta.date || todayKey())'), 'store close must persist daily snapshots');
 assert(html.includes('upsertDailySnapshot(emp, closingDate)'), 'day reset must snapshot before clearing daily data');
 assert(html.includes("['ID','Nama','Divisi','Hari Tercatat','Total Poin Bersih','Sumber']"), 'monthly export must report net totals and provenance');
