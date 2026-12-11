@@ -106,7 +106,7 @@ assert(monthlyUiCode.includes("r.rank || '—'"), 'only employees with a monthly
 assert(html.includes('upsertDailySnapshot(e, meta.date || todayKey())'), 'store close must persist daily snapshots');
 assert(html.includes('upsertDailySnapshot(emp, priorDate)'), 'automatic rollover must snapshot the date being closed');
 assert(html.includes("const checkedInToday = !!todayAttendanceByEmp[emp.id]"), 'daily score must require a verified QR check-in');
-assert(html.includes("attendancePayload = { empId:id, date:attendanceDate, checkIn:checkInAt, checkOut:'', status:'present'"), 'employee login must write a daily attendance record');
+assert(html.includes("attendancePayload = { empId:id, date:attendanceDate, checkIn:checkInAt, status:'present'"), 'employee login must write a daily attendance record');
 assert(html.includes("source:'spv_qr_login'"), 'check-in must originate from the SPV QR login flow');
 assert(html.includes('async function maybeRolloverDay()') && html.includes('rolloverLock'), 'daily rollover must be idempotently locked across clients');
 assert(html.includes("timeZone:WIB_TZ") && html.includes("const WIB_TZ = 'Asia/Jakarta'"), 'operational date must use WIB');
