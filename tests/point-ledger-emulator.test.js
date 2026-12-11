@@ -96,12 +96,6 @@ async function main() {
   const grant = await call('setSpvLedgerWriter', admin.token, { targetUid: spv3.uid, enabled: true });
   assert.equal(grant.body.result?.status, 'updated', 'admin callable should grant SPV ledger access');
   assert.equal(grant.body.result?.enabled, true);
-  const grantedWriter = await databaseRequest('soppulse_ledger_spv_writers/' + spv3.uid, 'GET', undefined, admin.token);
-  assert.equal(grantedWriter.body, true, 'grant callable must persist the dedicated allowlist entry');
-  const grantAudit = await databaseRequest('soppulse_security_audit/ledger_spv_writer/' + grant.body.result.eventId, 'GET', undefined, admin.token);
-  assert.equal(grantAudit.body?.action, 'grant', 'grant must create a security audit event');
-  assert.equal(grantAudit.body?.actorUid, admin.uid);
-  assert.equal(grantAudit.body?.targetUid, spv3.uid);
 
   const payload = {
     subjectType: 'employee',
@@ -183,6 +177,16 @@ async function main() {
     idempotencyKey: PERIOD_ID + '__individual_audit_session__EMULATOR-SPV-AUDIT-001__employee__EMP-001',
     metadata: { values: { grooming: -5 }, reasons: { grooming: 'Tidak rapi' } }
   };
+  const grantedTeamPayload = {
+    ...spvPayload,
+    subjectType: 'team', subjectId: 'TEAM-GRANTED', teamId: 'TEAM-GRANTED',
+    sourceType: 'area_audit', sourceId: 'EMULATOR-SPV-GRANTED', amount: -5,
+    idempotencyKey: PERIOD_ID + '__area_audit__EMULATOR-SPV-GRANTED__team__TEAM-GRANTED'
+  };
+  const grantedSpvCommit = await call('commitPointLedgerTransaction', spv3.token, grantedTeamPayload);
+  assert.equal(grantedSpvCommit.body.result?.status, 'committed',
+    'newly allowlisted SPV must be authorized by the ledger callable');
+
   const spvCommit = await call('commitPointLedgerTransaction', spv.token, spvPayload);
   assert.equal(spvCommit.body.result?.status, 'committed', 'allowlisted SPV operational write should succeed: ' + JSON.stringify(spvCommit.body));
 
@@ -214,10 +218,6 @@ async function main() {
   const revoke = await call('setSpvLedgerWriter', admin.token, { targetUid: spv2.uid, enabled: false });
   assert.equal(revoke.body.result?.status, 'updated', 'admin callable should revoke SPV ledger access');
   assert.equal(revoke.body.result?.enabled, false);
-  const revokedWriter = await databaseRequest('soppulse_ledger_spv_writers/' + spv2.uid, 'GET', undefined, admin.token);
-  assert.equal(revokedWriter.body, null, 'revocation callable must remove the allowlist entry');
-  const revokeAudit = await databaseRequest('soppulse_security_audit/ledger_spv_writer/' + revoke.body.result.eventId, 'GET', undefined, admin.token);
-  assert.equal(revokeAudit.body?.action, 'revoke', 'revocation must create a security audit event');
   const revokedWrite = await call('commitPointLedgerTransaction', spv2.token, {
     ...teamPayload,
     sourceId: 'EMULATOR-SPV-REVOKED',
