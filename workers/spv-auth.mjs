@@ -45,29 +45,76 @@ async function verifyFirebaseIdToken(token, env, fetchImpl=fetch, nowSeconds=Mat
   return claims;
 }
 
+async function verifyAccountStatus(token, claims, env, fetchImpl=fetch) {
+  const apiKey = String(env.FIREBASE_API_KEY || '').trim();
+  if (!apiKey) {
+    const error = new Error('Worker Firebase API key is not configured for account-status verification');
+    error.status = 503;
+    throw error;
+  }
+  const response = await fetchImpl('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=' + encodeURIComponent(apiKey), {
+    method:'POST',
+    headers:{'content-type':'application/json',accept:'application/json'},
+    body:JSON.stringify({idToken:token})
+  });
+  if (!response.ok) {
+    const error = new Error('Firebase account-status verification failed');
+    error.status = 503;
+    throw error;
+  }
+  const data = await response.json();
+  const user = Array.isArray(data.users) ? data.users.find(x=>x.localId===claims.sub) : null;
+  if (!user) {
+    const error = new Error('Firebase account is unavailable');
+    error.status = 401;
+    throw error;
+  }
+  if (user.disabled === true) {
+    const error = new Error('Firebase account is disabled');
+    error.status = 403;
+    throw error;
+  }
+  const validSince = Number(user.validSince);
+  if (!Number.isFinite(validSince) || validSince < 0) {
+    const error = new Error('Firebase account validity could not be confirmed');
+    error.status = 503;
+    throw error;
+  }
+  if (claims.auth_time < validSince) {
+    const error = new Error('Firebase session has been revoked; sign in again');
+    error.status = 401;
+    throw error;
+  }
+}
+
 export async function authorizeSpvRequest(request, env, fetchImpl=fetch) {
   const header = request.headers.get('authorization') || '';
-  const match = header.match(/^Bearer ([^\s]+)$/i);
+  const match = header.match(/^Bearer ([^\\s]+)$/i);
   if (!match) return {ok:false,status:401,reason:'Bearer token required'};
   try {
-    const claims = await verifyFirebaseIdToken(match[1],env,fetchImpl);
+    const token = match[1];
+    const claims = await verifyFirebaseIdToken(token,env,fetchImpl);
     if (claims.firebase?.sign_in_provider === 'anonymous') return {ok:false,status:403,reason:'Anonymous accounts cannot use SPV endpoints'};
+    await verifyAccountStatus(token,claims,env,fetchImpl);
     const adminUids = allowedUids(env.ADMIN_UID_ALLOWLIST);
     const spvUids = allowedUids(env.SPV_UID_ALLOWLIST);
     const role = adminUids.has(claims.sub) ? 'admin' : spvUids.has(claims.sub) ? 'spv' : null;
     if (!role) return {ok:false,status:403,reason:'This Firebase UID is not authorized for SPV operations'};
     return {ok:true,uid:claims.sub,role,authTime:claims.auth_time};
   } catch (error) {
-    return {ok:false,status:401,reason:error?.message || 'Token verification failed'};
+    return {ok:false,status:error?.status || 401,reason:error?.message || 'Token verification failed'};
   }
 }
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const allowedOrigin = env.APP_ORIGIN || 'https://irwnsyh109.github.io';
+    const origin = request.headers.get('origin');
     if (request.method === 'OPTIONS') {
+      if (origin && origin !== allowedOrigin) return json({ok:false,error:'Origin not allowed'},403);
       return new Response(null,{status:204,headers:{
-        'access-control-allow-origin': env.APP_ORIGIN || 'https://irwnsyh109.github.io',
+        'access-control-allow-origin': allowedOrigin,
         'access-control-allow-methods':'GET, OPTIONS',
         'access-control-allow-headers':'Authorization, Content-Type',
         'access-control-max-age':'600',
@@ -75,8 +122,6 @@ export default {
       }});
     }
     if (url.pathname !== '/api/spv/auth-check' || request.method !== 'GET') return json({ok:false,error:'Not found'},404);
-    const origin = request.headers.get('origin');
-    const allowedOrigin = env.APP_ORIGIN || 'https://irwnsyh109.github.io';
     if (origin && origin !== allowedOrigin) return json({ok:false,error:'Origin not allowed'},403);
     const result = await authorizeSpvRequest(request,env);
     if (!result.ok) return json({ok:false,error:result.reason},result.status,origin || allowedOrigin);
