@@ -2444,12 +2444,15 @@ function monthAggregate(mon) {
   empList().forEach(emp => {
     const snapshots = Object.values(emp.dailySnapshots || {})
       .filter(s => s && s.date && String(s.date).slice(0, 7) === mon && Number.isFinite(Number(s.netScore)));
+    const demoEmployee = legacy && legacy.demo && legacy.employees ? legacy.employees[emp.id] : null;
     if (snapshots.length) {
       aggregate[emp.id] = {
         days: snapshots.filter(s => s.countedDay).length,
         net: snapshots.reduce((sum, s) => sum + Number(s.netScore), 0),
         snapshotCount: snapshots.length, source: 'daily_snapshots'
       };
+    } else if (demoEmployee && Number.isFinite(Number(demoEmployee.net))) {
+      aggregate[emp.id] = { days: Number(demoEmployee.days || 0), net: Number(demoEmployee.net), snapshotCount: Object.keys(demoEmployee.snapshots || {}).length, source: 'demo_snapshots' };
     } else if (legacy && legacy[emp.id] && Number.isFinite(Number(legacy[emp.id].avg))) {
       // Legacy average archives cannot be converted into a trustworthy monthly net total.
       aggregate[emp.id] = { days: Number(legacy[emp.id].days || 0), net: null, source: 'legacy_average' };
@@ -2478,7 +2481,7 @@ function renderMonthly() {
       if (b.net === null && a.net !== null) return -1;
       return (b.net || 0) - (a.net || 0) || a.emp.name.localeCompare(b.emp.name);
     });
-  const ranked = rows.filter(r => r.net !== null && r.source === 'daily_snapshots');
+  const ranked = rows.filter(r => r.net !== null && (r.source === 'daily_snapshots' || r.source === 'demo_snapshots'));
   const totalPages = Math.max(1, Math.ceil(rows.length / MONTHLY_PER_PAGE));
   monthlyPage = Math.min(Math.max(1, monthlyPage), totalPages);
   const start = (monthlyPage - 1) * MONTHLY_PER_PAGE;
