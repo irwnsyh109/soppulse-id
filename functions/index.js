@@ -129,3 +129,51 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
   if (!committedRecord) fail('internal', 'Transaksi ledger tidak dapat diverifikasi setelah penyimpanan.');
   return { status:'committed', transactionId:committedRecord.transactionId, created, transaction:committedRecord };
 });
+
+
+function jakartaKeys(timestamp) {
+  const date = new Date(timestamp);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone:'Asia/Jakarta', year:'numeric', month:'2-digit', day:'2-digit'
+  }).formatToParts(date);
+  const p = Object.fromEntries(parts.map(x=>[x.type,x.value]));
+  return { day:p.year+'-'+p.month+'-'+p.day, month:p.year+'-'+p.month };
+}
+
+exports.getMyPointSummary = onCall({ timeoutSeconds: 20, memory: '256MiB' }, async (request) => {
+  if (!request.auth) fail('unauthenticated', 'Silakan login terlebih dahulu.');
+  const email = String(request.auth.token.email || '').toLowerCase();
+  const domain = '@karyawan.soppulse.app';
+  if (!email.endsWith(domain)) fail('permission-denied', 'Endpoint ini hanya untuk akun karyawan.');
+  const local = email.slice(0, -domain.length);
+  if (!/^[a-z0-9]+$/.test(local)) fail('permission-denied', 'Identitas akun karyawan tidak valid.');
+
+  const db = getDatabase();
+  const employeesSnap = await db.ref('soppulse_v11/employees').once('value');
+  const employees = employeesSnap.val() || {};
+  const matches = Object.entries(employees).filter(([id, employee]) => {
+    const normalized = String(id).toLowerCase().replace(/[^a-z0-9]/g, '');
+    return normalized === local && employee && employee.id === id;
+  });
+  if (matches.length !== 1) fail('permission-denied', 'Identitas karyawan tidak ditemukan atau tidak unik. Hubungi admin.');
+
+  const employeeId = matches[0][0];
+  const configSnap = await db.ref(ROOT + '/config/migration').once('value');
+  const config = configSnap.val() || {};
+  if (config.status !== 'active' || !config.activePeriod) {
+    return { status:'awaiting_activation', employeeId, todayNet:0, monthNet:0 };
+  }
+  const now = Date.now();
+  const keys = jakartaKeys(now);
+  const txSnap = await db.ref(ROOT + '/transactions').once('value');
+  const transactions = txSnap.val() || {};
+  let todayNet = 0, monthNet = 0, todayCount = 0, monthCount = 0;
+  for (const tx of Object.values(transactions)) {
+    if (!tx || tx.status !== 'committed' || tx.subjectType !== 'employee'
+      || tx.subjectId !== employeeId || tx.migrationPeriod !== config.activePeriod) continue;
+    const txKeys = jakartaKeys(Number(tx.createdAt || 0));
+    if (txKeys.day === keys.day) { todayNet += Number(tx.amount || 0); todayCount++; }
+    if (tx.periodKey === keys.month) { monthNet += Number(tx.amount || 0); monthCount++; }
+  }
+  return { status:'active', employeeId, todayNet, monthNet, todayTransactions:todayCount, monthTransactions:monthCount, period:keys.month };
+});
