@@ -114,3 +114,30 @@ Do not guess these paths from UI labels. Do not deploy a Worker/Function, change
 ## 9. Acceptance gate
 
 This contract is ready for code only after the schema map is verified against the actual Firebase data model and a hosting/runtime choice is confirmed. Until then, the app remains on its current behavior and this document is a design artifact, not a security fix.
+
+
+## 10. Verified schema map from the current source (2026-12-12)
+
+The current `index.html` confirms these exact paths:
+- `soppulse_v11/employees/{employeeId}`: canonical employee projection. Current client writes the whole object with `.set()`; point history is embedded at `employee.pointlog`.
+- `soppulse_v11/meta`: operational metadata including date/rules; current browser admin writes it.
+- `soppulse_v11/logs/{day}`, `requests/{day}`, `appeals/{day}`, `months/{month}`: operational records/archives, currently admin-write protected.
+- `soppulse_v11/pointlog/{employeeId}/{txId}` and `soppulse_v11/audits/{auditId}`: separate paths are declared in the shipped Rules template, but the audited score-writing functions do not use these paths. Do not assume they are populated or authoritative.
+- `soppulse_attendance_v11/{firebaseUid}/{YYYY-MM-DD}`: attendance record. The Rules require `empId,date,checkIn,status,updatedAt`; current attendance reader accepts `status === 'present'`, matching date, and a valid employee ID.
+- `soppulse_members_v11/{firebaseUid}`: employee membership and approval mapping; approved status and `empId` are checked in Rules.
+- `soppulse_employee_qr/current`: current QR token record; readable publicly and writable only by Admin in the current Rules template.
+- `soppulse_admins/{firebaseUid}`: Admin allowlist, exact boolean `true`; current Rules prevent client writes.
+- `soppulse_pending_v11/{employeeId}`: pending signup records.
+- `soppulse_employee_requests_v11/{firebaseUid}/{requestId}`: employee self-service requests.
+- `soppulse_notifications_v1/{firebaseUid}/{notificationId}` and `soppulse_announcements_v1/{id}`: notification and announcement records.
+
+### Important mismatches / implementation blockers
+
+1. The current rules template grants `employees/{id}` writes only to `soppulse_admins/{uid} === true`. Current SPV UI audit functions are gated by `canPush()` and the audited source's operational writes run through the Firebase Admin session. A distinct SPV UID allowlist/identity flow does not yet exist in this source.
+2. The source currently checks attendance by loading `soppulse_attendance_v11` and looking up the current WIB date under each Firebase UID. The endpoint must verify the attendance record UID maps to the same approved `empId` in `soppulse_members_v11`; never trust the employee ID alone.
+3. The QR token is stored at `soppulse_employee_qr/current`, but the source slice reviewed here does not prove that possession of a QR URL alone is a verified check-in. Trace the full QR scan/login/check-in flow before implementing attendance proof validation.
+4. Current Audit Area UI `addAreaFinding()` attaches a finding to the selected employee's `checks.areaFindings` and the score calculation applies the deduction to that employee projection. This does not yet implement the agreed team-level Audit Area rule. The canonical team/area membership source and exact team fan-out rule must be specified before coding; do not silently treat the selected employee as the team.
+5. Current scoring rules are read from `soppulse_v11/meta.rules.pts`, with browser defaults and bounds. A server must validate and own these values; a client-controlled metadata write path cannot become the authority for scoring.
+6. The current UI's `POP_QUIZ` request concept is not a validated answer key: it submits question text plus pass/fail counts. The server can validate count bounds and calculate the negative/positive values, but cannot prove answer correctness unless quiz question/session/answer-key storage is added or an existing canonical source is identified.
+
+These are source-confirmed observations, not proof of the live Firebase database contents or currently published Rules. Verify the live RTDB schema and deployed Rules in a non-production test project before any Rules or endpoint rollout.
