@@ -1335,7 +1335,7 @@ function persistEmployeeIds() { lsSet(LS_EMP_IDS, Object.keys(employees)); }
 
 function loadAll() {
   meta = lsGet(LS_META, { isClosed:false, date:todayKey(), lastUpdated:Date.now() });
-  if (meta.date !== todayKey()) { meta.date = todayKey(); meta.isClosed = false; }
+  // Jangan majukan tanggal hanya di localStorage; tanggal server harus lebih dulu di-rollover.
   // Daftar karyawan resmi hanya dimuat dari Firebase; cache prototype lama diabaikan.
   employees = {};
   logs = lsGet(LS_LOGS(todayKey()), []);
