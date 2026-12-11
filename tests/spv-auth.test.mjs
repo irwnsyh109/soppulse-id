@@ -2,8 +2,6 @@ import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
 import { authorizeSpvRequest } from '../workers/spv-auth.mjs';
 
-globalThis.crypto = webcrypto;
-
 const projectId = 'soppulse-beta-12345';
 const now = Math.floor(Date.now()/1000);
 const pair = await webcrypto.subtle.generateKey(
