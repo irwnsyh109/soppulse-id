@@ -42,6 +42,10 @@ assert.equal(rules.soppulse_employee_qr['.read'], true,
 for (const path of ['soppulse_members_v11', 'soppulse_attendance_v11', 'soppulse_employee_requests_v11', 'soppulse_notifications_v1']) {
   assert(rules[path], path + ' rules must exist');
 }
+assert(rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes('auth.uid === $uid'),
+  'employees may create attendance only under their own UID');
+assert(rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes("status').val() === 'approved'"),
+  'only approved members may create QR attendance');
 
 
 const scoreFnMatch = html.match(/function scoreBreakdown\(emp\) \{[\s\S]*?return \{ base, delta, raw, score: ([^,]+), checks: c/);
