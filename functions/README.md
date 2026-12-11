@@ -10,7 +10,7 @@ This folder contains the trusted write boundary for the v1 point ledger.
 - Migration status and cutover are checked again on the server.
 - The transaction, idempotency key, and subject index are committed atomically in one RTDB transaction.
 - Existing committed records are never edited or deleted. Corrections use a compensating reversal.
-- Employee read access is intentionally not opened yet. The current employee sign-in flow does not provide a server-verifiable UID-to-employee mapping for safe per-employee rules.
+- Employee balance reads are served only through getMyPointSummary; direct client reads of the ledger root remain denied. The callable binds the Auth UID to an approved soppulse_members_v11/{uid} record and requires its empId to match the uniquely resolved employee record.
 
 ## Setup (do not deploy without owner approval)
 
