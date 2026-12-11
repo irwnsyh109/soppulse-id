@@ -23,6 +23,8 @@ assert.equal(
   adminCondition,
   'employee directory reads must be restricted to verified admins'
 );
+assert(rules.soppulse_v11.employees['$id']['.read'].includes('soppulse_members_v11'),
+  'approved employees may read only their own Firebase profile');
 
 for (const path of ['logs', 'requests', 'appeals', 'pointlog', 'audits']) {
   assert.equal(
@@ -106,6 +108,10 @@ assert(monthlyUiCode.includes("r.rank || '—'"), 'only employees with a monthly
 assert(html.includes('upsertDailySnapshot(e, meta.date || todayKey())'), 'store close must persist daily snapshots');
 assert(html.includes('upsertDailySnapshot(emp, priorDate)'), 'automatic rollover must snapshot the date being closed');
 assert(html.includes("const checkedInToday = !!todayAttendanceByEmp[emp.id]"), 'daily score must require a verified QR check-in');
+assert(html.includes('emp.scoreDate === effectiveDate'), 'daily points must be tied to the same WIB score date as the check-in');
+assert(html.includes("on(P_EMP + '/' + selfEmpId"), 'employee clients must subscribe only to their own profile');
+assert(html.includes('function ensureDailyScoreDateForCheckedIn()'), 'first daily check-in must initialize clean daily score fields');
+assert(html.includes("meta.date !== todayKey()"), 'writes must remain locked until server WIB rollover completes');
 assert(html.includes("attendancePayload = { empId:id, date:attendanceDate, checkIn:checkInAt, status:'present'"), 'employee login must write a daily attendance record');
 assert(html.includes("source:'spv_qr_login'"), 'check-in must originate from the SPV QR login flow');
 assert(html.includes('async function maybeRolloverDay()') && html.includes('rolloverLock'), 'daily rollover must be idempotently locked across clients');
