@@ -1354,7 +1354,7 @@ function scoreBreakdown(emp) {
   const individualDelta = Object.values(c.individualAudit).reduce((sum,v)=>sum+v,0);
   const delta = inactive ? 0 : late.pts + areaDelta + improvementDelta + individualDelta + c.quizPassCount * R.pts.quizPass + c.quizFailCount * R.pts.quizFail + Math.round(safeNumber(emp.manualAdj, 0));
   const raw = base + delta;
-  return { base, delta, raw, score: Math.max(0, Math.min(500, raw)), checks: c, areaDelta, improvementDelta, individualDelta, absent, excused, status, late };
+  return { base, delta, raw, score: raw, checks: c, areaDelta, improvementDelta, individualDelta, absent, excused, status, late };
 }
 
 function syncEmp(emp) {
@@ -1364,7 +1364,7 @@ function syncEmp(emp) {
   emp.checkOut = toMin(emp.checkOut) !== null ? String(emp.checkOut) : '';
   const b = scoreBreakdown(emp);
   emp.baseScore = b.base; emp.finalScore = b.score; emp.liveScore = b.score;
-  emp.closingScore = emp.isClosed && Number.isFinite(Number(emp.closingScore)) ? Math.max(0, Math.min(500, Number(emp.closingScore))) : b.score;
+  emp.closingScore = b.score;
   emp.history = Array.isArray(emp.history) ? emp.history.slice(0, 30) : [];
   return emp;
 }
