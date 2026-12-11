@@ -53,4 +53,22 @@ assert(!html.includes('Math.max(0, Math.min(500, Number(emp.closingScore)))'),
 assert(html.includes('emp.closingScore = b.score;'),
   'closed score must be refreshed from the uncapped net score');
 
-console.log('Firebase Rules and net-score structure checks passed.');
+
+const logPointMatch = html.match(/function logPoint\(emp, before, after, metaInfo\) \{([\s\S]*?)\n\}/);
+assert(logPointMatch, 'logPoint must exist');
+assert(logPointMatch[1].includes('metaInfo && metaInfo.txId'),
+  'ledger must reuse stable event transaction IDs');
+assert(logPointMatch[1].includes('if (ledger[txId])'),
+  'ledger must reject duplicate transaction IDs');
+assert(logPointMatch[1].includes('emp.pointlog = ledger'),
+  'ledger entry must be included in the employee record');
+assert(logPointMatch[1].includes('showToast('),
+  'ledger write failures must be visible instead of silently swallowed');
+assert(!logPointMatch[1].includes('.catch(() => {})'),
+  'ledger write failures must not be silently swallowed');
+assert(html.includes('txId:quizSessionId'),
+  'Pop Quiz ledger transaction must reuse its quiz session ID');
+assert(html.includes('txId:auditEventId'),
+  'Individual Audit ledger transaction must reuse its audit event ID');
+
+console.log('Firebase Rules, net-score and point-ledger structure checks passed.');
