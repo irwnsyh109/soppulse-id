@@ -51,8 +51,10 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
   const amount = Number(input.amount);
   if (!Number.isSafeInteger(amount)) fail('invalid-argument', 'amount harus bilangan bulat.');
   if (amount === 0 && !['pop_quiz_session','individual_audit_session'].includes(sourceType)) fail('invalid-argument', 'Transaksi nol tidak diizinkan untuk sumber ini.');
-  if (sourceType === 'area_audit' && subjectType !== 'team') fail('invalid-argument', 'Audit Area wajib menjadi transaksi tim.');
-  if (sourceType === 'pop_quiz_session' && subjectType !== 'employee') fail('invalid-argument', 'Pop Quiz wajib menjadi transaksi karyawan.');
+  if (['area_audit','area_improvement'].includes(sourceType) && subjectType !== 'team') fail('invalid-argument', 'Audit dan perbaikan Area wajib menjadi transaksi tim.');
+  if (['pop_quiz_session','individual_audit_session','spv_appreciation'].includes(sourceType) && subjectType !== 'employee') fail('invalid-argument', 'Sumber ini wajib menjadi transaksi karyawan.');
+  if (sourceType === 'reversal' && !input.reversesTransactionId) fail('invalid-argument', 'Reversal wajib menunjuk transaksi asal.');
+  if (sourceType !== 'reversal' && input.reversesTransactionId) fail('invalid-argument', 'Referensi reversal tidak valid untuk sumber ini.');
   const subjectId = safeKey(input.subjectId, 'subjectId');
   const sourceId = safeKey(input.sourceId, 'sourceId');
   const migrationPeriod = required(input.migrationPeriod, 'migrationPeriod', 80);
@@ -60,12 +62,13 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
   if (!/^\d{4}-\d{2}$/.test(periodKey)) fail('invalid-argument', 'periodKey harus YYYY-MM.');
   const createdAt = Number(input.createdAt || Date.now());
   if (!Number.isSafeInteger(createdAt) || createdAt <= 0 || createdAt > Date.now() + 300000) fail('invalid-argument', 'createdAt tidak valid.');
+  if (jakartaKeys(createdAt).month !== periodKey) fail('invalid-argument', 'periodKey tidak sesuai tanggal transaksi Asia/Jakarta.');
   const reason = String(input.reason || '').trim().slice(0,500);
   const evidenceRefs = Array.isArray(input.evidenceRefs) ? input.evidenceRefs.map(x=>String(x).trim()).filter(Boolean).slice(0,10) : [];
   if (sourceType === 'spv_appreciation') {
     if (!reason) fail('invalid-argument', 'Apresiasi SPV wajib memiliki alasan.');
     if (!evidenceRefs.length || evidenceRefs.some(x=>!/^https?:\/\//i.test(x))) fail('invalid-argument', 'Apresiasi SPV wajib memiliki URL bukti HTTP(S).');
-    if (amount <= 0 || amount > 10) fail('invalid-argument', 'Nilai apresiasi harus positif dan maksimal 10.');
+    if (![3,5,6,7,8,9,10].includes(amount)) fail('invalid-argument', 'Nilai apresiasi tidak termasuk pilihan reward yang diizinkan.');
   }
   const idempotencyKey = safeKey(input.idempotencyKey, 'idempotencyKey');
   const ref = db.ref(ROOT);
@@ -103,16 +106,20 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
       const same = existing.subjectType === subjectType && existing.subjectId === subjectId
         && existing.sourceType === sourceType && existing.sourceId === sourceId
         && Number(existing.amount) === amount && existing.periodKey === periodKey
-        && existing.migrationPeriod === migrationPeriod;
+        && existing.migrationPeriod === migrationPeriod
+        && String(existing.reason || '') === reason
+        && JSON.stringify(existing.evidenceRefs || []) === JSON.stringify(evidenceRefs);
       if (!same) return;
       committedRecord = existing;
       return state;
     }
     if (input.reversesTransactionId) {
       const original = state.transactions[input.reversesTransactionId];
-      if (!original) return;
+      if (!original || original.status !== 'committed') return;
       const reversed = Object.values(state.transactions).some(x=>x && x.reversesTransactionId === input.reversesTransactionId);
-      if (reversed || amount !== -Number(original.amount)) return;
+      if (reversed || amount !== -Number(original.amount) || original.subjectType !== subjectType
+        || original.subjectId !== subjectId || original.migrationPeriod !== migrationPeriod
+        || original.periodKey !== periodKey) return;
     }
     state.transactions[txId] = record;
     state.idempotency[idempotencyKey] = txId;
