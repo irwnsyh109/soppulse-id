@@ -126,6 +126,19 @@ async function main() {
   }));
   assert.equal(teamImprovement.transaction.subjectType, 'team', 'Area improvement should be recorded at team level');
 
+  const teamReversal = await ledger.commit(input({
+    subjectType: 'team',
+    subjectId: 'TEAM_FASHION',
+    teamId: 'TEAM_FASHION',
+    sourceType: 'reversal',
+    sourceId: 'AREA-REV-001',
+    amount: 10,
+    reversesTransactionId: teamAudit.transaction.transactionId,
+    idempotencyKey: 'test-period|reversal|AREA-REV-001|team|TEAM_FASHION'
+  }));
+  assert.equal(teamReversal.transaction.subjectType, 'team', 'team reversal must remain a team transaction');
+  assert.equal(teamReversal.transaction.reversesTransactionId, teamAudit.transaction.transactionId);
+
   const negative = await ledger.commit(input({
     sourceId: 'QUIZ-NEG',
     sessionId: 'QUIZ-NEG',
@@ -181,8 +194,8 @@ async function main() {
   const rows = await ledger.list('employee', 'EMP-001', '2026-12');
   assert.equal(rows.length, 5, 'employee history should contain only employee quiz and audit events plus reversal');
   const teamRows = await ledger.list('team', 'TEAM_FASHION', '2026-12');
-  assert.equal(teamRows.length, 2, 'team history should contain area audit and improvement only');
-  assert.equal(await ledger.balance('team', 'TEAM_FASHION', '2026-12'), -5, 'team balance should net area audit and improvement');
+  assert.equal(teamRows.length, 3, 'team history should contain area audit, improvement, and reversal');
+  assert.equal(await ledger.balance('team', 'TEAM_FASHION', '2026-12'), 5, 'team balance should net area audit, improvement, and reversal');
 
   console.log('PASS: Point Ledger adapter tests');
 }
