@@ -107,7 +107,7 @@ Do not guess the cutover date. Sessions with timestamps earlier than `cutoverAt`
 - The source records retain `ledgerStatus`, and, when committed, `ledgerTransactionId`. The source record is persisted before the ledger write; idempotency keys make a later retry safe from duplicate credit/debit.
 - Deleting a committed Area Audit / Area Improvement source requires a compensating `reversal` transaction. A source marked pending is blocked from deletion until reconciled. Original ledger transactions are never edited or removed.
 - Daily and monthly leaderboard views switch to net ledger balances only when migration is active. Before activation, the existing legacy score view remains available and is labelled as legacy. Monthly CSV export follows the same source selection and uses net points after activation.
-- The ledger snapshot is read only in a verified admin session under the current rules. Employee-facing ledger read permissions still require a separately designed and reviewed Firebase rule strategy before company rollout.
+- The full ledger snapshot is readable only in a verified admin session under the current rules. Employees do not receive direct Realtime Database read permission; their daily/monthly summary is returned by the UID-bound getMyPointSummary callable.
 - SPV Appreciation now has an SPV form requiring category, positive amount, unique event reference, reason, and an HTTP(S) evidence URL. The approved point choices are +3 for ordinary appreciation and +5 to +10 for exceptional appreciation; no daily/monthly cap is imposed. The source record stores SPV identity and timestamp, retries safely, and the adapter requires reason plus at least one evidence reference. Evidence is linked by URL in this iteration; direct file upload is not included.
 
 ## Verification update
@@ -151,3 +151,24 @@ Do not guess the cutover date. Sessions with timestamps earlier than `cutoverAt`
 - Added `functions/employee-identity.js` as a pure resolver shared by the callable and Node tests.
 - Added `tests/employee-identity.test.js` covering frontend-compatible ID normalization, invalid email domain/local-part, missing or pending membership, mismatched UID membership, and normalized-ID collisions.
 - Run both identity and ledger test suites with `npm test` from the functions folder. These checks do not emulate Firebase Authentication, Realtime Database Rules, callable deployment, or concurrent device activity.
+
+
+## Security and CI verification matrix
+
+The following cases are covered by pure unit checks or are queued for Firebase Emulator integration. Emulator/live-project cases remain unexecuted until the Firebase project configuration and local Emulator setup are available.
+
+| Scenario | Expected result | Verification status |
+|---|---|---|
+| Approved UID + matching employee ID | Return only that employee's daily/monthly net summary | Identity unit test passes; callable integration pending |
+| Missing or pending membership | Deny summary read | Identity unit test passes |
+| Approved membership with a different empId | Deny summary read | Identity unit test passes |
+| Duplicate normalized employee IDs | Deny summary read | Identity unit test passes |
+| Wrong email domain or malformed local-part | Deny summary read | Identity unit test passes |
+| Unauthenticated callable request | Deny | Emulator test pending |
+| Non-admin ledger write callable | Deny | Emulator test pending |
+| Direct client write to ledger root | Deny by RTDB rules | Rules JSON/static inspection passes; Emulator test pending |
+| Direct employee read of ledger root | Deny by RTDB rules | Rules JSON/static inspection passes; Emulator test pending |
+| Repeated idempotent commit / reversal | No duplicate transaction | Existing mock adapter test suite; callable Emulator test pending |
+| Concurrent SPV submissions and offline retry | Exactly one committed transaction per idempotency key | Emulator/two-device test pending |
+
+A GitHub Actions workflow now runs `npm test` on pushes to this feature branch and pull requests targeting main or this branch. CI execution result is pending the next GitHub Actions run.
