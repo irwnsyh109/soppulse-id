@@ -44,7 +44,7 @@ function jakartaPeriod() {
 async function main() {
   const adminApp = initializeApp({
     projectId: PROJECT_ID,
-    databaseURL: 'http://127.0.0.1:9000?ns=' + PROJECT_ID
+    databaseURL: 'http://127.0.0.1:9000?ns=' + PROJECT_ID + '-default-rtdb'
   }, 'ledger-emulator-test');
   const db = getDatabase(adminApp);
 
