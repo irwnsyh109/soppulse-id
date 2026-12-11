@@ -89,7 +89,7 @@ async function verifyAccountStatus(token, claims, env, fetchImpl=fetch) {
 
 export async function authorizeSpvRequest(request, env, fetchImpl=fetch) {
   const header = request.headers.get('authorization') || '';
-  const match = header.match(/^Bearer ([^\\s]+)$/i);
+  const match = header.match(/^Bearer ([^\s]+)$/i);
   if (!match) return {ok:false,status:401,reason:'Bearer token required'};
   try {
     const token = match[1];
