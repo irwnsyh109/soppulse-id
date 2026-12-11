@@ -1101,7 +1101,7 @@ function lsSet(key, val) { try { localStorage.setItem(key, JSON.stringify(val));
 let meta = { isClosed:false, date:todayKey(), lastUpdated:Date.now() };
 let employees = {};
 let todayAttendanceByEmp = {};
-let rolloverBusy = false, rolloverTimerStarted = false, snapshotDateOverride = '';
+let rolloverBusy = false, rolloverTimerStarted = false, snapshotDateOverride = '', lastMetaDateSeen = '';
 let logs = [];
 let requests = [];
 let appeals = [];
@@ -3675,7 +3675,7 @@ function attachRealtimeListeners() {
   if (!firebaseDb) return;
   if (isAdminSession) startDailyRolloverWatch();
   realtimeRefs.forEach(r => { try { r.off(); } catch(_) {} });
-  realtimeRefs = [];
+  realtimeRefs = []; lastMetaDateSeen = '';
   const serverClockRef = firebaseDb.ref('.info/serverTimeOffset');
   serverClockRef.on('value', snap => { firebaseServerOffset = Number(snap.val()) || 0; }, () => {});
   realtimeRefs.push(serverClockRef);
@@ -3693,7 +3693,7 @@ function attachRealtimeListeners() {
     });
     realtimeRefs.push(ref);
   };
-  on(P_META, v => { if (v && typeof v === 'object') { meta = { ...meta, ...v }; renderApp(); if (meta.date !== todayKey()) maybeRolloverDay(); else if (isAdminSession) refreshTodayAttendance(); } });
+  on(P_META, v => { if (v && typeof v === 'object') { const incomingDate=String(v.date || meta.date || ''); const dateChanged=!!incomingDate && incomingDate!==lastMetaDateSeen; meta = { ...meta, ...v }; if(dateChanged){ lastMetaDateSeen=incomingDate; if(meta.date !== todayKey()) maybeRolloverDay(); else if(isAdminSession) refreshTodayAttendance(); } renderApp(); } });
   if (isAdminSession) {
     on(P_EMP, v => {
       // Admin membaca direktori; employee tidak pernah subscribe ke seluruh direktori.
