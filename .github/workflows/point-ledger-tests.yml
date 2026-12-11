@@ -19,6 +19,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Run ledger and identity tests
-        working-directory: functions
-        run: npm test
+      - name: Set up Java for Firebase Emulators
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install function dependencies
+        run: npm --prefix functions install --no-audit --no-fund
+      - name: Run pure unit tests
+        run: npm --prefix functions test
+      - name: Run Firebase Emulator integration tests
+        run: npx --yes firebase-tools@13.35.1 emulators:exec --only auth,database,functions --project demo-soppulse --config firebase.json "node tests/point-ledger-emulator.test.js"
