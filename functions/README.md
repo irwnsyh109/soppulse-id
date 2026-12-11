@@ -12,6 +12,14 @@ This folder contains the trusted write boundary for the v1 point ledger.
 - Existing committed records are never edited or deleted. Corrections use a compensating reversal.
 - Employee balance reads are served only through getMyPointSummary; direct client reads of the ledger root remain denied. The callable binds the Auth UID to an approved soppulse_members_v11/{uid} record and requires its empId to match the uniquely resolved employee record.
 
+## SPV ledger-writer access management
+
+- `setSpvLedgerWriter` is an admin-only callable that grants or revokes one Firebase Auth UID in `soppulse_ledger_spv_writers`.
+- The target UID must belong to an existing Firebase Auth account.
+- Every grant/revoke writes an immutable-style audit event under `soppulse_security_audit/ledger_spv_writer` with actor UID, target UID, action, and server timestamp.
+- This allowlist authorizes only the ledger callable. It does not grant Firebase admin status or direct writes to `soppulse_v11/employees`.
+- The callable is not wired to the browser UI yet; provisioning currently requires a trusted admin client/integration. Do not manually open broad RTDB write rules as a workaround.
+
 ## Setup (do not deploy without owner approval)
 
 1. Confirm the Firebase project and the exact Realtime Database URL used by the SOPPulse web app.
