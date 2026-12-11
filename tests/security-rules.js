@@ -2,11 +2,11 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 
 const html = fs.readFileSync('index.html', 'utf8');
-const adminMatch = html.match(/const ADMIN_COND = ("(?:\\\\.|[^"])*");/);
+const adminMatch = html.match(/const ADMIN_COND = ("(?:\\.|[^"])*");/);
 assert(adminMatch, 'ADMIN_COND must exist');
 const adminCondition = JSON.parse(adminMatch[1]);
 
-const rulesMatch = html.match(/const FIREBASE_RULES = `([\s\S]*?)`;/);
+const rulesMatch = html.match(/const FIREBASE_RULES = \`([\s\S]*?)\`;/);
 assert(rulesMatch, 'FIREBASE_RULES template must exist');
 const jsonText = rulesMatch[1].replaceAll('${ADMIN_COND}', adminCondition);
 const config = JSON.parse(jsonText);
