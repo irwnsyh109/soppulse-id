@@ -2474,9 +2474,8 @@ async function maybeRolloverDay() {
       updates[P_EMP + '/' + id] = pub;
       nextEmployees[id] = emp;
     });
-    const nextMeta = { ...meta, isClosed:false, date:nextDate, lastUpdated:Date.now() };
+    const nextMeta = { ...meta, isClosed:false, date:nextDate, lastUpdated:Date.now(), rolloverLock:null };
     updates[P_META] = nextMeta;
-    updates[P_META + '/rolloverLock'] = null;
     await withTimeout(firebaseDb.ref().update(updates), 20000);
     lockOwned = false;
     employees = nextEmployees; meta = nextMeta; todayAttendanceByEmp = {};
