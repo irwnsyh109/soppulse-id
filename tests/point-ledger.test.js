@@ -93,6 +93,38 @@ async function main() {
   }));
   assert.equal(zeroNet.transaction.amount, 0, 'zero-net quiz should remain auditable');
 
+  const neutralAudit = await ledger.commit(input({
+    sourceType: 'individual_audit_session',
+    sourceId: 'AUDIT-ZERO',
+    sessionId: 'AUDIT-ZERO',
+    amount: 0,
+    idempotencyKey: 'test-period|individual_audit_session|AUDIT-ZERO|employee|EMP-001'
+  }));
+  assert.equal(neutralAudit.transaction.amount, 0, 'neutral individual audit session should remain auditable');
+
+  const teamAudit = await ledger.commit(input({
+    subjectType: 'team',
+    subjectId: 'TEAM_FASHION',
+    teamId: 'TEAM_FASHION',
+    sourceType: 'area_audit',
+    sourceId: 'AREA-TEAM-001',
+    amount: -10,
+    idempotencyKey: 'test-period|area_audit|AREA-TEAM-001|team|TEAM_FASHION'
+  }));
+  assert.equal(teamAudit.transaction.subjectType, 'team', 'Area Audit must be a team transaction');
+  assert.equal(teamAudit.transaction.amount, -10);
+
+  const teamImprovement = await ledger.commit(input({
+    subjectType: 'team',
+    subjectId: 'TEAM_FASHION',
+    teamId: 'TEAM_FASHION',
+    sourceType: 'area_improvement',
+    sourceId: 'FIX-TEAM-001',
+    amount: 5,
+    idempotencyKey: 'test-period|area_improvement|FIX-TEAM-001|team|TEAM_FASHION'
+  }));
+  assert.equal(teamImprovement.transaction.subjectType, 'team', 'Area improvement should be recorded at team level');
+
   const negative = await ledger.commit(input({
     sourceId: 'QUIZ-NEG',
     sessionId: 'QUIZ-NEG',
@@ -146,7 +178,10 @@ async function main() {
   );
 
   const rows = await ledger.list('employee', 'EMP-001', '2026-12');
-  assert.equal(rows.length, 4, 'history should contain the quiz, zero-net quiz, negative quiz, and reversal');
+  assert.equal(rows.length, 5, 'employee history should contain only employee quiz and audit events plus reversal');
+  const teamRows = await ledger.list('team', 'TEAM_FASHION', '2026-12');
+  assert.equal(teamRows.length, 2, 'team history should contain area audit and improvement only');
+  assert.equal(await ledger.balance('team', 'TEAM_FASHION', '2026-12'), -5, 'team balance should net area audit and improvement');
 
   console.log('PASS: Point Ledger adapter tests');
 }
