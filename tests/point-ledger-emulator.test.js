@@ -66,7 +66,10 @@ async function main() {
     soppulse_ledger_spv_writers: { [spv.uid]: true, [spv2.uid]: true },
     soppulse_v11: {
       employees: {
-        'EMP-001': { id: 'EMP-001', name: 'Employee One', checks: { quizSessions: [{ id: 'EMULATOR-QUIZ-001', passCount: 1, failCount: 0, ts: now }] } },
+        'EMP-001': { id: 'EMP-001', name: 'Employee One', checks: { quizSessions: [
+          { id: 'EMULATOR-QUIZ-001', passCount: 1, failCount: 0, ts: now },
+          { id: 'EMULATOR-QUIZ-CONCURRENT', passCount: 1, failCount: 0, ts: now }
+        ] } },
         'EMP-002': { id: 'EMP-002', name: 'Employee Two' },
         'EMP-003': { id: 'EMP-003', name: 'Employee Three' }
       }
