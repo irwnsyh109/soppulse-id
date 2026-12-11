@@ -14,12 +14,13 @@ This folder contains the trusted write boundary for the v1 point ledger.
 
 ## Setup (do not deploy without owner approval)
 
-1. Confirm the Firebase project and its Realtime Database URL.
-2. Install Firebase CLI and authenticate the project owner.
-3. From this folder, run `npm install`.
-4. Configure the Firebase project with `firebase use <project-id>`.
-5. Run `npm test` from this folder for the pure identity/ledger checks, then run Firebase Emulator integration tests before deployment.
-6. Deploy both callable functions only after explicit approval: `firebase deploy --only functions:commitPointLedgerTransaction,functions:getMyPointSummary`.
+1. Confirm the Firebase project and the exact Realtime Database URL used by the SOPPulse web app.
+2. Configure `FIREBASE_DATABASE_URL` for the Functions runtime to that exact database URL before deployment. The functions use this setting for both ledger writes and employee summaries; do not assume the Admin SDK default points to the web app's database.
+3. Install Firebase CLI and authenticate the project owner.
+4. From this folder, run `npm install`.
+5. Configure the Firebase project with `firebase use <project-id>`.
+6. Run `npm test` from this folder for the pure identity/ledger checks, then run Firebase Emulator integration tests before deployment. The emulator test script sets a demo-only `FIREBASE_DATABASE_URL` and never targets production.
+7. Deploy both callable functions only after explicit approval: `firebase deploy --only functions:commitPointLedgerTransaction,functions:getMyPointSummary`.
 
 Cloud Functions deployment may require the Firebase Blaze plan. Do not enable billing or deploy until the project owner explicitly approves it and verifies the expected cost. The function is not deployed by this repository change.
 
