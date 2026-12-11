@@ -3,6 +3,7 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { initializeApp } = require('firebase-admin/app');
 const { getDatabase } = require('firebase-admin/database');
+const { getAuth } = require('firebase-admin/auth');
 const crypto = require('node:crypto');
 const { resolveEmployeeIdentity } = require('./employee-identity');
 
@@ -220,6 +221,42 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
   if (!result.committed) fail('aborted', 'Transaksi ditolak: periksa idempotensi atau transaksi reversal.');
   if (!committedRecord) fail('internal', 'Transaksi ledger tidak dapat diverifikasi setelah penyimpanan.');
   return { status:'committed', transactionId:committedRecord.transactionId, created, transaction:committedRecord };
+});
+
+
+// Admin-only control plane for the dedicated SPV ledger-writer allowlist.
+// This does not grant RTDB employee-record access or Firebase admin status.
+exports.setSpvLedgerWriter = onCall({ timeoutSeconds: 20, memory: '256MiB' }, async (request) => {
+  if (!request.auth) fail('unauthenticated', 'Silakan login sebagai admin.');
+  const db = getDatabase(adminApp);
+  const actorUid = request.auth.uid;
+  const adminSnap = await db.ref('soppulse_admins/' + actorUid).once('value');
+  if (adminSnap.val() !== true) fail('permission-denied', 'Hanya admin SOPPulse yang dapat mengatur akses SPV.');
+
+  const input = request.data || {};
+  const targetUid = String(input.targetUid || '').trim();
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(targetUid)) fail('invalid-argument', 'UID SPV tidak valid.');
+  if (typeof input.enabled !== 'boolean') fail('invalid-argument', 'enabled wajib bernilai true atau false.');
+
+  try {
+    await getAuth(adminApp).getUser(targetUid);
+  } catch (error) {
+    if (error && error.code === 'auth/user-not-found') fail('not-found', 'Akun Firebase SPV tidak ditemukan.');
+    throw error;
+  }
+
+  const eventId = crypto.randomUUID().replace(/-/g, '');
+  const now = Date.now();
+  const updates = {};
+  updates['soppulse_ledger_spv_writers/' + targetUid] = input.enabled ? true : null;
+  updates['soppulse_security_audit/ledger_spv_writer/' + eventId] = {
+    action: input.enabled ? 'grant' : 'revoke',
+    actorUid,
+    targetUid,
+    createdAt: now
+  };
+  await db.ref().update(updates);
+  return { status: 'updated', targetUid, enabled: input.enabled, eventId };
 });
 
 
