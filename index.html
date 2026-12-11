@@ -689,7 +689,7 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead><tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            <th class="py-2.5 px-3 w-12">Rank</th><th class="py-2.5 px-2">Karyawan</th><th class="py-2.5 px-2 hidden md:table-cell">Hari</th><th class="py-2.5 px-3 text-right">Rata-rata</th>
+            <th class="py-2.5 px-3 w-12">Rank</th><th class="py-2.5 px-2">Karyawan</th><th id="monthly-col-days" class="py-2.5 px-2 hidden md:table-cell">Hari</th><th id="monthly-col-points" class="py-2.5 px-3 text-right">Rata-rata</th>
           </tr></thead>
           <tbody id="monthly-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
         </table>
@@ -1227,6 +1227,7 @@ const compare = { localOnly: 0, localAhead: 0 };
 let pointMeta = null, pointBusy = false, pointTx = null;
 let individualAuditDraft = null, individualAuditDraftReasons = {}, individualAuditDraftEmpId = null;
 let individualAuditDraftDirty = false, individualAuditSaving = false;
+let netLedgerCache = { rows: [], at: 0, active: false, period: '' }, netLedgerLoading = null;
 const EMP_ID_RE = /^[A-Z0-9_-]{3,20}$/;
 const emailFor = id => String(id).toLowerCase().replace(/[^a-z0-9]/g, '') + '@' + EMP_EMAIL_DOMAIN;
 const isEmpUser = u => !!u && String(u.email || '').endsWith('@' + EMP_EMAIL_DOMAIN);
@@ -1358,6 +1359,51 @@ async function commitNetPointSource(input) {
   }
 }
 function ledgerTeamId(division) { return 'TEAM_'+ledgerSafeId(String(division||'UNASSIGNED').toUpperCase()); }
+function ledgerDateKey(ts=Date.now()) {
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(Number(ts)));
+  const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));
+  return p.year+'-'+p.month+'-'+p.day;
+}
+async function loadNetLedgerSnapshot(force=false) {
+  if(!firebaseDb||!isAdminSession)return {active:false,rows:[],period:''};
+  if(!force&&Date.now()-netLedgerCache.at<8000)return netLedgerCache;
+  if(netLedgerLoading)return netLedgerLoading;
+  netLedgerLoading=(async()=>{
+    const configSnap=await firebaseDb.ref('soppulse_points_v1/config/migration').once('value');
+    const config=configSnap.val()||{};
+    if(config.status!=='active'||!config.activePeriod){
+      netLedgerCache={rows:[],at:Date.now(),active:false,period:''};
+      return netLedgerCache;
+    }
+    const txSnap=await firebaseDb.ref('soppulse_points_v1/transactions').once('value');
+    const raw=txSnap.val()||{};
+    const rows=Object.values(raw).filter(x=>x&&x.status==='committed');
+    netLedgerCache={rows,at:Date.now(),active:true,period:String(config.activePeriod)};
+    return netLedgerCache;
+  })().catch(error=>{console.warn('Load net ledger failed',error);return {active:false,rows:[],period:'',error:String(error?.message||error)}}).finally(()=>{netLedgerLoading=null});
+  return netLedgerLoading;
+}
+function netEmployeeRows(rows,period,dayOnly=false,filters={}) {
+  const map={};
+  (rows||[]).forEach(tx=>{
+    if(tx.subjectType!=='employee'||tx.periodKey!==period)return;
+    if(dayOnly&&ledgerDateKey(tx.createdAt)!==dayOnly)return;
+    const id=String(tx.subjectId||'');
+    if(!map[id])map[id]={net:0,transactions:0,days:new Set()};
+    map[id].net+=Number(tx.amount||0);
+    map[id].transactions++;
+    map[id].days.add(ledgerDateKey(tx.createdAt));
+  });
+  const q=String(filters.query||'').toLowerCase(),dept=filters.dept||'ALL';
+  return empList().filter(e=>!scoreBreakdown(e).excused&&(dept==='ALL'||e.division===dept)&&(!q||[e.name,e.id,e.division].some(v=>String(v).toLowerCase().includes(q))))
+    .map(emp=>({emp,net:map[emp.id]?.net||0,transactions:map[emp.id]?.transactions||0,days:map[emp.id]?.days.size||0}))
+    .sort((a,b)=>b.net-a.net||a.emp.name.localeCompare(b.emp.name,'id')||a.emp.id.localeCompare(b.emp.id));
+}
+function renderNetPodium(boxId,rows) {
+  const box=$(boxId);if(!box)return;
+  const top=(rows||[]).slice(0,3),styles=['from-amber-400 to-amber-600','from-slate-300 to-slate-500','from-amber-600 to-amber-800'];
+  box.innerHTML=top.length?top.map((r,i)=>`<button type="button" onclick="openEmployeeModal('${r.emp.id}')" class="w-full text-left rounded-2xl bg-gradient-to-br ${styles[i]} p-3 text-white shadow"><p class="text-[10px] font-bold opacity-90">Peringkat ${i+1}</p><p class="text-base font-black truncate mt-0.5">${escapeHtml(r.emp.name)}</p><p class="text-[11px] opacity-90">${r.emp.id} • ${escapeHtml(r.emp.division)}</p><p class="text-xl font-black mt-1">${r.net>0?'+':''}${r.net} net poin</p></button>`).join(''):'<p class="col-span-full text-xs text-slate-400 text-center py-3">Belum ada data ledger.</p>';
+}
 async function reverseNetPointTransaction(transactionId, sourceId, reason) {
   const snap=await firebaseDb.ref('soppulse_points_v1/transactions/'+ledgerSafeId(transactionId)).once('value');
   const original=snap.val();
@@ -2498,35 +2544,30 @@ async function approveAllSignups() {
 }
 
 /* ---------- leaderboard ---------- */
-function renderLeaderboard() {
-  const tbody = $('leaderboard-tbody'); if (!tbody) return;
-  const q = ($('lb-search-input')?.value || '').trim().toLowerCase();
-  const dept = $('lb-dept-filter')?.value || 'ALL';
-  const list = getSortedEmployees().filter(e =>
-    (dept === 'ALL' || e.division === dept) &&
-    (!q || [e.name, e.id, e.division].some(v => String(v).toLowerCase().includes(q)))
-  );
-  const totalPages = Math.max(1, Math.ceil(list.length / LB_PER_PAGE));
-  lbPage = Math.min(Math.max(1, lbPage), totalPages);
-  const start = (lbPage - 1) * LB_PER_PAGE;
-  const page = list.slice(start, start + LB_PER_PAGE);
-  if (!page.length) { tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">Belum ada data.</td></tr>'; }
-  else {
-    tbody.innerHTML = page.map((e, i) => {
-      const b = scoreBreakdown(e), rank = start + i + 1;
-      const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : rank;
-      return `<tr class="hover:bg-slate-50 cursor-pointer" onclick="openEmployeeModal('${e.id}')">
-        <td class="py-2 px-3 font-black text-slate-700">${medal}</td>
-        <td class="py-2 px-2"><div class="font-semibold truncate">${escapeHtml(e.name)}</div><div class="text-[10px] text-slate-500">${e.id} • ${escapeHtml(e.division)}</div></td>
-        <td class="py-2 px-2 hidden md:table-cell text-[11px] text-slate-500">${b.excused ? attLabel(e.attendanceStatus) : (b.base + (b.delta>=0?'+':'') + b.delta)}</td>
-        <td class="py-2 px-3 text-right font-black text-indigo-700">${b.excused ? '—' : b.score}</td>
-      </tr>`;
-    }).join('');
+async function renderLeaderboard() {
+  const tbody=$('leaderboard-tbody');if(!tbody)return;
+  const q=($('lb-search-input')?.value||'').trim().toLowerCase(),dept=$('lb-dept-filter')?.value||'ALL';
+  const snapshot=await loadNetLedgerSnapshot();
+  const pill=$('lb-status-pill');
+  if(snapshot.active){
+    if(pill){pill.textContent='Net poin harian';pill.className='px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-800';}
+    const today=ledgerDateKey(Date.now()),period=ledgerPeriodKey(Date.now());
+    const list=netEmployeeRows(snapshot.rows,period,today,{query:q,dept});
+    const totalPages=Math.max(1,Math.ceil(list.length/LB_PER_PAGE));lbPage=Math.min(Math.max(1,lbPage),totalPages);
+    const start=(lbPage-1)*LB_PER_PAGE,page=list.slice(start,start+LB_PER_PAGE);
+    tbody.innerHTML=page.length?page.map((r,i)=>`<tr class="hover:bg-slate-50 cursor-pointer" onclick="openEmployeeModal('${r.emp.id}')"><td class="py-2 px-3 font-black text-slate-700">${start+i+1}</td><td class="py-2 px-2"><div class="font-semibold truncate">${escapeHtml(r.emp.name)}</div><div class="text-[10px] text-slate-500">${r.emp.id} • ${escapeHtml(r.emp.division)}</div></td><td class="py-2 px-2 hidden md:table-cell text-[11px] text-slate-500">${r.transactions} transaksi</td><td class="py-2 px-3 text-right font-black ${r.net<0?'text-rose-700':'text-indigo-700'}">${r.net>0?'+':''}${r.net}</td></tr>`).join(''):'<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">Belum ada data.</td></tr>';
+    if($('lb-pagination-info'))$('lb-pagination-info').textContent=list.length?`Hal ${lbPage}/${totalPages} • ${list.length} karyawan`:'—';
+    if($('btn-prev-page'))$('btn-prev-page').disabled=lbPage<=1;if($('btn-next-page'))$('btn-next-page').disabled=lbPage>=totalPages;
+    renderNetPodium('podium-container',list);
+    return;
   }
-  const info = $('lb-pagination-info');
-  if (info) info.textContent = list.length ? `Hal ${lbPage}/${totalPages} • ${list.length} karyawan` : '—';
-  if ($('btn-prev-page')) $('btn-prev-page').disabled = lbPage <= 1;
-  if ($('btn-next-page')) $('btn-next-page').disabled = lbPage >= totalPages;
+  if(pill){pill.textContent='Legacy • migrasi belum aktif';pill.className='px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-800';}
+  const list=getSortedEmployees().filter(e=>(dept==='ALL'||e.division===dept)&&(!q||[e.name,e.id,e.division].some(v=>String(v).toLowerCase().includes(q))));
+  const totalPages=Math.max(1,Math.ceil(list.length/LB_PER_PAGE));lbPage=Math.min(Math.max(1,lbPage),totalPages);
+  const start=(lbPage-1)*LB_PER_PAGE,page=list.slice(start,start+LB_PER_PAGE);
+  tbody.innerHTML=page.length?page.map((e,i)=>{const b=scoreBreakdown(e);return `<tr class="hover:bg-slate-50 cursor-pointer" onclick="openEmployeeModal('${e.id}')"><td class="py-2 px-3 font-black text-slate-700">${start+i+1}</td><td class="py-2 px-2"><div class="font-semibold truncate">${escapeHtml(e.name)}</div><div class="text-[10px] text-slate-500">${e.id} • ${escapeHtml(e.division)}</div></td><td class="py-2 px-2 hidden md:table-cell text-[11px] text-slate-500">${b.excused?attLabel(e.attendanceStatus):(b.base+(b.delta>=0?'+':'')+b.delta)}</td><td class="py-2 px-3 text-right font-black text-indigo-700">${b.excused?'—':b.score}</td></tr>`}).join(''):'<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">Belum ada data.</td></tr>';
+  if($('lb-pagination-info'))$('lb-pagination-info').textContent=list.length?`Hal ${lbPage}/${totalPages} • ${list.length} karyawan`:'—';
+  if($('btn-prev-page'))$('btn-prev-page').disabled=lbPage<=1;if($('btn-next-page'))$('btn-next-page').disabled=lbPage>=totalPages;
   renderPodium();
 }
 function changeLbPage(d) { lbPage += d; renderLeaderboard(); }
@@ -2589,49 +2630,33 @@ function monthAggregate(mon) {
   const data = lsGet(LS_MONTH(mon), {});
   return data;
 }
-function renderMonthly() {
-  const sel = $('monthly-select');
-  if (sel) {
-    const months = [];
-    const now = new Date();
-    for (let i = 0; i < 12; i++) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push(d.toISOString().slice(0,7)); }
-    sel.innerHTML = months.map(m => `<option value="${m}"${m === monthlyMonth ? ' selected' : ''}>${m}</option>`).join('');
+async function renderMonthly() {
+  const sel=$('monthly-select');
+  if(sel){const months=[];for(let i=0;i<12;i++){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);months.push(ledgerPeriodKey(d.getTime()));}sel.innerHTML=months.map(m=>`<option value="${m}"${m===monthlyMonth?' selected':''}>${m}</option>`).join('');}
+  const q=($('monthly-search')?.value||'').trim().toLowerCase(),dept=$('monthly-dept')?.value||'ALL';
+  const snapshot=await loadNetLedgerSnapshot();
+  let rows,usesLedger=false;
+  if(snapshot.active){
+    usesLedger=true;
+    rows=netEmployeeRows(snapshot.rows,monthlyMonth,false,{query:q,dept});
+    const dayHeader=$('monthly-col-days'),pointHeader=$('monthly-col-points');
+    if(dayHeader)dayHeader.textContent='Hari aktif';if(pointHeader)pointHeader.textContent='Net poin';
+  }else{
+    const agg=monthAggregate(monthlyMonth);
+    rows=empList().filter(e=>(dept==='ALL'||e.division===dept)&&(!q||[e.name,e.id].some(v=>String(v).toLowerCase().includes(q))))
+      .map(e=>{const a=agg[e.id];return {emp:e,days:a?a.days||0:0,avg:a?Number(a.avg||0):0,net:0};})
+      .sort((a,b)=>b.avg-a.avg);
+    const dayHeader=$('monthly-col-days'),pointHeader=$('monthly-col-points');
+    if(dayHeader)dayHeader.textContent='Hari';if(pointHeader)pointHeader.textContent='Rata-rata';
   }
-  const agg = monthAggregate(monthlyMonth);
-  const q = ($('monthly-search')?.value || '').trim().toLowerCase();
-  const dept = $('monthly-dept')?.value || 'ALL';
-  const rows = empList()
-    .filter(e => (dept === 'ALL' || e.division === dept) && (!q || [e.name, e.id].some(v => String(v).toLowerCase().includes(q))))
-    .map(e => { const a = agg[e.id]; return { emp: e, days: a ? a.days || 0 : 0, avg: a ? Number(a.avg || 0) : 0 }; })
-    .sort((a, b) => b.avg - a.avg);
-  const totalPages = Math.max(1, Math.ceil(rows.length / MONTHLY_PER_PAGE));
-  monthlyPage = Math.min(Math.max(1, monthlyPage), totalPages);
-  const start = (monthlyPage - 1) * MONTHLY_PER_PAGE;
-  const page = rows.slice(start, start + MONTHLY_PER_PAGE);
-  const tbody = $('monthly-tbody');
-  if (tbody) tbody.innerHTML = page.length ? page.map((r, i) => `<tr class="hover:bg-slate-50 cursor-pointer" onclick="openEmployeeModal('${r.emp.id}')">
-    <td class="py-2 px-3 font-black text-slate-700">${start + i + 1}</td>
-    <td class="py-2 px-2"><div class="font-semibold truncate">${escapeHtml(r.emp.name)}</div><div class="text-[10px] text-slate-500">${r.emp.id}</div></td>
-    <td class="py-2 px-2 hidden md:table-cell">${r.days}</td>
-    <td class="py-2 px-3 text-right font-black text-indigo-700">${r.avg.toFixed(1)}</td>
-  </tr>`).join('') : '<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">Belum ada data bulan ini.</td></tr>';
-  if ($('monthly-pagination-info')) $('monthly-pagination-info').textContent = rows.length ? `Hal ${monthlyPage}/${totalPages} • ${rows.length} karyawan` : '—';
-  const podium = $('monthly-podium');
-  if (podium) {
-    const top = rows.slice(0, 3);
-    const styles = ['from-amber-400 to-amber-600', 'from-slate-300 to-slate-500', 'from-amber-600 to-amber-800'];
-    podium.innerHTML = top.length ? top.map((r, i) => `<div class="rounded-2xl bg-gradient-to-br ${styles[i]} p-3 text-white shadow">
-      <p class="text-[10px] font-bold opacity-90">Peringkat ${i+1}</p>
-      <p class="text-base font-black truncate mt-0.5">${escapeHtml(r.emp.name)}</p>
-      <p class="text-[11px] opacity-90">${r.days} hari</p>
-      <p class="text-xl font-black mt-1">${r.avg.toFixed(1)}</p>
-    </div>`).join('') : '<p class="col-span-full text-xs text-slate-400 text-center py-3">Belum ada data.</p>';
-  }
-  if ($('monthly-status-pill')) $('monthly-status-pill').textContent = monthlyMonth === thisMonth() ? 'Berjalan' : 'Arsip';
+  const totalPages=Math.max(1,Math.ceil(rows.length/MONTHLY_PER_PAGE));monthlyPage=Math.min(Math.max(1,monthlyPage),totalPages);
+  const start=(monthlyPage-1)*MONTHLY_PER_PAGE,page=rows.slice(start,start+MONTHLY_PER_PAGE),tbody=$('monthly-tbody');
+  if(tbody)tbody.innerHTML=page.length?page.map((r,i)=>`<tr class="hover:bg-slate-50 cursor-pointer" onclick="openEmployeeModal('${r.emp.id}')"><td class="py-2 px-3 font-black text-slate-700">${start+i+1}</td><td class="py-2 px-2"><div class="font-semibold truncate">${escapeHtml(r.emp.name)}</div><div class="text-[10px] text-slate-500">${r.emp.id}</div></td><td class="py-2 px-2 hidden md:table-cell">${r.days}</td><td class="py-2 px-3 text-right font-black text-indigo-700">${usesLedger?(r.net>0?'+':'')+r.net:r.avg.toFixed(1)}</td></tr>`).join(''):'<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">Belum ada data bulan ini.</td></tr>';
+  if($('monthly-pagination-info'))$('monthly-pagination-info').textContent=rows.length?`Hal ${monthlyPage}/${totalPages} • ${rows.length} karyawan`:'—';
+  renderNetPodium('monthly-podium',usesLedger?rows:rows.map(r=>({...r,net:r.avg})));
+  if(!usesLedger){const podium=$('monthly-podium');if(podium){const top=rows.slice(0,3),styles=['from-amber-400 to-amber-600','from-slate-300 to-slate-500','from-amber-600 to-amber-800'];podium.innerHTML=top.length?top.map((r,i)=>`<div class="rounded-2xl bg-gradient-to-br ${styles[i]} p-3 text-white shadow"><p class="text-[10px] font-bold opacity-90">Peringkat ${i+1}</p><p class="text-base font-black truncate mt-0.5">${escapeHtml(r.emp.name)}</p><p class="text-[11px] opacity-90">${r.days} hari</p><p class="text-xl font-black mt-1">${r.avg.toFixed(1)}</p></div>`).join(''):'<p class="col-span-full text-xs text-slate-400 text-center py-3">Belum ada data.</p>';}}
+  if($('monthly-status-pill'))$('monthly-status-pill').textContent=monthlyMonth===thisMonth()?'Berjalan':'Arsip';
 }
-function onLbFilter() { lbPage = 1; renderLeaderboard(); }
-function onMonthlyFilter() { monthlyPage = 1; renderMonthly(); }
-function changeMonth() { monthlyMonth = $('monthly-select')?.value || thisMonth(); monthlyPage = 1; renderMonthly(); }
 function changeMonthlyPage(d) { monthlyPage += d; renderMonthly(); }
 function closeMonth() {
   if (userRole !== 'spv' || !canPush()) return;
