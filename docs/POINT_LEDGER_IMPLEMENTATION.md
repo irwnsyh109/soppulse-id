@@ -115,3 +115,15 @@ Do not guess the cutover date. Sessions with timestamps earlier than `cutoverAt`
 - Both inline script blocks in `index.html` and `js/point-ledger.js` pass JavaScript syntax compilation after the source integrations.
 - The Node test file covers zero-net Pop Quiz, zero-net Individual Audit, duplicate idempotency, payload conflict, cutover rejection, team-only Audit Area, team improvement, reversal validation, and separate employee/team balances.
 - The tests were executed in an isolated mock Realtime Database harness in this work session. This is not a live Firebase/browser/two-device test.
+
+
+## Trusted write boundary — Cloud Function scaffold
+
+- A Node.js 20 callable Cloud Function, `commitPointLedgerTransaction`, now performs ledger writes with the Admin SDK.
+- The callable requires Firebase Authentication and checks `soppulse_admins/{auth.uid} === true` on the server. The caller UID, not a client-supplied value, becomes `createdBy`.
+- The server rechecks migration activation, period, cutover, source constraints, amount, reason/evidence for SPV appreciation, idempotency, and reversal rules.
+- The browser now calls the callable function. It no longer commits transactions directly through the Realtime Database adapter.
+- The `soppulse_points_v1` root client write rule is now `false`. Admin SDK writes bypass RTDB client rules; client-side writes are denied. Existing admin read access remains.
+- This is a deployment scaffold only. No Firebase project was selected, no npm dependencies were installed in the project environment, no emulator was run, and no Cloud Function was deployed.
+- Cloud Functions deployment may require Blaze billing. Do not enable billing or deploy until the owner explicitly approves it and verifies expected cost.
+- Employee reads remain closed. Current employee authentication does not yet have a server-trusted UID-to-employee mapping, so opening per-employee ledger reads now would risk exposing other employees' point histories.
