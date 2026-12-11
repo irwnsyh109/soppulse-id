@@ -2401,15 +2401,15 @@ function renderMonthly() {
     .filter(e => (dept === 'ALL' || e.division === dept) && (!q || [e.name, e.id].some(v => String(v).toLowerCase().includes(q))))
     .map(e => { const a = agg[e.id] || {days:0,net:0,source:'empty'}; return { emp:e, days:Number(a.days||0), net:a.net === null ? null : Number(a.net||0), source:a.source }; })
     .sort((a,b) => {
-      const aRankable = a.source === 'daily_snapshots' || a.source === 'demo_snapshots';
-      const bRankable = b.source === 'daily_snapshots' || b.source === 'demo_snapshots';
+      const aRankable = a.days > 0 && (a.source === 'daily_snapshots' || a.source === 'demo_snapshots');
+      const bRankable = b.days > 0 && (b.source === 'daily_snapshots' || b.source === 'demo_snapshots');
       if (aRankable !== bRankable) return aRankable ? -1 : 1;
       if (a.source !== b.source && !aRankable) return a.source === 'empty' ? -1 : 1;
       if (a.net === null && b.net !== null) return 1;
       if (b.net === null && a.net !== null) return -1;
       return (b.net || 0) - (a.net || 0) || a.emp.name.localeCompare(b.emp.name);
     });
-  const ranked = rows.filter(r => r.net !== null && (r.source === 'daily_snapshots' || r.source === 'demo_snapshots'));
+  const ranked = rows.filter(r => r.days > 0 && r.net !== null && (r.source === 'daily_snapshots' || r.source === 'demo_snapshots'));
   ranked.forEach((r, i) => { r.rank = i + 1; });
   const totalPages = Math.max(1, Math.ceil(rows.length / MONTHLY_PER_PAGE));
   monthlyPage = Math.min(Math.max(1, monthlyPage), totalPages);
