@@ -1273,6 +1273,16 @@ function defaultChecks(raw = {}) {
   };
 }
 
+const DEFAULT_RULES = { pts: { dirtyLight:-5, dirtyMedium:-10, dirtyHeavy:-15, remedial:5, quizPass:5, quizFail:-5 } };
+function getRules() {
+  const p = (meta.rules && meta.rules.pts) || {}, d = DEFAULT_RULES.pts;
+  const n = (v, f, lo, hi) => Math.max(lo, Math.min(hi, Math.round(safeNumber(v, f))));
+  return { pts: {
+    dirtyLight:n(p.dirtyLight,d.dirtyLight,-100,0), dirtyMedium:n(p.dirtyMedium,d.dirtyMedium,-100,0),
+    dirtyHeavy:n(p.dirtyHeavy,d.dirtyHeavy,-100,0), remedial:n(p.remedial,d.remedial,0,100),
+    quizPass:n(p.quizPass,d.quizPass,0,100), quizFail:n(p.quizFail,d.quizFail,-100,0)
+  } };
+}
 function scoreBreakdown(emp) {
   const checkedInToday = !!todayAttendanceByEmp[emp.id];
   const status = checkedInToday ? 'present' : 'off';
@@ -2306,31 +2316,12 @@ function renderPodium() {
 /* ---------- employee modal ---------- */
 function openEmployeeModal(id) {
   const emp = findEmp(id); if (!emp) return;
-  const b = scoreBreakdown(emp);
-  const box = $('modal-content');
-  if (!box) return;
-  box.innerHTML = `
-    <div class="flex items-start justify-between gap-2 mb-3">
-      <div class="min-w-0">
-        <p class="text-[11px] font-bold text-indigo-700">${emp.id} • ${escapeHtml(emp.division)}</p>
-        <h3 class="text-lg font-extrabold text-slate-900 truncate">${escapeHtml(emp.name)}</h3>
-      </div>
-      <button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold shrink-0">✕</button>
-    </div>
-    <div class="grid grid-cols-3 gap-2 text-center mb-3">
-      <div class="p-2 rounded-xl bg-slate-50 border border-slate-200"><p class="text-[10px] text-slate-500">Dasar</p><p class="text-base font-black text-slate-700">${b.base}</p></div>
-      <div class="p-2 rounded-xl bg-slate-50 border border-slate-200"><p class="text-[10px] text-slate-500">Delta</p><p class="text-base font-black ${b.delta>=0?'text-emerald-600':'text-rose-600'}">${b.delta>=0?'+':''}${b.delta}</p></div>
-      <div class="p-2 rounded-xl bg-indigo-50 border border-indigo-200"><p class="text-[10px] text-indigo-700">Skor</p><p class="text-base font-black text-indigo-700">${b.excused ? '—' : b.score}</p></div>
-    </div>
-    <div class="space-y-1 text-[11px] text-slate-600">
-      <p>Status: <b>${attLabel(emp.attendanceStatus)}</b></p>
-      <p>Shift: <b>${escapeHtml(emp.shift)}</b> • Masuk: <b>${emp.checkIn || '—'}</b> • Pulang: <b>${emp.checkOut || '—'}</b></p>
-      <p>Telat: <b>${b.late.minutes ? b.late.minutes + ' mnt' : '—'}</b></p>
-      <p>Area kotor: <b>${b.checks.dirtyCount}</b> • Quiz ✓: <b>${b.checks.quizPassCount}</b> • Quiz ✗: <b>${b.checks.quizFailCount}</b></p>
-    </div>
-    <div class="mt-3 flex justify-end">
-      <button onclick="closeEmployeeModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Tutup</button>
-    </div>`;
+  const b = scoreBreakdown(emp), checked = !!todayAttendanceByEmp[id];
+  const box = $('modal-content'); if (!box) return;
+  box.innerHTML = '<div class="flex items-start justify-between gap-2 mb-3"><div class="min-w-0"><p class="text-[11px] font-bold text-indigo-700">' + escapeHtml(emp.id) + ' • ' + escapeHtml(emp.division) + '</p><h3 class="text-lg font-extrabold text-slate-900 truncate">' + escapeHtml(emp.name) + '</h3></div><button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 font-bold shrink-0">✕</button></div>' +
+    '<div class="grid grid-cols-3 gap-2 text-center mb-3"><div class="p-2 rounded-xl bg-slate-50 border"><p class="text-[10px] text-slate-500">Dasar</p><p class="text-base font-black">' + b.base + '</p></div><div class="p-2 rounded-xl bg-slate-50 border"><p class="text-[10px] text-slate-500">Delta</p><p class="text-base font-black ' + (b.delta>=0?'text-emerald-600':'text-rose-600') + '">' + (b.delta>=0?'+':'') + b.delta + '</p></div><div class="p-2 rounded-xl bg-indigo-50 border border-indigo-200"><p class="text-[10px] text-indigo-700">Skor</p><p class="text-base font-black text-indigo-700">' + (checked?b.score:'—') + '</p></div></div>' +
+    '<div class="space-y-1 text-[11px] text-slate-600"><p>Kehadiran: <b>' + (checked?'Check-in terverifikasi':'Belum check-in') + '</b></p><p>Waktu check-in: <b>' + (checked?escapeHtml(emp.checkIn || '—'):'—') + '</b></p><p>Area kotor: <b>' + b.checks.dirtyCount + '</b> • Quiz ✓: <b>' + b.checks.quizPassCount + '</b> • Quiz ✗: <b>' + b.checks.quizFailCount + '</b></p></div>' +
+    '<div class="mt-3 flex justify-end"><button onclick="closeEmployeeModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Tutup</button></div>';
   $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
 }
 function closeEmployeeModal() {
@@ -2540,31 +2531,26 @@ function renderRoster() {
   const q = ($('roster-search')?.value || '').trim().toLowerCase();
   const dept = $('roster-dept')?.value || 'ALL';
   const status = $('roster-status-filter')?.value || 'ALL';
-  const list = empList().filter(e =>
-    (dept === 'ALL' || e.division === dept) &&
-    (status === 'ALL' || (status === 'unchecked' ? !e.checkIn : e.attendanceStatus === status)) &&
-    (!q || [e.name, e.id].some(v => String(v).toLowerCase().includes(q)))
-  );
-  tbody.innerHTML = list.length ? list.map(e => `<tr class="hover:bg-slate-50">
-    <td data-label="Karyawan" class="py-2 px-3"><div class="font-semibold truncate">${escapeHtml(e.name)}</div><div class="text-[10px] text-slate-500">${e.id} • ${escapeHtml(e.division)}</div></td>
-    <td data-label="Shift" class="py-2 px-2"><select onchange="changeEmpShift('${e.id}', this.value)" class="text-xs border border-slate-300 rounded-lg px-1.5 py-1 bg-white">${Object.keys(shiftDefs).map(s => `<option${s === e.shift ? ' selected' : ''}>${s}</option>`).join('')}</select></td>
-    <td data-label="Status" class="py-2 px-2"><select onchange="changeEmpStatus('${e.id}', this.value)" class="text-xs border border-slate-300 rounded-lg px-1.5 py-1 bg-white">${ATT_STATUS.map(s => `<option value="${s}"${s === e.attendanceStatus ? ' selected' : ''}>${attLabel(s)}</option>`).join('')}</select></td>
-    <td data-label="Masuk" class="py-2 px-2"><input type="time" value="${e.checkIn || ''}" onchange="changeEmpTime('${e.id}','in',this.value)" class="text-xs border border-slate-300 rounded-lg px-1.5 py-1" /></td>
-    <td data-label="Pulang" class="py-2 px-2"><input type="time" value="${e.checkOut || ''}" onchange="changeEmpTime('${e.id}','out',this.value)" class="text-xs border border-slate-300 rounded-lg px-1.5 py-1" /></td>
-  </tr>`).join('') : '<tr><td colspan="5" class="py-6 text-center text-xs text-slate-400">Tidak ada karyawan.</td></tr>';
+  const list = empList().filter(e => {
+    const checked = !!todayAttendanceByEmp[e.id];
+    return (dept === 'ALL' || e.division === dept) &&
+      (status === 'ALL' || (status === 'present' ? checked : !checked)) &&
+      (!q || [e.name,e.id].some(v => String(v).toLowerCase().includes(q)));
+  });
+  tbody.innerHTML = list.length ? list.map(e => {
+    const checked = !!todayAttendanceByEmp[e.id];
+    return '<tr class="hover:bg-slate-50">' +
+      '<td data-label="Karyawan" class="py-3 px-3"><div class="font-semibold truncate">' + escapeHtml(e.name) + '</div><div class="text-[10px] text-slate-500">' + escapeHtml(e.id) + ' • ' + escapeHtml(e.division) + '</div></td>' +
+      '<td data-label="Kehadiran Hari Ini" class="py-3 px-3"><span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full ' + (checked?'bg-emerald-100 text-emerald-700':'bg-slate-100 text-slate-500') + '">' + (checked?'✓ Check-in ' + escapeHtml(e.checkIn || ''):'Belum check-in') + '</span></td></tr>';
+  }).join('') : '<tr><td colspan="2" class="py-6 text-center text-xs text-slate-400">Tidak ada karyawan.</td></tr>';
   const summary = $('roster-summary');
   if (summary) {
-    const counts = {};
-    ATT_STATUS.forEach(s => counts[s] = 0);
-    empList().forEach(e => { counts[normStatus(e.attendanceStatus)] = (counts[normStatus(e.attendanceStatus)] || 0) + 1; });
-    summary.innerHTML = ATT_STATUS.map(s => `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${attLabel(s)}: ${counts[s] || 0}</span>`).join('');
+    const total = empList().length, present = Object.keys(todayAttendanceByEmp).length;
+    summary.innerHTML = '<span class="px-2 py-1 rounded-full bg-emerald-100 text-emerald-700">Sudah check-in: ' + present + '</span><span class="px-2 py-1 rounded-full bg-slate-100 text-slate-600">Belum check-in: ' + Math.max(0,total-present) + '</span>';
   }
 }
-function changeEmpShift(id, v) { if (!canPush()) return; const e = findEmp(id); if (!e) return; e.shift = v; pointMeta = { category:'Roster', reason:'Ganti shift' , txId: uid('TX')}; saveEmp(e); renderApp(); }
-function changeEmpStatus(id, v) { if (!canPush()) return; const e = findEmp(id); if (!e) return; e.attendanceStatus = normStatus(v); pointMeta = { category:'Roster', reason:'Ubah status' , txId: uid('TX')}; saveEmp(e); renderApp(); }
-function changeEmpTime(id, kind, v) { if (!canPush()) return; const e = findEmp(id); if (!e) return; if (kind === 'in') e.checkIn = v; else e.checkOut = v; pointMeta = { category:'Roster', reason:'Ubah jam ' + kind , txId: uid('TX')}; saveEmp(e); renderApp(); }
 
-/* ---------- analytics ---------- */
+/* ---------- analytics ---------- *//* ---------- analytics ---------- */
 function renderAnalytics() {
   const deptScores = {}, devCounts = {};
   DEPARTMENTS.forEach(d => { deptScores[d] = { sum: 0, n: 0 }; });
@@ -2573,7 +2559,6 @@ function renderAnalytics() {
     if (b.excused) return;
     deptScores[e.division] = deptScores[e.division] || { sum: 0, n: 0 };
     deptScores[e.division].sum += b.score; deptScores[e.division].n += 1;
-    if (b.checks.lateMinor || b.late.minutes > 0) devCounts['Terlambat'] = (devCounts['Terlambat'] || 0) + 1;
     if (b.checks.dirtyCount) devCounts['Area kotor'] = (devCounts['Area kotor'] || 0) + b.checks.dirtyCount;
     if (b.checks.quizFailCount) devCounts['Quiz gagal'] = (devCounts['Quiz gagal'] || 0) + b.checks.quizFailCount;
   });
