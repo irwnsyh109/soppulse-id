@@ -1390,7 +1390,7 @@ async function loadNetLedgerSnapshot(force=false) {
     }
     const txSnap=await firebaseDb.ref('soppulse_points_v1/transactions').once('value');
     const raw=txSnap.val()||{};
-    const rows=Object.values(raw).filter(x=>x&&x.status==='committed');
+    const rows=Object.values(raw).filter(x=>x&&x.status==='committed'&&x.migrationPeriod===String(config.activePeriod));
     netLedgerCache={rows,at:Date.now(),active:true,period:String(config.activePeriod)};
     return netLedgerCache;
   })().catch(error=>{console.warn('Load net ledger failed',error);return {active:false,rows:[],period:'',error:String(error?.message||error)}}).finally(()=>{netLedgerLoading=null});
