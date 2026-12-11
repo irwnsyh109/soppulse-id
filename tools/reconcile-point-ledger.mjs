@@ -74,8 +74,24 @@ function attendanceIndex(root, date) {
 function embeddedPointRows(emp) {
   return asRows(emp?.pointlog ?? emp?.pointLog);
 }
-function pointlogSum(rows) {
-  return rows.reduce((sum, row) => sum + number(row.delta, NaN), 0);
+function wibDate(timestamp) {
+  const ts = number(timestamp, NaN);
+  if (!Number.isFinite(ts) || ts <= 0) return null;
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date(ts));
+}
+function pointlogStats(rows, date) {
+  const dated = rows.filter(row => wibDate(row.ts ?? row.timestamp) === date);
+  const undatedCount = rows.filter(row => !wibDate(row.ts ?? row.timestamp)).length;
+  const sum = list => list.reduce((total, row) => total + number(row.delta, NaN), 0);
+  return {
+    count: rows.length,
+    dailyCount: dated.length,
+    dailyDeltaSum: dated.length ? sum(dated) : null,
+    allTimeDeltaSum: rows.length ? sum(rows) : null,
+    undatedCount,
+  };
 }
 function inspectEmployee(id, emp, date, pts, attendance, separatePointlog) {
   const c = emp?.checks || {};
@@ -112,13 +128,14 @@ function inspectEmployee(id, emp, date, pts, attendance, separatePointlog) {
 
   const storedFinal = emp?.finalScore == null ? null : number(emp.finalScore, NaN);
   const storedClosing = emp?.closingScore == null ? null : number(emp.closingScore, NaN);
-  const embeddedSum = embedded.length ? pointlogSum(embedded) : null;
-  const separateSum = separate.length ? pointlogSum(separate) : null;
+  const embeddedStats = pointlogStats(embedded, date);
+  const separateStats = pointlogStats(separate, date);
   const discrepancies = [];
   if (storedFinal !== null && storedFinal !== computedLegacyScore) discrepancies.push('finalScore_vs_legacy_computed');
   if (storedClosing !== null && storedClosing !== computedLegacyScore) discrepancies.push('closingScore_vs_legacy_computed');
-  if (embeddedSum !== null && embeddedSum !== computedLegacyScore) discrepancies.push('embedded_pointlog_vs_legacy_computed');
-  if (separateSum !== null && separateSum !== computedLegacyScore) discrepancies.push('separate_pointlog_vs_legacy_computed');
+  if (embeddedStats.dailyDeltaSum !== null && embeddedStats.dailyDeltaSum !== computedLegacyScore) discrepancies.push('embedded_pointlog_daily_vs_legacy_computed');
+  if (separateStats.dailyDeltaSum !== null && separateStats.dailyDeltaSum !== computedLegacyScore) discrepancies.push('separate_pointlog_daily_vs_legacy_computed');
+  if (embeddedStats.undatedCount || separateStats.undatedCount) discrepancies.push('pointlog_entries_without_timestamp');
   if (!att.checkedIn) discrepancies.push('attendance_missing_for_date');
   else if (!att.mappingValid) discrepancies.push(att.mappingStatus);
 
@@ -135,8 +152,8 @@ function inspectEmployee(id, emp, date, pts, attendance, separatePointlog) {
     computedLegacyScore,
     storedFinalScore: storedFinal,
     storedClosingScore: storedClosing,
-    embeddedPointlog: { count: embedded.length, deltaSum: embeddedSum },
-    separatePointlog: { count: separate.length, deltaSum: separateSum },
+    embeddedPointlog: embeddedStats,
+    separatePointlog: separateStats,
     areaFindingCount: areaFindings.length,
     areaImprovementCount: areaImprovements.length,
     individualAuditHistoryCount: asRows(c.individualAuditHistory).length,
