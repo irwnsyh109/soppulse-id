@@ -190,14 +190,6 @@ button { min-height: 38px; }
     padding: 18px !important;
     border-radius: 18px !important;
   }
-  #panel-employee-att button[onclick="selfCheckIn()"],
-  #panel-employee-att button[onclick="selfCheckOut()"] {
-    display: none !important;
-    min-height: 58px;
-    border-radius: 15px !important;
-    font-size: 15px !important;
-    box-shadow: 0 5px 12px rgba(15,23,42,.10);
-  }
   #panel-employee-att button[onclick^="submitSelfRequest"] {
     min-height: 48px;
     border-radius: 13px !important;
@@ -352,11 +344,6 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
 #report-tools button { min-height:42px; }
 @media(max-width:767px){#panel-inbox #inbox-queues{grid-template-columns:minmax(0,1fr)} #report-tools{align-items:flex-start}}
 
-/* Legacy attendance and shift controls are retired in the QR-only attendance model. */
-#panel-employee-att button[onclick="selfCheckIn()"], #panel-employee-att button[onclick="selfCheckOut()"] { display:none !important; }
-#panel-roster th:nth-child(n+2), #panel-roster td[data-label="Shift"], #panel-roster td[data-label="Status"], #panel-roster td[data-label="Masuk"], #panel-roster td[data-label="Pulang"] { display:none !important; }
-
-#panel-spv button[onclick="resetAllDayData()"] { display:none !important; }
 </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
@@ -583,7 +570,6 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
             <button id="btn-close-store" onclick="toggleStoreClosing()" class="flex-1 py-2.5 px-3 rounded-xl font-bold text-xs text-white bg-emerald-600 hover:bg-emerald-700">🔒 Tutup Toko</button>
           </div>
           <div class="flex flex-wrap items-center justify-between text-[11px] text-slate-500 gap-2">
-            <button onclick="resetAllDayData()" class="text-rose-600 hover:underline font-medium">↺ Hari Baru</button>
           </div>
         </div>
       </div>
@@ -632,15 +618,10 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
       <div class="p-3 sm:p-5 space-y-3 sm:space-y-4">
         <div data-emp-sec="profile" id="emp-self-card" class="p-3 sm:p-4 rounded-2xl bg-sky-50 border border-sky-200"></div>
         <button data-emp-sec="profile" type="button" onclick="setMode('performance')" class="w-full px-3 py-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-sm font-bold">📈 Lihat Performance Timeline</button>
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" onclick="selfCheckIn()" class="px-3 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">⏱️ Masuk</button>
-          <button type="button" onclick="selfCheckOut()" class="px-3 py-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold">🏁 Pulang</button>
-        </div>
         <div data-emp-sec="requests" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <button type="button" onclick="submitSelfRequest('permit')" class="px-2 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-[11px] font-bold">📝 Izin</button>
           <button type="button" onclick="submitSelfRequest('sick')" class="px-2 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-800 text-[11px] font-bold">🤒 Sakit</button>
           <button type="button" onclick="submitSelfRequest('leave')" class="px-2 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-800 text-[11px] font-bold">🏖️ Cuti</button>
-          <button type="button" onclick="submitSelfRequest('late-fix')" class="px-2 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 text-indigo-800 text-[11px] font-bold">⏰ Koreksi</button>
           <button type="button" onclick="submitSelfRequest('audit-clarify')" class="px-2 py-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-300 text-teal-800 text-[11px] font-bold">🔍 Klarifikasi Audit</button>
           <button type="button" onclick="submitSelfRequest('point-appeal')" class="px-2 py-2.5 rounded-xl bg-orange-50 hover:bg-orange-100 border border-orange-300 text-orange-800 text-[11px] font-bold">⚖️ Banding Poin</button>
           <button type="button" onclick="submitSelfRequest('recheck')" class="px-2 py-2.5 rounded-xl bg-violet-50 hover:bg-violet-100 border border-violet-300 text-violet-800 text-[11px] font-bold">🔁 Periksa Ulang</button>
@@ -1349,10 +1330,6 @@ function saveAppeals() {
   lsSet(LS_APPEALS(todayKey()), appeals);
   if (canPush()) trackWrite('pengajuan', firebaseDb.ref(P_APPEALS + '/' + todayKey()).set(appeals)).catch(() => {});
 }
-function saveRequests() {
-  lsSet(LS_REQUESTS(todayKey()), requests);
-  if (canPush()) trackWrite('permintaan', firebaseDb.ref(P_REQUESTS + '/' + todayKey()).set(requests)).catch(() => {});
-}
 function persistEmployeeIds() { lsSet(LS_EMP_IDS, Object.keys(employees)); }
 
 function loadAll() {
@@ -2058,19 +2035,6 @@ function startNextPopQuiz() {
 }
 
 /* ---------- checklist toggles ---------- */
-function toggleChecklistRule(key) {
-  if (userRole !== 'spv' || !isSpvUnlocked || !canPush()) return;
-  const emp = getSelectedEmployee(); if (!emp) return;
-  emp.checks = defaultChecks(emp.checks);
-  if (key === 'remedialFixed') {
-    emp.checks.remedialFixed = !!$('chk-remedial')?.checked;
-  } else {
-    emp.checks[key] = !!$('chk-' + (key === 'lateMinor' ? 'late-minor' : 'late-major'))?.checked;
-  }
-  pointMeta = { category: 'Ceklis SPV', reason: key, kind: 'auto' , txId: uid('TX')};
-  saveEmp(emp);
-  renderApp();
-}
 function adjustDirtyCount(delta) {
   if (!canEditAuditInputs() || !canPush()) return;
   const emp = getSelectedEmployee(); if (!emp) return;
@@ -2091,10 +2055,6 @@ function adjustQuizFailCount(delta) {
   if(emp.checks.quizLocked)return;emp.checks.quizDraftFailCount=Math.max(0,Math.min(50,emp.checks.quizDraftFailCount+Math.trunc(Number(delta)||0)));
   saveEmp(emp,false);renderApp();
 }
-function spvSetCheckIn() {
-  showToast('Check-in hanya terjadi otomatis saat karyawan login melalui QR SPV.', 'info');
-}
-
 /* ---------- approval queue ---------- */
 function renderApprovalQueue() {
   const list = $('approval-list'), count = $('approval-count');
@@ -3065,16 +3025,6 @@ async function submitEmployeeSignup() {
   } finally { signupBusy = false; }
 }
 
-/* ---------- employee self check-in/out ---------- */
-async function pushSelfAttendance(emp) {
-  throw new Error('Absensi manual sudah dinonaktifkan. Login melalui QR SPV adalah check-in otomatis.');
-}
-async function selfCheckIn() {
-  showToast('Check-in otomatis dilakukan saat login melalui QR SPV.', 'info');
-}
-async function selfCheckOut() {
-  showToast('SOPPulse tidak menggunakan check-out.', 'info');
-}
 async function submitSelfRequest(type) {
   if (!selfEmpId) { showToast('Belum login sebagai karyawan.', 'warning'); return; }
   const note = prompt('Catatan untuk pengajuan ' + type + '?') || '';
@@ -3883,55 +3833,6 @@ async function toggleStoreClosing() {
   }
   renderApp();
 }
-async function resetAllDayData() {
-  if (userRole !== 'spv' || !canPush()) return;
-  showToast('Pergantian hari sekarang berjalan otomatis berdasarkan tanggal WIB.', 'info'); return;
-  const yes = await openConfirm('Hari baru?', 'Data hari ini diarsipkan dan direset di server. Tindakan ini tidak dapat dibatalkan.');
-  if (!yes) return;
-  const closingDate = meta.date || todayKey();
-  Object.values(employees).forEach(emp => upsertDailySnapshot(emp, closingDate));
-  const archive = { meta, employees: JSON.parse(JSON.stringify(employees)), logs, requests, appeals };
-  const nextMeta = { isClosed: false, date: todayKey(), lastUpdated: Date.now() };
-  try {
-    const attendanceSnap = await withTimeout(firebaseDb.ref(P_ATTENDANCE).get(), 12000);
-    const updates = {
-      [P_META]: nextMeta,
-      [P_LOGS + '/' + todayKey()]: [],
-      [P_APPEALS + '/' + todayKey()]: [],
-      [P_REQUESTS + '/' + todayKey()]: []
-    };
-    const resetEmployees = {};
-    Object.values(employees).forEach(emp => {
-      const clean = { ...emp, checkIn: '', checkOut: '', attendanceStatus: 'off',
-        checks: defaultChecks({ individualAuditHistory: emp.checks?.individualAuditHistory }), manualAdj: 0, isClosed: false, closingScore: 0, updatedAt: Date.now() };
-      syncEmp(clean); resetEmployees[clean.id] = clean;
-      const pub = { ...clean }; delete pub.pwHash; delete pub.firebaseEmail;
-      updates[P_EMP + '/' + clean.id] = pub;
-    });
-    const allAttendance = attendanceSnap.val() || {};
-    Object.entries(allAttendance).forEach(([uid, days]) => {
-      const today = days && days[todayKey()];
-      if (!today || typeof today !== 'object') return;
-      updates[P_ATTENDANCE + '/' + uid + '/' + todayKey()] = {
-        ...today, checkIn: '', checkOut: '', status: 'off', updatedAt: Date.now()
-      };
-    });
-    // Semua node utama diperbarui dalam satu operasi; kegagalan tidak dianggap reset sukses.
-    await withTimeout(firebaseDb.ref().update(updates), 20000);
-    lsSet(LS_ARCHIVES(todayKey()), archive);
-    employees = resetEmployees; persistEmployeeIds();
-    Object.values(employees).forEach(e => lsSet(LS_EMP(e.id), e));
-    meta = nextMeta; logs = []; requests = []; appeals = [];
-    serverLegacyAppeals = []; serverEmployeeRequests = [];
-    lsSet(LS_META, meta); lsSet(LS_LOGS(todayKey()), logs);
-    lsSet(LS_REQUESTS(todayKey()), requests); lsSet(LS_APPEALS(todayKey()), appeals);
-    addLog('RESET_DAY', '—', 'Hari baru dimulai');
-    renderApp();
-    showToast('Hari baru berhasil direset dan tersimpan online.', 'success');
-  } catch (e) {
-    showToast('Reset hari gagal. Data server tidak dianggap berubah: ' + fbErr(e), 'warning');
-  }
-}
 /* ---------- refresh ---------- */
 async function refreshData(what = 'all') {
   if (refreshing) return;
@@ -4124,11 +4025,11 @@ Object.assign(window, {
   renderLeaderboard, renderMonthly, renderRoster, renderSignupQueue, onLbFilter, onMonthlyFilter,
   openEmployeeTabDemo, showRoleLanding, requestSpvAccess, closePinModal, verifySpvPin,
   openLoginModal, closeLoginModal, doLogin, openConfirm, closeConfirm,
-  copyText, showToast, toggleChecklistRule, adjustDirtyCount, addAreaFinding, removeAreaFinding, addAreaImprovement, removeAreaImprovement, openIndividualAudit, adjustQuizPassCount,
-  adjustQuizFailCount, spvSetCheckIn, updateQuizQuestion, approveAppeal,
+  copyText, showToast, adjustDirtyCount, addAreaFinding, removeAreaFinding, addAreaImprovement, removeAreaImprovement, openIndividualAudit, adjustQuizPassCount,
+  adjustQuizFailCount, updateQuizQuestion, approveAppeal,
   approveSignup, approveAllSignups, openEmployeeModal, closeEmployeeModal,
   changeLbPage, changeMonth, changeMonthlyPage, closeMonth, generateDemoMonthly,
-  clearDemoMonthly, changeEmpShift, changeEmpStatus, changeEmpTime,
+  clearDemoMonthly,
   exportLeaderboardCsv, exportMonthlyCsv, exportArchivesJson, openExportHub,
   openAuditHub, auditTab, openClaimsList, openPointCorrection, applyPointCorrection,
   openPointHistory, openRulesEditor, saveRules, deleteEmployee, resetEmployeePassword,
@@ -4137,7 +4038,7 @@ Object.assign(window, {
   openGuestShareModal, closeGuestShareModal, copyEmployeeLink, copyGuestLink, copySpvLink,
   printEmpQr, printGuestQr, regenerateEmpQr, regenerateGuestQr, saveFirebaseConfig,
   clearFirebaseConfig, copyFirebaseRules, simulateBatchEvents, toggleStoreClosing,
-  resetAllDayData, refreshData, selectEmployeeForSpv, renderSpvEmployeeList, renderPerformanceTimeline, setIndividualAuditDraft, saveIndividualAuditDraft, setIndividualAuditReason, selectPerformanceEmployee, renderApp, spNavigate, openMoreMenu, closeMoreMenu
+  refreshData, selectEmployeeForSpv, renderSpvEmployeeList, renderPerformanceTimeline, setIndividualAuditDraft, saveIndividualAuditDraft, setIndividualAuditReason, selectPerformanceEmployee, renderApp, spNavigate, openMoreMenu, closeMoreMenu
 });
 
 })();
@@ -4243,7 +4144,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 window.SOPPulseHistory={open,close,load};
 })();
 </script>
-<script src="./shift-management-p1.js"></script>
 
 </body>
 </html>
