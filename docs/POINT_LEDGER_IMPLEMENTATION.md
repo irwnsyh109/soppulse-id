@@ -135,5 +135,12 @@ Do not guess the cutover date. Sessions with timestamps earlier than `cutoverAt`
 - The function normalizes the email local-part using the same rule as the existing `emailFor(id)` helper, then requires exactly one matching employee record in `soppulse_v11/employees`.
 - It returns only the authenticated employee's net points for today and the current month, with transaction counts. It does not return other employees' transactions or balances.
 - The employee profile card now displays the daily and monthly net ledger summary separately from the legacy score. The legacy score remains labelled as historical/legacy and is not silently replaced.
-- The mapping is guarded against ambiguous normalized employee IDs. If there is no unique match, the function denies access rather than guessing.
+- The mapping is guarded against ambiguous normalized employee IDs. If there is no unique match, the function denies access rather than guessing. It also requires soppulse_members_v11/{auth.uid} to have status: approved and an exact empId match to the resolved employee record; matching an email-shaped ID alone is insufficient.
 - Both callables must be deployed together: `commitPointLedgerTransaction` and `getMyPointSummary`. They remain undeployed in this change.
+
+
+## Employee identity authorization hardening
+
+- getMyPointSummary now verifies both identity layers: normalized Firebase Auth email to a unique employee record, and authenticated UID to an approved soppulse_members_v11/{uid} membership whose empId exactly matches that employee record.
+- Pending, missing, or mismatched membership records are denied. The client cannot submit an employee ID to choose whose balance is returned.
+- This check follows the app's existing employee approval model. It has been added to the feature branch but has not yet been exercised against Firebase Emulator or a live project.
