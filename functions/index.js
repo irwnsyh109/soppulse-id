@@ -164,6 +164,16 @@ exports.getMyPointSummary = onCall({ timeoutSeconds: 20, memory: '256MiB' }, asy
   if (matches.length !== 1) fail('permission-denied', 'Identitas karyawan tidak ditemukan atau tidak unik. Hubungi admin.');
 
   const employeeId = matches[0][0];
+
+  // Bind the Auth UID to the approved membership record as well as the
+  // normalized email/employee ID. Email-shaped identity alone is not enough:
+  // an unapproved or mismatched account must never read an employee balance.
+  const memberSnap = await db.ref('soppulse_members_v11/' + request.auth.uid).once('value');
+  const member = memberSnap.val();
+  if (!member || member.status !== 'approved' || String(member.empId || '') !== employeeId) {
+    fail('permission-denied', 'Akun karyawan belum disetujui atau tidak cocok dengan data keanggotaan. Hubungi admin.');
+  }
+
   const configSnap = await db.ref(ROOT + '/config/migration').once('value');
   const config = configSnap.val() || {};
   if (config.status !== 'active' || !config.activePeriod) {
