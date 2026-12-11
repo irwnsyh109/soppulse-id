@@ -94,16 +94,39 @@
 
     async function commit(input) {
       const record = normalize(input);
+      const migrationSnap = await db.ref(rootPath + '/config/migration').once('value');
+      const migration = migrationSnap.val() || {};
+      if (migration.status !== 'active' || migration.activePeriod !== record.migrationPeriod) {
+        throw new Error('Point Ledger belum aktif untuk periode ini.');
+      }
+      const cutoverAt = Number(migration.cutoverAt);
+      if (!Number.isFinite(cutoverAt) || cutoverAt <= 0 || Number(record.createdAt) < cutoverAt) {
+        throw new Error('Transaksi berada sebelum cutover atau waktu cutover belum dikonfigurasi.');
+      }
       const rootRef = db.ref(rootPath);
       let resultRecord = null;
+      let wasExisting = false;
       const result = await rootRef.transaction(function (current) {
+        resultRecord = null;
+        wasExisting = false;
         const state = current && typeof current === 'object' ? current : {};
         state.transactions = state.transactions || {};
         state.idempotency = state.idempotency || {};
         state.indexes = state.indexes || { employees: {}, teams: {} };
         const existingId = state.idempotency[record.idempotencyKey];
         if (existingId) {
-          resultRecord = state.transactions[existingId] || null;
+          const existing = state.transactions[existingId] || null;
+          if (!existing) throw new Error('Penanda idempotensi tidak memiliki transaksi tujuan.');
+          const samePayload = existing.subjectType === record.subjectType
+            && existing.subjectId === record.subjectId
+            && existing.sourceType === record.sourceType
+            && existing.sourceId === record.sourceId
+            && Number(existing.amount) === record.amount
+            && existing.periodKey === record.periodKey
+            && existing.migrationPeriod === record.migrationPeriod;
+          if (!samePayload) throw new Error('Konflik: idempotencyKey sudah digunakan untuk transaksi berbeda.');
+          resultRecord = existing;
+          wasExisting = true;
           return state;
         }
         if (state.transactions[record.transactionId]) return;
