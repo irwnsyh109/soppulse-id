@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const PROJECT_ID = process.env.GCLOUD_PROJECT || 'demo-soppulse';
 const AUTH_URL = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1';
 const DB_URL = 'http://127.0.0.1:9000';
-const DB_NAMESPACE = PROJECT_ID + '-default-rtdb';
+const DB_NAMESPACES = [PROJECT_ID, PROJECT_ID + '-default-rtdb'];
 const FUNCTIONS_URL = 'http://127.0.0.1:5001/' + PROJECT_ID + '/us-central1';
 const PERIOD_ID = 'emulator-test-period';
 
@@ -20,8 +20,8 @@ async function createAuthUser(email) {
   return { uid: body.localId, token: body.idToken };
 }
 
-async function databaseRequest(path, method, value, authToken) {
-  const query = new URLSearchParams({ ns: DB_NAMESPACE, auth: authToken || '' });
+async function databaseRequest(path, method, value, authToken, namespace) {
+  const query = new URLSearchParams({ ns: namespace || DB_NAMESPACES[0], auth: authToken || '' });
   const response = await fetch(DB_URL + '/' + path + '.json?' + query.toString(), {
     method: method || 'GET',
     headers: { 'content-type': 'application/json' },
@@ -59,7 +59,7 @@ async function main() {
 
   const now = Date.now();
   const periodKey = jakartaPeriod();
-  const seed = await databaseRequest('', 'PUT', {
+  const seedData = {
     soppulse_admins: { [admin.uid]: true },
     soppulse_v11: {
       employees: {
@@ -76,8 +76,11 @@ async function main() {
     soppulse_points_v1: {
       config: { migration: { status: 'active', activePeriod: PERIOD_ID, cutoverAt: 1 } }
     }
-  }, admin.token);
-  assert.equal(seed.ok, true, 'Emulator seed failed: ' + JSON.stringify(seed.body));
+  };
+  for (const namespace of DB_NAMESPACES) {
+    const seed = await databaseRequest('', 'PUT', seedData, admin.token, namespace);
+    assert.equal(seed.ok, true, 'Emulator seed failed for ' + namespace + ': ' + JSON.stringify(seed.body));
+  }
 
   const payload = {
     subjectType: 'employee',
@@ -99,8 +102,11 @@ async function main() {
 
   const duplicate = await call('commitPointLedgerTransaction', admin.token, payload);
   assert.equal(duplicate.body.result?.created, false, 'idempotent retry must not create another transaction');
-  const transactions = await databaseRequest('soppulse_points_v1/transactions', 'GET', undefined, admin.token);
-  assert.equal(Object.keys(transactions.body || {}).length, 1, 'idempotent retry must leave exactly one ledger transaction');
+  const transactionCounts = await Promise.all(DB_NAMESPACES.map(async namespace => {
+    const result = await databaseRequest('soppulse_points_v1/transactions', 'GET', undefined, admin.token, namespace);
+    return Object.keys(result.body || {}).length;
+  }));
+  assert.equal(transactionCounts.reduce((sum, count) => sum + count, 0), 1, 'idempotent retry must leave exactly one ledger transaction across emulator namespaces');
 
   const nonAdminWrite = await call('commitPointLedgerTransaction', employee.token, {
     ...payload,
@@ -121,16 +127,19 @@ async function main() {
   const mismatchedSummary = await call('getMyPointSummary', mismatch.token);
   assert.ok(mismatchedSummary.body.error, 'approved UID mapped to a different empId must be denied');
 
-  const directRead = await databaseRequest('soppulse_points_v1', 'GET', undefined, employee.token);
-  assert.equal(directRead.ok, false, 'employee direct ledger read must be denied by emulator rules');
+  for (const namespace of DB_NAMESPACES) {
+    const directRead = await databaseRequest('soppulse_points_v1', 'GET', undefined, employee.token, namespace);
+    assert.equal(directRead.ok, false, 'employee direct ledger read must be denied by emulator rules (' + namespace + ')');
 
-  const directWrite = await databaseRequest(
-    'soppulse_points_v1/transactions/forged',
-    'PUT',
-    { amount: 999, subjectId: 'EMP-002' },
-    employee.token
-  );
-  assert.equal(directWrite.ok, false, 'employee direct ledger write must be denied by emulator rules');
+    const directWrite = await databaseRequest(
+      'soppulse_points_v1/transactions/forged',
+      'PUT',
+      { amount: 999, subjectId: 'EMP-002' },
+      employee.token,
+      namespace
+    );
+    assert.equal(directWrite.ok, false, 'employee direct ledger write must be denied by emulator rules (' + namespace + ')');
+  }
 
   console.log('PASS: Firebase Emulator integration tests (8 security/idempotency assertions)');
 }
