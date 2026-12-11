@@ -2224,7 +2224,6 @@ async function syncPopQuizLedger(emp, session) {
       lsSet(LS_EMP(emp.id), emp);
       return { status: stored.ledgerStatus };
     }
-    if (!window.SOPPulsePointLedger) throw new Error('Modul Point Ledger belum termuat.');
     const periodParts = new Intl.DateTimeFormat('en-US', {
       timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit'
     }).formatToParts(new Date(Number(stored.ts)));
@@ -2236,29 +2235,16 @@ async function syncPopQuizLedger(emp, session) {
       ? Number(stored.ledgerAmount)
       : Number(stored.passCount || 0) * Number(rules.pts.quizPass || 0)
         + Number(stored.failCount || 0) * Number(rules.pts.quizFail || 0);
-    const ledger = window.SOPPulsePointLedger.create({ database: firebaseDb });
-    const result = await ledger.commit({
-      subjectType: 'employee',
-      subjectId: emp.id,
-      sourceType: 'pop_quiz_session',
-      sourceId: stored.id,
-      sessionId: stored.id,
-      amount: amount,
-      reason: 'Pop Quiz: ' + String(stored.question || '').slice(0, 250)
-        + ' • Tepat ' + Number(stored.passCount || 0)
-        + ' • Gagal ' + Number(stored.failCount || 0),
-      createdBy: currentUser.uid,
-      periodKey: periodKey,
-      migrationPeriod: String(migration.activePeriod),
-      idempotencyKey: [migration.activePeriod, 'pop_quiz_session', stored.id, 'employee', emp.id].join('|'),
-      metadata: {
-        correctCount: Number(stored.passCount || 0),
-        wrongCount: Number(stored.failCount || 0),
-        rubricVersion: 'soppulse-quiz-rules-v1'
-      }
+    const result = await commitNetPointSource({
+      subjectType:'employee',subjectId:emp.id,sourceType:'pop_quiz_session',
+      sourceId:stored.id,sessionId:stored.id,amount,createdAt:Number(stored.ts),
+      reason:'Pop Quiz: '+String(stored.question||'').slice(0,250)
+        +' • Tepat '+Number(stored.passCount||0)+' • Gagal '+Number(stored.failCount||0),
+      metadata:{correctCount:Number(stored.passCount||0),wrongCount:Number(stored.failCount||0),rubricVersion:'soppulse-quiz-rules-v1'}
     });
+    if(result.status!=='committed') throw new Error(result.error||'Ledger belum berhasil dikomit: '+result.status);
     stored.ledgerStatus = 'committed';
-    stored.ledgerTransactionId = result.transaction.transactionId;
+    stored.ledgerTransactionId = result.transactionId;
     stored.ledgerError = '';
     const pub = { ...emp }; delete pub.pwHash; delete pub.firebaseEmail;
     await withTimeout(firebaseDb.ref(P_EMP + '/' + emp.id).set(pub), 15000);
