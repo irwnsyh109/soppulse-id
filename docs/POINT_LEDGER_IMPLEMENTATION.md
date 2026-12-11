@@ -1,11 +1,11 @@
 # SOPPulse Point Ledger v1 — Implementation Notes
 
-Status: isolated Firebase adapter added and syntax-checked; Pop Quiz wiring and Firebase rules are intentionally not enabled yet.
+Status: Point Ledger adapter and guarded Pop Quiz integration are staged on the feature branch. Production activation remains OFF until the admin-only Firebase rules and migration config are deployed.
 Branch: `feature/net-points-migration`
 
 ## What was added
 
-- `js/point-ledger.js`: standalone Firebase Realtime Database compat adapter exposed as `window.SOPPulsePointLedger`.
+- `js/point-ledger.js`: standalone Firebase Realtime Database compat adapter exposed as `window.SOPPulsePointLedger`.\n- `index.html`: loads the adapter, snapshots the approved quiz rubric into each new quiz session, writes a ledger transaction only when the migration config is active, and exposes a retry action for pending sessions.
 - Root path: `soppulse_points_v1`; the existing `soppulse_v11` employee and legacy pointlog paths are not changed.
 - Append-only transaction records, deterministic idempotency keys, employee/team indexes, signed integer amounts, reversal validation, filtered history, and net-balance calculation.
 - The adapter does not initialize Firebase, change app roles, alter legacy scores, or write anything until its `commit()` method is explicitly called by application code.
@@ -38,10 +38,10 @@ const netPoints = await ledger.balance('employee', 'EMP001', 'YYYY-MM');
 
 ## Important implementation constraints
 
-1. Do not add the script tag or call the adapter in production until the Firebase rules for `soppulse_points_v1` are reviewed and deployed. The current app rules only describe legacy roots.
-2. The adapter uses a Realtime Database transaction at the new ledger root so the transaction, idempotency marker, and lookup index commit together. This gives a simple atomic MVP implementation, but serializes concurrent ledger commits at that root. Reassess with a trusted Cloud Function / narrower transactional design before high-volume rollout.
+1. The feature branch now includes a script tag and guarded Pop Quiz call path. It does not write ledger transactions unless `soppulse_points_v1/config/migration` is active and the cutover timestamp permits the session. Deploy and review the updated admin-only Firebase rules before activating the config.
+2. The adapter uses a Realtime Database transaction at the new ledger root so the transaction, idempotency marker, and lookup index commit together. This gives a simple atomic MVP implementation, but serializes concurrent ledger commits at that root. The current Firebase rules authorize only verified admin sessions, but root-level transaction writes do not provide strong server-enforced immutability against a malicious admin client. Before company rollout, move ledger writes to a trusted Cloud Function and enforce append-only semantics server-side.
 3. The adapter requires a configured `migrationPeriod` and `periodKey`; do not guess the cutover date or activate the period automatically.
-4. The adapter refuses commits unless `config/migration.status === 'active'` and `config/migration.activePeriod` matches the transaction's `migrationPeriod`. Configure `cutoverAt` before activation and enforce the cutover timestamp in the next adapter hardening pass.\n5. Pop Quiz must first persist its source session reliably, then commit exactly one ledger transaction using a stable session ID. A failed ledger commit must remain retryable and must not silently mark the source session as fully migrated.
+4. The adapter refuses commits unless `config/migration.status === 'active'`, `config/migration.activePeriod` matches the transaction's `migrationPeriod`, and `createdAt >= config/migration.cutoverAt`. Do not activate until the business owner approves the exact cutover timestamp and period ID.\n5. Pop Quiz now persists its source session first, then attempts exactly one ledger transaction using the stable quiz session ID. Sessions show ledger status and have a manual retry action. Failed commits remain pending; retry uses the same idempotency key. A zero-net Pop Quiz is still recorded as an audit transaction with amount zero.
 5. Existing Pop Quiz UI currently updates legacy `quizPassCount` / `quizFailCount`, recalculates the legacy 0–500 score, and logs a legacy point delta. The new ledger integration must stop those legacy counters from affecting the *new* balance, while preserving the old data as historical read-only information.
 7. The app's existing default quiz rules are +5 for a correct answer and -5 for a wrong answer, but the final new-ledger rubric must read the approved configurable rules. Do not hard-code those amounts in the ledger adapter.
 8. Reversal is a new transaction with the exact opposite signed amount. The original transaction is never edited or deleted.
@@ -53,7 +53,7 @@ const netPoints = await ledger.balance('employee', 'EMP001', 'YYYY-MM');
 
 - Add and review Firebase rules for the new root without changing legacy rules.
 - Decide the cutover timestamp, business timezone (Jakarta / Asia-Jakarta), and migration period ID.
-- Wire Pop Quiz submit to source-session persistence plus idempotent ledger commit, preserving the old score view as legacy history.
+- Complete automated tests for the Pop Quiz source-session + idempotent ledger commit and retry flow.
 - Add a retry/reconciliation state for source sessions whose ledger write failed.
 - Test repeated taps, two SPVs submitting the same session, offline/online retry, negative results, and ledger/source disagreement.
 - Only after those tests, wire Individual Audit, Area Audit, SPV Appreciation, and net leaderboards.
