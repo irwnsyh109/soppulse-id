@@ -6,7 +6,11 @@ const { getDatabase } = require('firebase-admin/database');
 const crypto = require('node:crypto');
 const { resolveEmployeeIdentity } = require('./employee-identity');
 
-initializeApp();
+const adminApp = initializeApp(
+  process.env.FIREBASE_DATABASE_URL
+    ? { databaseURL: process.env.FIREBASE_DATABASE_URL }
+    : {}
+);
 const ROOT = 'soppulse_points_v1';
 const ALLOWED_SOURCES = new Set([
   'individual_audit_session', 'area_audit', 'area_improvement',
@@ -40,7 +44,7 @@ function sanitizeMetadata(value) {
 exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutSeconds: 30, memory: '256MiB' }, async (request) => {
   if (!request.auth) fail('unauthenticated', 'Silakan login kembali.');
   const uid = request.auth.uid;
-  const db = getDatabase();
+  const db = getDatabase(adminApp);
   const adminSnap = await db.ref('soppulse_admins/' + uid).once('value');
   if (adminSnap.val() !== true) fail('permission-denied', 'Hanya akun admin SOPPulse yang dapat menulis ledger.');
 
