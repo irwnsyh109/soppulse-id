@@ -1135,7 +1135,8 @@ const FIREBASE_RULES = `{
 /* ---------- utils ---------- */
 const $ = id => document.getElementById(id);
 const WIB_TZ = 'Asia/Jakarta';
-const wibParts = (date = new Date()) => Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone:WIB_TZ, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23' }).formatToParts(date).filter(p => p.type !== 'literal').map(p => [p.type,p.value]));
+let firebaseServerOffset = 0;
+const wibParts = (date = new Date(Date.now() + firebaseServerOffset)) => Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone:WIB_TZ, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23' }).formatToParts(date).filter(p => p.type !== 'literal').map(p => [p.type,p.value]));
 const nowTime = () => { const p=wibParts(); return p.hour+':'+p.minute+':'+p.second; };
 const nowHHMM = () => { const p=wibParts(); return p.hour+':'+p.minute; };
 const todayKey = () => { const p=wibParts(); return p.year+'-'+p.month+'-'+p.day; };
@@ -2884,7 +2885,7 @@ function openPointCorrection() {
 function applyPointCorrection() {
   if (!canPush()) return;
   const e = getSelectedEmployee(); if (!e) return;
-  if (!(todayAttendanceByEmp[e.id] || e.checkIn)) { showToast('Karyawan belum check-in melalui QR SPV hari ini, jadi belum bisa dinilai.', 'warning'); return; }
+  if (!todayAttendanceByEmp[e.id]) { showToast('Karyawan belum check-in melalui QR SPV hari ini, jadi belum bisa dinilai.', 'warning'); return; }
   const adj = Math.round(safeNumber($('pc-adj')?.value, 0));
   const reason = ($('pc-reason')?.value || 'Koreksi manual').slice(0, 200);
   e.manualAdj = adj;
@@ -3813,6 +3814,9 @@ function attachRealtimeListeners() {
   if (isAdminSession) startDailyRolloverWatch();
   realtimeRefs.forEach(r => { try { r.off(); } catch(_) {} });
   realtimeRefs = [];
+  const serverClockRef = firebaseDb.ref('.info/serverTimeOffset');
+  serverClockRef.on('value', snap => { firebaseServerOffset = Number(snap.val()) || 0; }, () => {});
+  realtimeRefs.push(serverClockRef);
   const on = (path, handler) => {
     const ref = firebaseDb.ref(path);
     ref.on('value', snap => {
