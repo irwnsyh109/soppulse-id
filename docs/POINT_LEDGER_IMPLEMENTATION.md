@@ -98,3 +98,20 @@ Do not guess the cutover date. Sessions with timestamps earlier than `cutoverAt`
 - `js/point-ledger.js` passed syntax compilation.
 - `tests/point-ledger.test.js` adds runnable Node tests for zero-net quiz recording, duplicate prevention, idempotency payload conflicts, cutover rejection, team-only Audit Area, reversal validation, and net balance. Run with `node tests/point-ledger.test.js`.
 - These are code-level checks only. They do not replace testing against the actual Firebase project, deployed security rules, two simultaneous SPV devices, offline retry, or a real browser session.
+
+## Source integrations — feature branch update
+
+- Individual Audit writes one signed `individual_audit_session` transaction per saved audit session. The amount is the net change across the four audited aspects for that session; a neutral zero-net session is retained as an auditable zero transaction.
+- Area Audit findings write one `area_audit` transaction with `subjectType: "team"`. Team identity is derived from the normalized division key; the employee selected in the UI is retained only as source context and is not credited/debited individually.
+- Area Improvement writes one positive `area_improvement` team transaction (+5 under the current UI rule).
+- The source records retain `ledgerStatus`, and, when committed, `ledgerTransactionId`. The source record is persisted before the ledger write; idempotency keys make a later retry safe from duplicate credit/debit.
+- Deleting a committed Area Audit / Area Improvement source requires a compensating `reversal` transaction. A source marked pending is blocked from deletion until reconciled. Original ledger transactions are never edited or removed.
+- Daily and monthly leaderboard views switch to net ledger balances only when migration is active. Before activation, the existing legacy score view remains available and is labelled as legacy. Monthly CSV export follows the same source selection and uses net points after activation.
+- The ledger snapshot is read only in a verified admin session under the current rules. Employee-facing ledger read permissions still require a separately designed and reviewed Firebase rule strategy before company rollout.
+- There is no SPV Appreciation input workflow in the current application source yet. The adapter already validates `reason` and at least one `evidenceRefs` item for `spv_appreciation`; a user-facing capture/upload flow remains a separate implementation task and must not be represented as completed.
+
+## Verification update
+
+- Both inline script blocks in `index.html` and `js/point-ledger.js` pass JavaScript syntax compilation after the source integrations.
+- The Node test file covers zero-net Pop Quiz, zero-net Individual Audit, duplicate idempotency, payload conflict, cutover rejection, team-only Audit Area, team improvement, reversal validation, and separate employee/team balances.
+- The tests were executed in an isolated mock Realtime Database harness in this work session. This is not a live Firebase/browser/two-device test.
