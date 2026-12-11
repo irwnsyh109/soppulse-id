@@ -118,8 +118,7 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
       if (!original || original.status !== 'committed') return;
       const reversed = Object.values(state.transactions).some(x=>x && x.reversesTransactionId === input.reversesTransactionId);
       if (reversed || amount !== -Number(original.amount) || original.subjectType !== subjectType
-        || original.subjectId !== subjectId || original.migrationPeriod !== migrationPeriod
-        || original.periodKey !== periodKey) return;
+        || original.subjectId !== subjectId || original.migrationPeriod !== migrationPeriod) return;
     }
     state.transactions[txId] = record;
     state.idempotency[idempotencyKey] = txId;
