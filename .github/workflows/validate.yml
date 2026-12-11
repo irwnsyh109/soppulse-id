@@ -40,6 +40,8 @@ jobs:
           print("Global inline-handler exports resolved")
           PY
           node --check /tmp/soppulse-inline.js
+      - name: Check Firebase Rules security structure
+        run: node tests/security-rules.js
       - name: Check expected feature wiring
         run: |
           grep -q 'shift-management-p1.js' index.html
