@@ -29,7 +29,7 @@ jobs:
       - name: Run pure unit tests
         run: npm --prefix functions test
       - name: Run Firebase Emulator integration tests
-        run: npx --yes firebase-tools@13.35.1 emulators:exec --only auth,database,functions --project demo-soppulse --config firebase.json --debug "node tests/point-ledger-emulator.test.js"
+        run: FIREBASE_DATABASE_URL=https://demo-soppulse-default-rtdb.firebaseio.com npx --yes firebase-tools@13.35.1 emulators:exec --only auth,database,functions --project demo-soppulse --config firebase.json --debug "node tests/point-ledger-emulator.test.js"
       - name: Show RTDB emulator debug log
         if: always()
         run: |
