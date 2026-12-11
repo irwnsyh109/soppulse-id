@@ -2423,7 +2423,7 @@ window.closeEmployeeModal = closeEmployeeModal;
 
 /* ---------- monthly net snapshots ---------- */
 function upsertDailySnapshot(emp, date = todayKey()) {
-  if (!emp || !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(date))) return null;
+  if (!emp || !/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return null;
   const breakdown = scoreBreakdown(emp);
   const snapshots = emp.dailySnapshots && typeof emp.dailySnapshots === 'object' && !Array.isArray(emp.dailySnapshots)
     ? emp.dailySnapshots : {};
@@ -2491,7 +2491,7 @@ function renderMonthly() {
     <td class="py-2 px-3 font-black text-slate-700">${start + i + 1}</td>
     <td class="py-2 px-2"><div class="font-semibold truncate">${escapeHtml(r.emp.name)}</div><div class="text-[10px] text-slate-500">${r.emp.id}</div></td>
     <td class="py-2 px-2 hidden md:table-cell">${r.days}</td>
-    <td class="py-2 px-3 text-right font-black text-indigo-700">${r.net === null ? '<span class="text-slate-400 text-[10px]">Arsip lama</span>' : (r.source === 'daily_snapshots' ? r.net.toFixed(1) : '0.0')}</td>
+    <td class="py-2 px-3 text-right font-black text-indigo-700">${r.net === null ? '<span class="text-slate-400 text-[10px]">Arsip lama</span>' : (r.source === 'daily_snapshots' || r.source === 'demo_snapshots' ? r.net.toFixed(1) : '<span class="text-slate-400 text-[10px]">Belum ada</span>')}</td>
   </tr>`).join('') : '<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">Belum ada data bulan ini.</td></tr>';
   if ($('monthly-pagination-info')) $('monthly-pagination-info').textContent = rows.length ? `Hal ${monthlyPage}/${totalPages} • ${rows.length} karyawan • ${ranked.length} punya snapshot` : '—';
   const podium = $('monthly-podium');
