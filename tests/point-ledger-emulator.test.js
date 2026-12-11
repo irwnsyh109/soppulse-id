@@ -95,7 +95,7 @@ async function main() {
     createdAt: now,
     periodKey,
     migrationPeriod: PERIOD_ID,
-    idempotencyKey: PERIOD_ID + '|pop_quiz_session|EMULATOR-QUIZ-001|employee|EMP-001',
+    idempotencyKey: PERIOD_ID + '__pop_quiz_session__EMULATOR-QUIZ-001__employee__EMP-001',
     metadata: { correctCount: 1, wrongCount: 0, rubricVersion: 'test-v1' }
   };
 
@@ -110,7 +110,7 @@ async function main() {
     ...payload,
     sourceId: 'EMULATOR-QUIZ-CONCURRENT',
     sessionId: 'EMULATOR-QUIZ-CONCURRENT',
-    idempotencyKey: PERIOD_ID + '|pop_quiz_session|EMULATOR-QUIZ-CONCURRENT|employee|EMP-001'
+    idempotencyKey: PERIOD_ID + '__pop_quiz_session__EMULATOR-QUIZ-CONCURRENT__employee__EMP-001'
   };
   const concurrentResults = await Promise.all([
     call('commitPointLedgerTransaction', admin.token, concurrentPayload),
@@ -134,7 +134,7 @@ async function main() {
     sessionId: 'EMULATOR-SPV-AUDIT-001',
     amount: -5,
     reason: 'SPV audit test',
-    idempotencyKey: PERIOD_ID + '|individual_audit_session|EMULATOR-SPV-AUDIT-001|employee|EMP-001',
+    idempotencyKey: PERIOD_ID + '__individual_audit_session__EMULATOR-SPV-AUDIT-001__employee__EMP-001',
     metadata: { values: { grooming: -5 }, reasons: { grooming: 'Tidak rapi' } }
   };
   const spvCommit = await call('commitPointLedgerTransaction', spv.token, spvPayload);
@@ -145,7 +145,7 @@ async function main() {
     sourceType: 'manual_correction',
     sourceId: 'SPV-MANUAL-001',
     amount: 10,
-    idempotencyKey: PERIOD_ID + '|manual_correction|SPV-MANUAL-001'
+    idempotencyKey: PERIOD_ID + '__manual_correction__SPV-MANUAL-001'
   });
   assert.equal(spvManualCorrection.body.error?.status, 'PERMISSION_DENIED', 'SPV must not create manual corrections');
 
@@ -153,14 +153,14 @@ async function main() {
     ...spvPayload,
     sourceId: 'SPV-AUDIT-POSITIVE',
     amount: 5,
-    idempotencyKey: PERIOD_ID + '|individual_audit_session|SPV-AUDIT-POSITIVE'
+    idempotencyKey: PERIOD_ID + '__individual_audit_session__SPV-AUDIT-POSITIVE'
   });
   assert.equal(invalidPositiveAudit.body.error?.status, 'INVALID_ARGUMENT', 'individual audit must never grant positive points');
 
   const nonAdminWrite = await call('commitPointLedgerTransaction', employee.token, {
     ...payload,
     sourceId: 'EMPLOYEE-ILLEGAL-WRITE',
-    idempotencyKey: PERIOD_ID + '|illegal'
+    idempotencyKey: PERIOD_ID + '__illegal'
   });
   assert.ok(nonAdminWrite.body.error, 'non-admin ledger write must be denied');
 
