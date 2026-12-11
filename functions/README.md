@@ -19,6 +19,6 @@ This folder contains the trusted write boundary for the v1 point ledger.
 3. From this folder, run `npm install`.
 4. Configure the Firebase project with `firebase use <project-id>`.
 5. Run local emulator tests before deployment.
-6. Deploy only after explicit approval: `firebase deploy --only functions:commitPointLedgerTransaction`.
+6. Deploy both callable functions only after explicit approval: `firebase deploy --only functions:commitPointLedgerTransaction,functions:getMyPointSummary`.
 
 Cloud Functions deployment may require the Firebase Blaze plan. Do not enable billing or deploy until the project owner explicitly approves it and verifies the expected cost. The function is not deployed by this repository change.
