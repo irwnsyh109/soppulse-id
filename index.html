@@ -1440,8 +1440,8 @@ function defaultChecks(raw = {}) {
     quizDraftFailCount: Math.max(0, Math.min(50, Math.floor(safeNumber(raw.quizDraftFailCount, 0)))),
     quizLocked: !!raw.quizLocked,
     quizSessions: Array.isArray(raw.quizSessions) ? raw.quizSessions.filter(x => x && typeof x === 'object').slice(-100) : [],
-    areaFindings: Array.isArray(raw.areaFindings) ? raw.areaFindings.filter(x => x && typeof x === 'object').slice(0,100).map(x => ({ id:String(x.id || uid('AREA')), division:String(x.division || '').slice(0,60), brand:String(x.brand || '').slice(0,60), note:String(x.note || '').slice(0,160), severity:['ringan','sedang','berat'].includes(x.severity) ? x.severity : 'ringan', ts:safeNumber(x.ts,Date.now()) })) : [],
-    areaImprovements: Array.isArray(raw.areaImprovements) ? raw.areaImprovements.filter(x => x && typeof x === 'object').slice(0,100).map(x => ({id:String(x.id || uid('FIX')),division:String(x.division||'').slice(0,60),brand:String(x.brand||'').slice(0,60),note:String(x.note||'').slice(0,160),ts:safeNumber(x.ts,Date.now()),ledgerStatus:String(x.ledgerStatus||'legacy')})) : [],
+    areaFindings: Array.isArray(raw.areaFindings) ? raw.areaFindings.filter(x => x && typeof x === 'object').slice(0,100).map(x => ({ id:String(x.id || uid('AREA')), division:String(x.division || '').slice(0,60), brand:String(x.brand || '').slice(0,60), note:String(x.note || '').slice(0,160), severity:['ringan','sedang','berat'].includes(x.severity) ? x.severity : 'ringan', ts:safeNumber(x.ts,Date.now()), ledgerStatus:String(x.ledgerStatus||'legacy'), ledgerTransactionId:String(x.ledgerTransactionId||''), ledgerError:String(x.ledgerError||'') })) : [],
+    areaImprovements: Array.isArray(raw.areaImprovements) ? raw.areaImprovements.filter(x => x && typeof x === 'object').slice(0,100).map(x => ({id:String(x.id || uid('FIX')),division:String(x.division||'').slice(0,60),brand:String(x.brand||'').slice(0,60),note:String(x.note||'').slice(0,160),ts:safeNumber(x.ts,Date.now()),ledgerStatus:String(x.ledgerStatus||'legacy'),ledgerTransactionId:String(x.ledgerTransactionId||''),ledgerError:String(x.ledgerError||'')})) : [],
     spvAppreciations: Array.isArray(raw.spvAppreciations) ? raw.spvAppreciations.filter(x=>x&&typeof x==='object').slice(-100).map(x=>({...x})) : [],
     dirtyCount,
     remedialFixed: dirtyCount > 0 && !!raw.remedialFixed,
@@ -2832,7 +2832,7 @@ function openIndividualAudit(){
     return `<article class="p-2 rounded-lg border bg-white"><div class="flex justify-between gap-2 text-[10px] text-slate-400"><span>${escapeHtml(h.by||'SPV')}</span><time>${h.ts?new Date(Number(h.ts)).toLocaleString('id-ID'):'Waktu tidak tersedia'}</time></div><p class="text-[11px] text-slate-700 mt-1">${escapeHtml(details)}</p></article>`;
   }).join('');
   const box=$('modal-content'); if(!box)return;
-  box.innerHTML=`<div class="flex justify-between items-start gap-2 mb-3"><div><h3 class="text-lg font-extrabold">👤 Audit Individu</h3><p class="text-xs text-slate-500">${escapeHtml(e.name)} • ${escapeHtml(e.id)} • ${escapeHtml(e.division)}</p></div><button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100">✕</button></div><div class="grid grid-cols-2 gap-2 mb-3"><div class="p-3 rounded-xl bg-indigo-50"><small>Skor akhir</small><b class="block text-2xl">${b.excused?'—':b.score}</b></div><div class="p-3 rounded-xl bg-slate-50"><small>Total audit individu</small><b class="block text-2xl">${b.individualDelta>0?'+':''}${b.individualDelta}</b></div></div><h4 class="text-xs font-extrabold mb-2">Nilai empat aspek saat ini</h4><div class="space-y-1.5">${rows}</div><h4 class="text-xs font-extrabold mt-4 mb-2">Riwayat perubahan audit individu</h4><div class="space-y-2 max-h-64 overflow-y-auto">${historyHtml||'<p class="text-xs text-slate-500">Belum ada riwayat audit individu.</p>'}</div>`;
+  box.innerHTML=`<div class="flex justify-between items-start gap-2 mb-3"><div><h3 class="text-lg font-extrabold">👤 Audit Individu</h3><p class="text-xs text-slate-500">${escapeHtml(e.name)} • ${escapeHtml(e.id)} • ${escapeHtml(e.division)}</p></div><button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100">✕</button></div><div class="grid grid-cols-2 gap-2 mb-3"><div class="p-3 rounded-xl bg-indigo-50"><small>Skor akhir</small><b class="block text-2xl">${b.excused?'—':b.score}</b></div><div class="p-3 rounded-xl bg-slate-50"><small>Total audit individu</small><b class="block text-2xl">${b.individualDelta>0?'+':''}${b.individualDelta}</b></div></div><h4 class="text-xs font-extrabold mb-2">Nilai empat aspek saat ini</h4><div class="space-y-1.5">${rows}</div><div class="flex items-center justify-between gap-2 mt-4 mb-2"><h4 class="text-xs font-extrabold">Riwayat perubahan audit individu</h4><button type="button" onclick="retryPendingOperationalLedger()" class="text-[10px] font-bold text-indigo-700">↻ Sinkronkan tertunda</button></div><div class="space-y-2 max-h-64 overflow-y-auto">${historyHtml||'<p class="text-xs text-slate-500">Belum ada riwayat audit individu.</p>'}</div>`;
   $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
 }
 function renderAreaChecklist(emp=getSelectedEmployee()){const list=$('area-checklist');if(!list||!emp)return;const rows=defaultChecks(emp.checks).areaFindings,canEdit=canEditAuditInputs();list.innerHTML=rows.length?rows.slice().reverse().map(f=>`<div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border text-[10px]"><span class="min-w-0"><b class="block truncate">${escapeHtml(f.division)} • ${escapeHtml(f.brand)}</b><span class="text-slate-500">${f.severity} • ${escapeHtml(f.note||'Tanpa keterangan')}</span></span><b>${f.severity==='berat'?-15:f.severity==='sedang'?-10:-5}</b>${canEdit?`<button onclick="removeAreaFinding('${f.id}')" class="text-rose-600 px-2">✕</button>`:''}</div>`).join(''):'<p class="text-[10px] text-slate-400">Belum ada checklist temuan.</p>'; }
@@ -2907,7 +2907,7 @@ async function saveIndividualAuditDraft(){
   });
   const ts=Date.now();
   const auditSessionId=uid('IAUD');
-  const auditSession={id:auditSessionId,values,reasons,ts,by:currentUser?.email||spvName||'SPV',ledgerStatus:'awaiting_activation'};
+  const auditSession={id:auditSessionId,values,reasons,ledgerAmount:sessionDelta,ts,by:currentUser?.email||spvName||'SPV',ledgerStatus:'awaiting_activation'};
   e.checks.individualAuditHistory.push(auditSession);
   e.checks.individualAuditHistory=e.checks.individualAuditHistory.slice(-100);
   const detail=changes.map(k=>`${labels[k]} ${values[k]} (${reasons[k]})`).join(' • ');
@@ -2946,6 +2946,42 @@ async function saveIndividualAuditDraft(){
     renderApp();
     showToast('Audit individu gagal tersimpan di Firebase: '+fbErr(err),'warning');
   } finally { pointMeta=null; individualAuditSaving=false; }
+}
+async function retryPendingOperationalLedger(){
+  if(!canEditAuditInputs()||!canPush())return;
+  const emp=getSelectedEmployee();if(!emp)return;
+  emp.checks=defaultChecks(emp.checks);
+  let committed=0,waiting=0,manual=0;
+  const apply=async(entry,payload)=>{
+    const result=await commitNetPointSource(payload);
+    entry.ledgerStatus=result.status;
+    if(result.transactionId)entry.ledgerTransactionId=result.transactionId;
+    if(result.error)entry.ledgerError=result.error;else if(result.status==='committed')entry.ledgerError='';
+    if(result.status==='committed')committed++;else waiting++;
+  };
+  for(const x of emp.checks.individualAuditHistory){
+    if(!x||!['pending','awaiting_activation'].includes(x.ledgerStatus))continue;
+    if(!Number.isFinite(Number(x.ledgerAmount))){x.ledgerStatus='manual_reconciliation_required';x.ledgerError='Nilai sesi lama tidak tersimpan; perlu pemeriksaan manual.';manual++;continue;}
+    await apply(x,{subjectType:'employee',subjectId:emp.id,sourceType:'individual_audit_session',sourceId:x.id,sessionId:x.id,amount:Number(x.ledgerAmount),createdAt:Number(x.ts),reason:Object.entries(x.reasons||{}).map(([k,v])=>k+': '+v).join(' • '),metadata:{values:x.values||{},reasons:x.reasons||{},sessionModel:'per_session'}});
+  }
+  for(const x of emp.checks.areaFindings){
+    if(!x||!['pending','awaiting_activation'].includes(x.ledgerStatus))continue;
+    const amount=x.severity==='berat'?-15:x.severity==='sedang'?-10:-5,teamId=ledgerTeamId(x.division);
+    await apply(x,{subjectType:'team',subjectId:teamId,teamId,sourceType:'area_audit',sourceId:x.id,amount,createdAt:Number(x.ts),reason:x.division+' / '+x.brand+' • '+x.severity+(x.note?' • '+x.note:''),metadata:{division:x.division,brand:x.brand,severity:x.severity,employeeContext:emp.id}});
+  }
+  for(const x of emp.checks.areaImprovements){
+    if(!x||!['pending','awaiting_activation'].includes(x.ledgerStatus))continue;
+    const teamId=ledgerTeamId(x.division);
+    await apply(x,{subjectType:'team',subjectId:teamId,teamId,sourceType:'area_improvement',sourceId:x.id,amount:5,createdAt:Number(x.ts),reason:x.division+' / '+x.brand+' selesai (+5)',metadata:{division:x.division,brand:x.brand,employeeContext:emp.id}});
+  }
+  for(const x of emp.checks.spvAppreciations){
+    if(!x||!['pending','awaiting_activation'].includes(x.ledgerStatus))continue;
+    await apply(x,{subjectType:'employee',subjectId:emp.id,sourceType:'spv_appreciation',sourceId:x.eventRef,amount:Number(x.amount),createdAt:Number(x.ts),reason:x.category+' • '+x.reason+' • Apresiasi oleh '+x.by,evidenceRefs:x.evidenceRefs||[],metadata:{category:x.category,eventRef:x.eventRef,spvName:x.by}});
+  }
+  const pub={...emp};delete pub.pwHash;delete pub.firebaseEmail;
+  await withTimeout(firebaseDb.ref(P_EMP+'/'+emp.id).set(pub),15000);
+  lsSet(LS_EMP(emp.id),emp);renderApp();
+  showToast(committed+' transaksi berhasil disinkronkan • '+waiting+' masih menunggu'+(manual?' • '+manual+' perlu rekonsiliasi manual':''),waiting||manual?'warning':'success');
 }
 function renderSpvAppreciations(emp=getSelectedEmployee()){
   const root=$('spv-appreciation-history');if(!root||!emp)return;
