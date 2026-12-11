@@ -47,8 +47,8 @@ jobs:
           grep -q 'todayAttendanceByEmp' index.html
           grep -q 'maybeRolloverDay' index.html
           grep -q 'Asia/Jakarta' index.html
-          node --check --input-type=module < workers/daily-rollover.js
-          node tests/daily-rollover.test.js
+          node --check --input-type=module < workers/daily-rollover.mjs
+          node tests/daily-rollover.test.mjs
           grep -q 'soppulse_notifications_v1' index.html
           grep -q 'soppulse_announcements_v1' index.html
           grep -q 'v18-calendar-grid' operational-history.js
