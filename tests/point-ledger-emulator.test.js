@@ -1,8 +1,8 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { initializeApp, deleteApp } = require('firebase-admin/app');
-const { getDatabase } = require('firebase-admin/database');
+const { initializeApp, deleteApp } = require('../functions/node_modules/firebase-admin/app');
+const { getDatabase } = require('../functions/node_modules/firebase-admin/database');
 
 const PROJECT_ID = process.env.GCLOUD_PROJECT || 'demo-soppulse';
 const AUTH_URL = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1';
