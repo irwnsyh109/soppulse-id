@@ -213,12 +213,13 @@ export async function runRollover(env, scheduledTime=Date.now()) {
         ? {...emp.dailySnapshots} : {};
       const attendanceDays = attendanceByEmployee[id] || {};
       const priorAttendance = attendanceDays[priorDate];
-      const checkedInPrior = !!priorAttendance;
+      const hasAttendancePrior = !!priorAttendance;
+      const checkedInPrior = hasAttendancePrior && emp.scoreDate === priorDate;
       snapshots[priorDate] = {
         date:priorDate,
-        netScore:calculateNetScore(emp,checkedInPrior,rules),
-        attendanceStatus:checkedInPrior ? 'present' : 'off',
-        countedDay:checkedInPrior,
+        netScore:checkedInPrior ? calculateNetScore(emp,true,rules) : 0,
+        attendanceStatus:hasAttendancePrior ? 'present' : 'off',
+        countedDay:hasAttendancePrior,
         snapshotAt:now,
         schemaVersion:1
       };
