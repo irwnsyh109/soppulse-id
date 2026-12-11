@@ -45,8 +45,15 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
   if (!request.auth) fail('unauthenticated', 'Silakan login kembali.');
   const uid = request.auth.uid;
   const db = getDatabase(adminApp);
-  const adminSnap = await db.ref('soppulse_admins/' + uid).once('value');
-  if (adminSnap.val() !== true) fail('permission-denied', 'Hanya akun admin SOPPulse yang dapat menulis ledger.');
+  const [adminSnap, spvWriterSnap] = await Promise.all([
+    db.ref('soppulse_admins/' + uid).once('value'),
+    db.ref('soppulse_ledger_spv_writers/' + uid).once('value')
+  ]);
+  const isAdmin = adminSnap.val() === true;
+  const isApprovedSpvWriter = spvWriterSnap.val() === true;
+  if (!isAdmin && !isApprovedSpvWriter) {
+    fail('permission-denied', 'Akun tidak memiliki otorisasi penulisan ledger.');
+  }
 
   const input = request.data || {};
   const subjectType = required(input.subjectType, 'subjectType', 20);
@@ -57,10 +64,27 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
   if (!Number.isSafeInteger(amount)) fail('invalid-argument', 'amount harus bilangan bulat.');
   if (amount === 0 && !['pop_quiz_session','individual_audit_session'].includes(sourceType)) fail('invalid-argument', 'Transaksi nol tidak diizinkan untuk sumber ini.');
   if (['area_audit','area_improvement'].includes(sourceType) && subjectType !== 'team') fail('invalid-argument', 'Audit dan perbaikan Area wajib menjadi transaksi tim.');
-  if (sourceType === 'individual_audit_session' && amount > 0) fail('invalid-argument', 'Audit Individu tidak boleh menambah poin karyawan.');
+  if (sourceType === 'individual_audit_session' && (amount > 0 || amount < -60)) fail('invalid-argument', 'Audit Individu hanya boleh mengurangi 0 sampai 60 poin per sesi.');
   if (sourceType === 'area_audit' && ![-5,-10,-15].includes(amount)) fail('invalid-argument', 'Audit Area hanya menerima pengurangan -5, -10, atau -15 poin tim.');
   if (sourceType === 'area_improvement' && amount !== 5) fail('invalid-argument', 'Perbaikan Area harus bernilai +5 poin tim.');
+  if (sourceType === 'pop_quiz_session' && Math.abs(amount) > 5000) fail('invalid-argument', 'Nilai Pop Quiz melewati batas maksimum sesi.');
+  if (sourceType === 'pop_quiz_session') {
+    const meta = input.metadata || {};
+    const correctCount = Number(meta.correctCount), wrongCount = Number(meta.wrongCount);
+    if (!Number.isInteger(correctCount) || correctCount < 0 || correctCount > 50
+        || !Number.isInteger(wrongCount) || wrongCount < 0 || wrongCount > 50
+        || correctCount + wrongCount < 1) {
+      fail('invalid-argument', 'Metadata Pop Quiz harus memuat jumlah jawaban tepat/gagal yang valid.');
+    }
+  }
   if (['pop_quiz_session','individual_audit_session','spv_appreciation'].includes(sourceType) && subjectType !== 'employee') fail('invalid-argument', 'Sumber ini wajib menjadi transaksi karyawan.');
+  if (['area_audit','area_improvement'].includes(sourceType)) {
+    const teamId = safeKey(input.teamId, 'teamId');
+    if (teamId !== safeKey(input.subjectId, 'subjectId')) fail('invalid-argument', 'teamId harus sama dengan subjectId transaksi tim.');
+  }
+  if (!isAdmin && !['individual_audit_session','area_audit','area_improvement','pop_quiz_session','spv_appreciation'].includes(sourceType)) {
+    fail('permission-denied', 'SPV tidak memiliki hak untuk koreksi manual atau reversal ledger.');
+  }
   if (sourceType === 'reversal' && !input.reversesTransactionId) fail('invalid-argument', 'Reversal wajib menunjuk transaksi asal.');
   if (sourceType !== 'reversal' && input.reversesTransactionId) fail('invalid-argument', 'Referensi reversal tidak valid untuk sumber ini.');
   const subjectId = safeKey(input.subjectId, 'subjectId');
