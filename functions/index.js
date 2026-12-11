@@ -4,6 +4,7 @@ const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { initializeApp } = require('firebase-admin/app');
 const { getDatabase } = require('firebase-admin/database');
 const crypto = require('node:crypto');
+const { resolveEmployeeIdentity } = require('./employee-identity');
 
 initializeApp();
 const ROOT = 'soppulse_points_v1';
@@ -148,31 +149,20 @@ function jakartaKeys(timestamp) {
 
 exports.getMyPointSummary = onCall({ timeoutSeconds: 20, memory: '256MiB' }, async (request) => {
   if (!request.auth) fail('unauthenticated', 'Silakan login terlebih dahulu.');
-  const email = String(request.auth.token.email || '').toLowerCase();
-  const domain = '@karyawan.soppulse.app';
-  if (!email.endsWith(domain)) fail('permission-denied', 'Endpoint ini hanya untuk akun karyawan.');
-  const local = email.slice(0, -domain.length);
-  if (!/^[a-z0-9]+$/.test(local)) fail('permission-denied', 'Identitas akun karyawan tidak valid.');
-
   const db = getDatabase();
   const employeesSnap = await db.ref('soppulse_v11/employees').once('value');
-  const employees = employeesSnap.val() || {};
-  const matches = Object.entries(employees).filter(([id, employee]) => {
-    const normalized = String(id).toLowerCase().replace(/[^a-z0-9]/g, '');
-    return normalized === local && employee && employee.id === id;
-  });
-  if (matches.length !== 1) fail('permission-denied', 'Identitas karyawan tidak ditemukan atau tidak unik. Hubungi admin.');
-
-  const employeeId = matches[0][0];
-
-  // Bind the Auth UID to the approved membership record as well as the
-  // normalized email/employee ID. Email-shaped identity alone is not enough:
-  // an unapproved or mismatched account must never read an employee balance.
   const memberSnap = await db.ref('soppulse_members_v11/' + request.auth.uid).once('value');
-  const member = memberSnap.val();
-  if (!member || member.status !== 'approved' || String(member.empId || '') !== employeeId) {
-    fail('permission-denied', 'Akun karyawan belum disetujui atau tidak cocok dengan data keanggotaan. Hubungi admin.');
+  const identity = resolveEmployeeIdentity({
+    email: request.auth.token.email,
+    employees: employeesSnap.val() || {},
+    membership: memberSnap.val()
+  });
+  if (!identity.ok) {
+    fail('permission-denied', identity.reason === 'membership'
+      ? 'Akun karyawan belum disetujui atau tidak cocok dengan data keanggotaan. Hubungi admin.'
+      : 'Identitas karyawan tidak ditemukan, tidak valid, atau tidak unik. Hubungi admin.');
   }
+  const employeeId = identity.employeeId;
 
   const configSnap = await db.ref(ROOT + '/config/migration').once('value');
   const config = configSnap.val() || {};
