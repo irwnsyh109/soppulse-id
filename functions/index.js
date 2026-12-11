@@ -68,6 +68,7 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
   if (sourceType === 'area_audit' && ![-5,-10,-15].includes(amount)) fail('invalid-argument', 'Audit Area hanya menerima pengurangan -5, -10, atau -15 poin tim.');
   if (sourceType === 'area_improvement' && amount !== 5) fail('invalid-argument', 'Perbaikan Area harus bernilai +5 poin tim.');
   if (sourceType === 'pop_quiz_session' && Math.abs(amount) > 5000) fail('invalid-argument', 'Nilai Pop Quiz melewati batas maksimum sesi.');
+  let validatedAmount = amount;
   if (sourceType === 'pop_quiz_session') {
     const meta = input.metadata || {};
     const correctCount = Number(meta.correctCount), wrongCount = Number(meta.wrongCount);
@@ -75,6 +76,23 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
         || !Number.isInteger(wrongCount) || wrongCount < 0 || wrongCount > 50
         || correctCount + wrongCount < 1) {
       fail('invalid-argument', 'Metadata Pop Quiz harus memuat jumlah jawaban tepat/gagal yang valid.');
+    }
+    // The rubric is provisioned in the trusted RTDB config, never accepted from the browser.
+    const rubricSnap = await db.ref(ROOT + '/config/quizRubric').once('value');
+    const rubric = rubricSnap.val() || {};
+    const passPoints = Number(rubric.pointsPerCorrect);
+    const failPoints = Number(rubric.pointsPerWrong);
+    const rubricVersion = required(rubric.version, 'quizRubric.version', 40);
+    if (!Number.isSafeInteger(passPoints) || passPoints < 0 || passPoints > 100
+        || !Number.isSafeInteger(failPoints) || failPoints > 0 || failPoints < -100) {
+      fail('failed-precondition', 'Rubrik Pop Quiz server belum dikonfigurasi dengan benar.');
+    }
+    if (String(meta.rubricVersion || '') !== rubricVersion) {
+      fail('failed-precondition', 'Versi rubrik Pop Quiz sesi tidak sesuai dengan rubrik server.');
+    }
+    validatedAmount = correctCount * passPoints + wrongCount * failPoints;
+    if (!Number.isSafeInteger(validatedAmount) || amount !== validatedAmount) {
+      fail('invalid-argument', 'Nominal Pop Quiz tidak sesuai jumlah jawaban dan rubrik server.');
     }
   }
   if (['pop_quiz_session','individual_audit_session','spv_appreciation'].includes(sourceType) && subjectType !== 'employee') fail('invalid-argument', 'Sumber ini wajib menjadi transaksi karyawan.');
@@ -124,7 +142,7 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
 
   const txId = crypto.randomUUID().replace(/-/g,'');
   const record = {
-    transactionId: txId, subjectType, subjectId, sourceType, sourceId, amount,
+    transactionId: txId, subjectType, subjectId, sourceType, sourceId, amount:validatedAmount,
     reason, createdBy: uid, createdAt, periodKey, migrationPeriod,
     idempotencyKey, status: 'committed'
   };
