@@ -116,6 +116,7 @@ assert(html.includes('upsertDailySnapshot(e, meta.date || todayKey())'), 'store 
 assert(html.includes('upsertDailySnapshot(emp, priorDate)'), 'automatic rollover must snapshot the date being closed');
 assert(html.includes("const checkedInToday = !!todayAttendanceByEmp[emp.id]"), 'daily score must require a verified QR check-in');
 assert(html.includes('emp.scoreDate === effectiveDate'), 'daily points must be tied to the same WIB score date as the check-in');
+assert(html.includes('if (!b.checkedInToday) return 0;'), 'closed-day score must not leak into a new unverified day');
 assert(html.includes("on(P_EMP + '/' + selfEmpId"), 'employee clients must subscribe only to their own profile');
 assert(html.includes('function ensureDailyScoreDateForCheckedIn()'), 'first daily check-in must initialize clean daily score fields');
 assert(html.includes("meta.date !== todayKey()"), 'writes must remain locked until server WIB rollover completes');
