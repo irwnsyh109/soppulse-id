@@ -57,6 +57,9 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
   if (!Number.isSafeInteger(amount)) fail('invalid-argument', 'amount harus bilangan bulat.');
   if (amount === 0 && !['pop_quiz_session','individual_audit_session'].includes(sourceType)) fail('invalid-argument', 'Transaksi nol tidak diizinkan untuk sumber ini.');
   if (['area_audit','area_improvement'].includes(sourceType) && subjectType !== 'team') fail('invalid-argument', 'Audit dan perbaikan Area wajib menjadi transaksi tim.');
+  if (sourceType === 'individual_audit_session' && amount > 0) fail('invalid-argument', 'Audit Individu tidak boleh menambah poin karyawan.');
+  if (sourceType === 'area_audit' && ![-5,-10,-15].includes(amount)) fail('invalid-argument', 'Audit Area hanya menerima pengurangan -5, -10, atau -15 poin tim.');
+  if (sourceType === 'area_improvement' && amount !== 5) fail('invalid-argument', 'Perbaikan Area harus bernilai +5 poin tim.');
   if (['pop_quiz_session','individual_audit_session','spv_appreciation'].includes(sourceType) && subjectType !== 'employee') fail('invalid-argument', 'Sumber ini wajib menjadi transaksi karyawan.');
   if (sourceType === 'reversal' && !input.reversesTransactionId) fail('invalid-argument', 'Reversal wajib menunjuk transaksi asal.');
   if (sourceType !== 'reversal' && input.reversesTransactionId) fail('invalid-argument', 'Referensi reversal tidak valid untuk sumber ini.');
