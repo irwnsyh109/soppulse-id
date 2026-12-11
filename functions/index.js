@@ -153,7 +153,7 @@ function jakartaKeys(timestamp) {
 
 exports.getMyPointSummary = onCall({ timeoutSeconds: 20, memory: '256MiB' }, async (request) => {
   if (!request.auth) fail('unauthenticated', 'Silakan login terlebih dahulu.');
-  const db = getDatabase();
+  const db = getDatabase(adminApp);
   const employeesSnap = await db.ref('soppulse_v11/employees').once('value');
   const memberSnap = await db.ref('soppulse_members_v11/' + request.auth.uid).once('value');
   const identity = resolveEmployeeIdentity({
