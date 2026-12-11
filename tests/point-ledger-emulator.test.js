@@ -102,11 +102,26 @@ async function main() {
 
   const duplicate = await call('commitPointLedgerTransaction', admin.token, payload);
   assert.equal(duplicate.body.result?.created, false, 'idempotent retry must not create another transaction');
+
+  const concurrentPayload = {
+    ...payload,
+    sourceId: 'EMULATOR-QUIZ-CONCURRENT',
+    sessionId: 'EMULATOR-QUIZ-CONCURRENT',
+    idempotencyKey: PERIOD_ID + '|pop_quiz_session|EMULATOR-QUIZ-CONCURRENT|employee|EMP-001'
+  };
+  const concurrentResults = await Promise.all([
+    call('commitPointLedgerTransaction', admin.token, concurrentPayload),
+    call('commitPointLedgerTransaction', admin.token, concurrentPayload)
+  ]);
+  assert.ok(concurrentResults.every(x => x.body.result?.status === 'committed'), 'both concurrent retries should resolve to the committed transaction');
+  assert.equal(concurrentResults.filter(x => x.body.result?.created === true).length, 1, 'exactly one concurrent request should create the transaction');
+  assert.equal(concurrentResults.filter(x => x.body.result?.created === false).length, 1, 'the other concurrent request should resolve as an idempotent retry');
+
   const transactionSnapshots = await Promise.all(DB_NAMESPACES.map(async namespace => {
     const result = await databaseRequest('soppulse_points_v1/transactions', 'GET', undefined, admin.token, namespace);
     return { namespace, count: Object.keys(result.body || {}).length };
   }));
-  assert.equal(transactionSnapshots.reduce((sum, item) => sum + item.count, 0), 1, 'idempotent retry must leave exactly one ledger transaction across emulator namespaces');
+  assert.equal(transactionSnapshots.reduce((sum, item) => sum + item.count, 0), 2, 'sequential and concurrent idempotent retries must leave exactly two distinct ledger transactions');
   const activeNamespace = transactionSnapshots.find(item => item.count === 1).namespace;
 
   const nonAdminWrite = await call('commitPointLedgerTransaction', employee.token, {
@@ -119,8 +134,8 @@ async function main() {
   const summary = await call('getMyPointSummary', employee.token);
   assert.equal(summary.body.result?.status, 'active', 'approved employee summary should succeed: ' + JSON.stringify(summary.body));
   assert.equal(summary.body.result?.employeeId, 'EMP-001');
-  assert.equal(summary.body.result?.todayNet, 4);
-  assert.equal(summary.body.result?.monthNet, 4);
+  assert.equal(summary.body.result?.todayNet, 8);
+  assert.equal(summary.body.result?.monthNet, 8);
 
   const pendingSummary = await call('getMyPointSummary', pending.token);
   assert.ok(pendingSummary.body.error, 'pending employee must not read ledger summary');
@@ -143,7 +158,7 @@ async function main() {
     'employee direct ledger read must not expose transaction data: ' + JSON.stringify(directRead)
   );
 
-  console.log('PASS: Firebase Emulator integration tests (8 security/idempotency assertions)');
+  console.log('PASS: Firebase Emulator integration tests (11 security/idempotency assertions)');
 }
 
 main().catch(error => {
