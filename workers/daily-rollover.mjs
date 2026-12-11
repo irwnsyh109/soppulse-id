@@ -271,7 +271,9 @@ export async function runRollover(env, scheduledTime=Date.now()) {
 
 export default {
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(runRollover(env,controller.scheduledTime).catch(error => {
+    ctx.waitUntil(runRollover(env,controller.scheduledTime).then(result => {
+      console.log('SOPPulse daily rollover:', JSON.stringify(result));
+    }).catch(error => {
       console.error('SOPPulse daily rollover failed:', error?.message || error);
     }));
   }
