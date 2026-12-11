@@ -2435,7 +2435,16 @@ async function maybeRolloverDay() {
   const nextDate = todayKey();
   if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(priorDate) || priorDate >= nextDate) return;
   rolloverBusy = true;
+  const lockRef = firebaseDb.ref(P_META + '/rolloverLock');
+  const owner = firebaseAuth?.currentUser?.uid || 'admin-session';
+  let lockOwned = false;
   try {
+    const lockResult = await withTimeout(lockRef.transaction(current => {
+      if (current && current.date === priorDate && (Date.now() + firebaseServerOffset - Number(current.startedAt || 0)) < 120000) return;
+      return { date:priorDate, owner, startedAt:Date.now() + firebaseServerOffset };
+    }, undefined, false), 12000);
+    lockOwned = !!(lockResult?.committed && lockResult.snapshot?.val()?.owner === owner);
+    if (!lockOwned) return;
     const [empSnap, attendanceSnap] = await Promise.all([
       withTimeout(firebaseDb.ref(P_EMP).get(), 15000),
       withTimeout(firebaseDb.ref(P_ATTENDANCE).get(), 15000)
@@ -2467,7 +2476,9 @@ async function maybeRolloverDay() {
     });
     const nextMeta = { ...meta, isClosed:false, date:nextDate, lastUpdated:Date.now() };
     updates[P_META] = nextMeta;
+    updates[P_META + '/rolloverLock'] = null;
     await withTimeout(firebaseDb.ref().update(updates), 20000);
+    lockOwned = false;
     employees = nextEmployees; meta = nextMeta; todayAttendanceByEmp = {};
     logs = []; requests = []; appeals = []; serverLegacyAppeals = []; serverEmployeeRequests = [];
     lsSet(LS_META, meta); persistEmployeeIds();
@@ -2477,7 +2488,10 @@ async function maybeRolloverDay() {
     showToast('Hari baru ' + nextDate + ' dimulai otomatis. Poin harian kembali ke 0; rekap kemarin tersimpan.', 'success');
   } catch (e) {
     showToast('Pergantian hari belum tersimpan. Data lama dipertahankan: ' + fbErr(e), 'warning');
-  } finally { rolloverBusy = false; }
+  } finally {
+    if (lockOwned) { try { await withTimeout(lockRef.transaction(current => current?.owner === owner ? null : current, undefined, false), 8000); } catch(_) {} }
+    rolloverBusy = false;
+  }
 }
 /* ---------- monthly net snapshots ---------- */
 function upsertDailySnapshot(emp, date = todayKey()) {
