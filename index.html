@@ -898,6 +898,7 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
   </div>
 </div>
 
+<script src="./js/point-ledger.js"></script>
 <script>
 /* ============================================================================
    SOPPulse v17 — mobile interaction & audit UX
@@ -2066,6 +2067,99 @@ function updateQuizQuestion() {
   emp.checks=defaultChecks(emp.checks);if(emp.checks.quizLocked)return;
   emp.checks.quizQuestion=input.value.slice(0,300);saveEmp(emp,false);
 }
+async function syncPopQuizLedger(emp, session) {
+  if (!emp || !session || !firebaseDb || !canPush(true) || !currentUser?.uid) return { status: 'unavailable' };
+  const stored = defaultChecks(emp.checks).quizSessions.find(x => x && x.id === session.id);
+  if (!stored) return { status: 'missing-session' };
+  try {
+    const configSnap = await firebaseDb.ref('soppulse_points_v1/config/migration').once('value');
+    const migration = configSnap.val() || {};
+    if (migration.status !== 'active' || !migration.activePeriod) {
+      stored.ledgerStatus = 'awaiting_activation';
+      stored.ledgerError = '';
+      return { status: stored.ledgerStatus };
+    }
+    const cutoverAt = Number(migration.cutoverAt);
+    if (!Number.isFinite(cutoverAt) || cutoverAt <= 0) {
+      stored.ledgerStatus = 'pending';
+      stored.ledgerError = 'Cutover belum dikonfigurasi.';
+      return { status: stored.ledgerStatus, error: stored.ledgerError };
+    }
+    if (Number(stored.ts) < cutoverAt) {
+      stored.ledgerStatus = 'excluded_before_cutover';
+      stored.ledgerError = '';
+      return { status: stored.ledgerStatus };
+    }
+    if (!window.SOPPulsePointLedger) throw new Error('Modul Point Ledger belum termuat.');
+    const periodKey = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit'
+    }).format(new Date(Number(stored.ts)));
+    const rules = getRules();
+    const amount = Number(stored.passCount || 0) * Number(rules.pts.quizPass || 0)
+      + Number(stored.failCount || 0) * Number(rules.pts.quizFail || 0);
+    const ledger = window.SOPPulsePointLedger.create({ database: firebaseDb });
+    const result = await ledger.commit({
+      subjectType: 'employee',
+      subjectId: emp.id,
+      sourceType: 'pop_quiz_session',
+      sourceId: stored.id,
+      sessionId: stored.id,
+      amount: amount,
+      reason: 'Pop Quiz: ' + String(stored.question || '').slice(0, 250)
+        + ' • Tepat ' + Number(stored.passCount || 0)
+        + ' • Gagal ' + Number(stored.failCount || 0),
+      createdBy: currentUser.uid,
+      periodKey: periodKey,
+      migrationPeriod: String(migration.activePeriod),
+      idempotencyKey: [migration.activePeriod, 'pop_quiz_session', stored.id, 'employee', emp.id].join('|'),
+      metadata: {
+        correctCount: Number(stored.passCount || 0),
+        wrongCount: Number(stored.failCount || 0),
+        rubricVersion: 'soppulse-quiz-rules-v1'
+      }
+    });
+    stored.ledgerStatus = 'committed';
+    stored.ledgerTransactionId = result.transaction.transactionId;
+    stored.ledgerError = '';
+    const pub = { ...emp }; delete pub.pwHash; delete pub.firebaseEmail;
+    await withTimeout(firebaseDb.ref(P_EMP + '/' + emp.id).set(pub), 15000);
+    lsSet(LS_EMP(emp.id), emp);
+    return { status: 'committed', transactionId: stored.ledgerTransactionId, created: result.created };
+  } catch (err) {
+    stored.ledgerStatus = 'pending';
+    stored.ledgerError = String(err && err.message || err).slice(0, 240);
+    lsSet(LS_EMP(emp.id), emp);
+    return { status: 'pending', error: stored.ledgerError };
+  }
+}
+
+async function retryPendingPopQuizLedger() {
+  if (!canEditAuditInputs() || !canPush()) return;
+  const emp = getSelectedEmployee();
+  if (!emp) return;
+  emp.checks = defaultChecks(emp.checks);
+  const pending = emp.checks.quizSessions.filter(x =>
+    x && ['pending', 'awaiting_activation'].includes(x.ledgerStatus)
+  );
+  if (!pending.length) {
+    showToast('Tidak ada transaksi Pop Quiz yang menunggu sinkronisasi.', 'info');
+    return;
+  }
+  let committed = 0, waiting = 0;
+  for (const session of pending) {
+    const result = await syncPopQuizLedger(emp, session);
+    if (result.status === 'committed') committed++;
+    else waiting++;
+  }
+  emp.updatedAt = Date.now();
+  lsSet(LS_EMP(emp.id), emp);
+  const pub = { ...emp }; delete pub.pwHash; delete pub.firebaseEmail;
+  try { await withTimeout(firebaseDb.ref(P_EMP + '/' + emp.id).set(pub), 15000); }
+  catch (err) { showToast('Ledger diproses, tetapi status karyawan belum tersinkron: ' + fbErr(err), 'warning'); }
+  renderApp();
+  showToast(committed + ' transaksi tersinkron • ' + waiting + ' masih menunggu.', waiting ? 'warning' : 'success');
+}
+
 function renderPopQuizPanel(emp=getSelectedEmployee()) {
   if(!emp)return;const c=defaultChecks(emp.checks),locked=!!c.quizLocked,allowed=canEditAuditInputs();
   const pass=$('val-quiz-pass-count'),fail=$('val-quiz-fail-count');
@@ -2078,7 +2172,8 @@ function renderPopQuizPanel(emp=getSelectedEmployee()) {
   if(submit){submit.classList.toggle('hidden',locked);submit.disabled=!allowed||!c.quizQuestion.trim()||c.quizDraftPassCount+c.quizDraftFailCount===0;}
   if(next)next.classList.toggle('hidden',!locked);
   const history=$('pop-quiz-history');if(history){const rows=c.quizSessions.slice().reverse().slice(0,8);
-    history.innerHTML=rows.length?'<p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Riwayat kuis</p>'+rows.map(x=>'<div class="rounded-lg border border-slate-200 bg-white p-2 text-[10px]"><div class="flex justify-between gap-2"><b>'+escapeHtml(x.question||'Kuis tanpa judul')+'</b><span class="text-slate-400">'+(x.ts?new Date(x.ts).toLocaleString('id-ID'):'')+'</span></div><p class="mt-1 text-slate-600">Tepat '+Number(x.passCount||0)+' • Gagal '+Number(x.failCount||0)+' • <b>'+(Number(x.points)>0?'+':'')+Number(x.points||0)+' poin</b></p></div>').join(''):'<p class="text-[10px] text-slate-400">Belum ada kuis yang disubmit.</p>';
+    const pendingCount=c.quizSessions.filter(x=>x&&['pending','awaiting_activation'].includes(x.ledgerStatus)).length;
+    history.innerHTML=(pendingCount?'<div class="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[10px] text-amber-800"><b>'+pendingCount+' transaksi menunggu sinkronisasi ledger.</b><button type="button" onclick="retryPendingPopQuizLedger()" class="ml-2 underline font-bold">Coba sinkronkan</button></div>':'')+(rows.length?'<p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Riwayat kuis</p>'+rows.map(x=>'<div class="rounded-lg border border-slate-200 bg-white p-2 text-[10px]"><div class="flex justify-between gap-2"><b>'+escapeHtml(x.question||'Kuis tanpa judul')+'</b><span class="text-slate-400">'+(x.ts?new Date(x.ts).toLocaleString('id-ID'):'')+'</span></div><p class="mt-1 text-slate-600">Tepat '+Number(x.passCount||0)+' • Gagal '+Number(x.failCount||0)+' • <b>'+(Number(x.points)>0?'+':'')+Number(x.points||0)+' poin</b></p><p class="mt-1 text-[9px] '+(x.ledgerStatus==='committed'?'text-emerald-700':x.ledgerStatus==='excluded_before_cutover'?'text-slate-400':'text-amber-700')+'">Ledger: '+escapeHtml(x.ledgerStatus||'legacy')+(x.ledgerError?' • '+escapeHtml(x.ledgerError):'')+'</p></div>').join(''):'<p class="text-[10px] text-slate-400">Belum ada kuis yang disubmit.</p>');
   }
 }
 async function submitPopQuiz() {
@@ -2090,14 +2185,16 @@ async function submitPopQuiz() {
   if(pass+fail<1){showToast('Isi jumlah jawaban tepat atau gagal terlebih dahulu.','warning');return;}
   const before=JSON.parse(JSON.stringify(emp)),oldScore=Number(emp.finalScore),ts=Date.now(),points=pass*5-fail*5;
   c.quizPassCount=Math.min(50,Number(c.quizPassCount||0)+pass);c.quizFailCount=Math.min(50,Number(c.quizFailCount||0)+fail);
-  c.quizSessions.push({id:uid('QUIZ'),question,passCount:pass,failCount:fail,points,ts,by:currentUser?.email||spvName||'SPV'});
+  const quizSession={id:uid('QUIZ'),question,passCount:pass,failCount:fail,points,ts,by:currentUser?.email||spvName||'SPV',ledgerStatus:'awaiting_activation'};
+  c.quizSessions.push(quizSession);
   c.quizSessions=c.quizSessions.slice(-100);c.quizDraftPassCount=0;c.quizDraftFailCount=0;c.quizQuestion='';c.quizLocked=true;
   const reason='Submit kuis: '+question+' • Tepat '+pass+' • Gagal '+fail;
   pointMeta={category:'Pop-Quiz',reason,kind:'auto'};syncEmp(emp);emp.updatedAt=ts;lsSet(LS_EMP(emp.id),emp);
   const pub={...emp};delete pub.pwHash;delete pub.firebaseEmail;
   try{await withTimeout(firebaseDb.ref(P_EMP+'/'+emp.id).set(pub),15000);
+    const ledgerResult=await syncPopQuizLedger(emp,quizSession);
     if(Number.isFinite(oldScore)&&Number(emp.finalScore)!==oldScore)logPoint(emp,oldScore,Number(emp.finalScore),{category:'Pop-Quiz',reason,kind:'auto'});
-    addLog('POP_QUIZ_SUBMIT',emp.id,'Tepat '+pass+' • Gagal '+fail+' • '+question);pointMeta=null;renderApp();showToast('Penilaian Pop Quiz tersimpan dan terkunci.','success');
+    addLog('POP_QUIZ_SUBMIT',emp.id,'Tepat '+pass+' • Gagal '+fail+' • '+question);pointMeta=null;renderApp();showToast(ledgerResult.status==='committed'?'Pop Quiz dan transaksi ledger berhasil tersimpan.':ledgerResult.status==='awaiting_activation'?'Pop Quiz tersimpan. Ledger menunggu aktivasi periode cutover.':'Pop Quiz tersimpan. Transaksi ledger menunggu sinkronisasi ulang.','success');
   }catch(err){employees[emp.id]=before;lsSet(LS_EMP(emp.id),before);pointMeta=null;renderApp();showToast('Submit Pop Quiz gagal tersimpan di Firebase: '+fbErr(err),'warning');}
 }
 function startNextPopQuiz() {
