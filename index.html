@@ -695,20 +695,20 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
     <section id="panel-roster" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       <div class="p-3 sm:p-5 border-b border-slate-200">
         <h2 class="text-base sm:text-lg font-extrabold text-slate-900">👥 Karyawan & Absensi Hari Ini</h2>
-        <p class="text-[11px] text-slate-500 mt-0.5">Atur shift, status, jam masuk/pulang.</p>
+        <p class="text-[11px] text-slate-500 mt-0.5">Pantau check-in karyawan melalui QR SPV.</p>
         <div id="roster-summary" class="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-bold"></div>
       </div>
       <div class="p-3 sm:p-5 border-b border-slate-200 flex flex-wrap items-center gap-2">
         <input type="text" id="roster-search" oninput="renderRoster()" placeholder="Cari..." class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 outline-none flex-1 sm:flex-none sm:w-40" />
         <select id="roster-dept" onchange="renderRoster()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white outline-none"><option value="ALL">Semua Divisi</option><option>Kasir</option><option>Display</option><option>Gudang</option><option>Admin</option><option>Layanan</option></select>
         <select id="roster-status-filter" onchange="renderRoster()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white outline-none">
-          <option value="ALL">Semua Status</option><option value="unchecked">Belum absen</option><option value="present">Hadir</option><option value="permit">Izin</option><option value="leave">Cuti</option><option value="sick">Sakit</option><option value="absent">Alpa</option><option value="off">Libur</option>
+          <option value="ALL">Semua Karyawan</option><option value="unchecked">Belum check-in</option><option value="present">Sudah check-in</option>
         </select>
       </div>
       <div class="overflow-x-auto max-h-[480px] overflow-y-auto custom-scroll">
         <table class="w-full text-left border-collapse">
           <thead class="sticky top-0 bg-slate-50 z-10"><tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            <th class="py-2.5 px-3">Karyawan</th><th class="py-2.5 px-2">Shift</th><th class="py-2.5 px-2">Status</th><th class="py-2.5 px-2">Masuk</th><th class="py-2.5 px-2">Pulang</th>
+            <th class="py-2.5 px-3">Karyawan</th><th class="py-2.5 px-3">Kehadiran Hari Ini</th>
           </tr></thead>
           <tbody id="roster-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
         </table>
@@ -997,7 +997,7 @@ const FIREBASE_RULES = `{
         "$cid": {
           "head": {
             ".write": "auth != null && auth.uid === $uid && !data.exists()",
-            ".validate": "newData.hasChildren(['id','type','empId','uid','createdAt']) && newData.child('uid').val() === $uid && newData.child('type').val().matches(/^(permit|sick|leave|late-fix|audit-clarify|point-appeal|recheck)$/)"
+            ".validate": "newData.hasChildren(['id','type','empId','uid','createdAt']) && newData.child('uid').val() === $uid && newData.child('type').val().matches(/^(permit|sick|leave|audit-clarify|point-appeal|recheck)$/)"
           },
           "content": {
             ".write": "auth != null && auth.uid === $uid && (!data.exists() || root.child('soppulse_claims_v11').child($uid).child($cid).child('status').val() === 'revision')",
@@ -1042,7 +1042,7 @@ const FIREBASE_RULES = `{
         ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
         "$rid": {
           ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && !data.exists() && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val())",
-          ".validate": "newData.hasChildren(['id','uid','empId','type','note','status','ts']) && newData.child('uid').val() === $uid && newData.child('status').val().matches(/^(pending|approved|rejected)$/) && newData.child('type').val().matches(/^(permit|sick|leave|late-fix|audit-clarify|point-appeal|recheck)$/)"
+          ".validate": "newData.hasChildren(['id','uid','empId','type','note','status','ts']) && newData.child('uid').val() === $uid && newData.child('status').val().matches(/^(pending|approved|rejected)$/) && newData.child('type').val().matches(/^(permit|sick|leave|audit-clarify|point-appeal|recheck)$/)"
         }
       }
     },
@@ -2087,58 +2087,31 @@ async function decideAppeal(id, ok) {
   const a = appeals.find(x => x.id === id); if (!a || a.status !== 'pending') return;
   const nextStatus = ok ? 'approved' : 'rejected';
   const reviewedAt = new Date().toISOString(), reviewedBy = spvName;
-  const emp = findEmp(a.empId); let updatedEmp = null;
-  if (ok && emp) {
-    updatedEmp = { ...emp, checks: defaultChecks(emp.checks) };
-    if (a.type === 'permit') updatedEmp.attendanceStatus = 'permit';
-    if (a.type === 'sick') updatedEmp.attendanceStatus = 'sick';
-    if (a.type === 'leave') updatedEmp.attendanceStatus = 'leave';
-    if (a.type === 'late-fix') {
-      updatedEmp.checks.lateMinor = false; updatedEmp.checks.lateMajor = false;
-      updatedEmp.lateWaivedOn = todayKey();
-    }
-    syncEmp(updatedEmp); updatedEmp.updatedAt = Date.now();
-  }
   try {
     const updates = {};
-    if (updatedEmp) {
-      const pub = { ...updatedEmp }; delete pub.pwHash; delete pub.firebaseEmail;
-      updates[P_EMP + '/' + a.empId] = pub;
-      if (a.uid && ['permit','sick','leave'].includes(a.type)) {
-        const attRef = firebaseDb.ref(P_ATTENDANCE + '/' + a.uid + '/' + todayKey());
-        const prior = (await withTimeout(attRef.get(), 10000)).val() || {};
-        updates[P_ATTENDANCE + '/' + a.uid + '/' + todayKey()] = {
-          empId: a.empId, date: todayKey(), checkIn: prior.checkIn || updatedEmp.checkIn || '',
-          checkOut: prior.checkOut || updatedEmp.checkOut || '', status: updatedEmp.attendanceStatus,
-          updatedAt: Date.now()
-        };
-      }
-    }
-    if (a.uid) updates[P_EMP_REQUESTS + '/' + a.uid + '/' + a.id] = { ...a, status: nextStatus, reviewedAt, reviewedBy };
-    else updates[P_APPEALS + '/' + todayKey()] = appeals.map(x => x.id === id ? { ...x, status: nextStatus, reviewedAt, reviewedBy } : x);
+    if (a.uid) updates[P_EMP_REQUESTS + '/' + a.uid + '/' + a.id] = { ...a, status:nextStatus, reviewedAt, reviewedBy };
+    else updates[P_APPEALS + '/' + todayKey()] = appeals.map(x => x.id === id ? { ...x, status:nextStatus, reviewedAt, reviewedBy } : x);
     if (a.uid) {
       const notificationId = uid('NOTIF');
       updates['soppulse_notifications_v1/' + a.uid + '/' + notificationId] = {
-        id: notificationId,
-        title: 'Pengajuan ' + (nextStatus === 'approved' ? 'disetujui' : 'ditolak'),
-        body: 'Pengajuan ' + a.type + ' Anda untuk karyawan ' + a.empId + ' telah ' + (nextStatus === 'approved' ? 'disetujui' : 'ditolak') + '.',
-        ts: Date.now(), read: false
+        id:notificationId, title:'Pengajuan ' + (nextStatus === 'approved' ? 'disetujui' : 'ditolak'),
+        body:'Pengajuan ' + a.type + ' Anda untuk karyawan ' + a.empId + ' telah ' + (nextStatus === 'approved' ? 'disetujui' : 'ditolak') + '.',
+        ts:Date.now(), read:false
       };
     }
-    // Multi-location update: either every related record is stored, or none are.
     await withTimeout(firebaseDb.ref().update(updates), 15000);
   } catch (e) {
     showToast('Pengajuan belum selesai tersimpan. Keputusan belum dianggap berhasil: ' + fbErr(e), 'warning');
     return;
   }
   a.status = nextStatus; a.reviewedAt = reviewedAt; a.reviewedBy = reviewedBy;
-  if (updatedEmp && emp) Object.assign(emp, updatedEmp);
   if (!a.uid) saveAppeals();
   addLog('APPROVE_APPEAL', a.empId, a.type + ' → ' + nextStatus);
   renderApp();
   showToast('Pengajuan ' + (ok ? 'disetujui' : 'ditolak') + ' dan tersimpan online.', ok ? 'success' : 'info');
 }
-/* ---------- signup queue ---------- */
+
+/* ---------- signup queue ---------- *//* ---------- signup queue ---------- */
 function attachPendingListener() {
   if (!firebaseDb || !isAdminSession) return;
   try { pendingListener?.off(); } catch(_) {}
@@ -2786,13 +2759,7 @@ function openRulesEditor() {
     <h3 class="text-lg font-extrabold">⚙️ Aturan Poin</h3>
     <button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
   </div>
-  <label class="flex items-center gap-2 mb-2"><input id="rl-autolate" type="checkbox" ${R.autoLate?'checked':''} /> Hitung telat otomatis</label>
-  <label class="block text-[11px] font-bold text-slate-600 mb-1">Toleransi (menit)</label>
-  <input id="rl-tol" type="number" min="0" max="60" value="${R.tolerance}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 mb-2" />
   <div class="grid grid-cols-2 gap-2 mb-2">
-    <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Telat ≤ (mnt)</label><input id="rl-t1up" type="number" value="${R.lateTiers[0].upTo}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
-    <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Poin</label><input id="rl-t1pts" type="number" value="${R.lateTiers[0].pts}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
-    <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Telat &gt; (mnt) poin</label><input id="rl-t2pts" type="number" value="${R.lateTiers[1].pts}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
     <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Area ringan</label><input id="rl-light" type="number" value="${R.pts.dirtyLight}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
     <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Area sedang</label><input id="rl-medium" type="number" value="${R.pts.dirtyMedium}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
     <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Area berat</label><input id="rl-heavy" type="number" value="${R.pts.dirtyHeavy}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
@@ -2809,22 +2776,14 @@ function openRulesEditor() {
 function saveRules() {
   if (!canPush()) return;
   const n = (id, f) => safeNumber($(id)?.value, f);
-  meta.rules = {
-    autoLate: !!$('rl-autolate')?.checked,
-    tolerance: Math.max(0, Math.min(60, n('rl-tol', 0))),
-    lateTiers: [
-      { label: 'Ringan', upTo: Math.max(1, n('rl-t1up', 10)), pts: Math.max(-200, Math.min(0, n('rl-t1pts', -10))) },
-      { label: 'Sedang', upTo: null, pts: Math.max(-200, Math.min(0, n('rl-t2pts', -25))) }
-    ],
-    pts: { dirtyLight: Math.min(0,n('rl-light',-5)), dirtyMedium: Math.min(0,n('rl-medium',-10)), dirtyHeavy: Math.min(0,n('rl-heavy',-15)), remedial: Math.max(0,n('rl-remedial',5)), quizPass: n('rl-pass', 5), quizFail: n('rl-fail', -5) }
-  };
-  saveMeta();
-  closeEmployeeModal();
-  renderApp();
-  showToast('Aturan poin disimpan.', 'success');
+  meta.rules = { pts: {
+    dirtyLight:Math.min(0,n('rl-light',-5)), dirtyMedium:Math.min(0,n('rl-medium',-10)), dirtyHeavy:Math.min(0,n('rl-heavy',-15)),
+    remedial:Math.max(0,n('rl-remedial',5)), quizPass:n('rl-pass',5), quizFail:n('rl-fail',-5)
+  } };
+  saveMeta(); closeEmployeeModal(); renderApp(); showToast('Aturan poin disimpan.', 'success');
 }
 
-/* ---------- destructive ---------- */
+/* ---------- destructive ---------- *//* ---------- destructive ---------- */
 async function deleteEmployee(id) {
   if (userRole !== 'spv' || !canPush()) return;
   const yes = await openConfirm('Hapus karyawan?', id + ' akan dihapus dari roster online. Akun Firebase Authentication tidak ikut dihapus.');
