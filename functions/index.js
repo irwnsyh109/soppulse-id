@@ -99,8 +99,12 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
   const evidenceRefs = Array.isArray(input.evidenceRefs) ? input.evidenceRefs.map(x=>String(x).trim()).filter(Boolean).slice(0,10) : [];
   if (sourceType === 'spv_appreciation') {
     if (!reason) fail('invalid-argument', 'Apresiasi SPV wajib memiliki alasan.');
-    if (!evidenceRefs.length || evidenceRefs.some(x=>!/^https?:\/\//i.test(x))) fail('invalid-argument', 'Apresiasi SPV wajib memiliki URL bukti HTTP(S).');
+    if (!evidenceRefs.length || evidenceRefs.some(x => {
+      try { const u = new URL(x); return !['http:','https:'].includes(u.protocol) || !u.hostname || !!u.username || !!u.password; }
+      catch (_) { return true; }
+    })) fail('invalid-argument', 'Apresiasi SPV wajib memiliki URL bukti HTTP(S) yang valid.');
     if (![3,5,6,7,8,9,10].includes(amount)) fail('invalid-argument', 'Nilai apresiasi tidak termasuk pilihan reward yang diizinkan.');
+    if (String(input.sourceId || '') !== String((input.metadata || {}).eventRef || '')) fail('invalid-argument', 'ID kejadian apresiasi tidak cocok dengan sourceId.');
   }
   const expectedIdempotencyKey = [
     migrationPeriod, sourceType, sourceId,
