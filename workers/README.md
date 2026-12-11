@@ -24,3 +24,20 @@ The service account credential is highly privileged. Keep it only in Cloudflare'
 - The Free plan has a 10 ms CPU-time limit per Cron invocation. This implementation is intentionally dependency-free, but a very large employee roster or unusually large employee records could exceed that limit. Monitor Worker logs after deployment.
 - Cron trigger changes can take up to 15 minutes to propagate; scheduled invocations may be missed until propagation finishes. The app's Firebase-backed rollover remains available when an authorized SPV session reconnects.
 - No Firebase Blaze upgrade or paid Firebase scheduler is required for this Worker.
+
+
+## SPV authorization gate (separate Worker; not deployed)
+
+The separate `wrangler.spv-auth.toml` targets `workers/spv-auth.mjs`. It currently exposes only a read-only `GET /api/spv/auth-check` endpoint. It does **not** write employee records, attendance, scores, or point ledger entries, and the app does not call it yet.
+
+Before a test deployment, provision dedicated Firebase Authentication accounts for each SPV. Do not use the shared PIN as a server identity. Keep the PIN as the existing local entry gate, then bind each SPV to their own Firebase UID.
+
+Required Worker secrets/variables:
+- `FIREBASE_PROJECT_ID`: exact Firebase Project ID.
+- `SPV_UID_ALLOWLIST`: comma-separated Firebase UIDs authorized as SPV.
+- `ADMIN_UID_ALLOWLIST`: comma-separated Firebase UIDs authorized as Admin.
+- `APP_ORIGIN`: exact production/test app origin, e.g. the GitHub Pages origin.
+
+Configure these only in a dedicated test Worker environment first. Do not copy the daily-rollover service-account key into this auth-only Worker. The auth gate verifies Firebase ID-token signature, issuer, audience, issue/expiry times, and UID allowlist. It rejects anonymous sign-in. It does not yet check token revocation/disabled-user state; add Firebase Admin user-status/revocation verification before any operational write API is enabled.
+
+The Worker config intentionally has `workers_dev = false` and no route. Do not add a production route or deploy it to production yet. First complete revocation checks, app integration, SPV account provisioning/rotation, and integration tests. The eventual operational write API must perform server-side validation and atomic ledger writes; this auth-check endpoint is not that API.
