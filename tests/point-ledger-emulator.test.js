@@ -56,11 +56,13 @@ async function main() {
   const employee = await createAuthUser('emp001@karyawan.soppulse.app');
   const pending = await createAuthUser('emp003@karyawan.soppulse.app');
   const mismatch = await createAuthUser('emp002@karyawan.soppulse.app');
+  const spv = await createAuthUser('spv001@soppulse.test');
 
   const now = Date.now();
   const periodKey = jakartaPeriod();
   const seedData = {
     soppulse_admins: { [admin.uid]: true },
+    soppulse_ledger_spv_writers: { [spv.uid]: true },
     soppulse_v11: {
       employees: {
         'EMP-001': { id: 'EMP-001', name: 'Employee One' },
@@ -93,7 +95,8 @@ async function main() {
     createdAt: now,
     periodKey,
     migrationPeriod: PERIOD_ID,
-    idempotencyKey: PERIOD_ID + '|pop_quiz_session|EMULATOR-QUIZ-001|employee|EMP-001'
+    idempotencyKey: PERIOD_ID + '|pop_quiz_session|EMULATOR-QUIZ-001|employee|EMP-001',
+    metadata: { correctCount: 1, wrongCount: 0, rubricVersion: 'test-v1' }
   };
 
   const committed = await call('commitPointLedgerTransaction', admin.token, payload);
@@ -123,6 +126,36 @@ async function main() {
   }));
   assert.equal(transactionSnapshots.reduce((sum, item) => sum + item.count, 0), 2, 'sequential and concurrent idempotent retries must leave exactly two distinct ledger transactions');
   const activeNamespace = transactionSnapshots.find(item => item.count > 0).namespace;
+
+  const spvPayload = {
+    ...payload,
+    sourceType: 'individual_audit_session',
+    sourceId: 'EMULATOR-SPV-AUDIT-001',
+    sessionId: 'EMULATOR-SPV-AUDIT-001',
+    amount: -5,
+    reason: 'SPV audit test',
+    idempotencyKey: PERIOD_ID + '|individual_audit_session|EMULATOR-SPV-AUDIT-001|employee|EMP-001',
+    metadata: { values: { grooming: -5 }, reasons: { grooming: 'Tidak rapi' } }
+  };
+  const spvCommit = await call('commitPointLedgerTransaction', spv.token, spvPayload);
+  assert.equal(spvCommit.body.result?.status, 'committed', 'allowlisted SPV operational write should succeed: ' + JSON.stringify(spvCommit.body));
+
+  const spvManualCorrection = await call('commitPointLedgerTransaction', spv.token, {
+    ...spvPayload,
+    sourceType: 'manual_correction',
+    sourceId: 'SPV-MANUAL-001',
+    amount: 10,
+    idempotencyKey: PERIOD_ID + '|manual_correction|SPV-MANUAL-001'
+  });
+  assert.equal(spvManualCorrection.body.error?.status, 'PERMISSION_DENIED', 'SPV must not create manual corrections');
+
+  const invalidPositiveAudit = await call('commitPointLedgerTransaction', spv.token, {
+    ...spvPayload,
+    sourceId: 'SPV-AUDIT-POSITIVE',
+    amount: 5,
+    idempotencyKey: PERIOD_ID + '|individual_audit_session|SPV-AUDIT-POSITIVE'
+  });
+  assert.equal(invalidPositiveAudit.body.error?.status, 'INVALID_ARGUMENT', 'individual audit must never grant positive points');
 
   const nonAdminWrite = await call('commitPointLedgerTransaction', employee.token, {
     ...payload,
@@ -158,7 +191,7 @@ async function main() {
     'employee direct ledger read must not expose transaction data: ' + JSON.stringify(directRead)
   );
 
-  console.log('PASS: Firebase Emulator integration tests (11 security/idempotency assertions)');
+  console.log('PASS: Firebase Emulator integration tests (SPV allowlist, role-scoped writes, validation, idempotency and read/write isolation)');
 }
 
 main().catch(error => {
