@@ -58,6 +58,7 @@ async function main() {
   const mismatch = await createAuthUser('emp002@karyawan.soppulse.app');
   const spv = await createAuthUser('spv001@soppulse.test');
   const spv2 = await createAuthUser('spv002@soppulse.test');
+  const spv3 = await createAuthUser('spv003@soppulse.test');
 
   const now = Date.now();
   const periodKey = jakartaPeriod();
@@ -87,6 +88,20 @@ async function main() {
     const seed = await databaseRequest('', 'PUT', seedData, admin.token, namespace);
     assert.equal(seed.ok, true, 'Emulator seed failed for ' + namespace + ': ' + JSON.stringify(seed.body));
   }
+
+  const nonAdminGrant = await call('setSpvLedgerWriter', employee.token, { targetUid: spv3.uid, enabled: true });
+  assert.equal(nonAdminGrant.body.error?.status, 'PERMISSION_DENIED',
+    'non-admin must not be able to grant SPV ledger access');
+
+  const grant = await call('setSpvLedgerWriter', admin.token, { targetUid: spv3.uid, enabled: true });
+  assert.equal(grant.body.result?.status, 'updated', 'admin callable should grant SPV ledger access');
+  assert.equal(grant.body.result?.enabled, true);
+  const grantedWriter = await databaseRequest('soppulse_ledger_spv_writers/' + spv3.uid, 'GET', undefined, admin.token);
+  assert.equal(grantedWriter.body, true, 'grant callable must persist the dedicated allowlist entry');
+  const grantAudit = await databaseRequest('soppulse_security_audit/ledger_spv_writer/' + grant.body.result.eventId, 'GET', undefined, admin.token);
+  assert.equal(grantAudit.body?.action, 'grant', 'grant must create a security audit event');
+  assert.equal(grantAudit.body?.actorUid, admin.uid);
+  assert.equal(grantAudit.body?.targetUid, spv3.uid);
 
   const payload = {
     subjectType: 'employee',
@@ -196,8 +211,13 @@ async function main() {
   assert.ok(multiSpvResults.every(x => x.body.result?.status === 'committed'),
     'two separately allowlisted SPVs should commit concurrent team transactions');
 
-  const revoke = await databaseRequest('soppulse_ledger_spv_writers/' + spv2.uid, 'PUT', null, admin.token);
-  assert.equal(revoke.ok, true, 'admin should be able to revoke SPV writer access in emulator setup');
+  const revoke = await call('setSpvLedgerWriter', admin.token, { targetUid: spv2.uid, enabled: false });
+  assert.equal(revoke.body.result?.status, 'updated', 'admin callable should revoke SPV ledger access');
+  assert.equal(revoke.body.result?.enabled, false);
+  const revokedWriter = await databaseRequest('soppulse_ledger_spv_writers/' + spv2.uid, 'GET', undefined, admin.token);
+  assert.equal(revokedWriter.body, null, 'revocation callable must remove the allowlist entry');
+  const revokeAudit = await databaseRequest('soppulse_security_audit/ledger_spv_writer/' + revoke.body.result.eventId, 'GET', undefined, admin.token);
+  assert.equal(revokeAudit.body?.action, 'revoke', 'revocation must create a security audit event');
   const revokedWrite = await call('commitPointLedgerTransaction', spv2.token, {
     ...teamPayload,
     sourceId: 'EMULATOR-SPV-REVOKED',
