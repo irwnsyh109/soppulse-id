@@ -14,6 +14,7 @@
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-functions-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
@@ -974,7 +975,7 @@ const FIREBASE_RULES = `{
     },
     "soppulse_points_v1": {
       ".read": "${ADMIN_COND}",
-      ".write": "${ADMIN_COND}",
+      ".write": false,
       "config": {
         "migration": {
           ".validate": "newData.hasChildren(['status','activePeriod','cutoverAt']) && (newData.child('status').val() === 'inactive' || newData.child('status').val() === 'active') && newData.child('activePeriod').isString() && newData.child('activePeriod').val().length >= 3 && newData.child('cutoverAt').isNumber()"
@@ -1211,7 +1212,7 @@ let userRole = null;
 let isSpvUnlocked = false;
 let pendingSpvMode = 'spv';
 let spvName = '';
-let firebaseDb = null, firebaseAuth = null, firebaseStorage = null, currentUser = null;
+let firebaseDb = null, firebaseAuth = null, firebaseStorage = null, firebaseFunctions = null, currentUser = null;
 let isFirebaseConnected = false;
 let pendingListener = null, pendingSignups = {};
 let selfRequestListener = null;
@@ -1341,7 +1342,7 @@ function ledgerSafeId(value) {
   return String(value||'').trim().replace(/[.#$]/g,'_').replace(/[\\/\\[\\]]/g,'_').replace(/[^A-Za-z0-9_-]/g,'_').slice(0,100) || 'UNKNOWN';
 }
 async function commitNetPointSource(input) {
-  if (!firebaseDb || !currentUser || !isAdminSession || !window.SOPPulsePointLedger) return {status:'not_ready'};
+  if (!firebaseDb || !firebaseFunctions || !currentUser || !isAdminSession) return {status:'not_ready'};
   const configSnap = await firebaseDb.ref('soppulse_points_v1/config/migration').once('value');
   const config = configSnap.val() || {};
   if (config.status !== 'active' || !config.activePeriod || !(Number(config.cutoverAt)>0)) return {status:'awaiting_activation'};
@@ -1351,22 +1352,22 @@ async function commitNetPointSource(input) {
   const subjectId = ledgerSafeId(input.subjectId), sourceId = ledgerSafeId(input.sourceId);
   const migrationPeriod = String(config.activePeriod);
   const idempotencyKey = ledgerSafeId([migrationPeriod,sourceType,sourceId,...(sourceType==='spv_appreciation'?[]:[subjectType,subjectId])].join('__'));
-  const ledger = window.SOPPulsePointLedger.create({database:firebaseDb});
   try {
-    const result = await ledger.commit({
-      subjectType, subjectId, sourceType, sourceId, amount:Number(input.amount),
-      reason:String(input.reason||'').slice(0,500), createdBy:currentUser.uid,
-      createdAt, periodKey:ledgerPeriodKey(createdAt), migrationPeriod, idempotencyKey,
-      teamId:input.teamId ? ledgerSafeId(input.teamId) : undefined,
-      areaId:input.areaId ? ledgerSafeId(input.areaId) : undefined,
-      sessionId:input.sessionId ? ledgerSafeId(input.sessionId) : undefined,
+    const callable=firebaseFunctions.httpsCallable('commitPointLedgerTransaction');
+    const response=await callable({
+      subjectType,subjectId,sourceType,sourceId,amount:Number(input.amount),
+      reason:String(input.reason||'').slice(0,500),createdAt,
+      periodKey:ledgerPeriodKey(createdAt),migrationPeriod,idempotencyKey,
+      teamId:input.teamId?ledgerSafeId(input.teamId):undefined,
+      areaId:input.areaId?ledgerSafeId(input.areaId):undefined,
+      sessionId:input.sessionId?ledgerSafeId(input.sessionId):undefined,
       evidenceRefs:Array.isArray(input.evidenceRefs)?input.evidenceRefs:undefined,
-      reversesTransactionId:input.reversesTransactionId ? ledgerSafeId(input.reversesTransactionId) : undefined,
+      reversesTransactionId:input.reversesTransactionId?ledgerSafeId(input.reversesTransactionId):undefined,
       metadata:input.metadata||undefined
     });
-    return {status:'committed',transactionId:result.transaction.transactionId,created:result.created};
-  } catch (error) {
-    console.warn('Point Ledger source commit failed',sourceType,sourceId,error);
+    return {status:'committed',transactionId:response.data.transactionId,created:response.data.created};
+  } catch(error) {
+    console.warn('Point Ledger server commit failed',sourceType,sourceId,error);
     return {status:'pending',error:String(error?.message||error).slice(0,180)};
   }
 }
@@ -3798,7 +3799,7 @@ async function initFirebase(cfgArg) {
     return true;
   } catch (e) {
     console.warn('initFirebase', e);
-    firebaseDb = null; firebaseAuth = null; firebaseStorage = null; dbConnected = false; dbConnecting = false;
+    firebaseDb = null; firebaseAuth = null; firebaseStorage = null; firebaseFunctions = null; dbConnected = false; dbConnecting = false;
     dbReason = fbErr(e);
     setFbBadge('Gagal', 'err');
     updateNetBadge(); renderAuthButton();
