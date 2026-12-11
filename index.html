@@ -355,6 +355,8 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
 /* Legacy attendance and shift controls are retired in the QR-only attendance model. */
 #panel-employee-att button[onclick="selfCheckIn()"], #panel-employee-att button[onclick="selfCheckOut()"] { display:none !important; }
 #panel-roster th:nth-child(n+2), #panel-roster td[data-label="Shift"], #panel-roster td[data-label="Status"], #panel-roster td[data-label="Masuk"], #panel-roster td[data-label="Pulang"] { display:none !important; }
+
+#panel-spv button[onclick="resetAllDayData()"] { display:none !important; }
 </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
@@ -1177,6 +1179,7 @@ function lsSet(key, val) { try { localStorage.setItem(key, JSON.stringify(val));
 let meta = { isClosed:false, date:todayKey(), lastUpdated:Date.now() };
 let employees = {};
 let todayAttendanceByEmp = {};
+let rolloverBusy = false, rolloverTimerStarted = false;
 let logs = [];
 let requests = [];
 let appeals = [];
@@ -2420,6 +2423,61 @@ function closeEmployeeModal() {
 window.openEmployeeModal = openEmployeeModal;
 window.closeEmployeeModal = closeEmployeeModal;
 
+function startDailyRolloverWatch() {
+  if (rolloverTimerStarted) return;
+  rolloverTimerStarted = true;
+  setInterval(() => { if (isAdminSession && meta.date !== todayKey()) maybeRolloverDay(); }, 30000);
+}
+async function maybeRolloverDay() {
+  if (!isAdminSession || !firebaseDb || rolloverBusy) return;
+  const priorDate = String(meta.date || '');
+  const nextDate = todayKey();
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(priorDate) || priorDate >= nextDate) return;
+  rolloverBusy = true;
+  try {
+    const [empSnap, attendanceSnap] = await Promise.all([
+      withTimeout(firebaseDb.ref(P_EMP).get(), 15000),
+      withTimeout(firebaseDb.ref(P_ATTENDANCE).get(), 15000)
+    ]);
+    const cloudEmployees = empSnap.val() || {};
+    const allAttendance = attendanceSnap.val() || {};
+    const previousAttendance = {};
+    Object.entries(allAttendance).forEach(([uid, days]) => {
+      const a = days && days[priorDate];
+      if (a && a.date === priorDate && a.status === 'present' && a.checkIn && EMP_ID_RE.test(String(a.empId || ''))) previousAttendance[a.empId] = a;
+    });
+    todayAttendanceByEmp = {};
+    const nextEmployees = {};
+    const updates = {};
+    Object.entries(cloudEmployees).forEach(([id, remote]) => {
+      if (!EMP_ID_RE.test(id) || !remote || typeof remote !== 'object') return;
+      const emp = syncEmp({ ...remote, id });
+      const attendance = previousAttendance[id];
+      if (attendance) { emp.checkIn = attendance.checkIn; emp.attendanceStatus = 'present'; todayAttendanceByEmp[id] = true; }
+      else { emp.checkIn = ''; emp.attendanceStatus = 'off'; }
+      upsertDailySnapshot(emp, priorDate);
+      emp.checkIn = ''; emp.checkOut = ''; emp.attendanceStatus = 'off';
+      emp.manualAdj = 0; emp.isClosed = false;
+      emp.checks = defaultChecks({ individualAuditHistory: emp.checks?.individualAuditHistory, quizSessions: emp.checks?.quizSessions });
+      syncEmp(emp); emp.updatedAt = Date.now();
+      const pub = { ...emp }; delete pub.pwHash; delete pub.firebaseEmail;
+      updates[P_EMP + '/' + id] = pub;
+      nextEmployees[id] = emp;
+    });
+    const nextMeta = { ...meta, isClosed:false, date:nextDate, lastUpdated:Date.now() };
+    updates[P_META] = nextMeta;
+    await withTimeout(firebaseDb.ref().update(updates), 20000);
+    employees = nextEmployees; meta = nextMeta; todayAttendanceByEmp = {};
+    logs = []; requests = []; appeals = []; serverLegacyAppeals = []; serverEmployeeRequests = [];
+    lsSet(LS_META, meta); persistEmployeeIds();
+    Object.values(employees).forEach(emp => lsSet(LS_EMP(emp.id), emp));
+    listenSig = ''; syncListenersToAuth();
+    renderApp();
+    showToast('Hari baru ' + nextDate + ' dimulai otomatis. Poin harian kembali ke 0; rekap kemarin tersimpan.', 'success');
+  } catch (e) {
+    showToast('Pergantian hari belum tersimpan. Data lama dipertahankan: ' + fbErr(e), 'warning');
+  } finally { rolloverBusy = false; }
+}
 /* ---------- monthly net snapshots ---------- */
 function upsertDailySnapshot(emp, date = todayKey()) {
   if (!emp || !/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return null;
@@ -2444,10 +2502,12 @@ function monthAggregate(mon) {
     const snapshots = Object.values(emp.dailySnapshots || {})
       .filter(s => s && s.date && String(s.date).slice(0, 7) === mon && Number.isFinite(Number(s.netScore)));
     const demoEmployee = legacy && legacy.demo && legacy.employees ? legacy.employees[emp.id] : null;
-    if (snapshots.length) {
+    const todaySnapshotExists = snapshots.some(s => s.date === todayKey());
+    const liveToday = mon === thisMonth() && !!todayAttendanceByEmp[emp.id] && !todaySnapshotExists ? scoreBreakdown(emp).score : 0;
+    if (snapshots.length || liveToday !== 0 || (mon === thisMonth() && todayAttendanceByEmp[emp.id])) {
       aggregate[emp.id] = {
-        days: snapshots.filter(s => s.countedDay).length,
-        net: snapshots.reduce((sum, s) => sum + Number(s.netScore), 0),
+        days: snapshots.filter(s => s.countedDay).length + (liveToday || (mon === thisMonth() && todayAttendanceByEmp[emp.id] && !todaySnapshotExists) ? 1 : 0),
+        net: snapshots.reduce((sum, s) => sum + Number(s.netScore), 0) + liveToday,
         snapshotCount: snapshots.length, source: 'daily_snapshots'
       };
     } else if (demoEmployee && Number.isFinite(Number(demoEmployee.net))) {
@@ -2465,8 +2525,8 @@ function renderMonthly() {
   const sel = $('monthly-select');
   if (sel) {
     const months = [];
-    const now = new Date();
-    for (let i = 0; i < 12; i++) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push(d.toLocaleDateString('en-CA').slice(0,7)); }
+    const [wibYear, wibMonth] = todayKey().split('-').map(Number);
+    for (let i = 0; i < 12; i++) { const d = new Date(Date.UTC(wibYear, wibMonth - 1 - i, 1)); months.push(d.toISOString().slice(0,7)); }
     sel.innerHTML = months.map(m => `<option value="${m}"${m === monthlyMonth ? ' selected' : ''}>${m}</option>`).join('');
   }
   const agg = monthAggregate(monthlyMonth);
@@ -3750,6 +3810,7 @@ function onAuthToggleClick() {
 
 function attachRealtimeListeners() {
   if (!firebaseDb) return;
+  if (isAdminSession) startDailyRolloverWatch();
   realtimeRefs.forEach(r => { try { r.off(); } catch(_) {} });
   realtimeRefs = [];
   const on = (path, handler) => {
@@ -3766,7 +3827,7 @@ function attachRealtimeListeners() {
     });
     realtimeRefs.push(ref);
   };
-  on(P_META, v => { if (v && typeof v === 'object') { meta = { ...meta, ...v }; renderApp(); } });
+  on(P_META, v => { if (v && typeof v === 'object') { meta = { ...meta, ...v }; renderApp(); if (meta.date !== todayKey()) maybeRolloverDay(); } });
   on(P_EMP, v => {
     // Snapshot Firebase (termasuk null) adalah sumber kebenaran; cache lama tidak dipertahankan.
     const cloudEmployees = {};
@@ -3777,6 +3838,7 @@ function attachRealtimeListeners() {
     });
     employees = cloudEmployees;
     persistEmployeeIds();
+    if (meta.date !== todayKey()) maybeRolloverDay();
     if (!selectedEmpId || !employees[selectedEmpId]) selectedEmpId = Object.keys(employees)[0] || '';
     renderApp();
   });
@@ -3906,6 +3968,7 @@ async function toggleStoreClosing() {
 }
 async function resetAllDayData() {
   if (userRole !== 'spv' || !canPush()) return;
+  showToast('Pergantian hari sekarang berjalan otomatis berdasarkan tanggal WIB.', 'info'); return;
   const yes = await openConfirm('Hari baru?', 'Data hari ini diarsipkan dan direset di server. Tindakan ini tidak dapat dibatalkan.');
   if (!yes) return;
   const closingDate = meta.date || todayKey();
