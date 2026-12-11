@@ -2,9 +2,10 @@ name: SOPPulse validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, security-hardening-v0.9]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   syntax-and-links:
