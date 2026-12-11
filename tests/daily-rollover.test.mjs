@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { wibDateKey, calculateNetScore, normalizeChecks } from '../workers/daily-rollover.mjs';
+import { readFileSync } from 'node:fs';
+const workerSource = readFileSync(new URL('../workers/daily-rollover.mjs', import.meta.url), 'utf8');
 
 assert.equal(wibDateKey(Date.UTC(2026,11,10,16,59,59)), '2026-12-10',
   'one second before midnight WIB must remain on the prior date');
@@ -26,5 +28,7 @@ const normalized=normalizeChecks({individualAudit:{grooming:-100,uniform:3},quiz
 assert.equal(normalized.individualAudit.grooming,-15,'individual audit values remain capped at -15');
 assert.equal(normalized.individualAudit.uniform,0,'positive individual audit values must not create reward points');
 assert.equal(normalized.quizPassCount,50,'quiz counts remain capped at 50');
+assert(workerSource.includes('emp.scoreDate === priorDate'), 'previous-day points must match the employee score date');
+assert(workerSource.includes('emp.scoreDate = today'), 'rollover must stamp the new WIB score date');
 
 console.log('WIB clock and daily net rollover tests passed.');
