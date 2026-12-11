@@ -101,7 +101,7 @@ Do not guess the cutover date. Sessions with timestamps earlier than `cutoverAt`
 
 ## Source integrations — feature branch update
 
-- Individual Audit writes one signed `individual_audit_session` transaction per saved audit session. The amount is the net change across the four audited aspects for that session; a neutral zero-net session is retained as an auditable zero transaction.
+- Individual Audit writes one signed `individual_audit_session` transaction per saved audit session. The amount is the sum of new deductions only (negative changes versus the prior aspect values); correcting an old deduction upward never creates positive employee points. A neutral / correction-only zero-net session is retained as an auditable zero transaction. Positive employee points remain exclusive to Pop Quiz.
 - Area Audit findings write one `area_audit` transaction with `subjectType: "team"`. Team identity is derived from the normalized division key; the employee selected in the UI is retained only as source context and is not credited/debited individually.
 - Area Improvement writes one positive `area_improvement` team transaction (+5 under the current UI rule).
 - The source records retain `ledgerStatus`, and, when committed, `ledgerTransactionId`. The source record is persisted before the ledger write; idempotency keys make a later retry safe from duplicate credit/debit.
