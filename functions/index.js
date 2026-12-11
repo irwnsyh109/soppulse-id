@@ -72,10 +72,33 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
   if (sourceType === 'pop_quiz_session') {
     const meta = input.metadata || {};
     const correctCount = Number(meta.correctCount), wrongCount = Number(meta.wrongCount);
-    if (!Number.isInteger(correctCount) || correctCount < 0 || correctCount > 50
-        || !Number.isInteger(wrongCount) || wrongCount < 0 || wrongCount > 50
-        || correctCount + wrongCount < 1) {
-      fail('invalid-argument', 'Metadata Pop Quiz harus memuat jumlah jawaban tepat/gagal yang valid.');
+    const employeeIdForQuiz = safeKey(input.subjectId, 'subjectId');
+    const quizSessionId = safeKey(input.sessionId || input.sourceId, 'sessionId');
+    if (quizSessionId !== safeKey(input.sourceId, 'sourceId')) {
+      fail('invalid-argument', 'sessionId Pop Quiz harus sama dengan sourceId.');
+    }
+    // Bind the callable to a session already saved by the application.
+    const sessionsSnap = await db.ref('soppulse_v11/employees/' + employeeIdForQuiz + '/checks/quizSessions').once('value');
+    const sessions = sessionsSnap.val();
+    const quizSession = Array.isArray(sessions)
+      ? sessions.find(item => item && item.id === quizSessionId)
+      : sessions && typeof sessions === 'object'
+        ? Object.values(sessions).find(item => item && item.id === quizSessionId)
+        : null;
+    if (!quizSession) fail('failed-precondition', 'Sesi Pop Quiz tidak ditemukan pada data karyawan yang tersimpan.');
+    const savedCorrect = Number(quizSession.passCount);
+    const savedWrong = Number(quizSession.failCount);
+    const savedAt = Number(quizSession.ts);
+    if (!Number.isInteger(savedCorrect) || savedCorrect < 0 || savedCorrect > 50
+        || !Number.isInteger(savedWrong) || savedWrong < 0 || savedWrong > 50
+        || savedCorrect + savedWrong < 1
+        || !Number.isSafeInteger(savedAt) || savedAt <= 0
+        || savedAt !== Number(input.createdAt)) {
+      fail('failed-precondition', 'Data sesi Pop Quiz tersimpan tidak valid atau tidak cocok dengan waktu transaksi.');
+    }
+    if (!Number.isInteger(correctCount) || correctCount !== savedCorrect
+        || !Number.isInteger(wrongCount) || wrongCount !== savedWrong) {
+      fail('invalid-argument', 'Jumlah jawaban Pop Quiz tidak cocok dengan sesi yang tersimpan.');
     }
     // The rubric is provisioned in the trusted RTDB config, never accepted from the browser.
     const rubricSnap = await db.ref(ROOT + '/config/quizRubric').once('value');
@@ -90,9 +113,9 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
     if (String(meta.rubricVersion || '') !== rubricVersion) {
       fail('failed-precondition', 'Versi rubrik Pop Quiz sesi tidak sesuai dengan rubrik server.');
     }
-    validatedAmount = correctCount * passPoints + wrongCount * failPoints;
+    validatedAmount = savedCorrect * passPoints + savedWrong * failPoints;
     if (!Number.isSafeInteger(validatedAmount) || amount !== validatedAmount) {
-      fail('invalid-argument', 'Nominal Pop Quiz tidak sesuai jumlah jawaban dan rubrik server.');
+      fail('invalid-argument', 'Nominal Pop Quiz tidak sesuai sesi tersimpan dan rubrik server.');
     }
   }
   if (['pop_quiz_session','individual_audit_session','spv_appreciation'].includes(sourceType) && subjectType !== 'employee') fail('invalid-argument', 'Sumber ini wajib menjadi transaksi karyawan.');
