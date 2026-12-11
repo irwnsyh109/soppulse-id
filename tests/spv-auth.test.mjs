@@ -47,7 +47,7 @@ assert.equal((await authorizeSpvRequest(await req('bad.token.value'),env,mockFet
 assert.equal((await authorizeSpvRequest(await req(await token({aud:'another-project'})),env,mockFetch())).status,401);
 assert.equal((await authorizeSpvRequest(await req(await token({exp:now-120})),env,mockFetch())).status,401);
 assert.equal((await authorizeSpvRequest(await req(await token({firebase:{sign_in_provider:'anonymous'}})),env,mockFetch())).status,403);
-assert.equal((await authorizeSpvRequest(await req(await token({sub:'unknown-user-123456'})),env,mockFetch())).status,403);
+assert.equal((await authorizeSpvRequest(await req(await token({sub:'unknown-user-123456'})),env,mockFetch({localId:'unknown-user-123456',disabled:false,validSince:String(now-100)}))).status,403);
 
 const disabled = await authorizeSpvRequest(await req(await token()),env,mockFetch({localId:'spv-user-12345678',disabled:true,validSince:String(now-100)}));
 assert.equal(disabled.ok,false);
