@@ -2105,12 +2105,18 @@ async function syncPopQuizLedger(emp, session) {
     if (Number(stored.ts) < cutoverAt) {
       stored.ledgerStatus = 'excluded_before_cutover';
       stored.ledgerError = '';
+      const excludedPub = { ...emp }; delete excludedPub.pwHash; delete excludedPub.firebaseEmail;
+      await withTimeout(firebaseDb.ref(P_EMP + '/' + emp.id).set(excludedPub), 15000);
+      lsSet(LS_EMP(emp.id), emp);
       return { status: stored.ledgerStatus };
     }
     if (!window.SOPPulsePointLedger) throw new Error('Modul Point Ledger belum termuat.');
-    const periodKey = new Intl.DateTimeFormat('en-CA', {
+    const periodParts = new Intl.DateTimeFormat('en-US', {
       timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit'
-    }).format(new Date(Number(stored.ts)));
+    }).formatToParts(new Date(Number(stored.ts)));
+    const periodYear = periodParts.find(x => x.type === 'year')?.value;
+    const periodMonth = periodParts.find(x => x.type === 'month')?.value;
+    const periodKey = periodYear + '-' + periodMonth;
     const rules = getRules();
     const amount = Number.isFinite(Number(stored.ledgerAmount))
       ? Number(stored.ledgerAmount)
