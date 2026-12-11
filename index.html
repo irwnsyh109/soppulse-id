@@ -1970,7 +1970,7 @@ function renderSelectedEmployee() {
   <div class="mt-2 p-3 rounded-xl bg-white border border-indigo-100 text-[11px]">${todayAttendanceByEmp[e.id] ? '<span class="font-bold text-emerald-700">✓ Check-in terverifikasi dari QR SPV</span>' : '<span class="font-bold text-slate-500">Belum check-in — penilaian dikunci</span>'}</div>
   <div class="mt-2 pt-2 border-t border-indigo-200 flex flex-wrap justify-end gap-2">
     <button type="button" onclick="auditTab('person')" class="text-[11px] font-bold text-indigo-700 hover:underline">👤 Profil</button>
-    ${todayAttendanceByEmp[e.id] ? '<button type="button" onclick="openPointCorrection()" class="text-[11px] font-bold text-emerald-700 hover:underline">✏️ Koreksi poin</button>' : ''}
+    ${scoreBreakdown(e).checkedInToday ? '<button type="button" onclick="openPointCorrection()" class="text-[11px] font-bold text-emerald-700 hover:underline">✏️ Koreksi poin</button>' : ''}
     <button type="button" onclick="openPointHistory()" class="text-[11px] font-bold text-slate-700 hover:underline">📜 Riwayat poin</button>
     <button type="button" onclick="openRulesEditor()" class="text-[11px] font-bold text-amber-700 hover:underline">⚙️ Aturan poin</button>
     <button type="button" onclick="resetEmployeePassword('${escapeHtml(e.id)}')" class="text-[11px] font-bold text-indigo-700 hover:underline">🗝 Reset password</button>
@@ -2726,7 +2726,7 @@ function openClaimsList() {
 function openPointCorrection() {
   const e = getSelectedEmployee(); if (!e) return;
   if (!isSpvUnlocked) return;
-  if (!todayAttendanceByEmp[e.id]) { showToast('Karyawan belum check-in melalui QR SPV hari ini, jadi belum bisa dinilai.', 'warning'); return; }
+  if (!scoreBreakdown(e).checkedInToday) { showToast('Check-in belum tersinkron dengan tanggal poin WIB hari ini. Penilaian dikunci.', 'warning'); return; }
   const box = $('modal-content'); if (!box) return;
   box.innerHTML = `<div class="flex justify-between items-start gap-2 mb-3">
     <h3 class="text-lg font-extrabold">✏️ Koreksi Poin — ${escapeHtml(e.name)}</h3>
@@ -2745,7 +2745,7 @@ function openPointCorrection() {
 function applyPointCorrection() {
   if (!canPush() || !isSpvUnlocked) return;
   const e = getSelectedEmployee(); if (!e) return;
-  if (!todayAttendanceByEmp[e.id]) { showToast('Karyawan belum check-in melalui QR SPV hari ini, jadi belum bisa dinilai.', 'warning'); return; }
+  if (!scoreBreakdown(e).checkedInToday) { showToast('Check-in belum tersinkron dengan tanggal poin WIB hari ini. Penilaian dikunci.', 'warning'); return; }
   const adj = Math.round(safeNumber($('pc-adj')?.value, 0));
   const reason = ($('pc-reason')?.value || 'Koreksi manual').slice(0, 200);
   e.manualAdj = adj;
