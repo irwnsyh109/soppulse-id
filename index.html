@@ -2293,11 +2293,12 @@ async function maybeRolloverDay() {
     ]);
     const cloudEmployees = empSnap.val() || {};
     const allAttendance = attendanceSnap.val() || {};
-    const previousAttendance = {};
-    Object.entries(allAttendance).forEach(([uid, days]) => {
-      const a = days && days[priorDate];
-      if (a && a.date === priorDate && a.status === 'present' && a.checkIn && EMP_ID_RE.test(String(a.empId || ''))) previousAttendance[a.empId] = a;
-    });
+    const attendanceByEmployee = {};
+    Object.entries(allAttendance).forEach(([uid, days]) => Object.entries(days || {}).forEach(([day, a]) => {
+      if (day < priorDate || day >= nextDate || !a || a.date !== day || a.status !== 'present' || !a.checkIn || !EMP_ID_RE.test(String(a.empId || ''))) return;
+      attendanceByEmployee[a.empId] ||= {};
+      attendanceByEmployee[a.empId][day] = a;
+    }));
     snapshotDateOverride = priorDate;
     todayAttendanceByEmp = {};
     const nextEmployees = {};
@@ -2305,10 +2306,14 @@ async function maybeRolloverDay() {
     Object.entries(cloudEmployees).forEach(([id, remote]) => {
       if (!EMP_ID_RE.test(id) || !remote || typeof remote !== 'object') return;
       const emp = syncEmp({ ...remote, id });
-      const attendance = previousAttendance[id];
+      const employeeAttendance = attendanceByEmployee[id] || {};
+      const attendance = employeeAttendance[priorDate];
       if (attendance) { emp.checkIn = attendance.checkIn; emp.attendanceStatus = 'present'; todayAttendanceByEmp[id] = true; }
       else { emp.checkIn = ''; emp.attendanceStatus = 'off'; }
       upsertDailySnapshot(emp, priorDate);
+      Object.keys(employeeAttendance).forEach(day => {
+        if (day !== priorDate && !emp.dailySnapshots[day]) emp.dailySnapshots[day] = { date:day, netScore:0, attendanceStatus:'present', countedDay:true, snapshotAt:Date.now(), schemaVersion:1 };
+      });
       emp.checkIn = ''; emp.attendanceStatus = 'off'; emp.scoreDate = nextDate;
       emp.manualAdj = 0; emp.isClosed = false;
       emp.checks = defaultChecks({ individualAuditHistory: emp.checks?.individualAuditHistory, quizSessions: emp.checks?.quizSessions });
