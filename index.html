@@ -2343,10 +2343,11 @@ function upsertDailySnapshot(emp, date = todayKey()) {
   const breakdown = scoreBreakdown(emp);
   const snapshots = emp.dailySnapshots && typeof emp.dailySnapshots === 'object' && !Array.isArray(emp.dailySnapshots)
     ? emp.dailySnapshots : {};
+  const checkedIn = !!todayAttendanceByEmp[emp.id];
   const snapshot = {
-    date, netScore: Number(breakdown.score) || 0,
-    attendanceStatus: breakdown.checkedInToday ? 'present' : 'off',
-    countedDay: breakdown.checkedInToday,
+    date, netScore: checkedIn && breakdown.checkedInToday ? (Number(breakdown.score) || 0) : 0,
+    attendanceStatus: checkedIn ? 'present' : 'off',
+    countedDay: checkedIn,
     snapshotAt: Date.now(), schemaVersion: 1
   };
   // One key per employee/date: re-closing revises the same snapshot instead of double-counting.
