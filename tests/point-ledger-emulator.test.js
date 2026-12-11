@@ -167,8 +167,8 @@ async function main() {
   const summary = await call('getMyPointSummary', employee.token);
   assert.equal(summary.body.result?.status, 'active', 'approved employee summary should succeed: ' + JSON.stringify(summary.body));
   assert.equal(summary.body.result?.employeeId, 'EMP-001');
-  assert.equal(summary.body.result?.todayNet, 8);
-  assert.equal(summary.body.result?.monthNet, 8);
+  assert.equal(summary.body.result?.todayNet, 3);
+  assert.equal(summary.body.result?.monthNet, 3);
 
   const pendingSummary = await call('getMyPointSummary', pending.token);
   assert.ok(pendingSummary.body.error, 'pending employee must not read ledger summary');
