@@ -2907,13 +2907,13 @@ async function saveIndividualAuditDraft(){
   });
   const ts=Date.now();
   const auditSessionId=uid('IAUD');
+  const detail=changes.map(k=>`${labels[k]} ${values[k]} (${reasons[k]})`).join(' • ');
+  // Audit Individu hanya boleh menambah pengurangan; pemulihan nilai lama tidak memberi poin positif.
+  // Poin positif karyawan tetap hanya berasal dari Pop Quiz.
+  const sessionDelta=changes.reduce((sum,k)=>sum+Math.min(0,Number(values[k])-Number(current[k]||0)),0);
   const auditSession={id:auditSessionId,values,reasons,ledgerAmount:sessionDelta,ts,by:currentUser?.email||spvName||'SPV',ledgerStatus:'awaiting_activation'};
   e.checks.individualAuditHistory.push(auditSession);
   e.checks.individualAuditHistory=e.checks.individualAuditHistory.slice(-100);
-  const detail=changes.map(k=>`${labels[k]} ${values[k]} (${reasons[k]})`).join(' • ');
-  // Audit Individu hanya boleh menambah pengurangan; pemulihan nilai lama tidak memberi poin positif.
-   // Poin positif karyawan tetap hanya berasal dari Pop Quiz.
-   const sessionDelta=changes.reduce((sum,k)=>sum+Math.min(0,Number(values[k])-Number(current[k]||0)),0);
   pointMeta={category:'Audit Individu',reason:detail,kind:'auto'};
   syncEmp(e);
   e.updatedAt=Date.now();
