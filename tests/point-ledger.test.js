@@ -191,8 +191,44 @@ async function main() {
     /sudah pernah dibalik/
   );
 
+  await assert.rejects(
+    ledger.commit(input({
+      sourceType: 'spv_appreciation',
+      sourceId: 'EVENT-NO-EVIDENCE',
+      amount: 3,
+      reason: 'Apresiasi',
+      evidenceRefs: [],
+      idempotencyKey: 'test-period|spv_appreciation|EVENT-NO-EVIDENCE'
+    })),
+    /minimal satu bukti/,
+    'SPV appreciation must require evidence'
+  );
+
+  const appreciation = await ledger.commit(input({
+    sourceType: 'spv_appreciation',
+    sourceId: 'EVENT-APP-001',
+    amount: 3,
+    reason: 'Pelayanan pelanggan sangat baik',
+    evidenceRefs: ['https://example.com/evidence.jpg'],
+    idempotencyKey: 'test-period|spv_appreciation|EVENT-APP-001'
+  }));
+  assert.equal(appreciation.transaction.amount, 3);
+  await assert.rejects(
+    ledger.commit(input({
+      subjectId: 'EMP-002',
+      sourceType: 'spv_appreciation',
+      sourceId: 'EVENT-APP-001',
+      amount: 3,
+      reason: 'Pelayanan pelanggan sangat baik',
+      evidenceRefs: ['https://example.com/evidence.jpg'],
+      idempotencyKey: 'test-period|spv_appreciation|EVENT-APP-001'
+    })),
+    /Konflik: idempotencyKey/,
+    'same appreciation event must not be rewarded twice across employees'
+  );
+
   const rows = await ledger.list('employee', 'EMP-001', '2026-12');
-  assert.equal(rows.length, 5, 'employee history should contain only employee quiz and audit events plus reversal');
+  assert.equal(rows.length, 6, 'employee history should contain quiz, individual audit, appreciation, and reversal events');
   const teamRows = await ledger.list('team', 'TEAM_FASHION', '2026-12');
   assert.equal(teamRows.length, 3, 'team history should contain area audit, improvement, and reversal');
   assert.equal(await ledger.balance('team', 'TEAM_FASHION', '2026-12'), 5, 'team balance should net area audit, improvement, and reversal');
