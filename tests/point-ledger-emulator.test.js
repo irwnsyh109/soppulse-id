@@ -21,7 +21,7 @@ async function createAuthUser(email) {
 }
 
 async function databaseRequest(path, method, value, authToken) {
-  const query = new URLSearchParams({ ns: DB_NAMESPACE, auth: authToken || 'owner' });
+  const query = new URLSearchParams({ ns: DB_NAMESPACE, auth: authToken || '' });
   const response = await fetch(DB_URL + '/' + path + '.json?' + query.toString(), {
     method: method || 'GET',
     headers: { 'content-type': 'application/json' },
@@ -76,7 +76,7 @@ async function main() {
     soppulse_points_v1: {
       config: { migration: { status: 'active', activePeriod: PERIOD_ID, cutoverAt: 1 } }
     }
-  });
+  }, admin.token);
   assert.equal(seed.ok, true, 'Emulator seed failed: ' + JSON.stringify(seed.body));
 
   const payload = {
@@ -99,7 +99,7 @@ async function main() {
 
   const duplicate = await call('commitPointLedgerTransaction', admin.token, payload);
   assert.equal(duplicate.body.result?.created, false, 'idempotent retry must not create another transaction');
-  const transactions = await databaseRequest('soppulse_points_v1/transactions', 'GET');
+  const transactions = await databaseRequest('soppulse_points_v1/transactions', 'GET', undefined, admin.token);
   assert.equal(Object.keys(transactions.body || {}).length, 1, 'idempotent retry must leave exactly one ledger transaction');
 
   const nonAdminWrite = await call('commitPointLedgerTransaction', employee.token, {
