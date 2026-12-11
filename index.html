@@ -960,6 +960,23 @@ const FIREBASE_RULES = `{
     "soppulse_admins": {
       "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": false }
     },
+    "soppulse_points_v1": {
+      ".read": "${ADMIN_COND}",
+      ".write": "${ADMIN_COND}",
+      "config": {
+        "migration": {
+          ".validate": "newData.hasChildren(['status','activePeriod','cutoverAt']) && (newData.child('status').val() === 'inactive' || newData.child('status').val() === 'active') && newData.child('activePeriod').isString() && newData.child('activePeriod').val().length >= 3 && newData.child('cutoverAt').isNumber()"
+        }
+      },
+      "transactions": {
+        "$tx": {
+          ".validate": "newData.hasChildren(['transactionId','subjectType','subjectId','sourceType','sourceId','amount','createdBy','createdAt','periodKey','migrationPeriod','idempotencyKey','status']) && newData.child('transactionId').val() === $tx && (newData.child('subjectType').val() === 'employee' || newData.child('subjectType').val() === 'team') && newData.child('amount').isNumber() && newData.child('createdBy').isString() && newData.child('createdAt').isNumber() && newData.child('status').val() === 'committed'"
+        }
+      },
+      "idempotency": {
+        "$key": { ".validate": "newData.isString()" }
+      }
+    },
     "soppulse_v11": {
       ".read": "auth != null",
       "meta": {
