@@ -7,7 +7,7 @@
   "main": "index.js",
   "scripts": {
     "serve": "firebase emulators:start --only functions,database --config ../firebase.emulator.json",
-    "deploy": "firebase deploy --only functions:commitPointLedgerTransaction,functions:getMyPointSummary",
+    "deploy": "firebase deploy --only functions:commitPointLedgerTransaction,functions:getMyPointSummary,functions:setSpvLedgerWriter",
     "test": "node ../tests/employee-identity.test.js && node ../tests/point-ledger.test.js",
     "test:emulator": "FIREBASE_DATABASE_URL=https://demo-soppulse-default-rtdb.firebaseio.com firebase emulators:exec --only auth,database,functions --project demo-soppulse --config ../firebase.emulator.json \"node ../tests/point-ledger-emulator.test.js\""
   },
