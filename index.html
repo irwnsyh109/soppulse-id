@@ -1348,6 +1348,7 @@ async function commitNetPointSource(input) {
       areaId:input.areaId ? ledgerSafeId(input.areaId) : undefined,
       sessionId:input.sessionId ? ledgerSafeId(input.sessionId) : undefined,
       evidenceRefs:Array.isArray(input.evidenceRefs)?input.evidenceRefs:undefined,
+      reversesTransactionId:input.reversesTransactionId ? ledgerSafeId(input.reversesTransactionId) : undefined,
       metadata:input.metadata||undefined
     });
     return {status:'committed',transactionId:result.transaction.transactionId,created:result.created};
@@ -1357,6 +1358,18 @@ async function commitNetPointSource(input) {
   }
 }
 function ledgerTeamId(division) { return 'TEAM_'+ledgerSafeId(String(division||'UNASSIGNED').toUpperCase()); }
+async function reverseNetPointTransaction(transactionId, sourceId, reason) {
+  const snap=await firebaseDb.ref('soppulse_points_v1/transactions/'+ledgerSafeId(transactionId)).once('value');
+  const original=snap.val();
+  if(!original || original.status!=='committed') throw new Error('Transaksi ledger asal tidak ditemukan.');
+  return commitNetPointSource({
+    subjectType:original.subjectType,subjectId:original.subjectId,
+    teamId:original.teamId,sourceType:'reversal',sourceId,
+    amount:-Number(original.amount),createdAt:Date.now(),
+    reversesTransactionId:transactionId,reason,
+    metadata:{reversalOf:transactionId}
+  });
+}
 
 /* ---------- scoring ---------- */
 function defaultChecks(raw = {}) {
@@ -2894,8 +2907,8 @@ async function saveIndividualAuditDraft(){
 }
 function renderAreaImprovements(emp=getSelectedEmployee()){const root=$('area-improvements');if(!root||!emp)return;const rows=defaultChecks(emp.checks).areaImprovements,canEdit=canEditAuditInputs();root.innerHTML=rows.length?rows.slice().reverse().map(x=>`<div class="flex justify-between gap-2 p-2 rounded-lg bg-white border text-[10px]"><span><b>${escapeHtml(x.division)} • ${escapeHtml(x.brand)}</b><span class="block text-slate-500">${escapeHtml(x.note||'Perbaikan selesai')}</span></span><b class="text-emerald-700">+5</b>${canEdit?`<button onclick="removeAreaImprovement('${x.id}')" class="text-rose-600 px-2">✕</button>`:''}</div>`).join(''):'<p class="text-[10px] text-slate-400">Belum ada perbaikan tercatat.</p>';}
 async function addAreaImprovement(){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;const division=($('improve-division')?.value||'').trim(),brand=($('improve-brand')?.value||'').trim(),note=($('improve-note')?.value||'').trim();if(!division||!brand){showToast('Isi divisi dan brand.','warning');return;}const ts=Date.now(),improvement={id:uid('FIX'),division,brand,note,ts,ledgerStatus:'awaiting_activation'};e.checks=defaultChecks(e.checks);e.checks.areaImprovements.push(improvement);pointMeta={category:'Perbaikan Area',reason:division+' / '+brand+' selesai (+5)',kind:'auto'};saveEmp(e);try{const teamId=ledgerTeamId(division);const lr=await commitNetPointSource({subjectType:'team',subjectId:teamId,teamId,sourceType:'area_improvement',sourceId:improvement.id,amount:5,createdAt:ts,reason:division+' / '+brand+' selesai (+5)',metadata:{division,brand,employeeContext:e.id}});improvement.ledgerStatus=lr.status;if(lr.transactionId)improvement.ledgerTransactionId=lr.transactionId;if(lr.error)improvement.ledgerError=lr.error;const pub={...e};delete pub.pwHash;delete pub.firebaseEmail;await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id).set(pub),15000);}catch(err){improvement.ledgerStatus='pending';improvement.ledgerError=String(err?.message||err).slice(0,180);}addLog('AREA_IMPROVEMENT',e.id,division+' / '+brand+' • Ledger: '+improvement.ledgerStatus);renderApp();showToast('Perbaikan area dicatat sebagai transaksi tim ('+improvement.ledgerStatus+').','success');}
-function removeAreaImprovement(id){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;e.checks=defaultChecks(e.checks);const i=e.checks.areaImprovements.findIndex(x=>x.id===id);if(i<0)return;if(!confirm('Hapus catatan perbaikan ini?'))return;const x=e.checks.areaImprovements[i];e.checks.areaImprovements.splice(i,1);pointMeta={category:'Perbaikan Area',reason:'Hapus '+x.division+' / '+x.brand,kind:'auto'};saveEmp(e);renderApp();}
-function removeAreaFinding(id){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;e.checks=defaultChecks(e.checks);const i=e.checks.areaFindings.findIndex(f=>f.id===id);if(i<0)return;const f=e.checks.areaFindings[i];if(!confirm('Hapus temuan '+f.division+' / '+f.brand+'?'))return;e.checks.areaFindings.splice(i,1);pointMeta={category:'Audit Area',reason:'Hapus temuan '+f.division+' / '+f.brand,kind:'auto'};saveEmp(e);renderApp();showToast('Temuan dihapus.','info');}
+async function removeAreaImprovement(id){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;e.checks=defaultChecks(e.checks);const i=e.checks.areaImprovements.findIndex(x=>x.id===id);if(i<0)return;const x=e.checks.areaImprovements[i];if(x.ledgerStatus==='pending'){showToast('Catatan berstatus pending harus direkonsiliasi sebelum dihapus.','warning');return;}if(!confirm('Hapus catatan perbaikan ini? Transaksi ledger yang sudah committed akan dibalik melalui reversal.'))return;try{if(x.ledgerTransactionId){const r=await reverseNetPointTransaction(x.ledgerTransactionId,uid('REV'), 'Reversal penghapusan perbaikan '+x.division+' / '+x.brand);if(r.status!=='committed')throw new Error('Reversal belum berhasil: '+r.status);}e.checks.areaImprovements.splice(i,1);pointMeta={category:'Perbaikan Area',reason:'Hapus '+x.division+' / '+x.brand,kind:'auto'};saveEmp(e);renderApp();showToast('Catatan dihapus; ledger tetap utuh dengan reversal.','success');}catch(err){showToast('Tidak dapat menghapus catatan: '+String(err?.message||err),'warning');}}
+async function removeAreaFinding(id){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;e.checks=defaultChecks(e.checks);const i=e.checks.areaFindings.findIndex(f=>f.id===id);if(i<0)return;const f=e.checks.areaFindings[i];if(f.ledgerStatus==='pending'){showToast('Temuan berstatus pending harus direkonsiliasi sebelum dihapus.','warning');return;}if(!confirm('Hapus temuan '+f.division+' / '+f.brand+'? Transaksi ledger yang sudah committed akan dibalik melalui reversal.'))return;try{if(f.ledgerTransactionId){const r=await reverseNetPointTransaction(f.ledgerTransactionId,uid('REV'),'Reversal penghapusan Audit Area '+f.division+' / '+f.brand);if(r.status!=='committed')throw new Error('Reversal belum berhasil: '+r.status);}e.checks.areaFindings.splice(i,1);pointMeta={category:'Audit Area',reason:'Hapus temuan '+f.division+' / '+f.brand,kind:'auto'};saveEmp(e);renderApp();showToast('Temuan dihapus; ledger tetap utuh dengan reversal.','success');}catch(err){showToast('Tidak dapat menghapus temuan: '+String(err?.message||err),'warning');}}
 function openClaimsList() {
   const box = $('modal-content');
   if (!box) return;
