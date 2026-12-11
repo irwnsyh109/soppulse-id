@@ -96,5 +96,5 @@ Do not guess the cutover date. Sessions with timestamps earlier than `cutoverAt`
 
 - All inline JavaScript blocks in `index.html` passed syntax compilation.
 - `js/point-ledger.js` passed syntax compilation.
-- Mock Firebase test verified zero-net Pop Quiz recording, duplicate idempotency prevention, one stored transaction, and zero net balance.
+- `tests/point-ledger.test.js` adds runnable Node tests for zero-net quiz recording, duplicate prevention, idempotency payload conflicts, cutover rejection, team-only Audit Area, reversal validation, and net balance. Run with `node tests/point-ledger.test.js`.
 - These are code-level checks only. They do not replace testing against the actual Firebase project, deployed security rules, two simultaneous SPV devices, offline retry, or a real browser session.
