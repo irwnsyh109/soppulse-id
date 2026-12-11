@@ -30,3 +30,7 @@ jobs:
         run: npm --prefix functions test
       - name: Run Firebase Emulator integration tests
         run: npx --yes firebase-tools@13.35.1 emulators:exec --only auth,database,functions --project demo-soppulse --config firebase.json --debug "node tests/point-ledger-emulator.test.js"
+      - name: Show RTDB emulator debug log
+        if: always()
+        run: |
+          if [ -f database-debug.log ]; then tail -n 250 database-debug.log; else echo 'database-debug.log not found'; fi
