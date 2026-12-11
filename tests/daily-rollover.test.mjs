@@ -24,7 +24,7 @@ assert.equal(calculateNetScore(employee,true,rules),-8,
 
 const normalized=normalizeChecks({individualAudit:{grooming:-100,uniform:3},quizPassCount:100});
 assert.equal(normalized.individualAudit.grooming,-15,'individual audit values remain capped at -15');
-assert.equal(normalized.individualAudit.uniform,5,'individual audit values round to five-point steps');
+assert.equal(normalized.individualAudit.uniform,0,'positive individual audit values must not create reward points');
 assert.equal(normalized.quizPassCount,50,'quiz counts remain capped at 50');
 
 console.log('WIB clock and daily net rollover tests passed.');
