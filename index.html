@@ -1460,14 +1460,7 @@ function logPoint(emp, before, after, metaInfo) {
   ledger[txId] = entry;
   emp.pointlog = ledger;
   lsSet(LS_EMP(emp.id), emp);
-  if (!firebaseDb || !canPush(true)) return Promise.resolve(false);
-  return firebaseDb.ref(P_EMP + '/' + emp.id + '/pointlog/' + txId).set(entry)
-    .then(() => true)
-    .catch(err => {
-      console.error('Point ledger write failed:', err);
-      showToast('Skor berubah, tetapi riwayat poin belum tersinkron. Coba refresh koneksi dan periksa riwayat.', 'warning');
-      return false;
-    });
+  return Promise.resolve(true);
 }
 
 /* ---------- queries ---------- */
@@ -2113,10 +2106,11 @@ async function submitPopQuiz() {
   const quizSessionId=uid('QUIZ');c.quizSessions.push({id:quizSessionId,question,passCount:pass,failCount:fail,points,ts,by:currentUser?.email||spvName||'SPV'});
   c.quizSessions=c.quizSessions.slice(-100);c.quizDraftPassCount=0;c.quizDraftFailCount=0;c.quizQuestion='';c.quizLocked=true;
   const reason='Submit kuis: '+question+' • Tepat '+pass+' • Gagal '+fail;
-  pointMeta = {category:'Pop-Quiz',reason,kind:'auto', txId: quizSessionId};syncEmp(emp);emp.updatedAt=ts;lsSet(LS_EMP(emp.id),emp);
+  pointMeta = {category:'Pop-Quiz',reason,kind:'auto', txId: quizSessionId};syncEmp(emp);
+  if(Number.isFinite(oldScore)&&Number(emp.finalScore)!==oldScore)logPoint(emp,oldScore,Number(emp.finalScore),{category:'Pop-Quiz',reason,kind:'auto',txId:quizSessionId});
+  emp.updatedAt=ts;lsSet(LS_EMP(emp.id),emp);
   const pub={...emp};delete pub.pwHash;delete pub.firebaseEmail;
   try{await withTimeout(firebaseDb.ref(P_EMP+'/'+emp.id).set(pub),15000);
-    if(Number.isFinite(oldScore)&&Number(emp.finalScore)!==oldScore)logPoint(emp,oldScore,Number(emp.finalScore),{category:'Pop-Quiz',reason,kind:'auto',txId:quizSessionId});
     addLog('POP_QUIZ_SUBMIT',emp.id,'Tepat '+pass+' • Gagal '+fail+' • '+question);pointMeta=null;renderApp();showToast('Penilaian Pop Quiz tersimpan dan terkunci.','success');
   }catch(err){employees[emp.id]=before;lsSet(LS_EMP(emp.id),before);pointMeta=null;renderApp();showToast('Submit Pop Quiz gagal tersimpan di Firebase: '+fbErr(err),'warning');}
 }
@@ -2714,13 +2708,13 @@ async function saveIndividualAuditDraft(){
   const detail=changes.map(k=>`${labels[k]} ${values[k]} (${reasons[k]})`).join(' • ');
   pointMeta = {category:'Audit Individu',reason:detail,kind:'auto', txId: auditEventId};
   syncEmp(e);
+  if(Number.isFinite(oldFinal) && Number(e.finalScore)!==oldFinal) logPoint(e,oldFinal,Number(e.finalScore),{category:'Audit Individu',reason:detail,kind:'auto',txId:auditEventId});
   e.updatedAt=Date.now();
   lsSet(LS_EMP(e.id),e);
   const pub={...e}; delete pub.pwHash; delete pub.firebaseEmail;
   individualAuditSaving=true;
   try {
     await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id).set(pub),15000);
-    if(Number.isFinite(oldFinal) && Number(e.finalScore)!==oldFinal) logPoint(e,oldFinal,Number(e.finalScore),{category:'Audit Individu',reason:detail,kind:'auto',txId:auditEventId});
     addLog('AUDIT_INDIVIDU',e.id,detail);
     individualAuditDraft={...e.checks.individualAudit};
     individualAuditDraftReasons={};
