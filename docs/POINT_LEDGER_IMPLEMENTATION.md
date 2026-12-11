@@ -57,3 +57,44 @@ const netPoints = await ledger.balance('employee', 'EMP001', 'YYYY-MM');
 - Add a retry/reconciliation state for source sessions whose ledger write failed.
 - Test repeated taps, two SPVs submitting the same session, offline/online retry, negative results, and ledger/source disagreement.
 - Only after those tests, wire Individual Audit, Area Audit, SPV Appreciation, and net leaderboards.
+
+
+## Pop Quiz integration status
+
+- New quiz sessions carry a stable `id`, a snapshot `ledgerAmount` derived from the approved rules at submit time, and a `ledgerStatus`.
+- After the employee source record is written successfully, the app attempts a ledger commit. Legacy score calculation and legacy pointlog remain unchanged.
+- The quiz history shows whether the ledger is committed, awaiting activation, pending, or excluded because it predates cutover.
+- Pending / awaiting sessions can be retried from the Pop Quiz history. The stable idempotency key prevents a retry from creating a second transaction.
+- Net-zero quiz sessions are retained as zero-amount audit transactions; they do not change the balance.
+
+## Firebase activation checklist — manual admin action required
+
+The application does not create or activate this configuration automatically. After reviewing and deploying the updated rules shown in the app's Firebase Rules panel, create this node in Realtime Database:
+
+```json
+{
+  "soppulse_points_v1": {
+    "config": {
+      "migration": {
+        "status": "inactive",
+        "activePeriod": "PENDING-APPROVAL",
+        "cutoverAt": 0
+      }
+    }
+  }
+}
+```
+
+Only after the business owner approves the cutover should an administrator change:
+- `status` to `active`
+- `activePeriod` to the approved unique period ID
+- `cutoverAt` to the approved Unix timestamp in **milliseconds** (Jakarta business date/time)
+
+Do not guess the cutover date. Sessions with timestamps earlier than `cutoverAt` are excluded from the new ledger. The legacy score and history remain intact.
+
+## Verification performed in this change
+
+- All inline JavaScript blocks in `index.html` passed syntax compilation.
+- `js/point-ledger.js` passed syntax compilation.
+- Mock Firebase test verified zero-net Pop Quiz recording, duplicate idempotency prevention, one stored transaction, and zero net balance.
+- These are code-level checks only. They do not replace testing against the actual Firebase project, deployed security rules, two simultaneous SPV devices, offline retry, or a real browser session.
