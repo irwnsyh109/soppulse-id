@@ -192,6 +192,7 @@ button { min-height: 38px; }
   }
   #panel-employee-att button[onclick="selfCheckIn()"],
   #panel-employee-att button[onclick="selfCheckOut()"] {
+    display: none !important;
     min-height: 58px;
     border-radius: 15px !important;
     font-size: 15px !important;
@@ -1127,9 +1128,11 @@ const FIREBASE_RULES = `{
 
 /* ---------- utils ---------- */
 const $ = id => document.getElementById(id);
-const nowTime = () => new Date().toLocaleTimeString('id-ID', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
-const nowHHMM = () => { const d=new Date(); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
-const todayKey = () => new Date().toLocaleDateString('en-CA');
+const WIB_TZ = 'Asia/Jakarta';
+const wibParts = (date = new Date()) => Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone:WIB_TZ, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23' }).formatToParts(date).filter(p => p.type !== 'literal').map(p => [p.type,p.value]));
+const nowTime = () => { const p=wibParts(); return p.hour+':'+p.minute+':'+p.second; };
+const nowHHMM = () => { const p=wibParts(); return p.hour+':'+p.minute; };
+const todayKey = () => { const p=wibParts(); return p.year+'-'+p.month+'-'+p.day; };
 const thisMonth = () => todayKey().slice(0,7);
 const escapeHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeNumber = (v, f=0) => Number.isFinite(Number(v)) ? Number(v) : f;
@@ -1169,6 +1172,7 @@ function lsSet(key, val) { try { localStorage.setItem(key, JSON.stringify(val));
 /* ---------- state ---------- */
 let meta = { isClosed:false, date:todayKey(), lastUpdated:Date.now() };
 let employees = {};
+let todayAttendanceByEmp = {};
 let logs = [];
 let requests = [];
 let appeals = [];
@@ -1279,8 +1283,12 @@ function canPush(silent = false) {
 
 // Hak input penilaian hanya aktif setelah role SPV dibuka DAN UID Firebase
 // terverifikasi sebagai admin pada soppulse_admins/{uid}.
+function isSelectedEmployeeCheckedIn() {
+  const emp = getSelectedEmployee();
+  return !!(emp && (todayAttendanceByEmp[emp.id] || emp.checkIn));
+}
 function canEditAuditInputs() {
-  return userRole === 'spv' && isSpvUnlocked && canPush(true);
+  return userRole === 'spv' && isSpvUnlocked && canPush(true) && isSelectedEmployeeCheckedIn();
 }
 function applyAuditInputAccess() {
   const allowed = canEditAuditInputs();
@@ -1347,12 +1355,12 @@ function scoreBreakdown(emp) {
   const absent = status === 'absent';
   const excused = status !== 'present' && !absent;
   const inactive = absent || excused;
-  const base = (status === 'present' && emp.checkIn) ? 100 : 0;
+  const base = 0;
   const c = defaultChecks(emp.checks), R = getRules(), late = lateInfo(emp);
   const areaDelta = c.areaFindings.reduce((sum, f) => sum + (f.severity === 'berat' ? R.pts.dirtyHeavy : f.severity === 'sedang' ? R.pts.dirtyMedium : R.pts.dirtyLight), 0);
   const improvementDelta = c.areaImprovements.length * R.pts.remedial;
   const individualDelta = Object.values(c.individualAudit).reduce((sum,v)=>sum+v,0);
-  const delta = inactive ? 0 : late.pts + areaDelta + improvementDelta + individualDelta + c.quizPassCount * R.pts.quizPass + c.quizFailCount * R.pts.quizFail + Math.round(safeNumber(emp.manualAdj, 0));
+  const delta = inactive ? 0 : areaDelta + improvementDelta + individualDelta + c.quizPassCount * R.pts.quizPass + c.quizFailCount * R.pts.quizFail + Math.round(safeNumber(emp.manualAdj, 0));
   const raw = base + delta;
   return { base, delta, raw, score: raw, checks: c, areaDelta, improvementDelta, individualDelta, absent, excused, status, late };
 }
@@ -1470,6 +1478,7 @@ function getSelectedEmployee() { return findEmp(selectedEmpId) || empList()[0] |
 
 function getSortedEmployees() {
   return empList()
+    .filter(e => !!(todayAttendanceByEmp[e.id] || e.checkIn))
     .filter(e => !scoreBreakdown(e).excused)
     .sort((a, b) => activeScore(b) - activeScore(a) || a.name.localeCompare(b.name, 'id') || a.id.localeCompare(b.id));
 }
@@ -2155,16 +2164,7 @@ function adjustQuizFailCount(delta) {
   saveEmp(emp,false);renderApp();
 }
 function spvSetCheckIn() {
-  if (userRole !== 'spv' || !isSpvUnlocked || !canPush()) return;
-  const emp = getSelectedEmployee(); if (!emp) return;
-  const v = ($('spv-checkin-input')?.value || '').trim();
-  if (v && toMin(v) === null) { showToast('Format jam tidak valid.', 'warning'); return; }
-  emp.checkIn = v;
-  if (emp.attendanceStatus === 'off') emp.attendanceStatus = 'present';
-  pointMeta = { category: 'Absensi', reason: 'SPV mengisi jam masuk', kind: 'auto' , txId: uid('TX')};
-  saveEmp(emp);
-  renderApp();
-  showToast('Jam masuk tersimpan.', 'success');
+  showToast('Check-in hanya terjadi otomatis saat karyawan login melalui QR SPV.', 'info');
 }
 
 /* ---------- approval queue ---------- */
@@ -2825,6 +2825,7 @@ function openPointCorrection() {
 function applyPointCorrection() {
   if (!canPush()) return;
   const e = getSelectedEmployee(); if (!e) return;
+  if (!(todayAttendanceByEmp[e.id] || e.checkIn)) { showToast('Karyawan belum check-in melalui QR SPV hari ini, jadi belum bisa dinilai.', 'warning'); return; }
   const adj = Math.round(safeNumber($('pc-adj')?.value, 0));
   const reason = ($('pc-reason')?.value || 'Koreksi manual').slice(0, 200);
   e.manualAdj = adj;
@@ -3022,7 +3023,22 @@ async function submitEmployeeId() {
       }
     }
     if (!emp) { await firebaseAuth.signOut(); await settleAuthFor(null); showToast('Data karyawan tidak ditemukan di Firebase. Minta SPV periksa profil karyawan.', 'warning'); return; }
-    // Kunci konteks peran setelah autentikasi berhasil agar UI tidak kembali ke pemilih peran.
+    // Login melalui QR SPV sekaligus check-in otomatis. Satu catatan per UID/tanggal WIB.
+    const attendanceDate = todayKey();
+    const attendanceRef = firebaseDb.ref(P_ATTENDANCE + '/' + signedUser.uid + '/' + attendanceDate);
+    const checkInAt = nowHHMM();
+    const attendancePayload = { empId:id, date:attendanceDate, checkIn:checkInAt, checkOut:'', status:'present', updatedAt:Date.now(), source:'spv_qr_login' };
+    const attendanceResult = await withTimeout(attendanceRef.transaction(current => current || attendancePayload, undefined, false), 12000);
+    const attendanceRecord = attendanceResult?.snapshot?.val();
+    if (!attendanceResult?.committed || !attendanceRecord || attendanceRecord.empId !== id || attendanceRecord.date !== attendanceDate || attendanceRecord.status !== 'present' || !attendanceRecord.checkIn) {
+      await firebaseAuth.signOut(); await settleAuthFor(null);
+      throw new Error('Check-in otomatis tidak berhasil diverifikasi. Pindai ulang QR SPV dan coba lagi.');
+    }
+    todayAttendanceByEmp[id] = true;
+    emp.checkIn = attendanceRecord.checkIn;
+    emp.checkOut = '';
+    emp.attendanceStatus = 'present';
+    // Kunci konteks peran setelah autentikasi dan check-in berhasil.
     userRole = 'employee';
     isSpvUnlocked = false;
     selfEmpId = id;
@@ -3078,45 +3094,13 @@ async function submitEmployeeSignup() {
 
 /* ---------- employee self check-in/out ---------- */
 async function pushSelfAttendance(emp) {
-  const u = firebaseAuth?.currentUser;
-  if (!firebaseDb || !u || u.isAnonymous || !isEmpUser(u)) throw new Error('Sesi Firebase karyawan tidak aktif.');
-  const member = await withTimeout(firebaseDb.ref(P_MEMBERS + '/' + u.uid).get(), 10000);
-  if (member.val()?.status !== 'approved' || member.val()?.empId !== emp.id) throw new Error('Akun karyawan belum disetujui atau ID tidak cocok.');
-  const payload = { empId: emp.id, date: todayKey(), checkIn: emp.checkIn || '', checkOut: emp.checkOut || '', status: normStatus(emp.attendanceStatus), updatedAt: Date.now() };
-  await withTimeout(firebaseDb.ref(P_ATTENDANCE + '/' + u.uid + '/' + todayKey()).set(payload), 12000);
+  throw new Error('Absensi manual sudah dinonaktifkan. Login melalui QR SPV adalah check-in otomatis.');
 }
 async function selfCheckIn() {
-  if (!selfEmpId) { showToast('Belum login sebagai karyawan.', 'warning'); return; }
-  const e = findEmp(selfEmpId); if (!e) return;
-  if (e.checkIn) { showToast('Sudah absen masuk hari ini.', 'info'); return; }
-  const previous = { checkIn:e.checkIn, checkOut:e.checkOut, attendanceStatus:e.attendanceStatus };
-  e.checkIn = nowHHMM(); e.attendanceStatus = 'present';
-  try {
-    await pushSelfAttendance(e);
-    saveEmp(e, false);
-    addLog('SELF_CHECKIN', e.id, 'masuk ' + e.checkIn);
-    renderApp();
-    showToast('Absen masuk tersinkron ke server pukul ' + e.checkIn + '.', 'success');
-  } catch (err) {
-    Object.assign(e, previous);
-    showToast('Absen gagal disinkronkan: ' + fbErr(err), 'warning');
-  }
+  showToast('Check-in otomatis dilakukan saat login melalui QR SPV.', 'info');
 }
 async function selfCheckOut() {
-  if (!selfEmpId) { showToast('Belum login sebagai karyawan.', 'warning'); return; }
-  const e = findEmp(selfEmpId); if (!e) return;
-  if (!e.checkIn) { showToast('Belum absen masuk.', 'warning'); return; }
-  const previous = e.checkOut; e.checkOut = nowHHMM();
-  try {
-    await pushSelfAttendance(e);
-    saveEmp(e, false);
-    addLog('SELF_CHECKOUT', e.id, 'pulang ' + e.checkOut);
-    renderApp();
-    showToast('Absen pulang tersinkron ke server pukul ' + e.checkOut + '.', 'success');
-  } catch (err) {
-    e.checkOut = previous;
-    showToast('Absen pulang gagal disinkronkan: ' + fbErr(err), 'warning');
-  }
+  showToast('SOPPulse tidak menggunakan check-out.', 'info');
 }
 async function submitSelfRequest(type) {
   if (!selfEmpId) { showToast('Belum login sebagai karyawan.', 'warning'); return; }
@@ -3807,16 +3791,16 @@ function attachRealtimeListeners() {
       renderApprovalQueue(); renderKPI();
     });
     on(P_ATTENDANCE, v => {
-      let changed = false;
-      Object.entries(v || {}).forEach(([uid, days]) => Object.entries(days || {}).forEach(([day, a]) => {
-        if (!a || day !== todayKey() || !EMP_ID_RE.test(String(a.empId || ''))) return;
-        const emp = employees[a.empId]; if (!emp) return;
-        if (emp.checkIn !== (a.checkIn || '') || emp.checkOut !== (a.checkOut || '') || emp.attendanceStatus !== normStatus(a.status)) {
-          emp.checkIn = a.checkIn || ''; emp.checkOut = a.checkOut || ''; emp.attendanceStatus = normStatus(a.status);
-          saveEmp(emp, false); changed = true;
-        }
-      }));
-      if (changed) renderApp();
+      const nextAttendance = {};
+      Object.entries(v || {}).forEach(([uid, days]) => {
+        const a = days && days[todayKey()];
+        if (!a || a.date !== todayKey() || a.status !== 'present' || !a.checkIn || !EMP_ID_RE.test(String(a.empId || ''))) return;
+        nextAttendance[a.empId] = true;
+        const emp = employees[a.empId];
+        if (emp) { emp.checkIn = a.checkIn; emp.checkOut = ''; emp.attendanceStatus = 'present'; }
+      });
+      todayAttendanceByEmp = nextAttendance;
+      renderApp();
     });
     on(P_EMP_REQUESTS, v => {
       const rows = [];
