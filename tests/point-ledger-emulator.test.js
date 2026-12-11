@@ -57,12 +57,13 @@ async function main() {
   const pending = await createAuthUser('emp003@karyawan.soppulse.app');
   const mismatch = await createAuthUser('emp002@karyawan.soppulse.app');
   const spv = await createAuthUser('spv001@soppulse.test');
+  const spv2 = await createAuthUser('spv002@soppulse.test');
 
   const now = Date.now();
   const periodKey = jakartaPeriod();
   const seedData = {
     soppulse_admins: { [admin.uid]: true },
-    soppulse_ledger_spv_writers: { [spv.uid]: true },
+    soppulse_ledger_spv_writers: { [spv.uid]: true, [spv2.uid]: true },
     soppulse_v11: {
       employees: {
         'EMP-001': { id: 'EMP-001', name: 'Employee One' },
@@ -155,6 +156,41 @@ async function main() {
   };
   const spvCommit = await call('commitPointLedgerTransaction', spv.token, spvPayload);
   assert.equal(spvCommit.body.result?.status, 'committed', 'allowlisted SPV operational write should succeed: ' + JSON.stringify(spvCommit.body));
+
+  const teamPayload = {
+    ...payload,
+    subjectType: 'team',
+    subjectId: 'TEAM-001',
+    teamId: 'TEAM-001',
+    sourceType: 'area_audit',
+    amount: -5,
+    reason: 'Concurrent SPV team audit',
+    metadata: { severity: 'ringan' }
+  };
+  const multiSpvResults = await Promise.all([
+    call('commitPointLedgerTransaction', spv.token, {
+      ...teamPayload,
+      sourceId: 'EMULATOR-SPV-TEAM-A',
+      idempotencyKey: PERIOD_ID + '__area_audit__EMULATOR-SPV-TEAM-A__team__TEAM-001'
+    }),
+    call('commitPointLedgerTransaction', spv2.token, {
+      ...teamPayload,
+      sourceId: 'EMULATOR-SPV-TEAM-B',
+      idempotencyKey: PERIOD_ID + '__area_audit__EMULATOR-SPV-TEAM-B__team__TEAM-001'
+    })
+  ]);
+  assert.ok(multiSpvResults.every(x => x.body.result?.status === 'committed'),
+    'two separately allowlisted SPVs should commit concurrent team transactions');
+
+  const revoke = await databaseRequest('soppulse_ledger_spv_writers/' + spv2.uid, 'PUT', null, admin.token);
+  assert.equal(revoke.ok, true, 'admin should be able to revoke SPV writer access in emulator setup');
+  const revokedWrite = await call('commitPointLedgerTransaction', spv2.token, {
+    ...teamPayload,
+    sourceId: 'EMULATOR-SPV-REVOKED',
+    idempotencyKey: PERIOD_ID + '__area_audit__EMULATOR-SPV-REVOKED__team__TEAM-001'
+  });
+  assert.equal(revokedWrite.body.error?.status, 'PERMISSION_DENIED',
+    'revoked SPV UID must lose server-side ledger write access immediately');
 
   const appreciationPayload = {
     ...payload,
