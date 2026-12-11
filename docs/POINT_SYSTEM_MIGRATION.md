@@ -1,106 +1,229 @@
-# SOPPulse Net Points Migration — Design Note
+# SOPPulse Net Points Migration — Implementation Design
 
-Status: approved design, implementation pending  
+Status: business rules approved; implementation design pending code review  
 Target branch: `feature/net-points-migration`  
 Default branch: `main` (must remain untouched until beta validation)
 
 ## 1. Approved product decisions
 
-- Keep the existing SOPPulse retail-operations product and its existing modules.
-- Separate the legacy score period from the new net-points period.
-- Preserve legacy scores and history as read-only historical records; do not convert legacy 0–500 scores into new points.
-- New point balance starts at 0 for every employee at the migration cutover.
-- Daily and monthly leaderboards rank by total net transactions in the selected period.
-- Lifetime balance is the sum of valid new-period transactions.
-- Negative balances are allowed; no artificial 0 or 500 clamp.
-- Attendance, leave, off days, and lack of audit do not add or deduct points.
-- Do not use average-per-session ranking or normalize by evaluation-session count.
-- Reward sources include qualifying audit results, Pop Quiz correct answers, and documented SPV appreciation. Penalty sources must be explicitly defined; a failed quiz must not be treated as a penalty until approved.
-- Proposed point amounts remain configurable/unfinalized until the audit rubric is approved.
+- Keep SOPPulse as a retail-operations application; preserve its existing modules and identity.
+- Separate legacy score history from the new net-points period.
+- Preserve legacy scores and point logs as historical, read-only records. Do not convert legacy 0–500 scores into new points.
+- Every employee starts the new ledger at 0 at the agreed cutover.
+- Daily and monthly employee leaderboards rank by total net employee points in the selected period.
+- Lifetime new balance is the sum of valid employee-ledger transactions since cutover.
+- Negative balances are allowed; do not clamp to 0 or 500.
+- Attendance, leave, off days, and not being audited do not add or deduct points.
+- Do not use average-per-session ranking or evaluation-session normalization.
+- Reward cap remains open-ended when reason and evidence are valid; do not introduce an arbitrary cap.
+- Final point amounts and exact audit rubric are still pending approval.
+
+### 1.1 Explicitly approved event rules
+
+| Event | Approved rule | Ledger treatment |
+|---|---|---|
+| Pop Quiz | Correct answers reward; wrong answers are negative | One net transaction per submitted quiz session, calculated from correct-answer rewards minus wrong-answer penalties |
+| Audit Area | Team-based | Record points against a team/area subject, not an individual employee by default |
+| Audit Individu | Reward per session | One aggregate net transaction per completed individual audit session, not one transaction per criterion |
+| SPV appreciation | Reason and evidence required | Separate positive employee transaction with mandatory reason and evidence reference |
+
+Important: numeric reward/penalty values are not finalized by these decisions. Keep them in configurable rules and do not invent final values in code.
 
 ## 2. Current-code findings (read-only inspection)
 
-The current `index.html` on `main` is labeled SOPPulse v14.1.
+The inspected `index.html` is labeled SOPPulse v14.1.
 
-- `scoreBreakdown()` currently uses a base score of 100 for present employees, attendance/late penalties, area findings, improvements, individual audit values, quiz pass/fail counts, and manual adjustment.
-- The resulting score is clamped to 0–500.
-- `syncEmp()` writes `baseScore`, `finalScore`, `liveScore`, and `closingScore` using that legacy calculation.
-- `logPoint()` currently writes a before/after/delta record under each employee's `pointlog`, but only when Firebase is available and writable. It is not a canonical ledger.
-- `saveEmp()` calculates changes from the old final score and logs them asynchronously.
-- Individual audit values are stored as current per-category values (0, -5, -10, -15) and a capped history array; the save path has its own Firebase write/log flow.
-- Pop Quiz currently adds both pass and fail counts to the score calculation; current defaults award +5 for pass and deduct -5 for fail.
-- Area findings and area improvements are stored as mutable arrays. Removing an item changes the recalculated score rather than creating an immutable reversal transaction.
-- Monthly reporting currently reads a local-storage aggregate containing `days` and `avg`, and sorts by average score.
-- Employee status/attendance and month-closing snapshots are coupled to the legacy score.
-- Firebase employee data lives below the existing `soppulse_v11/employees` path. Existing paths must not be renamed or cleared during this migration.
+- `scoreBreakdown()` uses a legacy base score, attendance/late penalties, area findings, improvements, individual audit values, quiz pass/fail counts, and manual adjustment; the result is clamped to 0–500.
+- `syncEmp()` writes legacy `baseScore/finalScore/liveScore/closingScore`.
+- `logPoint()` writes before/after/delta rows under the legacy employee `pointlog`; this is not a canonical append-only ledger.
+- `saveEmp()` recalculates legacy score and writes the employee object locally and to Firebase.
+- Individual audit currently stores mutable per-category values and a capped history array.
+- Pop Quiz currently contributes pass/fail counters to the legacy score.
+- Area findings and improvements are mutable arrays; removal physically removes the source item.
+- Monthly reporting currently reads legacy local-storage aggregates and sorts by average score.
+- Employee status/attendance and month-close snapshots are coupled to legacy score.
+- Existing Firebase employee data lives below `soppulse_v11/employees`. Do not rename, clear, or reuse this root for the new ledger.
 
-## 3. New transaction model
+## 3. Ledger architecture
 
-Use an append-only transaction ledger for the new period. Suggested fields:
+### 3.1 Separate Firebase root
 
-- `transactionId`: unique immutable ID
-- `employeeId`
-- `sourceType`: individual_audit, area_audit, area_improvement, pop_quiz, spv_appreciation, correction, reversal
-- `sourceId`: originating audit/quiz/appreciation record ID
-- `amount`: signed integer; positive or negative
-- `reason`: required human-readable explanation
-- `createdBy`
-- `createdAt`: server-compatible timestamp
-- `periodKey`: YYYY-MM
-- `migrationPeriod`: new-period identifier
-- `reversesTransactionId`: optional original transaction reference
+Proposed root (not yet created in Firebase):
 
-Use a stable idempotency key derived from the source record so a repeated submit/retry cannot create a duplicate point transaction. Corrections and deletions must create reversal/correction entries; do not silently mutate historical ledger rows.
+```text
+soppulse_points_v1/
+  config/
+    migration/
+      activePeriod
+      cutoverAt
+      schemaVersion
+      status
+  transactions/
+    {transactionId}/
+  idempotency/
+    {idempotencyKey}/
+  indexes/
+    employees/{employeeId}/{periodKey}/{transactionId}
+    teams/{teamId}/{periodKey}/{transactionId}
+```
 
-## 4. Period separation
+Keep source-of-truth transaction records under `transactions`. Index entries are lookup accelerators only and must be rebuildable from transactions. Do not treat a cached balance as the authoritative record.
 
-- Add a migration metadata record with a deliberate cutover timestamp and period identifier.
-- Keep legacy fields and legacy point logs intact for historical display.
-- Store new transactions in a separate new-period ledger path; do not reuse or overwrite the legacy `pointlog` format.
-- Initialize new-period balances as zero; do not backfill old final scores, attendance, quiz counts, or manual adjustments.
-- Reports must clearly label legacy score history versus new net points.
-- Preserve old monthly aggregates for historical viewing; create a separate new monthly report based on ledger transactions.
+### 3.2 Transaction record
 
-## 5. Calculation rules
+Required common fields:
 
-For employee E and period P:
+- `transactionId`: immutable unique identifier.
+- `subjectType`: `employee` or `team`.
+- `subjectId`: employee ID or stable team/area ID.
+- `sourceType`: `individual_audit_session`, `area_audit`, `area_improvement`, `pop_quiz_session`, `spv_appreciation`, `manual_correction`, or `reversal`.
+- `sourceId`: stable ID of the originating source event.
+- `amount`: signed integer; positive or negative.
+- `reason`: human-readable explanation.
+- `createdBy`: authenticated actor ID.
+- `createdAt`: server timestamp.
+- `periodKey`: period key such as YYYY-MM, derived from server event time.
+- `migrationPeriod`: active new-ledger period identifier.
+- `idempotencyKey`: stable key preventing duplicate writes for the same event.
+- `status`: committed transaction state; do not count pending/failed writes.
 
-`netPoints(E,P) = sum(valid signed transactions for E within P)`
+Optional fields:
 
-`lifetimeNewPoints(E) = sum(valid signed transactions for E since cutover)`
+- `evidenceRefs`: array of evidence storage references (never embed large image data in the transaction).
+- `teamId` / `areaId`: context when relevant.
+- `sessionId`: originating audit or quiz session.
+- `reversesTransactionId`: original transaction being reversed.
+- `metadata`: small structured context such as rubric version and count totals.
 
-A transaction is valid only if it is committed, belongs to the new migration period, and has not been reversed. Daily and monthly rankings use the corresponding period sum. No average, attendance factor, session divisor, or score clamp is applied.
+For team transactions, `subjectType=team` and `subjectId=teamId`; do not duplicate the same amount into each employee's personal balance. For employee transactions, use `subjectType=employee`.
 
-## 6. Migration safety requirements
+### 3.3 Idempotency and atomicity
 
-1. Back up the current source file and document the current Git commit before implementation.
-2. Work only on `feature/net-points-migration`; do not commit directly to `main`.
-3. Never clear, overwrite, or rename existing Firebase roots or employee records as a migration shortcut.
-4. Do not run the existing bulk reset/cleanup flow as part of migration.
-5. Preserve authentication, employee roster, Inbox, reports, QR, archives, export, and existing operational workflows.
-6. Do not let legacy `syncEmp()` overwrite new-period balances.
-7. Use atomic Firebase writes/transactions for ledger insertion and duplicate prevention where supported.
-8. If a source event save fails, do not show a successful point award.
-9. Keep an audit trail for reversals and manual corrections.
-10. Test local persistence, Firebase persistence, retry behavior, and concurrent SPV submissions before release.
+- Derive one deterministic idempotency key per source event and ledger purpose, e.g. `period|sourceType|sourceId|subjectType|subjectId`.
+- A retry with the same key must return the existing committed transaction, not create another one.
+- Create transaction, idempotency marker, and relevant index entries atomically where Firebase capabilities and security rules permit.
+- If atomic multi-location writes cannot enforce uniqueness safely under concurrent SPV submissions, use a Firebase transaction or trusted backend function. Do not rely on a client-side pre-check alone.
+- A source event must not display a successful points result until the ledger write is confirmed.
+- A failed ledger write must be safely retryable without duplicating either the source event or the points.
 
-## 7. Implementation sequence
+## 4. Event-to-ledger rules
 
-1. Capture source SHA and create a protected feature branch.
-2. Map all writers/readers of legacy score fields, point logs, audit data, quiz data, monthly aggregates, and employee reset/close-month flows.
-3. Implement ledger helpers and period metadata without changing legacy calculations.
-4. Add transaction creation to each approved reward/penalty event with idempotency.
-5. Add new balance and daily/monthly leaderboard queries.
-6. Add a clearly separated new-points history/report view.
-7. Run regression tests for existing modules and Firebase multi-device behavior.
-8. Validate with synthetic test employees, then beta users; only merge after approval.
+### 4.1 Individual audit — per session
 
-## 8. Open decisions before point-writing code
+- Each completed audit session has a stable `sessionId`.
+- Calculate the session's net award/penalty from all approved criteria and outcomes.
+- Write exactly one employee transaction for the session's aggregate net amount.
+- Preserve criterion-level details in the audit source record for explanation, but do not create separate ledger transactions for each criterion.
+- If the session is edited after commit, do not mutate the original transaction. Create a reversal and a replacement transaction linked to the original, with an audit reason and actor.
+- A repeated submit for the same session must be idempotent.
 
-- Final point values and the exact rubric for each audit outcome.
-- Whether/how area-audit findings are assigned to an individual employee versus a shared area record.
-- Confirmation of which audit-compliant outcomes earn positive points.
-- Confirmation that failed Pop Quiz answers do not deduct points.
-- Cutover timestamp and whether the new period begins immediately or on a scheduled date.
+### 4.2 Audit Area — team-based
 
-No production code or Firebase data has been changed by this design note.
+- Each area audit event must identify a stable team/area subject.
+- Record the area audit result against the team/area ledger, not an individual employee ledger.
+- Do not split, equally distribute, or otherwise allocate team points to employees without a separate explicit product decision.
+- Team totals may be displayed in a team/area report. They must not silently affect the employee leaderboard or employee lifetime balance.
+- If a team changes membership, historical team transactions remain attached to the team that was assessed at event time.
+- Any later employee attribution requires a separately approved allocation workflow with traceable transactions; it must not rewrite the original team transaction.
+
+### 4.3 Area improvement
+
+- Treat an improvement linked to an area audit as a team/area event unless it is explicitly recorded as an individual contribution with a verified employee subject.
+- Use a stable source ID and the same idempotency/reversal rules.
+- Do not award the same incident twice through both an area reward and an individual appreciation unless the records explain distinct contributions and are independently justified.
+
+### 4.4 Pop Quiz — negative for wrong answers
+
+- A submitted quiz session produces one net transaction for the employee.
+- Formula: `(correctCount × approvedCorrectReward) - (wrongCount × approvedWrongPenalty)`.
+- Wrong answers produce a negative amount; they are not neutral.
+- The exact reward and penalty values remain configurable and unapproved until the scoring rubric is finalized.
+- Store the quiz session's counts, quiz ID, SPV actor, and rubric version in the source record/metadata.
+- Avoid also applying legacy pass/fail counters as a second new-ledger write.
+
+### 4.5 SPV appreciation — reason and evidence required
+
+- Appreciation creates a positive employee transaction with a mandatory non-empty reason and at least one valid evidence reference.
+- Evidence should be uploaded to the configured evidence storage; store only its reference, file type, size, and relevant metadata in the ledger.
+- Validate the actor's SPV permission before writing.
+- Keep the amount, reason, evidence reference, actor, timestamp, and employee subject visible in history.
+- No arbitrary numeric cap is introduced by this design; validity depends on a clear reason and supporting evidence.
+
+### 4.6 Corrections and reversals
+
+- Never edit or delete a committed transaction to correct history.
+- A reversal is a new transaction with the exact opposite amount and `reversesTransactionId` pointing to the original.
+- A replacement/correction is a separate transaction with its own source ID and reason.
+- Restrict manual corrections to authorized roles and require a reason; evidence requirements can be made mandatory by the final permission policy.
+- Prevent reversing the same transaction more than once.
+
+## 5. Balance and leaderboard calculation
+
+Employee balance for employee E and period P:
+
+`employeeNet(E,P) = sum(committed employee transactions for E in P)`
+
+Team balance for team T and period P:
+
+`teamNet(T,P) = sum(committed team transactions for T in P)`
+
+Lifetime employee balance:
+
+`employeeLifetimeNet(E) = sum(committed employee transactions for E since cutover)`
+
+- Daily leaderboard: sum employee transactions for the selected local business date.
+- Monthly leaderboard: sum employee transactions for the selected `periodKey`.
+- Team/area totals are reported separately.
+- Include employees with zero and negative balances; do not filter by attendance.
+- Do not add team transactions to employee totals.
+- Reversed transactions net to zero through their paired reversal; preserve both records in history.
+- Use server timestamps and one explicitly configured business timezone for date boundaries. Confirm timezone/cutover policy before implementation.
+- Indexes and cached aggregates are derived data and must be reconcilable against the transaction source of truth.
+
+## 6. Period separation and legacy compatibility
+
+- Add migration metadata with a deliberate cutover timestamp and unique period ID.
+- Keep legacy employee fields and legacy point logs intact for historical display.
+- Store new transactions only under the separate new root; do not reuse the legacy `pointlog` format.
+- Start new employee balances at zero; do not backfill old scores, attendance, quiz counters, or manual adjustments.
+- Keep old monthly aggregates as legacy history and create separate ledger-based monthly reporting.
+- Legacy `syncEmp()` and `saveEmp()` must not overwrite or reset the new ledger.
+- Daily reset, month close, archive, employee profile updates, and roster changes must never delete or mutate ledger transactions.
+
+## 7. Security and permissions design
+
+Before enabling writes, review the actual Firebase Realtime Database rules and authentication model.
+
+- Deny public writes to ledger paths.
+- Only authenticated, authorized SPV/admin actors may create eligible source events and transactions.
+- Employee clients may read only the records allowed by the final product permission matrix; they must not self-award or edit transactions.
+- Transactions are immutable after commit. Security rules must reject update/delete attempts except through a controlled reversal workflow that creates a new record.
+- Validate required fields, signed integer amount, allowed source types, subject type/ID, active period, actor identity, and evidence requirements.
+- Ensure team transactions cannot be written as employee transactions by changing a client-supplied subject field.
+- Do not put service-account secrets or privileged credentials in client-side HTML.
+- Prefer trusted backend validation for high-impact writes if client-side rules cannot reliably enforce idempotency, actor authorization, or evidence ownership.
+- Do not change Firebase rules or data as part of this documentation step.
+
+## 8. Implementation stages
+
+1. Re-fetch current branch head and source file; verify source SHA before code edits.
+2. Inspect Firebase rules, authentication/role checks, evidence storage, and every source event writer.
+3. Implement isolated ledger helpers, config reading, deterministic idempotency, and read-only balance aggregation.
+4. Add event adapters in this order: individual audit session, quiz session, area/team audit, area improvement, SPV appreciation, correction/reversal.
+5. Add separate employee and team histories and daily/monthly summaries.
+6. Keep legacy score paths working and visually label legacy score vs new net points.
+7. Run syntax checks, unit tests, synthetic multi-employee tests, duplicate/retry/concurrency tests, permission tests, and full operational regression tests.
+8. Test on a non-production Firebase project or isolated test namespace before any production write.
+9. Obtain explicit approval before merge to `main`, Firebase rule changes, production data writes, or deployment.
+
+## 9. Decisions still required before point-writing implementation
+
+- Exact point values and rubric for each individual-audit outcome.
+- Exact correct-answer reward and wrong-answer penalty for Pop Quiz.
+- Exact team/area scoring rubric, including area findings and improvements.
+- Cutover timestamp, business timezone, and period identifier.
+- Final role/permission matrix and Firebase security-rule strategy.
+- Evidence storage provider/path, allowed formats, maximum size, retention, and access rules.
+- Whether a dedicated team leaderboard is wanted in the first release or team totals should initially appear only in reports.
+
+No application code, Firebase data, or Firebase security rules have been changed by this design document.
