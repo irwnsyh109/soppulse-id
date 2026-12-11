@@ -52,12 +52,12 @@
           throw new Error('Apresiasi SPV wajib memiliki minimal satu bukti.');
         }
       }
-      if (sourceType === 'individual_audit_session' && amount > 0) throw new Error('Audit Individu tidak boleh menambah poin karyawan.');
-      if (sourceType === 'area_audit' && ![-5, -10, -15].includes(amount)) throw new Error('Audit Area hanya menerima pengurangan -5, -10, atau -15 poin tim.');
-      if (sourceType === 'area_improvement' && amount !== 5) throw new Error('Perbaikan Area harus bernilai +5 poin tim.');
       if (sourceType === 'area_audit' && subjectType !== 'team') {
         throw new Error('Audit Area hanya boleh dicatat sebagai transaksi tim.');
       }
+      if (sourceType === 'individual_audit_session' && amount > 0) throw new Error('Audit Individu tidak boleh menambah poin karyawan.');
+      if (sourceType === 'area_audit' && ![-5, -10, -15].includes(amount)) throw new Error('Audit Area hanya menerima pengurangan -5, -10, atau -15 poin tim.');
+      if (sourceType === 'area_improvement' && amount !== 5) throw new Error('Perbaikan Area harus bernilai +5 poin tim.');
       if (sourceType === 'pop_quiz_session' && subjectType !== 'employee') {
         throw new Error('Pop Quiz harus dicatat ke karyawan.');
       }
