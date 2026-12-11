@@ -351,6 +351,10 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
 #panel-inbox #approval-list, #panel-inbox #signup-list { max-height:min(48vh,520px); }
 #report-tools button { min-height:42px; }
 @media(max-width:767px){#panel-inbox #inbox-queues{grid-template-columns:minmax(0,1fr)} #report-tools{align-items:flex-start}}
+
+/* Legacy attendance and shift controls are retired in the QR-only attendance model. */
+#panel-employee-att button[onclick="selfCheckIn()"], #panel-employee-att button[onclick="selfCheckOut()"] { display:none !important; }
+#panel-roster th:nth-child(n+2), #panel-roster td[data-label="Shift"], #panel-roster td[data-label="Status"], #panel-roster td[data-label="Masuk"], #panel-roster td[data-label="Pulang"] { display:none !important; }
 </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
@@ -2045,7 +2049,7 @@ function renderSelectedEmployee() {
   const b = scoreBreakdown(e);
   if (card) card.innerHTML = `<div class="flex justify-between gap-3">
     <div class="min-w-0">
-      <span class="text-[11px] font-bold text-indigo-700 truncate block">${e.id} • ${escapeHtml(e.division)} / ${escapeHtml(e.shift)}</span>
+      <span class="text-[11px] font-bold text-indigo-700 truncate block">${e.id} • ${escapeHtml(e.division)}</span>
       <h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-0.5 truncate">${escapeHtml(e.name)}</h3>
       <p class="text-[11px] text-slate-500">${attLabel(e.attendanceStatus)} • ${b.base}${b.delta>=0?'+':''}${b.delta}</p>
     </div>
@@ -2054,12 +2058,7 @@ function renderSelectedEmployee() {
       <strong class="text-xl sm:text-2xl text-indigo-700">${b.excused ? '—' : b.score}</strong>
     </div>
   </div>
-  <div class="mt-2 p-2 rounded-xl bg-white border border-indigo-100 text-[11px]">
-    <div class="flex items-center gap-1.5 flex-wrap"><span class="font-bold text-slate-700">Jam masuk aktual</span>
-      <input id="spv-checkin-input" type="time" value="${e.checkIn || ''}" class="px-2 py-1 rounded-lg border border-slate-300 text-xs" />
-      <button type="button" onclick="spvSetCheckIn()" class="px-2 py-1 rounded-lg bg-indigo-600 text-white font-bold">Simpan</button></div>
-    <p class="mt-1 text-slate-500">${escapeHtml(e.shift)}${shiftDefs[e.shift] ? ' mulai ' + shiftDefs[e.shift].start : ''} • ${!e.checkIn ? 'Belum ada jam masuk aktual (tidak dihitung terlambat)' : !getRules().autoLate ? 'Hitung otomatis nonaktif' : b.late.minutes > 0 ? 'Terlambat ' + b.late.minutes + ' mnt • ' + escapeHtml(b.late.tier) + ' (' + b.late.pts + ')' : 'Tepat waktu'}</p>
-  </div>
+  <div class="mt-2 p-3 rounded-xl bg-white border border-indigo-100 text-[11px]">${todayAttendanceByEmp[e.id] ? '<span class="font-bold text-emerald-700">✓ Check-in terverifikasi dari QR SPV</span>' : '<span class="font-bold text-slate-500">Belum check-in — penilaian dikunci</span>'}</div>
   <div class="mt-2 pt-2 border-t border-indigo-200 flex flex-wrap justify-end gap-2">
     <button type="button" onclick="auditTab('person')" class="text-[11px] font-bold text-indigo-700 hover:underline">👤 Profil</button>
     <button type="button" onclick="openPointCorrection()" class="text-[11px] font-bold text-emerald-700 hover:underline">✏️ Koreksi poin</button>
@@ -2618,8 +2617,8 @@ function toCSV(rows) {
 }
 function exportLeaderboardCsv() {
   const list = getSortedEmployees();
-  const rows = [['Rank','ID','Nama','Divisi','Shift','Skor']];
-  list.forEach((e, i) => { const b = scoreBreakdown(e); rows.push([i+1, e.id, e.name, e.division, e.shift, b.excused ? '' : b.score]); });
+  const rows = [['Rank','ID','Nama','Divisi','Total Poin Bersih']];
+  list.forEach((e, i) => { const b = scoreBreakdown(e); rows.push([i+1, e.id, e.name, e.division, b.score]); });
   downloadBlob(`soppulse_leaderboard_${todayKey()}.csv`, toCSV(rows), 'text/csv;charset=utf-8');
   showToast('Rekap CSV diunduh.', 'success');
 }
