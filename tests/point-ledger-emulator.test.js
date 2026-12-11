@@ -140,6 +140,26 @@ async function main() {
   const spvCommit = await call('commitPointLedgerTransaction', spv.token, spvPayload);
   assert.equal(spvCommit.body.result?.status, 'committed', 'allowlisted SPV operational write should succeed: ' + JSON.stringify(spvCommit.body));
 
+  const appreciationPayload = {
+    ...payload,
+    sourceType: 'spv_appreciation',
+    sourceId: 'APP-EVENT-001',
+    amount: 3,
+    reason: 'Pelayanan pelanggan sangat baik',
+    evidenceRefs: ['https://example.test/evidence.jpg'],
+    idempotencyKey: PERIOD_ID + '__spv_appreciation__APP-EVENT-001',
+    metadata: { eventRef: 'APP-EVENT-001', category: 'service' }
+  };
+  const appreciation = await call('commitPointLedgerTransaction', spv.token, appreciationPayload);
+  assert.equal(appreciation.body.result?.status, 'committed', 'SPV appreciation with reason and evidence should succeed');
+
+  const mismatchedAppreciation = await call('commitPointLedgerTransaction', spv.token, {
+    ...appreciationPayload,
+    sourceId: 'APP-EVENT-002',
+    idempotencyKey: PERIOD_ID + '__spv_appreciation__APP-EVENT-002'
+  });
+  assert.equal(mismatchedAppreciation.body.error?.status, 'INVALID_ARGUMENT', 'appreciation event ID must match metadata');
+
   const spvManualCorrection = await call('commitPointLedgerTransaction', spv.token, {
     ...spvPayload,
     sourceType: 'manual_correction',
@@ -167,8 +187,8 @@ async function main() {
   const summary = await call('getMyPointSummary', employee.token);
   assert.equal(summary.body.result?.status, 'active', 'approved employee summary should succeed: ' + JSON.stringify(summary.body));
   assert.equal(summary.body.result?.employeeId, 'EMP-001');
-  assert.equal(summary.body.result?.todayNet, 3);
-  assert.equal(summary.body.result?.monthNet, 3);
+  assert.equal(summary.body.result?.todayNet, 6);
+  assert.equal(summary.body.result?.monthNet, 6);
 
   const pendingSummary = await call('getMyPointSummary', pending.token);
   assert.ok(pendingSummary.body.error, 'pending employee must not read ledger summary');
