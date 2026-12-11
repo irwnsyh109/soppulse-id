@@ -17,7 +17,6 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check operational-history.js
-          node --check shift-management-p1.js
           python3 - <<'PY'
           import re
           from pathlib import Path
@@ -44,9 +43,12 @@ jobs:
         run: node tests/security-rules.js
       - name: Check expected feature wiring
         run: |
-          grep -q 'shift-management-p1.js' index.html
-          grep -q 'soppulse_shift_management_p1' index.html
-          grep -q 'soppulse_shift_schedule_v1' index.html
+          grep -q 'spv_qr_login' index.html
+          grep -q 'todayAttendanceByEmp' index.html
+          grep -q 'maybeRolloverDay' index.html
+          grep -q 'Asia/Jakarta' index.html
+          node --check --input-type=module < workers/daily-rollover.js
+          node tests/daily-rollover.test.js
           grep -q 'soppulse_notifications_v1' index.html
           grep -q 'soppulse_announcements_v1' index.html
           grep -q 'v18-calendar-grid' operational-history.js
