@@ -3,6 +3,7 @@
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { initializeApp } = require('firebase-admin/app');
 const { getDatabase } = require('firebase-admin/database');
+const { getAuth } = require('firebase-admin/auth');
 const crypto = require('node:crypto');
 const { resolveEmployeeIdentity } = require('./employee-identity');
 
@@ -45,8 +46,15 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
   if (!request.auth) fail('unauthenticated', 'Silakan login kembali.');
   const uid = request.auth.uid;
   const db = getDatabase(adminApp);
-  const adminSnap = await db.ref('soppulse_admins/' + uid).once('value');
-  if (adminSnap.val() !== true) fail('permission-denied', 'Hanya akun admin SOPPulse yang dapat menulis ledger.');
+  const [adminSnap, spvWriterSnap] = await Promise.all([
+    db.ref('soppulse_admins/' + uid).once('value'),
+    db.ref('soppulse_ledger_spv_writers/' + uid).once('value')
+  ]);
+  const isAdmin = adminSnap.val() === true;
+  const isApprovedSpvWriter = spvWriterSnap.val() === true;
+  if (!isAdmin && !isApprovedSpvWriter) {
+    fail('permission-denied', 'Akun tidak memiliki otorisasi penulisan ledger.');
+  }
 
   const input = request.data || {};
   const subjectType = required(input.subjectType, 'subjectType', 20);
@@ -57,10 +65,68 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
   if (!Number.isSafeInteger(amount)) fail('invalid-argument', 'amount harus bilangan bulat.');
   if (amount === 0 && !['pop_quiz_session','individual_audit_session'].includes(sourceType)) fail('invalid-argument', 'Transaksi nol tidak diizinkan untuk sumber ini.');
   if (['area_audit','area_improvement'].includes(sourceType) && subjectType !== 'team') fail('invalid-argument', 'Audit dan perbaikan Area wajib menjadi transaksi tim.');
-  if (sourceType === 'individual_audit_session' && amount > 0) fail('invalid-argument', 'Audit Individu tidak boleh menambah poin karyawan.');
+  if (sourceType === 'individual_audit_session' && (amount > 0 || amount < -60)) fail('invalid-argument', 'Audit Individu hanya boleh mengurangi 0 sampai 60 poin per sesi.');
   if (sourceType === 'area_audit' && ![-5,-10,-15].includes(amount)) fail('invalid-argument', 'Audit Area hanya menerima pengurangan -5, -10, atau -15 poin tim.');
   if (sourceType === 'area_improvement' && amount !== 5) fail('invalid-argument', 'Perbaikan Area harus bernilai +5 poin tim.');
+  if (sourceType === 'pop_quiz_session' && Math.abs(amount) > 5000) fail('invalid-argument', 'Nilai Pop Quiz melewati batas maksimum sesi.');
+  let validatedAmount = amount;
+  if (sourceType === 'pop_quiz_session') {
+    const meta = input.metadata || {};
+    const correctCount = Number(meta.correctCount), wrongCount = Number(meta.wrongCount);
+    const employeeIdForQuiz = safeKey(input.subjectId, 'subjectId');
+    const quizSessionId = safeKey(input.sessionId || input.sourceId, 'sessionId');
+    if (quizSessionId !== safeKey(input.sourceId, 'sourceId')) {
+      fail('invalid-argument', 'sessionId Pop Quiz harus sama dengan sourceId.');
+    }
+    // Bind the callable to a session already saved by the application.
+    const sessionsSnap = await db.ref('soppulse_v11/employees/' + employeeIdForQuiz + '/checks/quizSessions').once('value');
+    const sessions = sessionsSnap.val();
+    const quizSession = Array.isArray(sessions)
+      ? sessions.find(item => item && item.id === quizSessionId)
+      : sessions && typeof sessions === 'object'
+        ? Object.values(sessions).find(item => item && item.id === quizSessionId)
+        : null;
+    if (!quizSession) fail('failed-precondition', 'Sesi Pop Quiz tidak ditemukan pada data karyawan yang tersimpan.');
+    const savedCorrect = Number(quizSession.passCount);
+    const savedWrong = Number(quizSession.failCount);
+    const savedAt = Number(quizSession.ts);
+    if (!Number.isInteger(savedCorrect) || savedCorrect < 0 || savedCorrect > 50
+        || !Number.isInteger(savedWrong) || savedWrong < 0 || savedWrong > 50
+        || savedCorrect + savedWrong < 1
+        || !Number.isSafeInteger(savedAt) || savedAt <= 0
+        || savedAt !== Number(input.createdAt)) {
+      fail('failed-precondition', 'Data sesi Pop Quiz tersimpan tidak valid atau tidak cocok dengan waktu transaksi.');
+    }
+    if (!Number.isInteger(correctCount) || correctCount !== savedCorrect
+        || !Number.isInteger(wrongCount) || wrongCount !== savedWrong) {
+      fail('invalid-argument', 'Jumlah jawaban Pop Quiz tidak cocok dengan sesi yang tersimpan.');
+    }
+    // The rubric is provisioned in the trusted RTDB config, never accepted from the browser.
+    const rubricSnap = await db.ref(ROOT + '/config/quizRubric').once('value');
+    const rubric = rubricSnap.val() || {};
+    const passPoints = Number(rubric.pointsPerCorrect);
+    const failPoints = Number(rubric.pointsPerWrong);
+    const rubricVersion = required(rubric.version, 'quizRubric.version', 40);
+    if (!Number.isSafeInteger(passPoints) || passPoints < 0 || passPoints > 100
+        || !Number.isSafeInteger(failPoints) || failPoints > 0 || failPoints < -100) {
+      fail('failed-precondition', 'Rubrik Pop Quiz server belum dikonfigurasi dengan benar.');
+    }
+    if (String(meta.rubricVersion || '') !== rubricVersion) {
+      fail('failed-precondition', 'Versi rubrik Pop Quiz sesi tidak sesuai dengan rubrik server.');
+    }
+    validatedAmount = savedCorrect * passPoints + savedWrong * failPoints;
+    if (!Number.isSafeInteger(validatedAmount) || amount !== validatedAmount) {
+      fail('invalid-argument', 'Nominal Pop Quiz tidak sesuai sesi tersimpan dan rubrik server.');
+    }
+  }
   if (['pop_quiz_session','individual_audit_session','spv_appreciation'].includes(sourceType) && subjectType !== 'employee') fail('invalid-argument', 'Sumber ini wajib menjadi transaksi karyawan.');
+  if (['area_audit','area_improvement'].includes(sourceType)) {
+    const teamId = safeKey(input.teamId, 'teamId');
+    if (teamId !== safeKey(input.subjectId, 'subjectId')) fail('invalid-argument', 'teamId harus sama dengan subjectId transaksi tim.');
+  }
+  if (!isAdmin && !['individual_audit_session','area_audit','area_improvement','pop_quiz_session','spv_appreciation'].includes(sourceType)) {
+    fail('permission-denied', 'SPV tidak memiliki hak untuk koreksi manual atau reversal ledger.');
+  }
   if (sourceType === 'reversal' && !input.reversesTransactionId) fail('invalid-argument', 'Reversal wajib menunjuk transaksi asal.');
   if (sourceType !== 'reversal' && input.reversesTransactionId) fail('invalid-argument', 'Referensi reversal tidak valid untuk sumber ini.');
   const subjectId = safeKey(input.subjectId, 'subjectId');
@@ -75,10 +141,23 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
   const evidenceRefs = Array.isArray(input.evidenceRefs) ? input.evidenceRefs.map(x=>String(x).trim()).filter(Boolean).slice(0,10) : [];
   if (sourceType === 'spv_appreciation') {
     if (!reason) fail('invalid-argument', 'Apresiasi SPV wajib memiliki alasan.');
-    if (!evidenceRefs.length || evidenceRefs.some(x=>!/^https?:\/\//i.test(x))) fail('invalid-argument', 'Apresiasi SPV wajib memiliki URL bukti HTTP(S).');
+    if (!evidenceRefs.length || evidenceRefs.some(x => {
+      try { const u = new URL(x); return !['http:','https:'].includes(u.protocol) || !u.hostname || !!u.username || !!u.password; }
+      catch (_) { return true; }
+    })) fail('invalid-argument', 'Apresiasi SPV wajib memiliki URL bukti HTTP(S) yang valid.');
     if (![3,5,6,7,8,9,10].includes(amount)) fail('invalid-argument', 'Nilai apresiasi tidak termasuk pilihan reward yang diizinkan.');
+    if (String(input.sourceId || '') !== String((input.metadata || {}).eventRef || '')) fail('invalid-argument', 'ID kejadian apresiasi tidak cocok dengan sourceId.');
   }
-  const idempotencyKey = safeKey(input.idempotencyKey, 'idempotencyKey');
+  const expectedIdempotencyKey = [
+    migrationPeriod, sourceType, sourceId,
+    ...(sourceType === 'spv_appreciation' ? [] : [subjectType, subjectId])
+  ].join('__').replace(/[.#$]/g, '_').replace(/[\\/\\[\\]]/g, '_')
+    .replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 100) || 'UNKNOWN';
+  const suppliedIdempotencyKey = safeKey(input.idempotencyKey, 'idempotencyKey');
+  if (suppliedIdempotencyKey !== expectedIdempotencyKey) {
+    fail('invalid-argument', 'idempotencyKey tidak sesuai identitas sumber transaksi.');
+  }
+  const idempotencyKey = expectedIdempotencyKey;
   const ref = db.ref(ROOT);
   const configSnap = await db.ref(ROOT + '/config/migration').once('value');
   const config = configSnap.val() || {};
@@ -87,7 +166,7 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
 
   const txId = crypto.randomUUID().replace(/-/g,'');
   const record = {
-    transactionId: txId, subjectType, subjectId, sourceType, sourceId, amount,
+    transactionId: txId, subjectType, subjectId, sourceType, sourceId, amount:validatedAmount,
     reason, createdBy: uid, createdAt, periodKey, migrationPeriod,
     idempotencyKey, status: 'committed'
   };
@@ -142,6 +221,42 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
   if (!result.committed) fail('aborted', 'Transaksi ditolak: periksa idempotensi atau transaksi reversal.');
   if (!committedRecord) fail('internal', 'Transaksi ledger tidak dapat diverifikasi setelah penyimpanan.');
   return { status:'committed', transactionId:committedRecord.transactionId, created, transaction:committedRecord };
+});
+
+
+// Admin-only control plane for the dedicated SPV ledger-writer allowlist.
+// This does not grant RTDB employee-record access or Firebase admin status.
+exports.setSpvLedgerWriter = onCall({ timeoutSeconds: 20, memory: '256MiB' }, async (request) => {
+  if (!request.auth) fail('unauthenticated', 'Silakan login sebagai admin.');
+  const db = getDatabase(adminApp);
+  const actorUid = request.auth.uid;
+  const adminSnap = await db.ref('soppulse_admins/' + actorUid).once('value');
+  if (adminSnap.val() !== true) fail('permission-denied', 'Hanya admin SOPPulse yang dapat mengatur akses SPV.');
+
+  const input = request.data || {};
+  const targetUid = String(input.targetUid || '').trim();
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(targetUid)) fail('invalid-argument', 'UID SPV tidak valid.');
+  if (typeof input.enabled !== 'boolean') fail('invalid-argument', 'enabled wajib bernilai true atau false.');
+
+  try {
+    await getAuth(adminApp).getUser(targetUid);
+  } catch (error) {
+    if (error && error.code === 'auth/user-not-found') fail('not-found', 'Akun Firebase SPV tidak ditemukan.');
+    throw error;
+  }
+
+  const eventId = crypto.randomUUID().replace(/-/g, '');
+  const now = Date.now();
+  const updates = {};
+  updates['soppulse_ledger_spv_writers/' + targetUid] = input.enabled ? true : null;
+  updates['soppulse_security_audit/ledger_spv_writer/' + eventId] = {
+    action: input.enabled ? 'grant' : 'revoke',
+    actorUid,
+    targetUid,
+    createdAt: now
+  };
+  await db.ref().update(updates);
+  return { status: 'updated', targetUid, enabled: input.enabled, eventId };
 });
 
 

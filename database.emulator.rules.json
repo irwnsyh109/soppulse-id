@@ -1,6 +1,12 @@
 {
   "rules": {
     ".write": "auth != null && auth.token.email === 'ledger-admin@example.test'",
+    "soppulse_ledger_spv_writers": {
+      "$uid": {
+        ".read": false,
+        ".write": false
+      }
+    },
     "soppulse_admins": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",

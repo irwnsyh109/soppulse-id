@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/net-points-migration
+      - feature/ledger-security-hardening-v2
   pull_request:
     branches:
       - main
