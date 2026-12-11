@@ -66,9 +66,9 @@ assert(logPointMatch[1].includes('showToast('),
   'ledger write failures must be visible instead of silently swallowed');
 assert(!logPointMatch[1].includes('.catch(() => {})'),
   'ledger write failures must not be silently swallowed');
-assert(html.includes('txId:quizSessionId'),
+assert(/txId:\\s*quizSessionId/.test(html),
   'Pop Quiz ledger transaction must reuse its quiz session ID');
-assert(html.includes('txId:auditEventId'),
+assert(/txId:\\s*auditEventId/.test(html),
   'Individual Audit ledger transaction must reuse its audit event ID');
 
 console.log('Firebase Rules, net-score and point-ledger structure checks passed.');
