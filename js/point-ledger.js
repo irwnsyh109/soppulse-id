@@ -45,7 +45,7 @@
       ];
       if (!allowedSources.includes(sourceType)) throw new Error('sourceType tidak dikenal.');
       const amount = signedInteger(input.amount);
-      if (amount === 0 && sourceType !== 'pop_quiz_session') throw new Error('Transaksi nol hanya diizinkan untuk mencatat sesi Pop Quiz yang netral.');
+      if (amount === 0 && !['pop_quiz_session','individual_audit_session'].includes(sourceType)) throw new Error('Transaksi nol hanya diizinkan untuk sesi Pop Quiz atau Audit Individu yang netral.');
       if (sourceType === 'spv_appreciation') {
         required(input.reason, 'Alasan apresiasi');
         if (!Array.isArray(input.evidenceRefs) || !input.evidenceRefs.length) {
