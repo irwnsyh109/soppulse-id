@@ -86,6 +86,17 @@ async function main() {
     'reusing an idempotency key with a different payload must fail'
   );
 
+  await assert.rejects(
+    ledger.commit(input({
+      sourceType: 'individual_audit_session',
+      sourceId: 'AUDIT-POSITIVE',
+      sessionId: 'AUDIT-POSITIVE',
+      amount: 5,
+      idempotencyKey: 'test-period|individual_audit_session|AUDIT-POSITIVE|employee|EMP-001'
+    })),
+    /Audit Individu tidak boleh menambah poin karyawan/
+  );
+
   const zeroNet = await ledger.commit(input({
     sourceId: 'QUIZ-ZERO',
     sessionId: 'QUIZ-ZERO',
@@ -115,6 +126,18 @@ async function main() {
   assert.equal(teamAudit.transaction.subjectType, 'team', 'Area Audit must be a team transaction');
   assert.equal(teamAudit.transaction.amount, -10);
 
+  await assert.rejects(
+    ledger.commit(input({
+      subjectType: 'team',
+      subjectId: 'TEAM_FASHION',
+      sourceType: 'area_audit',
+      sourceId: 'AREA-INVALID',
+      amount: -7,
+      idempotencyKey: 'test-period|area_audit|AREA-INVALID|team|TEAM_FASHION'
+    })),
+    /Audit Area hanya menerima pengurangan/
+  );
+
   const teamImprovement = await ledger.commit(input({
     subjectType: 'team',
     subjectId: 'TEAM_FASHION',
@@ -125,6 +148,18 @@ async function main() {
     idempotencyKey: 'test-period|area_improvement|FIX-TEAM-001|team|TEAM_FASHION'
   }));
   assert.equal(teamImprovement.transaction.subjectType, 'team', 'Area improvement should be recorded at team level');
+
+  await assert.rejects(
+    ledger.commit(input({
+      subjectType: 'team',
+      subjectId: 'TEAM_FASHION',
+      sourceType: 'area_improvement',
+      sourceId: 'FIX-INVALID',
+      amount: 10,
+      idempotencyKey: 'test-period|area_improvement|FIX-INVALID|team|TEAM_FASHION'
+    })),
+    /Perbaikan Area harus bernilai \+5/
+  );
 
   const teamReversal = await ledger.commit(input({
     subjectType: 'team',
