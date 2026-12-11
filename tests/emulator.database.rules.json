@@ -1,6 +1,5 @@
 {
   "rules": {
-    ".read": "auth != null && auth.token.email === 'ledger-admin@example.test'",
     ".write": "auth != null && auth.token.email === 'ledger-admin@example.test'",
     "soppulse_admins": {
       "$uid": {
