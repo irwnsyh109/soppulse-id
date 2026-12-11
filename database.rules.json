@@ -8,7 +8,7 @@
       }
     },
     "soppulse_points_v1": {
-      ".read": "auth != null && root.child('soppulse_admins').child(auth.uid).val() === true",
+      ".read": "auth != null && auth.token.email === 'ledger-admin@example.test'",
       ".write": false
     }
   }
