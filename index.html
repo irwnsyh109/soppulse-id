@@ -1395,7 +1395,7 @@ function netEmployeeRows(rows,period,dayOnly=false,filters={}) {
     map[id].days.add(ledgerDateKey(tx.createdAt));
   });
   const q=String(filters.query||'').toLowerCase(),dept=filters.dept||'ALL';
-  return empList().filter(e=>!scoreBreakdown(e).excused&&(dept==='ALL'||e.division===dept)&&(!q||[e.name,e.id,e.division].some(v=>String(v).toLowerCase().includes(q))))
+  return empList().filter(e=>(dept==='ALL'||e.division===dept)&&(!q||[e.name,e.id,e.division].some(v=>String(v).toLowerCase().includes(q))))
     .map(emp=>({emp,net:map[emp.id]?.net||0,transactions:map[emp.id]?.transactions||0,days:map[emp.id]?.days.size||0}))
     .sort((a,b)=>b.net-a.net||a.emp.name.localeCompare(b.emp.name,'id')||a.emp.id.localeCompare(b.emp.id));
 }
@@ -2756,11 +2756,18 @@ function exportLeaderboardCsv() {
   downloadBlob(`soppulse_leaderboard_${todayKey()}.csv`, toCSV(rows), 'text/csv;charset=utf-8');
   showToast('Rekap CSV diunduh.', 'success');
 }
-function exportMonthlyCsv() {
-  const agg = monthAggregate(monthlyMonth);
-  const rows = [['ID','Nama','Divisi','Hari','Rata-rata']];
-  empList().forEach(e => { const a = agg[e.id]; rows.push([e.id, e.name, e.division, a ? a.days || 0 : 0, a ? Number(a.avg || 0).toFixed(1) : '0.0']); });
-  downloadBlob(`soppulse_monthly_${monthlyMonth}.csv`, toCSV(rows), 'text/csv;charset=utf-8');
+async function exportMonthlyCsv() {
+  const snapshot=await loadNetLedgerSnapshot();
+  if(snapshot.active){
+    const data=netEmployeeRows(snapshot.rows,monthlyMonth,false,{query:'',dept:'ALL'});
+    const rows=[['ID','Nama','Divisi','Hari Aktif','Transaksi','Net Poin']];
+    data.forEach(r=>rows.push([r.emp.id,r.emp.name,r.emp.division,r.days,r.transactions,r.net]));
+    downloadBlob(`soppulse_monthly_${monthlyMonth}_net-points.csv`,toCSV(rows),'text/csv;charset=utf-8');
+  }else{
+    const agg=monthAggregate(monthlyMonth),rows=[['ID','Nama','Divisi','Hari','Rata-rata']];
+    empList().forEach(e=>{const a=agg[e.id];rows.push([e.id,e.name,e.division,a?a.days||0:0,a?Number(a.avg||0).toFixed(1):'0.0']);});
+    downloadBlob(`soppulse_monthly_${monthlyMonth}.csv`,toCSV(rows),'text/csv;charset=utf-8');
+  }
   showToast('Bulanan CSV diunduh.', 'success');
 }
 function exportArchivesJson() {
