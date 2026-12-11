@@ -66,7 +66,7 @@ async function main() {
     soppulse_ledger_spv_writers: { [spv.uid]: true, [spv2.uid]: true },
     soppulse_v11: {
       employees: {
-        'EMP-001': { id: 'EMP-001', name: 'Employee One' },
+        'EMP-001': { id: 'EMP-001', name: 'Employee One', checks: { quizSessions: [{ id: 'EMULATOR-QUIZ-001', passCount: 1, failCount: 0, ts: now }] } },
         'EMP-002': { id: 'EMP-002', name: 'Employee Two' },
         'EMP-003': { id: 'EMP-003', name: 'Employee Three' }
       }
@@ -106,19 +106,30 @@ async function main() {
 
   const forgedQuizAmount = await call('commitPointLedgerTransaction', admin.token, {
     ...payload,
-    sourceId: 'EMULATOR-QUIZ-FORGED-AMOUNT',
-    idempotencyKey: PERIOD_ID + '__pop_quiz_session__EMULATOR-QUIZ-FORGED-AMOUNT__employee__EMP-001',
+    sourceId: 'EMULATOR-QUIZ-001',
+    sessionId: 'EMULATOR-QUIZ-001',
+    idempotencyKey: PERIOD_ID + '__pop_quiz_session__EMULATOR-QUIZ-001__employee__EMP-001',
     amount: 500
   });
   assert.equal(forgedQuizAmount.body.error?.status, 'INVALID_ARGUMENT', 'server must reject a Pop Quiz amount not derived from the trusted rubric');
 
   const forgedQuizRubric = await call('commitPointLedgerTransaction', admin.token, {
     ...payload,
-    sourceId: 'EMULATOR-QUIZ-FORGED-RUBRIC',
-    idempotencyKey: PERIOD_ID + '__pop_quiz_session__EMULATOR-QUIZ-FORGED-RUBRIC__employee__EMP-001',
+    sourceId: 'EMULATOR-QUIZ-001',
+    sessionId: 'EMULATOR-QUIZ-001',
+    idempotencyKey: PERIOD_ID + '__pop_quiz_session__EMULATOR-QUIZ-001__employee__EMP-001',
     metadata: { correctCount: 1, wrongCount: 0, rubricVersion: 'browser-invented' }
   });
   assert.equal(forgedQuizRubric.body.error?.status, 'FAILED_PRECONDITION', 'server must reject a browser-invented Pop Quiz rubric version');
+
+  const missingQuizSession = await call('commitPointLedgerTransaction', admin.token, {
+    ...payload,
+    sourceId: 'EMULATOR-QUIZ-NOT-SAVED',
+    sessionId: 'EMULATOR-QUIZ-NOT-SAVED',
+    idempotencyKey: PERIOD_ID + '__pop_quiz_session__EMULATOR-QUIZ-NOT-SAVED__employee__EMP-001'
+  });
+  assert.equal(missingQuizSession.body.error?.status, 'FAILED_PRECONDITION',
+    'server must reject a Pop Quiz session that was never persisted for the employee');
 
   const duplicate = await call('commitPointLedgerTransaction', admin.token, payload);
   assert.equal(duplicate.body.result?.created, false, 'idempotent retry must not create another transaction');
