@@ -2,11 +2,10 @@ const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken
 const CLOCK_SKEW_SECONDS = 60;
 const MAX_TOKEN_LENGTH = 12000;
 
-function json(body, status=200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type':'application/json; charset=utf-8', 'cache-control':'no-store', 'x-content-type-options':'nosniff' }
-  });
+function json(body, status=200, origin=null) {
+  const headers = { 'content-type':'application/json; charset=utf-8', 'cache-control':'no-store', 'x-content-type-options':'nosniff', 'vary':'Origin' };
+  if (origin) headers['access-control-allow-origin'] = origin;
+  return new Response(JSON.stringify(body), { status, headers });
 }
 
 function decodePart(part) {
@@ -80,7 +79,7 @@ export default {
     const allowedOrigin = env.APP_ORIGIN || 'https://irwnsyh109.github.io';
     if (origin && origin !== allowedOrigin) return json({ok:false,error:'Origin not allowed'},403);
     const result = await authorizeSpvRequest(request,env);
-    if (!result.ok) return json({ok:false,error:result.reason},result.status);
-    return json({ok:true,role:result.role,serverTime:new Date().toISOString(),uid:result.uid});
+    if (!result.ok) return json({ok:false,error:result.reason},result.status,origin || allowedOrigin);
+    return json({ok:true,role:result.role,serverTime:new Date().toISOString(),uid:result.uid},200,origin || allowedOrigin);
   }
 };
