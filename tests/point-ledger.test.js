@@ -67,10 +67,11 @@ async function main() {
       config: { migration: { status: 'active', activePeriod: 'test-period', cutoverAt: 1000 } }
     }
   });
+  let txSequence = 0;
   const ledger = globalThis.SOPPulsePointLedger.create({
     database: db,
     now: () => 2000,
-    idFactory: () => 'TX-MOCK'
+    idFactory: () => 'TX-MOCK-' + (++txSequence)
   });
 
   const first = await ledger.commit(input());
