@@ -128,12 +128,6 @@ async function main() {
   const mismatchedSummary = await call('getMyPointSummary', mismatch.token);
   assert.ok(mismatchedSummary.body.error, 'approved UID mapped to a different empId must be denied');
 
-  const directRead = await databaseRequest('soppulse_points_v1/transactions', 'GET', undefined, employee.token, activeNamespace);
-  assert.ok(
-    !directRead.ok || directRead.body === null,
-    'employee direct ledger read must not expose transaction data: ' + JSON.stringify(directRead)
-  );
-
   const directWrite = await databaseRequest(
     'soppulse_points_v1/transactions/forged',
     'PUT',
@@ -141,7 +135,13 @@ async function main() {
     employee.token,
     activeNamespace
   );
-  assert.equal(directWrite.ok, false, 'employee direct ledger write must be denied by emulator rules');
+  assert.equal(directWrite.ok, false, 'employee direct ledger write must be denied by emulator rules: ' + JSON.stringify(directWrite));
+
+  const directRead = await databaseRequest('soppulse_points_v1/transactions', 'GET', undefined, employee.token, activeNamespace);
+  assert.ok(
+    !directRead.ok || directRead.body === null,
+    'employee direct ledger read must not expose transaction data: ' + JSON.stringify(directRead)
+  );
 
   console.log('PASS: Firebase Emulator integration tests (8 security/idempotency assertions)');
 }
