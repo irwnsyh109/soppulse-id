@@ -1967,7 +1967,7 @@ function renderSelectedEmployee() {
   <div class="mt-2 p-3 rounded-xl bg-white border border-indigo-100 text-[11px]">${todayAttendanceByEmp[e.id] ? '<span class="font-bold text-emerald-700">✓ Check-in terverifikasi dari QR SPV</span>' : '<span class="font-bold text-slate-500">Belum check-in — penilaian dikunci</span>'}</div>
   <div class="mt-2 pt-2 border-t border-indigo-200 flex flex-wrap justify-end gap-2">
     <button type="button" onclick="auditTab('person')" class="text-[11px] font-bold text-indigo-700 hover:underline">👤 Profil</button>
-    <button type="button" onclick="openPointCorrection()" class="text-[11px] font-bold text-emerald-700 hover:underline">✏️ Koreksi poin</button>
+    ${todayAttendanceByEmp[e.id] ? '<button type="button" onclick="openPointCorrection()" class="text-[11px] font-bold text-emerald-700 hover:underline">✏️ Koreksi poin</button>' : ''}
     <button type="button" onclick="openPointHistory()" class="text-[11px] font-bold text-slate-700 hover:underline">📜 Riwayat poin</button>
     <button type="button" onclick="openRulesEditor()" class="text-[11px] font-bold text-amber-700 hover:underline">⚙️ Aturan poin</button>
     <button type="button" onclick="resetEmployeePassword('${escapeHtml(e.id)}')" class="text-[11px] font-bold text-indigo-700 hover:underline">🗝 Reset password</button>
@@ -2714,6 +2714,8 @@ function openClaimsList() {
 /* ---------- point tools ---------- */
 function openPointCorrection() {
   const e = getSelectedEmployee(); if (!e) return;
+  if (!isSpvUnlocked) return;
+  if (!todayAttendanceByEmp[e.id]) { showToast('Karyawan belum check-in melalui QR SPV hari ini, jadi belum bisa dinilai.', 'warning'); return; }
   const box = $('modal-content'); if (!box) return;
   box.innerHTML = `<div class="flex justify-between items-start gap-2 mb-3">
     <h3 class="text-lg font-extrabold">✏️ Koreksi Poin — ${escapeHtml(e.name)}</h3>
@@ -2730,7 +2732,7 @@ function openPointCorrection() {
   $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
 }
 function applyPointCorrection() {
-  if (!canPush()) return;
+  if (!canPush() || !isSpvUnlocked) return;
   const e = getSelectedEmployee(); if (!e) return;
   if (!todayAttendanceByEmp[e.id]) { showToast('Karyawan belum check-in melalui QR SPV hari ini, jadi belum bisa dinilai.', 'warning'); return; }
   const adj = Math.round(safeNumber($('pc-adj')?.value, 0));
@@ -3757,24 +3759,6 @@ async function doLogin() {
 }
 
 /* ---------- demo / reset ---------- */
-function simulateBatchEvents() {
-  if (userRole !== 'spv' || !isSpvUnlocked || !canPush()) { showToast('Butuh akses SPV.', 'warning'); return; }
-  const list = empList();
-  if (!list.length) { showToast('Tambah karyawan dulu.', 'warning'); return; }
-  let changed = 0;
-  for (let i = 0; i < 3 && i < list.length; i++) {
-    const e = list[Math.floor(Math.random() * list.length)];
-    e.checks = defaultChecks(e.checks);
-    if (Math.random() < 0.5) e.checks.areaFindings.push({ id:uid('AREA'), division:e.division || 'Divisi Demo', brand:'Brand Demo', severity:['ringan','sedang','berat'][Math.floor(Math.random()*3)], cleanedUnder15:false, ts:Date.now() });
-    else e.checks.quizFailCount = Math.min(3, e.checks.quizFailCount + 1);
-    pointMeta = { category: 'Demo', reason: 'Simulasi audit', kind: 'auto' , txId: uid('TX')};
-    saveEmp(e, false);
-    changed++;
-  }
-  addLog('SIMULATE', '—', changed + ' karyawan disimulasi');
-  renderApp();
-  showToast('Audit acak disimulasikan.', 'success');
-}
 async function toggleStoreClosing() {
   if (userRole !== 'spv' || !canPush()) return;
   if (!meta.isClosed) {
@@ -3997,7 +3981,7 @@ Object.assign(window, {
   submitSelfRequest, openShareEmployeeModal, closeShareEmployeeModal,
   openGuestShareModal, closeGuestShareModal, copyEmployeeLink, copyGuestLink, copySpvLink,
   printEmpQr, printGuestQr, regenerateEmpQr, regenerateGuestQr, saveFirebaseConfig,
-  clearFirebaseConfig, copyFirebaseRules, simulateBatchEvents, toggleStoreClosing,
+  clearFirebaseConfig, copyFirebaseRules, toggleStoreClosing,
   refreshData, selectEmployeeForSpv, renderSpvEmployeeList, renderPerformanceTimeline, setIndividualAuditDraft, saveIndividualAuditDraft, setIndividualAuditReason, selectPerformanceEmployee, renderApp, spNavigate, openMoreMenu, closeMoreMenu
 });
 
