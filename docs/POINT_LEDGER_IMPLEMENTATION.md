@@ -108,7 +108,7 @@ Do not guess the cutover date. Sessions with timestamps earlier than `cutoverAt`
 - Deleting a committed Area Audit / Area Improvement source requires a compensating `reversal` transaction. A source marked pending is blocked from deletion until reconciled. Original ledger transactions are never edited or removed.
 - Daily and monthly leaderboard views switch to net ledger balances only when migration is active. Before activation, the existing legacy score view remains available and is labelled as legacy. Monthly CSV export follows the same source selection and uses net points after activation.
 - The ledger snapshot is read only in a verified admin session under the current rules. Employee-facing ledger read permissions still require a separately designed and reviewed Firebase rule strategy before company rollout.
-- There is no SPV Appreciation input workflow in the current application source yet. The adapter already validates `reason` and at least one `evidenceRefs` item for `spv_appreciation`; a user-facing capture/upload flow remains a separate implementation task and must not be represented as completed.
+- SPV Appreciation now has an SPV form requiring category, positive amount, unique event reference, reason, and an HTTP(S) evidence URL. The approved point choices are +3 for ordinary appreciation and +5 to +10 for exceptional appreciation; no daily/monthly cap is imposed. The source record stores SPV identity and timestamp, retries safely, and the adapter requires reason plus at least one evidence reference. Evidence is linked by URL in this iteration; direct file upload is not included.
 
 ## Verification update
 
