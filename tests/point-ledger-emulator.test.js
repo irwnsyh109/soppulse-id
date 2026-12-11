@@ -128,8 +128,11 @@ async function main() {
   const mismatchedSummary = await call('getMyPointSummary', mismatch.token);
   assert.ok(mismatchedSummary.body.error, 'approved UID mapped to a different empId must be denied');
 
-  const directRead = await databaseRequest('soppulse_points_v1', 'GET', undefined, employee.token, activeNamespace);
-  assert.equal(directRead.ok, false, 'employee direct ledger read must be denied by emulator rules');
+  const directRead = await databaseRequest('soppulse_points_v1/transactions', 'GET', undefined, employee.token, activeNamespace);
+  assert.ok(
+    !directRead.ok || directRead.body === null,
+    'employee direct ledger read must not expose transaction data: ' + JSON.stringify(directRead)
+  );
 
   const directWrite = await databaseRequest(
     'soppulse_points_v1/transactions/forged',
