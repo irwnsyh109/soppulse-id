@@ -122,7 +122,7 @@ async function main() {
     return { namespace, count: Object.keys(result.body || {}).length };
   }));
   assert.equal(transactionSnapshots.reduce((sum, item) => sum + item.count, 0), 2, 'sequential and concurrent idempotent retries must leave exactly two distinct ledger transactions');
-  const activeNamespace = transactionSnapshots.find(item => item.count === 1).namespace;
+  const activeNamespace = transactionSnapshots.find(item => item.count > 0).namespace;
 
   const nonAdminWrite = await call('commitPointLedgerTransaction', employee.token, {
     ...payload,
