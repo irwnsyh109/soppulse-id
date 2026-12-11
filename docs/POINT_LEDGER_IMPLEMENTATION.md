@@ -144,3 +144,10 @@ Do not guess the cutover date. Sessions with timestamps earlier than `cutoverAt`
 - getMyPointSummary now verifies both identity layers: normalized Firebase Auth email to a unique employee record, and authenticated UID to an approved soppulse_members_v11/{uid} membership whose empId exactly matches that employee record.
 - Pending, missing, or mismatched membership records are denied. The client cannot submit an employee ID to choose whose balance is returned.
 - This check follows the app's existing employee approval model. It has been added to the feature branch but has not yet been exercised against Firebase Emulator or a live project.
+
+
+## Employee identity unit tests
+
+- Added `functions/employee-identity.js` as a pure resolver shared by the callable and Node tests.
+- Added `tests/employee-identity.test.js` covering frontend-compatible ID normalization, invalid email domain/local-part, missing or pending membership, mismatched UID membership, and normalized-ID collisions.
+- Run both identity and ledger test suites with `npm test` from the functions folder. These checks do not emulate Firebase Authentication, Realtime Database Rules, callable deployment, or concurrent device activity.
