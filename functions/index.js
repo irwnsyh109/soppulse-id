@@ -102,7 +102,16 @@ exports.commitPointLedgerTransaction = onCall({ enforceAppCheck: false, timeoutS
     if (!evidenceRefs.length || evidenceRefs.some(x=>!/^https?:\/\//i.test(x))) fail('invalid-argument', 'Apresiasi SPV wajib memiliki URL bukti HTTP(S).');
     if (![3,5,6,7,8,9,10].includes(amount)) fail('invalid-argument', 'Nilai apresiasi tidak termasuk pilihan reward yang diizinkan.');
   }
-  const idempotencyKey = safeKey(input.idempotencyKey, 'idempotencyKey');
+  const expectedIdempotencyKey = [
+    migrationPeriod, sourceType, sourceId,
+    ...(sourceType === 'spv_appreciation' ? [] : [subjectType, subjectId])
+  ].join('__').replace(/[.#$]/g, '_').replace(/[\\/\\[\\]]/g, '_')
+    .replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 100) || 'UNKNOWN';
+  const suppliedIdempotencyKey = safeKey(input.idempotencyKey, 'idempotencyKey');
+  if (suppliedIdempotencyKey !== expectedIdempotencyKey) {
+    fail('invalid-argument', 'idempotencyKey tidak sesuai identitas sumber transaksi.');
+  }
+  const idempotencyKey = expectedIdempotencyKey;
   const ref = db.ref(ROOT);
   const configSnap = await db.ref(ROOT + '/config/migration').once('value');
   const config = configSnap.val() || {};
