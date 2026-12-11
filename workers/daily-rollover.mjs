@@ -243,6 +243,7 @@ export async function runRollover(env, scheduledTime=Date.now()) {
       };
       emp.checkIn = '';
       emp.attendanceStatus = 'off';
+      emp.scoreDate = today;
       emp.manualAdj = 0;
       emp.isClosed = false;
       emp.baseScore = 0; emp.finalScore = 0; emp.liveScore = 0; emp.closingScore = 0;
