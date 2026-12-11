@@ -689,7 +689,7 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead><tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            <th class="py-2.5 px-3 w-12">Rank</th><th class="py-2.5 px-2">Karyawan</th><th class="py-2.5 px-2 hidden md:table-cell">Hari</th><th class="py-2.5 px-3 text-right">Rata-rata</th>
+            <th class="py-2.5 px-3 w-12">Rank</th><th class="py-2.5 px-2">Karyawan</th><th class="py-2.5 px-2 hidden md:table-cell">Hari</th><th class="py-2.5 px-3 text-right">Total Bersih</th>
           </tr></thead>
           <tbody id="monthly-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
         </table>
@@ -2421,17 +2421,50 @@ function closeEmployeeModal() {
 window.openEmployeeModal = openEmployeeModal;
 window.closeEmployeeModal = closeEmployeeModal;
 
-/* ---------- monthly ---------- */
+/* ---------- monthly net snapshots ---------- */
+function upsertDailySnapshot(emp, date = todayKey()) {
+  if (!emp || !/^\\d{4}-\\d{2}-\\d{2}$/.test(String(date))) return null;
+  const breakdown = scoreBreakdown(emp);
+  const snapshots = emp.dailySnapshots && typeof emp.dailySnapshots === 'object' && !Array.isArray(emp.dailySnapshots)
+    ? emp.dailySnapshots : {};
+  const snapshot = {
+    date, netScore: Number(breakdown.score) || 0,
+    attendanceStatus: normStatus(emp.attendanceStatus),
+    countedDay: normStatus(emp.attendanceStatus) !== 'off' || !!emp.checkIn,
+    snapshotAt: Date.now(), schemaVersion: 1
+  };
+  // One key per employee/date: re-closing revises the same snapshot instead of double-counting.
+  snapshots[date] = snapshot;
+  emp.dailySnapshots = snapshots;
+  return snapshot;
+}
 function monthAggregate(mon) {
-  const data = lsGet(LS_MONTH(mon), {});
-  return data;
+  const legacy = lsGet(LS_MONTH(mon), {});
+  const aggregate = {};
+  empList().forEach(emp => {
+    const snapshots = Object.values(emp.dailySnapshots || {})
+      .filter(s => s && s.date && String(s.date).slice(0, 7) === mon && Number.isFinite(Number(s.netScore)));
+    if (snapshots.length) {
+      aggregate[emp.id] = {
+        days: snapshots.filter(s => s.countedDay).length,
+        net: snapshots.reduce((sum, s) => sum + Number(s.netScore), 0),
+        snapshotCount: snapshots.length, source: 'daily_snapshots'
+      };
+    } else if (legacy && legacy[emp.id] && Number.isFinite(Number(legacy[emp.id].avg))) {
+      // Legacy average archives cannot be converted into a trustworthy monthly net total.
+      aggregate[emp.id] = { days: Number(legacy[emp.id].days || 0), net: null, source: 'legacy_average' };
+    } else {
+      aggregate[emp.id] = { days: 0, net: 0, snapshotCount: 0, source: 'empty' };
+    }
+  });
+  return aggregate;
 }
 function renderMonthly() {
   const sel = $('monthly-select');
   if (sel) {
     const months = [];
     const now = new Date();
-    for (let i = 0; i < 12; i++) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push(d.toISOString().slice(0,7)); }
+    for (let i = 0; i < 12; i++) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push(d.toLocaleDateString('en-CA').slice(0,7)); }
     sel.innerHTML = months.map(m => `<option value="${m}"${m === monthlyMonth ? ' selected' : ''}>${m}</option>`).join('');
   }
   const agg = monthAggregate(monthlyMonth);
@@ -2439,8 +2472,13 @@ function renderMonthly() {
   const dept = $('monthly-dept')?.value || 'ALL';
   const rows = empList()
     .filter(e => (dept === 'ALL' || e.division === dept) && (!q || [e.name, e.id].some(v => String(v).toLowerCase().includes(q))))
-    .map(e => { const a = agg[e.id]; return { emp: e, days: a ? a.days || 0 : 0, avg: a ? Number(a.avg || 0) : 0 }; })
-    .sort((a, b) => b.avg - a.avg);
+    .map(e => { const a = agg[e.id] || {days:0,net:0,source:'empty'}; return { emp:e, days:Number(a.days||0), net:a.net === null ? null : Number(a.net||0), source:a.source }; })
+    .sort((a,b) => {
+      if (a.net === null && b.net !== null) return 1;
+      if (b.net === null && a.net !== null) return -1;
+      return (b.net || 0) - (a.net || 0) || a.emp.name.localeCompare(b.emp.name);
+    });
+  const ranked = rows.filter(r => r.net !== null && r.source === 'daily_snapshots');
   const totalPages = Math.max(1, Math.ceil(rows.length / MONTHLY_PER_PAGE));
   monthlyPage = Math.min(Math.max(1, monthlyPage), totalPages);
   const start = (monthlyPage - 1) * MONTHLY_PER_PAGE;
@@ -2450,19 +2488,19 @@ function renderMonthly() {
     <td class="py-2 px-3 font-black text-slate-700">${start + i + 1}</td>
     <td class="py-2 px-2"><div class="font-semibold truncate">${escapeHtml(r.emp.name)}</div><div class="text-[10px] text-slate-500">${r.emp.id}</div></td>
     <td class="py-2 px-2 hidden md:table-cell">${r.days}</td>
-    <td class="py-2 px-3 text-right font-black text-indigo-700">${r.avg.toFixed(1)}</td>
+    <td class="py-2 px-3 text-right font-black text-indigo-700">${r.net === null ? '<span class="text-slate-400 text-[10px]">Arsip lama</span>' : (r.source === 'daily_snapshots' ? r.net.toFixed(1) : '0.0')}</td>
   </tr>`).join('') : '<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">Belum ada data bulan ini.</td></tr>';
-  if ($('monthly-pagination-info')) $('monthly-pagination-info').textContent = rows.length ? `Hal ${monthlyPage}/${totalPages} • ${rows.length} karyawan` : '—';
+  if ($('monthly-pagination-info')) $('monthly-pagination-info').textContent = rows.length ? `Hal ${monthlyPage}/${totalPages} • ${rows.length} karyawan • ${ranked.length} punya snapshot` : '—';
   const podium = $('monthly-podium');
   if (podium) {
-    const top = rows.slice(0, 3);
+    const top = ranked.slice(0, 3);
     const styles = ['from-amber-400 to-amber-600', 'from-slate-300 to-slate-500', 'from-amber-600 to-amber-800'];
     podium.innerHTML = top.length ? top.map((r, i) => `<div class="rounded-2xl bg-gradient-to-br ${styles[i]} p-3 text-white shadow">
       <p class="text-[10px] font-bold opacity-90">Peringkat ${i+1}</p>
       <p class="text-base font-black truncate mt-0.5">${escapeHtml(r.emp.name)}</p>
-      <p class="text-[11px] opacity-90">${r.days} hari</p>
-      <p class="text-xl font-black mt-1">${r.avg.toFixed(1)}</p>
-    </div>`).join('') : '<p class="col-span-full text-xs text-slate-400 text-center py-3">Belum ada data.</p>';
+      <p class="text-[11px] opacity-90">${r.days} hari tercatat</p>
+      <p class="text-xl font-black mt-1">${r.net.toFixed(1)} poin bersih</p>
+    </div>`).join('') : '<p class="col-span-full text-xs text-slate-400 text-center py-3">Belum ada snapshot harian. Arsip rata-rata lama tidak dapat dikonversi menjadi total bersih.</p>';
   }
   if ($('monthly-status-pill')) $('monthly-status-pill').textContent = monthlyMonth === thisMonth() ? 'Berjalan' : 'Arsip';
 }
@@ -2479,18 +2517,27 @@ function closeMonth() {
   showToast('Bulan dikunci.', 'success');
 }
 function generateDemoMonthly() {
-  const agg = {};
-  empList().forEach(e => { agg[e.id] = { days: 20 + Math.floor(Math.random() * 6), avg: 60 + Math.random() * 40 }; });
-  lsSet(LS_MONTH(monthlyMonth), agg);
+  const demo = { schemaVersion: 1, demo: true, employees: {} };
+  empList().forEach(e => {
+    const count = 20 + Math.floor(Math.random() * 6);
+    const snapshots = {};
+    for (let day = 1; day <= count; day++) {
+      const date = monthlyMonth + '-' + String(day).padStart(2, '0');
+      snapshots[date] = { date, netScore: Math.round((Math.random() * 180 - 30) * 10) / 10, countedDay: true, attendanceStatus: 'present', snapshotAt: Date.now(), schemaVersion: 1, demo: true };
+    }
+    demo.employees[e.id] = { days: count, net: Object.values(snapshots).reduce((sum, x) => sum + x.netScore, 0), snapshots };
+  });
+  lsSet(LS_MONTH(monthlyMonth), demo);
   renderMonthly();
-  showToast('Data demo bulanan dibuat.', 'success');
+  showToast('Data demo net bulanan dibuat (hanya browser ini).', 'success');
 }
 function clearDemoMonthly() {
   localStorage.removeItem(LS_MONTH(monthlyMonth));
   renderMonthly();
-  showToast('Data demo dihapus.', 'info');
+  showToast('Data demo/arsip lokal dihapus.', 'info');
 }
 
+/* ---------- roster ---------- */
 /* ---------- roster ---------- */
 function renderRoster() {
   const tbody = $('roster-tbody'); if (!tbody) return;
@@ -2570,8 +2617,8 @@ function exportLeaderboardCsv() {
 }
 function exportMonthlyCsv() {
   const agg = monthAggregate(monthlyMonth);
-  const rows = [['ID','Nama','Divisi','Hari','Rata-rata']];
-  empList().forEach(e => { const a = agg[e.id]; rows.push([e.id, e.name, e.division, a ? a.days || 0 : 0, a ? Number(a.avg || 0).toFixed(1) : '0.0']); });
+  const rows = [['ID','Nama','Divisi','Hari Tercatat','Total Poin Bersih','Sumber']];
+  empList().forEach(e => { const a = agg[e.id] || {days:0,net:0,source:'empty'}; rows.push([e.id, e.name, e.division, a.days || 0, a.net === null ? '' : Number(a.net || 0).toFixed(1), a.source]); });
   downloadBlob(`soppulse_monthly_${monthlyMonth}.csv`, toCSV(rows), 'text/csv;charset=utf-8');
   showToast('Bulanan CSV diunduh.', 'success');
 }
@@ -3853,7 +3900,7 @@ async function toggleStoreClosing() {
     const yes = await openConfirm('Tutup toko?', 'Leaderboard hari ini akan dikunci.');
     if (!yes) return;
     meta.isClosed = true;
-    empList().forEach(e => { e.isClosed = true; e.closingScore = scoreBreakdown(e).score; saveEmp(e, false); });
+    empList().forEach(e => { e.isClosed = true; e.closingScore = scoreBreakdown(e).score; upsertDailySnapshot(e, meta.date || todayKey()); saveEmp(e, false); });
     saveMeta();
     addLog('CLOSE_STORE', '—', 'Toko dikunci');
     showToast('Toko ditutup. Skor dikunci.', 'success');
@@ -3870,6 +3917,8 @@ async function resetAllDayData() {
   if (userRole !== 'spv' || !canPush()) return;
   const yes = await openConfirm('Hari baru?', 'Data hari ini diarsipkan dan direset di server. Tindakan ini tidak dapat dibatalkan.');
   if (!yes) return;
+  const closingDate = meta.date || todayKey();
+  Object.values(employees).forEach(emp => upsertDailySnapshot(emp, closingDate));
   const archive = { meta, employees: JSON.parse(JSON.stringify(employees)), logs, requests, appeals };
   const nextMeta = { isClosed: false, date: todayKey(), lastUpdated: Date.now() };
   try {
