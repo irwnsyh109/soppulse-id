@@ -221,13 +221,13 @@ export async function runRollover(env, scheduledTime=Date.now()) {
         attendanceStatus:hasAttendancePrior ? 'present' : 'off',
         countedDay:hasAttendancePrior,
         snapshotAt:now,
-        schemaVersion:1
+        schemaVersion:2, source:'qr_attendance_v2'
       };
       Object.entries(attendanceDays).forEach(([date]) => {
         if (date !== priorDate && !snapshots[date]) {
           snapshots[date] = {
             date, netScore:0, attendanceStatus:'present',
-            countedDay:true, snapshotAt:now, schemaVersion:1
+            countedDay:true, snapshotAt:now, schemaVersion:2, source:'qr_attendance_v2'
           };
         }
       });
