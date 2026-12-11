@@ -30,5 +30,7 @@ assert.equal(normalized.individualAudit.uniform,0,'positive individual audit val
 assert.equal(normalized.quizPassCount,50,'quiz counts remain capped at 50');
 assert(workerSource.includes('emp.scoreDate === priorDate'), 'previous-day points must match the employee score date');
 assert(workerSource.includes('emp.scoreDate = today'), 'rollover must stamp the new WIB score date');
+assert(workerSource.includes("source:'qr_attendance_v2'"), 'server snapshots must be tagged as QR attendance v2');
+assert(workerSource.includes('schemaVersion:2'), 'server rollover must not create legacy-version snapshots');
 
 console.log('WIB clock and daily net rollover tests passed.');
