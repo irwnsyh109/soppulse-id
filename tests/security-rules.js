@@ -41,4 +41,16 @@ for (const path of ['soppulse_members_v11', 'soppulse_attendance_v11', 'soppulse
   assert(rules[path], path + ' rules must exist');
 }
 
-console.log('Firebase Rules structure checks passed.');
+
+const scoreFnMatch = html.match(/function scoreBreakdown\(emp\) \{[\s\S]*?return \{ base, delta, raw, score: ([^,]+), checks: c/);
+assert(scoreFnMatch, 'scoreBreakdown must expose the uncapped net score');
+assert.equal(scoreFnMatch[1].trim(), 'raw',
+  'net score must preserve negative values and must not cap positive totals');
+assert(!html.includes('Math.max(0, Math.min(500, raw))'),
+  'legacy 0–500 score clamp must be removed');
+assert(!html.includes('Math.max(0, Math.min(500, Number(emp.closingScore)))'),
+  'legacy closing-score clamp must be removed');
+assert(html.includes('emp.closingScore = b.score;'),
+  'closed score must be refreshed from the uncapped net score');
+
+console.log('Firebase Rules and net-score structure checks passed.');
