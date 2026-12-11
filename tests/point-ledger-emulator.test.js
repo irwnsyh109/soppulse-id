@@ -203,6 +203,16 @@ async function main() {
   assert.equal(revokedWrite.body.error?.status, 'PERMISSION_DENIED',
     'revoked SPV UID must lose server-side ledger write access immediately');
 
+  const spvEmployeeWrite = await databaseRequest(
+    'soppulse_v11/employees/EMP-001',
+    'PUT',
+    { id: 'EMP-001', name: 'Unauthorized SPV overwrite', division: 'X', shift: 'Pagi' },
+    spv.token,
+    activeNamespace
+  );
+  assert.equal(spvEmployeeWrite.ok, false,
+    'ledger allowlist must not grant SPV broad writes to application employee records');
+
   const appreciationPayload = {
     ...payload,
     sourceType: 'spv_appreciation',
