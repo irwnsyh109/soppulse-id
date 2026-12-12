@@ -40,7 +40,7 @@ export function analyze(input) {
       monthlyArchives: 'Legacy average-only archives cannot be safely converted into monthly net totals.'
     },
     summary: {
-      employees: 0, ledgerEvents: 0, ledgerDelta: 0, datedLedgerEvents: 0,
+      employees: 0, ledgerProjectionIncluded: Object.hasOwn(root,'ledgerProjection'), ledgerEvents: 0, ledgerDelta: 0, datedLedgerEvents: 0,
       undatedLedgerEvents: 0, pointlogEntries: 0, pointlogDelta: 0,
       matchedLedgerPointlogIds: 0, pendingQuiz: 0, pendingIndividualAudit: 0,
       validDailySnapshots: 0, legacyAverageArchives: 0, warnings: 0
@@ -147,6 +147,8 @@ export function analyze(input) {
     scope:'global',
     message:'Do not add Ledger delta, pointlog delta, current employee score, and dailySnapshots together. These are overlapping representations and different time scopes.'
   });
+  if (!report.summary.ledgerProjectionIncluded) report.warnings.unshift({scope:'global',message:'ledgerProjection is absent from the input. Zero Ledger events must not be interpreted as zero committed transactions; provide a full RTDB export containing soppulse_v11/ledgerProjection.'});
+  report.summary.warnings=report.warnings.length;
   return report;
 }
 
