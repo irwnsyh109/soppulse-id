@@ -58,4 +58,23 @@ assert.ok(!monthAggregateCode.includes('legacy_average'),
 assert.ok(monthAggregateCode.includes("source: 'daily_snapshots'"),
   'operational monthly net ranking must be sourced from verified daily snapshots');
 
+
+// Daily leaderboard must rank only committed Ledger daily points for the active WIB date.
+const scoreStart = html.indexOf('function scoreBreakdown(emp) {');
+const scoreEnd = html.indexOf('\nfunction syncEmp(emp)', scoreStart);
+assert.ok(scoreStart >= 0 && scoreEnd > scoreStart, 'Ledger score breakdown must exist');
+const scoreCode = html.slice(scoreStart, scoreEnd);
+assert.ok(scoreCode.includes("String(emp.ledgerScoreDate||'')"),
+  'daily score must be tied to the projected Ledger score date');
+assert.ok(scoreCode.includes('safeNumber(emp.ledgerDailyScore,0)'),
+  'daily score must come from the server-projected Ledger daily balance');
+assert.ok(scoreCode.includes('ledgerScoreDate===effectiveDate'),
+  'a Ledger score from another WIB date must not enter today ranking');
+const sortedStart = html.indexOf('function getSortedEmployees() {');
+const sortedEnd = html.indexOf('\n/* ---------- toast', sortedStart);
+assert.ok(sortedStart >= 0 && sortedEnd > sortedStart, 'daily leaderboard sorter must exist');
+const sortedCode = html.slice(sortedStart, sortedEnd);
+assert.ok(sortedCode.includes('activeScore(b) - activeScore(a)'),
+  'daily leaderboard must sort by net active Ledger score, not averages or legacy fields');
+
 console.log('SPV client ledger integration checks passed.');
