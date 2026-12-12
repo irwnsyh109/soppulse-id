@@ -4,7 +4,7 @@ const MAX_TOKEN_LENGTH = 12000;
 const SESSION_ID_RE = /^[A-Za-z0-9_-]{20,128}$/;
 
 async function jsonBody(request,maxBytes=2048){const raw=await request.text();if(raw.length>maxBytes)throw Object.assign(new Error('Payload too large'),{status:413});try{return JSON.parse(raw||'{}');}catch(_){throw Object.assign(new Error('Invalid JSON'),{status:400});}}
-async function sessionRequest(env,uid,input){if(!env.SPV_SESSION_LEASES)return {ok:false,status:503,error:'SPV session lease storage is not configured'};const id=env.SPV_SESSION_LEASES.idFromName(uid),stub=env.SPV_SESSION_LEASES.get(id);const res=await stub.fetch('https://spv-session.internal/lease',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input)});let data;try{data=await res.json();}catch(_){return {ok:false,status:503,error:'Session coordinator returned an invalid response'};}return {...data,status:res.status};}
+async function sessionRequest(env,uid,input){if(!env.OPERATIONAL_STORE)return {ok:false,status:503,error:'OperationalStore is not configured'};const id=env.OPERATIONAL_STORE.idFromName('soppulse-single-installation-v1'),stub=env.OPERATIONAL_STORE.get(id);const res=await stub.fetch('https://operational-store.internal/session',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...input,uid})});let data;try{data=await res.json();}catch(_){return {ok:false,status:503,error:'OperationalStore returned an invalid response'};}return {...data,status:res.status};}
 
 function json(body, status=200, origin=null) {
   const headers = { 'content-type':'application/json; charset=utf-8', 'cache-control':'no-store', 'x-content-type-options':'nosniff', 'vary':'Origin' };
@@ -110,8 +110,8 @@ export async function authorizeSpvRequest(request, env, fetchImpl=fetch) {
   }
 }
 
-import { SpvSessionLease } from './spv-session-lease.mjs';
-export { SpvSessionLease };
+import { OperationalStore } from './operational-store.mjs';
+export { OperationalStore };
 
 export default {
   async fetch(request, env) {
