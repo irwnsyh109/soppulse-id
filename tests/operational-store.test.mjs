@@ -95,15 +95,21 @@ const auditMissingTeam=await call({operation:'ledger-commit',uid:uidA,sessionId:
 assert.equal(auditMissingTeam.status,400,'Audit Area requires team attribution');
 assert.equal((await call({operation:'claim',uid:'bad'})).status,400);
 assert.equal((await object.fetch(new Request('https://operational-store.internal/session',{method:'GET'}))).status,405);
-// One-time zero-baseline reset clears all old Ledger state and fences active sessions.
+// One-time zero-baseline reset clears old state, blocks commits until completion,
+// then opens the new ledger at zero and refuses a destructive second reset.
 const reset=await call({operation:'ledger-reset',uid:uidA});
 assert.equal(reset.status,200);
 assert.equal(reset.body.reset.baseline,0);
-assert.equal(reset.body.reset.status,'completed');
+assert.equal(reset.body.reset.status,'in_progress');
 assert.equal((await call({operation:'outbox-read'})).body.items.length,0);
 assert.equal([...storage.data.keys()].filter(k=>k.startsWith('ledger:')&&k!=='ledger:reset:zero-baseline:v1').length,0);
 assert.equal((await call({operation:'check',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation})).status,409);
 const afterResetLease=await call({operation:'claim',uid:uidA});
+const blockedCommit=await call({operation:'ledger-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...event,eventId:'quiz-event-after-reset1',passCount:1,failCount:0},quizRules});
+assert.equal(blockedCommit.status,423,'new score transactions stay locked until the data migration is complete');
+const finalized=await call({operation:'ledger-reset-complete',uid:uidA});
+assert.equal(finalized.status,200);
+assert.equal(finalized.body.reset.status,'completed');
 const afterResetCommit=await call({operation:'ledger-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...event,eventId:'quiz-event-after-reset1',passCount:1,failCount:0},quizRules});
 assert.equal(afterResetCommit.status,200);
 assert.equal(afterResetCommit.body.balance,5,'first post-reset transaction must start from zero');
