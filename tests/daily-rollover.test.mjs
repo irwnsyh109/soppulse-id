@@ -32,7 +32,7 @@ assert.equal(calculateNetScore({...employee,ledgerScoreDate:''},true,'2026-12-10
   'missing Ledger date must produce a zero snapshot');
 
 assert(workerSource.includes('emp.scoreDate === priorDate'), 'previous-day attendance must match the employee score date');
-assert(workerSource.includes('calculateNetScore(emp,checkedInPrior,priorDate)'), 'rollover must snapshot the Ledger value for the exact WIB date');
+assert(workerSource.includes('calculateNetScore(emp,hasAttendancePrior && emp.scoreDate === priorDate,priorDate)'), 'rollover must snapshot the Ledger value for the exact WIB date');
 assert(workerSource.includes('emp.scoreDate = today'), 'rollover must stamp the new WIB score date');
 assert(workerSource.includes("source:'qr_attendance_v2'"), 'server snapshots must be tagged as QR attendance v2');
 assert(workerSource.includes('schemaVersion:2'), 'server rollover must not create legacy-version snapshots');
