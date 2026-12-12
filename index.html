@@ -1385,25 +1385,6 @@ function addLog(action, target = '', detail = '', actorOverride = null) {
   renderKPI();
   return entry;
 }
-function logPoint(emp, before, after, metaInfo) {
-  if (!emp) return Promise.resolve(false);
-  const txId = String((metaInfo && metaInfo.txId) || uid('TX')).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80);
-  const existing = emp.pointlog && typeof emp.pointlog === 'object' ? emp.pointlog : {};
-  const ledger = Array.isArray(existing)
-    ? Object.fromEntries(existing.map((item, index) => [String(item && item.id || 'legacy_' + index), item]))
-    : { ...existing };
-  if (ledger[txId]) return Promise.resolve(false);
-  const entry = {
-    id: txId, ts: Date.now(), before, after, delta: after - before,
-    category: (metaInfo && metaInfo.category) || 'Penyesuaian',
-    reason: (metaInfo && metaInfo.reason) || 'Perubahan skor',
-    by: spvName || 'sistem'
-  };
-  ledger[txId] = entry;
-  emp.pointlog = ledger;
-  lsSet(LS_EMP(emp.id), emp);
-  return Promise.resolve(true);
-}
 
 /* ---------- queries ---------- */
 function empList() { return Object.values(employees); }
@@ -2059,7 +2040,6 @@ async function submitPopQuiz() {
   c.quizSessions=c.quizSessions.slice(-100);c.quizDraftPassCount=0;c.quizDraftFailCount=0;c.quizQuestion='';c.quizLocked=true;
   const reason='Submit kuis: '+question+' • Tepat '+pass+' • Gagal '+fail;
   pointMeta = {category:'Pop-Quiz',reason,kind:'auto', txId: quizSessionId};syncEmp(emp);
-  if(Number.isFinite(oldScore)&&Number(emp.finalScore)!==oldScore)logPoint(emp,oldScore,Number(emp.finalScore),{category:'Pop-Quiz',reason,kind:'auto',txId:quizSessionId});
   emp.updatedAt=ts;lsSet(LS_EMP(emp.id),emp);
   const pub={...emp};delete pub.pwHash;delete pub.firebaseEmail;
   try{await withTimeout(firebaseDb.ref(P_EMP+'/'+emp.id).set(pub),15000);
@@ -2752,7 +2732,6 @@ async function saveIndividualAuditDraft(){
   const detail=changes.map(k=>`${labels[k]} ${values[k]} (${reasons[k]})`).join(' • ');
   pointMeta = {category:'Audit Individu',reason:detail,kind:'auto', txId: auditEventId};
   syncEmp(e);
-  if(Number.isFinite(oldFinal) && Number(e.finalScore)!==oldFinal) logPoint(e,oldFinal,Number(e.finalScore),{category:'Audit Individu',reason:detail,kind:'auto',txId:auditEventId});
   e.updatedAt=Date.now();lsSet(LS_EMP(e.id),e);
   const pub={...e}; delete pub.pwHash; delete pub.firebaseEmail;
   individualAuditSaving=true;
