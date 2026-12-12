@@ -148,7 +148,11 @@ export class OperationalStore {
         const balance=previous+event.delta;if(!Number.isSafeInteger(balance))throw new Error('Ledger balance overflow');
         let dailyBalanceAfter=null;
         if(event.scoreDate){const dailyKey='ledger:daily-balance:'+event.employeeId+':'+event.scoreDate;const dailyPrevious=Number(await txn.get(dailyKey)||0);if(!Number.isSafeInteger(dailyPrevious))throw new Error('Stored daily Ledger balance is invalid');dailyBalanceAfter=dailyPrevious+event.delta;if(!Number.isSafeInteger(dailyBalanceAfter))throw new Error('Daily Ledger balance overflow');await txn.put(dailyKey,dailyBalanceAfter);}
-        const committed={...event,createdAt:now,balanceAfter:balance,dailyBalanceAfter};
+        const sequenceKey='ledger:sequence:'+event.employeeId,previousSequence=Number(await txn.get(sequenceKey)||0);
+        if(!Number.isSafeInteger(previousSequence)||previousSequence<0||previousSequence>=Number.MAX_SAFE_INTEGER)throw new Error('Ledger employee sequence is invalid or exhausted');
+        const ledgerVersion=previousSequence+1;
+        await txn.put(sequenceKey,ledgerVersion);
+        const committed={...event,ledgerVersion,createdAt:now,balanceAfter:balance,dailyBalanceAfter};
         await txn.put(eventKey,committed);await txn.put(balanceKey,balance);await txn.put('ledger:outbox:'+event.eventId,{eventId:event.eventId,status:'pending',createdAt:now});
         return {duplicate:false,event:committed,balance,dailyBalance:dailyBalanceAfter};
       });
