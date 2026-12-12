@@ -13,6 +13,8 @@ const config = JSON.parse(jsonText);
 const rules = config.rules;
 
 assert(rules.soppulse_v11, 'soppulse_v11 rules must exist');
+assert.equal(rules.soppulse_v11.ledgerProjection['.read'],adminCondition,'ledger projection reads must be restricted to verified admins');
+assert.equal(rules.soppulse_v11.ledgerProjection['.write'],false,'ledger projection must be server-owned and not client-writable');
 assert.equal(
   Object.hasOwn(rules.soppulse_v11, '.read'),
   false,
