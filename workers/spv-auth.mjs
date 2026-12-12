@@ -11,8 +11,8 @@ async function readQuizRules(env,token){
   if(databaseUrl.protocol!=='https:'||databaseUrl.username||databaseUrl.password||databaseUrl.search||databaseUrl.hash||databaseUrl.pathname!=='/'||!(databaseUrl.hostname.toLowerCase().endsWith('.firebaseio.com')||databaseUrl.hostname.toLowerCase().endsWith('.firebasedatabase.app'))){
     throw Object.assign(new Error('Firebase Database URL is invalid'),{status:503});
   }
-  const url=databaseUrl.origin+'/soppulse_v11/meta/rules/pts.json?auth='+encodeURIComponent(token);
-  const response=await fetch(url,{headers:{accept:'application/json'}});
+  const url=databaseUrl.origin+'/soppulse_v11/meta/rules/pts.json';
+  const response=await fetch(url,{headers:{accept:'application/json',authorization:'Bearer '+token}});
   if(!response.ok)throw Object.assign(new Error('Unable to read authoritative Pop Quiz rules from Firebase'),{status:503});
   return normalizeQuizRules(await response.json());
 }
