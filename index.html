@@ -1945,10 +1945,13 @@ function zeroScoreEmployeeRecord(raw,id){
   const next={...(raw||{}),id:String(raw?.id||id)};
   next.baseScore=0;next.finalScore=0;next.liveScore=0;next.closingScore=0;next.manualAdj=0;
   next.ledgerBalance=0;next.ledgerDailyScore=0;next.ledgerScoreDate='';next.ledgerVersion=0;
+  const oldChecks=raw?.checks&&typeof raw.checks==='object'?raw.checks:{};
+  const pendingQuiz=Array.isArray(oldChecks.quizSessions)?oldChecks.quizSessions.filter(row=>row?.ledgerStatus==='pending'):[];
+  const pendingAudit=Array.isArray(oldChecks.individualAuditHistory)?oldChecks.individualAuditHistory.filter(row=>row?.ledgerStatus==='pending'):[];
   next.checks=defaultChecks({
     individualAudit:{grooming:0,uniform:0,hygiene:0,posture:0},
-    individualAuditHistory:[],quizSessions:[],
-    quizDraftPassCount:0,quizDraftFailCount:0,quizLocked:false,
+    individualAuditHistory:pendingAudit,quizSessions:pendingQuiz,
+    quizDraftPassCount:0,quizDraftFailCount:0,quizLocked:pendingQuiz.length>0,
     areaFindings:[],areaImprovements:[],dirtyCount:0,remedialFixed:false,
     quizPassCount:0,quizFailCount:0,quizQuestion:''
   });
