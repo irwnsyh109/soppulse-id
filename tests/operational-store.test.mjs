@@ -27,7 +27,7 @@ const event={eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_se
 const quizRules={quizPass:5,quizFail:-5};
 const commit=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event,quizRules});
 assert.equal(commit.status,200);assert.equal(commit.body.balance,-5);assert.equal(commit.body.event.delta,-5);assert.equal(commit.body.event.correctDelta,5);assert.equal(commit.body.event.wrongDelta,-10);
-assert.equal(commit.body.event.dailyBalanceAfter,-5,'dated quiz points must update the daily balance');assert.equal(commit.body.duplicate,false);
+assert.equal(commit.body.event.dailyBalanceAfter,-5,'dated quiz points must update the daily balance');assert.equal(commit.body.event.ledgerVersion,1,'first employee event must receive projection version one');assert.equal(commit.body.duplicate,false);
 const outboxRead=await call({operation:'outbox-read'});
 assert.equal(outboxRead.status,200);
 assert.equal(outboxRead.body.items.length,1,'committed ledger event must appear in the durable outbox');
@@ -50,7 +50,7 @@ const replayAfterRenewal=await call({operation:'ledger-commit',uid:uidA,sessionI
 assert.equal(replayAfterRenewal.status,200);assert.equal(replayAfterRenewal.body.duplicate,true,'same actor and payload must be idempotent after session renewal');
 const zeroNet=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{...event,eventId:'quiz-event-00000003',passCount:1,failCount:1},quizRules});
 assert.equal(zeroNet.status,200);assert.equal(zeroNet.body.event.delta,0);assert.equal(zeroNet.body.balance,-5,'zero-net quiz session must be recorded without changing balance');
-assert.equal(zeroNet.body.event.dailyBalanceAfter,-5,'zero-net quiz must preserve the daily balance');
+assert.equal(zeroNet.body.event.dailyBalanceAfter,-5,'zero-net quiz must preserve the daily balance');assert.equal(zeroNet.body.event.ledgerVersion,2,'each new event advances the employee projection version once');
 const nextDayQuiz=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{...event,eventId:'quiz-event-nextday01',scoreDate:'2026-12-13',passCount:2,failCount:0},quizRules});
 assert.equal(nextDayQuiz.status,200);
 assert.equal(nextDayQuiz.body.event.dailyBalanceAfter,10,'next-day quiz points must start a fresh daily balance');
@@ -112,7 +112,7 @@ assert.equal(finalized.status,200);
 assert.equal(finalized.body.reset.status,'completed');
 const afterResetCommit=await call({operation:'ledger-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...event,eventId:'quiz-event-after-reset1',passCount:1,failCount:0},quizRules});
 assert.equal(afterResetCommit.status,200);
-assert.equal(afterResetCommit.body.balance,5,'first post-reset transaction must start from zero');
+assert.equal(afterResetCommit.body.balance,5,'first post-reset transaction must start from zero');assert.equal(afterResetCommit.body.event.ledgerVersion,1,'projection version must restart at one after reset');
 const repeatedReset=await call({operation:'ledger-reset',uid:uidA});
 assert.equal(repeatedReset.status,200);
 assert.equal(repeatedReset.body.alreadyReset,true,'reset is one-time and idempotent');
