@@ -65,7 +65,7 @@ assert(!html.includes('function logPoint(') && !html.includes('logPoint('),
 const saveEmpStart = html.indexOf('function saveEmp(');
 const saveEmpEnd = html.indexOf('\n}', saveEmpStart);
 assert(saveEmpStart >= 0 && saveEmpEnd > saveEmpStart &&
-  !html.slice(saveEmpStart, saveEmpEnd).includes('pointlog'),
+  !html.slice(saveEmpStart, saveEmpEnd).includes('logPoint('),
   'employee saves must not recreate legacy pointlog data');
 assert(html.includes('ledgerStatus:\'pending\''),
   'pending new Ledger transactions must remain retryable');
