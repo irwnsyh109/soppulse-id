@@ -28,7 +28,7 @@ The service account credential is highly privileged. Keep it only in Cloudflare'
 
 ## SPV authorization gate (separate Worker; not deployed)
 
-The separate `wrangler.spv-auth.toml` targets `workers/spv-auth.mjs`. It exposes a read-only `GET /api/spv/auth-check` endpoint plus authenticated session-lease routes (`claim`, `heartbeat`, `check`, `release`). It does **not** write employee records, attendance, scores, or point ledger entries, and the app does not call the session routes yet.
+The separate `wrangler.spv-auth.toml` targets `workers/spv-auth.mjs`. It verifies Firebase ID tokens and account status, enforces UID role allowlists, coordinates one active SPV session per UID, and accepts server-authoritative Ledger commits. It also exposes Admin-only, resumable zero-score reset and finalization routes. It does not directly write employee profiles or attendance.
 
 Before a test deployment, provision dedicated Firebase Authentication accounts for each SPV. Do not use the shared PIN as a server identity. Keep the PIN as the existing local entry gate, then bind each SPV to their own Firebase UID.
 
@@ -45,18 +45,16 @@ The Worker config intentionally has `workers_dev = false` and no route. Do not a
 
 ## SPV single-session lease coordinator (implemented on branch; not deployed)
 
-The SPV auth Worker now has a Durable Object binding named `SPV_SESSION_LEASES` and a SQLite-backed Durable Object class `SpvSessionLease`. One Durable Object instance is selected per verified Firebase UID. Claims are serialized using Durable Object storage transactions and monotonically increasing fencing generations; an older device cannot refresh or release a newer device's lease.
+The SPV auth Worker uses the `OPERATIONAL_STORE` Durable Object binding and a store-scoped `OperationalStore` instance. Per-UID leases are stored in the shared coordinator; claims use monotonically increasing fencing generations so an older device cannot refresh or release a newer device's lease.
 
-Routes (all require a valid, non-anonymous Firebase ID token from an allowlisted SPV/Admin UID):
-- `GET /api/spv/auth-check` — existing read-only identity check.
-- `POST /api/spv/session/claim` — claim and replace the active session for this UID.
-- `POST /api/spv/session/heartbeat` — renew only the matching session tuple.
-- `POST /api/spv/session/check` — verify the matching session tuple.
-- `POST /api/spv/session/release` — release only the matching session tuple.
+Routes:
+- `POST /api/spv/session/claim`, `/heartbeat`, `/check`, `/release` — authenticated SPV/Admin session lease lifecycle.
+- `POST /api/spv/ledger/commit` — authenticated, lease-fenced server-side point transaction.
+- `POST /api/spv/ledger/reset` and `/api/spv/ledger/reset/complete` — Admin-only, one-time zero-baseline migration lifecycle. These reset routes require Firebase Admin UID allowlisting and the protected projector Worker configuration.
 
 Lease TTL is five minutes. Clients should heartbeat more frequently while foregrounded and must re-check after reconnect. A network failure is not proof of ownership. A stale or expired tuple receives HTTP 409. Session IDs are opaque; generation is a fencing token.
 
-Important: this is the coordinator primitive, not yet a complete app integration. The HTML client does not yet claim/heartbeat/release leases, and no operational ledger write endpoint exists. Until every privileged write validates the current tuple at commit time, do not claim that cross-device session exclusion protects data writes. Configure only a dedicated test Worker first; no production deployment or route is authorized by this commit.
+Session lease and server-side Ledger enforcement are integrated in the branch and covered by automated tests. This is still not deployed. Configure and test in a dedicated Worker environment first; no production deployment or route is authorized by this commit.
 
 
 ## Server-authoritative Pop Quiz Ledger event (test gate)
@@ -65,7 +63,7 @@ The `/api/spv/ledger/commit` route accepts Pop Quiz outcome counts (`passCount`,
 
 Before any test Worker deployment, set `FIREBASE_DATABASE_URL` to the exact HTTPS Realtime Database root URL in the Worker environment. It must be a Firebase RTDB host (`*.firebaseio.com` or `*.firebasedatabase.app`). Do not use the placeholder in `wrangler.spv-auth.toml`. The authenticated SPV must have read access to `soppulse_v11/meta/rules/pts`; the current embedded Firebase Rules permit authenticated reads of `meta`.
 
-This is still not a complete ledger cutover: the browser currently writes the legacy employee score/profile before committing the ledger event. The RTDB employee projection is not yet driven by the outbox, so the event ledger is not yet the source of truth for leaderboard display. Keep the PR in draft and do not deploy until projection, retries, and reconciliation are complete.
+The server Ledger is the authority for new point transactions; the employee score fields are compatibility fields and the old client-side score calculator has been disabled. Keep the PR in draft and do not deploy until the Admin zero-score migration and a live test of the Workers/Firebase integration are complete.
 
 
 ## Durable Ledger outbox handoff
@@ -96,7 +94,7 @@ npx wrangler deploy --config wrangler.spv-auth.toml
 npx wrangler deploy --config wrangler.ledger-projector.toml
 ```
 
-The Firebase Rules reserve `soppulse_v11/ledgerProjection` as admin-readable and client-nonwritable. The projector's service-account access bypasses RTDB client rules; protect and scope that credential carefully. The new projection is an append-only audit mirror, **not yet the leaderboard source of truth**. Existing `employees`, `pointlog`, daily snapshots, and monthly aggregates remain unchanged until historical reconciliation and a separately reviewed UI cutover. Automated tests do not replace a live Firebase/Cloudflare test.
+The Firebase Rules reserve `soppulse_v11/ledgerProjection` as admin-readable and client-nonwritable. The projector's service-account access bypasses RTDB client rules; protect and scope that credential carefully. The projection is an audit mirror. The Admin reset migration clears this projection, legacy root `pointlog` and `audits`, old employee score fields/history/daily snapshots, monthly archives, and scoring-only log actions. It preserves employee identity/profile, attendance, requests, appeals, and non-scoring operational logs. Automated tests do not replace a live Firebase/Cloudflare test.
 
 
 ## Individual Audit per-session Ledger event
@@ -106,3 +104,22 @@ The SPV client now submits `individual_audit_session` with a stable event ID, th
 Existing employees bootstrap their first server-side audit state from the previous snapshot submitted by the authenticated SPV client. This is a migration bridge, not cryptographic proof of historical state; historical baseline reconciliation is still required before leaderboard cutover. Client history records keep `ledgerStatus` and expose a retry action when the event remains pending.
 
 Audit Area remains intentionally unconnected to point transactions: the current application does not expose a verified team ID / membership source, while the agreed rule requires team attribution. Do not infer a team from an employee division or award individual points for a team finding.
+
+
+## One-time zero-point scoring migration (implemented; not run)
+
+The Admin settings panel includes a guarded **Reset seluruh penilaian ke 0** action. It requires an authenticated Firebase Admin UID, an active SPV lease, browser confirmation, and the exact phrase `RESET SKOR 0`. It is versioned and cannot be repeated after completion.
+
+The reset is coordinated across the Durable Object Ledger, Firebase projection, employee records, and monthly archives:
+- Durable Object deletes prior `ledger:event`, `ledger:outbox`, lifetime/daily balances, and Individual Audit baseline keys; all active SPV leases are invalidated.
+- New point commits are locked while reset status is `in_progress`; the lock is released only by the Admin finalization endpoint after Firebase cleanup succeeds.
+- Projector service account deletes `soppulse_v11/ledgerProjection`, legacy root `soppulse_v11/pointlog`, and `soppulse_v11/audits`.
+- The app sets all employee compatibility score fields to 0, clears legacy assessment aggregates/history and daily score snapshots, deletes monthly archives, and removes scoring-only log actions. Employee profiles, memberships, attendance, requests, appeals, and non-scoring operational logs are preserved.
+- A completion marker in `soppulse_v11/meta/scoreReset` clears stale local monthly and assessment-log caches on connected devices.
+
+Additional SPV auth Worker configuration:
+- Var: `LEDGER_PROJECTOR_URL` — HTTPS origin of the deployed Ledger projector Worker.
+- Secret: `LEDGER_PROJECTOR_TOKEN` — same random secret on the SPV auth and projector Workers.
+- Projector Worker must have `FIREBASE_DATABASE_URL` and `FIREBASE_SERVICE_ACCOUNT_JSON` configured.
+
+Do not run the migration until both Workers are deployed to the intended test environment, their URLs/secrets are configured, Firebase Rules are published, and a fresh RTDB export is retained as a backup. The migration code is idempotent/resumable, but it is destructive to historical scoring records. No Firebase data has been changed by repository commits or CI tests.
