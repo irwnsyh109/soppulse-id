@@ -58,6 +58,15 @@ try{
   assert.equal(heartbeat.status,200);
   assert.equal(forwarded.operation,'heartbeat');
   assert.equal(forwarded.generation,7);
+  const ledgerEvent={eventId:'quiz-event-00000001',employeeId:'EMP001',delta:-5,type:'pop_quiz_wrong'};
+  const ledger=await worker.fetch(new Request('https://worker.example/api/spv/ledger/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:ledgerEvent})}),env);
+  assert.equal(ledger.status,200);
+  assert.equal(forwarded.operation,'ledger-commit');
+  assert.equal(forwarded.uid,'spv-user-12345678');
+  assert.equal(forwarded.event.eventId,ledgerEvent.eventId);
+  assert.equal(forwarded.event.type,'pop_quiz_wrong');
+  const missingEvent=await worker.fetch(new Request('https://worker.example/api/spv/ledger/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7})}),env);
+  assert.equal(missingEvent.status,400,'ledger route must require an event payload');
 
   const malformed=await worker.fetch(new Request('https://worker.example/api/spv/session/check',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'short',generation:0})}),env);
   assert.equal(malformed.status,400);
