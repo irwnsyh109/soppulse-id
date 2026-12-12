@@ -961,6 +961,10 @@ const FIREBASE_RULES = `{
           ".validate": "newData.hasChildren(['id','name','division']) && newData.child('id').val() === $id && !newData.child('pwHash').exists() && !newData.child('firebaseEmail').exists()"
         }
       },
+      "ledgerProjection": {
+        ".read": "${ADMIN_COND}",
+        ".write": false
+      },
       "logs": {
         ".read": "${ADMIN_COND}",
         "$day": { ".write": "${ADMIN_COND}" }
