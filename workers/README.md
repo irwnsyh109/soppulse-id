@@ -123,3 +123,28 @@ Additional SPV auth Worker configuration:
 - Projector Worker must have `FIREBASE_DATABASE_URL` and `FIREBASE_SERVICE_ACCOUNT_JSON` configured.
 
 Do not run the migration until both Workers are deployed to the intended test environment, their URLs/secrets are configured, Firebase Rules are published, and a fresh RTDB export is retained as a backup. The migration code is idempotent/resumable, but it is destructive to historical scoring records. No Firebase data has been changed by repository commits or CI tests.
+
+## One-time zero-score reset migration (Admin only; not deployed)
+
+The Admin settings panel exposes a guarded **Reset seluruh penilaian ke 0** action. It is a one-time migration (\`soppulse_v11/meta/scoreReset\`, version 1), not a routine reset button. It requires a Firebase Admin UID in \`ADMIN_UID_ALLOWLIST\`, an authenticated Admin session, a confirmation prompt, and the exact phrase \`RESET SKOR 0\`.
+
+The migration:
+- Sets each employee's compatibility score fields and the four Individual Audit aspects to zero.
+- Clears old employee point logs, old assessment histories/findings, old monthly score archives, legacy scoring log rows, and the old Firebase Ledger projection.
+- Resets each existing daily snapshot's \`netScore\` to zero **while retaining its date, attendance status, \`countedDay\`, schema version, and other attendance metadata**.
+- Preserves employee accounts/profiles, authentication identifiers, attendance records, requests, and non-scoring operational data.
+- Retains only uncommitted/pending Pop Quiz and Individual Audit retry rows so a new-rule transaction is not silently lost.
+- Clears the Durable Object's old balances/events/outbox and fences old leases. New Ledger commits are locked while the migration is in progress. The Admin route finalizes the reset only after Firebase cleanup completes. A completed reset cannot be repeated against post-reset transactions.
+
+The reset spans the SPV auth Worker, the OperationalStore Durable Object, the Ledger projector Worker, and Firebase RTDB. **Do not run it until both Workers are deployed to a dedicated test environment and all variables/secrets below are configured.** The source-code change alone does not alter live Firebase data.
+
+Additional SPV auth Worker variable:
+- \`LEDGER_PROJECTOR_URL\`: HTTPS origin of the dedicated Ledger projector Worker (no path/query).
+
+Additional projector Worker configuration:
+- Vars: \`FIREBASE_DATABASE_URL\` and the existing \`LEDGER_OUTBOX_API_URL\`.
+- Secrets: \`FIREBASE_SERVICE_ACCOUNT_JSON\` (dedicated RTDB service account) and \`LEDGER_PROJECTOR_TOKEN\`.
+
+The SPV auth Worker also needs the same \`LEDGER_PROJECTOR_TOKEN\` secret, plus its existing Firebase Auth configuration and allowlists. Configure \`LEDGER_PROJECTOR_URL\` in the SPV auth Worker vars. Never put service-account private keys or tokens in the repository or chat.
+
+The reset endpoint deletes only the legacy scoring paths \`soppulse_v11/ledgerProjection\`, \`soppulse_v11/pointlog\`, and \`soppulse_v11/audits\` from Firebase. Review the actual RTDB export and environment paths before deploying. It does not delete the root employee, attendance, request, or authentication trees. Keep PR #6 in draft until CI passes and a read-only export has been reviewed. No production reset or deployment is authorized by this code change.
