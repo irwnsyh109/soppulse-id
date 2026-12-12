@@ -43,6 +43,8 @@ jobs:
       - name: Check SPV authentication gate
         run: |
           node --check workers/spv-auth.mjs
+          node --check workers/operational-store.mjs
+          node tests/operational-store.test.mjs
           node tests/spv-auth.test.mjs
           node tests/spv-auth-routes.test.mjs
           node --check workers/spv-session-lease.mjs
