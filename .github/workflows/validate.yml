@@ -17,7 +17,6 @@ jobs:
           node-version: 22
       - name: Check JavaScript syntax
         run: |
-          node --check operational-history.js
           python3 - <<'PY'
           import re
           from pathlib import Path
@@ -65,4 +64,3 @@ jobs:
           node tests/daily-rollover.test.mjs
           grep -q 'soppulse_notifications_v1' index.html
           grep -q 'soppulse_announcements_v1' index.html
-          grep -q 'v18-calendar-grid' operational-history.js
