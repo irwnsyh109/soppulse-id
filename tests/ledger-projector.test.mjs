@@ -8,11 +8,11 @@ const pem='-----BEGIN PRIVATE KEY-----\n'+Buffer.from(der).toString('base64').ma
 const serviceAccount={client_email:'ledger-projector@soppulse-beta-12345.iam.gserviceaccount.com',private_key:pem};
 const env={FIREBASE_DATABASE_URL:'https://soppulse-beta-12345-default-rtdb.firebaseio.com',LEDGER_OUTBOX_API_URL:'https://worker.example',LEDGER_PROJECTOR_TOKEN:'projector-secret',FIREBASE_SERVICE_ACCOUNT_JSON:JSON.stringify(serviceAccount)};
 const events=[
-  {eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_session',delta:5,scoreDate:'2026-12-12',dailyBalanceAfter:5,createdAt:1000,balanceAfter:5},
-  {eventId:'quiz-event-00000002',employeeId:'EMP001',type:'pop_quiz_session',delta:-5,scoreDate:'2026-12-12',dailyBalanceAfter:0,createdAt:2000,balanceAfter:0}
+  {eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_session',delta:5,scoreDate:'2026-12-12',dailyBalanceAfter:5,createdAt:1000,balanceAfter:5,ledgerVersion:1},
+  {eventId:'quiz-event-00000002',employeeId:'EMP001',type:'pop_quiz_session',delta:-5,scoreDate:'2026-12-12',dailyBalanceAfter:0,createdAt:2000,balanceAfter:0,ledgerVersion:2}
 ];
 const originalFetch=globalThis.fetch;
-let acked=[],writes=0,duplicateReads=0,employeePatches=[];
+let acked=[],writes=0,duplicateReads=0,employeePatches=[];\nlet employeeRecord={id:'EMP001',name:'Test Employee',division:'Kasir',ledgerVersion:0,dailySnapshots:{'2026-12-12':{date:'2026-12-12',netScore:0,countedDay:true,attendanceStatus:'present',schemaVersion:2,source:'qr_attendance_v2'}}};
 globalThis.fetch=async(url,init={})=>{
   const target=new URL(String(url));
   if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
@@ -25,11 +25,16 @@ globalThis.fetch=async(url,init={})=>{
   if(target.hostname.endsWith('firebaseio.com')){
     assert.equal(target.searchParams.get('access_token'),'firebase-oauth-token');
     if(target.pathname.endsWith('/employees/EMP001.json')&&init.method==='PATCH'){
-      employeePatches.push(JSON.parse(init.body));
+      const patch=JSON.parse(init.body);employeePatches.push(patch);
+      for(const [key,value] of Object.entries(patch)){
+        const parts=key.split('/');let targetRecord=employeeRecord;
+        for(const part of parts.slice(0,-1))targetRecord=targetRecord[part]||(targetRecord[part]={});
+        targetRecord[parts[parts.length-1]]=value;
+      }
       return new Response('null',{status:200});
     }
     if(target.pathname.endsWith('/employees/EMP001.json')&&!init.method){
-      return new Response(JSON.stringify({id:'EMP001',name:'Test Employee',division:'Kasir'}),{status:200});
+      return new Response(JSON.stringify(employeeRecord),{status:200});
     }
     if(init.method==='PUT'){
       writes++;
@@ -56,6 +61,9 @@ try{
   assert.equal(employeePatches[0].finalScore,5);
   assert.equal(employeePatches[1].ledgerDailyScore,0,'net-zero daily result must be projected as zero');
   assert.equal(employeePatches[1].ledgerBalance,0);
+  assert.equal(employeePatches[0].ledgerVersion,1);
+  assert.equal(employeePatches[1].ledgerVersion,2);
+  assert.equal(employeeRecord.dailySnapshots['2026-12-12'].netScore,0,'daily snapshot net score must follow the committed Ledger balance');
   await assert.rejects(()=>runLedgerProjection({...env,FIREBASE_DATABASE_URL:'http://insecure.example'}),/HTTPS Firebase RTDB root/);
   const badEvent={...events[0],eventId:'quiz-event-00000003'};
   acked=[];
