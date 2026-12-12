@@ -1944,7 +1944,7 @@ const ZERO_SCORE_LOG_ACTIONS = new Set(['POP_QUIZ_SUBMIT','AUDIT_AREA','AUDIT_IN
 function zeroScoreEmployeeRecord(raw,id){
   const next={...(raw||{}),id:String(raw?.id||id)};
   next.baseScore=0;next.finalScore=0;next.liveScore=0;next.closingScore=0;next.manualAdj=0;
-  next.ledgerBalance=0;next.ledgerDailyScore=0;next.ledgerScoreDate='';
+  next.ledgerBalance=0;next.ledgerDailyScore=0;next.ledgerScoreDate='';next.ledgerVersion=0;
   const oldChecks=raw?.checks&&typeof raw.checks==='object'?raw.checks:{};
   const pendingQuiz=Array.isArray(oldChecks.quizSessions)?oldChecks.quizSessions.filter(row=>row?.ledgerStatus==='pending'):[];
   const pendingAudit=Array.isArray(oldChecks.individualAuditHistory)?oldChecks.individualAuditHistory.filter(row=>row?.ledgerStatus==='pending'):[];
