@@ -82,7 +82,9 @@ try{
     }
     throw new Error('Unexpected fetch: '+url);
   };
-  await assert.rejects(()=>runLedgerProjection(env),/event ID collision/);
+  const collisionResult=await runLedgerProjection(env);
+  assert.equal(collisionResult.status,'processed_with_errors');
+  assert.equal(collisionResult.failed,1,'a mismatched existing projection must be reported as failed');
   assert.deepEqual(acked,[],'a mismatched existing projection must never be acknowledged');
   // Recovery after Firebase projection succeeds but the outbox acknowledgement fails.
   async function verifyReplayAndConcurrency({concurrent=false,failFirstAck=false,eventId}){
@@ -164,5 +166,5 @@ try{
   const resetResult=await resetLedgerProjection(env);
   assert.equal(resetResult.status,'reset');
   assert.deepEqual(deletedPaths,['soppulse_v11/ledgerProjection','soppulse_v11/pointlog']);
-  console.log('Ledger projector tests passed: Firebase event idempotency, duplicate replay, failed-ack recovery, concurrent projector CAS and fail-closed collision handling.');
+  console.log('Ledger projector tests passed: Firebase event idempotency, duplicate replay, failed-ack recovery, concurrent projector CAS and fail-closed collision isolation.');
 }finally{globalThis.fetch=originalFetch;}
