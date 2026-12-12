@@ -5,7 +5,7 @@ class MemoryStorage {
   async get(k){return structuredClone(this.data.get(k));}
   async list({prefix='',startAfter='',limit=100}={}){return new Map([...this.data.entries()].filter(([k])=>k.startsWith(prefix)&&(!startAfter||k>startAfter)).sort(([a],[b])=>a.localeCompare(b)).slice(0,limit).map(([k,v])=>[k,structuredClone(v)]));}
   async transaction(fn){let release;const prior=this.lock;this.lock=new Promise(r=>release=r);await prior;const snapshot=new Map(this.data);
-    const tx={get:async k=>structuredClone(snapshot.get(k)),put:async(k,v)=>snapshot.set(k,structuredClone(v))};
+    const tx={get:async k=>structuredClone(snapshot.get(k)),put:async(k,v)=>snapshot.set(k,structuredClone(v)),delete:async k=>snapshot.delete(k),list:async({prefix='',startAfter='',limit=100}={})=>new Map([...snapshot.entries()].filter(([k])=>k.startsWith(prefix)&&(!startAfter||k>startAfter)).sort(([a],[b])=>a.localeCompare(b)).slice(0,limit).map(([k,v])=>[k,structuredClone(v)]))};
     try{const value=await fn(tx);this.data=snapshot;return value;}finally{release();}}
 }
 const storage=new MemoryStorage(),object=new OperationalStore({storage},{});
@@ -89,6 +89,23 @@ const badAuditReason=await call({operation:'ledger-commit',uid:uidA,sessionId:re
 assert.equal(badAuditReason.status,400,'every changed Individual Audit aspect must include a reason');
 const auditNoDelta=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{eventId:'audit-event-00000006',employeeId:'EMP002',type:'individual_audit_session',scoreDate:'2026-12-12',previousValues:{grooming:0,uniform:-5,hygiene:0,posture:0},values:{grooming:0},reasons:{grooming:'Tidak berubah'}}});
 assert.equal(auditNoDelta.status,400,'unchanged aspects must not be submitted as an audit change');
+// One-time zero-baseline reset clears all old Ledger state and fences active sessions.
+const reset=await call({operation:'ledger-reset',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation});
+assert.equal(reset.status,200);
+assert.equal(reset.body.reset.baseline,0);
+assert.equal(reset.body.reset.status,'completed');
+assert.equal((await call({operation:'outbox-read'})).body.items.length,0);
+assert.equal([...storage.data.keys()].filter(k=>k.startsWith('ledger:')&&k!=='ledger:reset:zero-baseline:v1').length,0);
+assert.equal((await call({operation:'check',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation})).status,409);
+const afterResetLease=await call({operation:'claim',uid:uidA});
+const afterResetCommit=await call({operation:'ledger-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...event,eventId:'quiz-event-after-reset1',passCount:1,failCount:0},quizRules});
+assert.equal(afterResetCommit.status,200);
+assert.equal(afterResetCommit.body.balance,5,'first post-reset transaction must start from zero');
+const repeatedReset=await call({operation:'ledger-reset',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation});
+assert.equal(repeatedReset.status,200);
+assert.equal(repeatedReset.body.alreadyReset,true,'reset is one-time and idempotent');
+assert.equal((await call({operation:'outbox-read'})).body.items.length,1,'repeated reset must preserve new transactions');
+
 const invalidQuiz=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{...event,eventId:'quiz-event-00000004',passCount:51,failCount:0},quizRules});
 assert.equal(invalidQuiz.status,400,'Pop Quiz counts must be bounded');
 const auditMissingTeam=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{...event,eventId:'audit-event-00000001',type:'audit_area',delta:-5}});
