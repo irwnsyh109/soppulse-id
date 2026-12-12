@@ -110,6 +110,9 @@ export async function authorizeSpvRequest(request, env, fetchImpl=fetch) {
   }
 }
 
+import { SpvSessionLease } from './spv-session-lease.mjs';
+export { SpvSessionLease };
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
