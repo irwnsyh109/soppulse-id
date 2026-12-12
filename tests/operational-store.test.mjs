@@ -97,12 +97,20 @@ assert.equal((await call({operation:'claim',uid:'bad'})).status,400);
 assert.equal((await object.fetch(new Request('https://operational-store.internal/session',{method:'GET'}))).status,405);
 // One-time zero-baseline reset clears old state, blocks commits until completion,
 // then opens the new ledger at zero and refuses a destructive second reset.
+// Seed more than one storage page to prove cleanup is not capped at 1,000 keys.
+for(let i=0;i<1005;i++){
+  storage.data.set('ledger:legacy:'+String(i).padStart(4,'0'),{legacy:true});
+  storage.data.set('lease:legacy:'+String(i).padStart(4,'0'),{status:'active'});
+}
 const reset=await call({operation:'ledger-reset',uid:uidA});
 assert.equal(reset.status,200);
 assert.equal(reset.body.reset.baseline,0);
 assert.equal(reset.body.reset.status,'in_progress');
 assert.equal((await call({operation:'outbox-read'})).body.items.length,0);
-assert.equal([...storage.data.keys()].filter(k=>k.startsWith('ledger:')&&k!=='ledger:reset:zero-baseline:v1').length,0);
+assert.equal([...storage.data.keys()].filter(k=>k.startsWith('ledger:')&&k!=='ledger:reset:zero-baseline:v1').length,0,'reset must delete every ledger key across multiple storage pages');
+assert.equal([...storage.data.keys()].filter(k=>k.startsWith('lease:')).length,0,'reset must delete every lease key across multiple storage pages');
+assert.equal(reset.body.reset.deletedLedgerKeys>=1000,true,'reset should report complete multi-page ledger cleanup');
+assert.equal(reset.body.reset.deletedLeaseKeys,1005,'reset should report all removed leases');
 assert.equal((await call({operation:'check',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation})).status,409);
 const afterResetLease=await call({operation:'claim',uid:uidA});
 const blockedCommit=await call({operation:'ledger-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...event,eventId:'quiz-event-after-reset1',passCount:1,failCount:0},quizRules});
