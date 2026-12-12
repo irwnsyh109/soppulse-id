@@ -1309,7 +1309,7 @@ function syncEmp(emp) {
   emp.checks.quizDraftPassCount = 0;
   emp.checks.quizDraftFailCount = 0;
   emp.checks.quizQuestion = '';
-  emp.checks.quizLocked = false;
+  emp.checks.quizLocked = emp.checks.quizSessions.some(row => row?.ledgerStatus === 'pending');
   emp.attendanceStatus = normStatus(emp.attendanceStatus);
   emp.checkIn = toMin(emp.checkIn) !== null ? String(emp.checkIn) : '';
   emp.scoreDate = /^\d{4}-\d{2}-\d{2}$/.test(String(emp.scoreDate || '')) ? String(emp.scoreDate) : '';
