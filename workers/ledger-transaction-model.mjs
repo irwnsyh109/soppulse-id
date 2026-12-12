@@ -58,7 +58,7 @@ export async function applyLedgerTransaction(txn, input, now=Date.now()) {
   if (event.type==='spv_appreciation' && (event.delta<=0 || !event.reason || !event.evidenceRef)) fail('SPV appreciation requires positive points, reason and evidence');
   if (event.type==='point_adjustment' && !event.reason) fail('Point adjustment requires a reason');
 
-  const lease=await txn.get('lease');
+  const lease=await txn.get('lease:'+event.actorUid);
   if (!lease || lease.status!=='active' || lease.sessionId!==event.sessionId ||
       Number(lease.generation)!==event.generation || Number(lease.expiresAt)<=now) {
     fail('SPV session is no longer active',409);
