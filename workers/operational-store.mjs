@@ -33,14 +33,9 @@ export class OperationalStore {
     // Projector-only operations are reachable solely through the parent Worker
     // after its dedicated secret check. Never expose the DO binding directly.
     if(operation==='ledger-reset'){
-      const sessionId=String(input.sessionId||''),generation=Number(input.generation);
-      if(!SESSION_RE.test(sessionId)||!Number.isSafeInteger(generation)||generation<1)return json({ok:false,error:'Invalid session tuple'},400);
       const result=await this.ctx.storage.transaction(async txn=>{
-        const lease=await txn.get(key);
-        if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
-        const markerKey='ledger:reset:zero-baseline:v1';
-        const marker=await txn.get(markerKey);
-        if(marker)return {alreadyReset:true,marker};
+        const markerKey='ledger:reset:zero-baseline:v1',marker=await txn.get(markerKey);
+        if(marker?.status==='completed')return {alreadyReset:true,marker};
         const ledgerRows=await txn.list({prefix:'ledger:'});
         let deletedLedgerKeys=0;
         for(const ledgerKey of ledgerRows.keys()){
@@ -49,12 +44,25 @@ export class OperationalStore {
         }
         const leaseRows=await txn.list({prefix:'lease:'});
         for(const leaseKey of leaseRows.keys())await txn.delete(leaseKey);
-        const resetMarker={version:1,status:'completed',baseline:0,completedAt:now,actorUid:uid,deletedLedgerKeys};
+        const resetMarker={version:1,status:'in_progress',baseline:0,startedAt:marker?.startedAt||now,lastAttemptAt:now,actorUid:uid,deletedLedgerKeys};
         await txn.put(markerKey,resetMarker);
         return {alreadyReset:false,marker:resetMarker};
       });
-      if(result.conflict)return json({ok:false,error:'SPV session is no longer active'},409);
       return json({ok:true,alreadyReset:result.alreadyReset===true,reset:result.marker,serverTime:now});
+    }
+    if(operation==='ledger-reset-complete'){
+      const result=await this.ctx.storage.transaction(async txn=>{
+        const markerKey='ledger:reset:zero-baseline:v1',marker=await txn.get(markerKey);
+        if(!marker)return {missing:true};
+        if(marker.status==='completed')return {alreadyCompleted:true,marker};
+        if(marker.status!=='in_progress')return {conflict:true};
+        const completed={...marker,status:'completed',completedAt:now,completedBy:uid};
+        await txn.put(markerKey,completed);
+        return {alreadyCompleted:false,marker:completed};
+      });
+      if(result.missing)return json({ok:false,error:'Zero-baseline reset has not started'},409);
+      if(result.conflict)return json({ok:false,error:'Zero-baseline reset state is invalid'},409);
+      return json({ok:true,alreadyCompleted:result.alreadyCompleted===true,reset:result.marker,serverTime:now});
     }
     if(operation==='outbox-read'){
       const cursor=input.cursor?String(input.cursor):'';
@@ -122,6 +130,8 @@ export class OperationalStore {
       if(event.type==='spv_appreciation'&&(event.delta<=0||!event.reason||!event.evidenceRef))return json({ok:false,error:'SPV appreciation requires positive points, reason and evidence'},400);
       if(event.type==='point_adjustment'&&!event.reason)return json({ok:false,error:'Point adjustment requires a reason'},400);
       const result=await this.ctx.storage.transaction(async txn=>{
+        const resetMarker=await txn.get('ledger:reset:zero-baseline:v1');
+        if(resetMarker?.status==='in_progress')return {resetPending:true};
         const lease=await txn.get(key);if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
         const eventKey='ledger:event:'+event.eventId,prior=await txn.get(eventKey);
         if(prior){const same=prior.employeeId===event.employeeId&&prior.delta===event.delta&&prior.type===event.type&&prior.actorUid===uid&&(prior.scoreDate||null)===(event.scoreDate||null)&&(prior.teamId||null)===(event.teamId||null)&&(prior.auditSessionId||null)===(event.auditSessionId||null)&&(prior.reason||null)===(event.reason||null)&&(prior.evidenceRef||null)===(event.evidenceRef||null)&&prior.passCount===event.passCount&&prior.failCount===event.failCount&&(prior.question||null)===(event.question||null)&&prior.quizPassPoints===event.quizPassPoints&&prior.quizFailPoints===event.quizFailPoints&&JSON.stringify(prior.auditPreviousValues||null)===JSON.stringify(event.auditPreviousValues||null)&&JSON.stringify(prior.auditValues||null)===JSON.stringify(event.auditValues||null)&&JSON.stringify(prior.auditReasons||null)===JSON.stringify(event.auditReasons||null);return same?{duplicate:true,event:prior,balance:await txn.get('ledger:balance:'+event.employeeId)||0}:{conflict:true,duplicateConflict:true};}
@@ -142,6 +152,7 @@ export class OperationalStore {
         await txn.put(eventKey,committed);await txn.put(balanceKey,balance);await txn.put('ledger:outbox:'+event.eventId,{eventId:event.eventId,status:'pending',createdAt:now});
         return {duplicate:false,event:committed,balance,dailyBalance:dailyBalanceAfter};
       });
+      if(result.resetPending)return json({ok:false,error:'Score reset migration is in progress; new point transactions are temporarily locked'},423);
       if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Event id already used with a different payload':result.auditConflict?'Individual Audit baseline differs from the last committed session':'SPV session is no longer active'},409);
       return json({ok:true,...result,serverTime:now});
     }
