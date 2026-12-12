@@ -52,25 +52,26 @@ async function projectEmployeeBalance(base,token,event){
   if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day)||!Number.isSafeInteger(daily)||!Number.isSafeInteger(lifetime)||!Number.isSafeInteger(version)||version<1)return {status:'skipped'};
   if(!['pop_quiz_session','individual_audit_session','individual_audit_reward','spv_appreciation','point_adjustment'].includes(String(event.type)))return {status:'skipped'};
   const path='soppulse_v11/employees/'+encodeURIComponent(String(event.employeeId));
-  const read=await firebaseRequest(base,path,token);
-  if(!read.ok)throw new Error('Firebase employee score read failed: HTTP '+read.status);
-  const employee=await read.json();
-  if(!employee||String(employee.id||'')!==String(event.employeeId))throw new Error('Ledger event references an employee profile that does not exist');
-  const currentVersion=Number(employee.ledgerVersion||0);
-  if(!Number.isSafeInteger(currentVersion)||currentVersion<0)throw new Error('Employee Ledger projection version is invalid');
-  if(version<=currentVersion)return {status:'already-current',employeeId:event.employeeId,ledgerVersion:currentVersion};
-  if(version!==currentVersion+1)throw new Error('Ledger projection sequence gap for '+event.employeeId+': expected '+(currentVersion+1)+' but received '+version);
-  const patch={ledgerBalance:lifetime,ledgerVersion:version};
-  const snapshot=employee.dailySnapshots?.[day];
-  if(snapshot&&Number(snapshot.schemaVersion)>=2&&snapshot.source==='qr_attendance_v2'){
-    patch['dailySnapshots/'+day+'/netScore']=daily;
+  for(let attempt=0;attempt<5;attempt++){
+    const read=await firebaseRequest(base,path,token,{headers:{'X-Firebase-ETag':'true'}});
+    if(!read.ok)throw new Error('Firebase employee score read failed: HTTP '+read.status);
+    const employee=await read.json();
+    if(!employee||String(employee.id||'')!==String(event.employeeId))throw new Error('Ledger event references an employee profile that does not exist');
+    const currentVersion=Number(employee.ledgerVersion||0);
+    if(!Number.isSafeInteger(currentVersion)||currentVersion<0)throw new Error('Employee Ledger projection version is invalid');
+    if(version<=currentVersion)return {status:'already-current',employeeId:event.employeeId,ledgerVersion:currentVersion};
+    if(version!==currentVersion+1)throw new Error('Ledger projection sequence gap for '+event.employeeId+': expected '+(currentVersion+1)+' but received '+version);
+    const patch={ledgerBalance:lifetime,ledgerVersion:version};
+    const snapshot=employee.dailySnapshots?.[day];
+    if(snapshot&&Number(snapshot.schemaVersion)>=2&&snapshot.source==='qr_attendance_v2')patch['dailySnapshots/'+day+'/netScore']=daily;
+    if(day===todayWib())Object.assign(patch,{ledgerScoreDate:day,ledgerDailyScore:daily,baseScore:0,finalScore:daily,liveScore:daily,closingScore:daily,manualAdj:0});
+    const etag=read.headers.get('etag');
+    const update=await firebaseRequest(base,path,token,{method:'PATCH',headers:{'content-type':'application/json',...(etag?{'if-match':etag}:{})},body:JSON.stringify(patch)});
+    if(update.status===412)continue;
+    if(!update.ok)throw new Error('Firebase employee Ledger balance projection failed: HTTP '+update.status);
+    return {status:'updated',employeeId:event.employeeId,scoreDate:day,dailyBalance:daily,lifetimeBalance:lifetime,ledgerVersion:version};
   }
-  if(day===todayWib()){
-    Object.assign(patch,{ledgerScoreDate:day,ledgerDailyScore:daily,baseScore:0,finalScore:daily,liveScore:daily,closingScore:daily,manualAdj:0});
-  }
-  const update=await firebaseRequest(base,path,token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(patch)});
-  if(!update.ok)throw new Error('Firebase employee Ledger balance projection failed: HTTP '+update.status);
-  return {status:'updated',employeeId:event.employeeId,scoreDate:day,dailyBalance:daily,lifetimeBalance:lifetime,ledgerVersion:version};
+  throw new Error('Employee Ledger projection remained contended after five compare-and-set attempts');
 }
 async function projectEvent(base,token,event){
   const path=projectionPath(event),headers={'content-type':'application/json'};
