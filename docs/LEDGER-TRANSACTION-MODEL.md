@@ -9,7 +9,7 @@ A caller must execute `applyLedgerTransaction(txn, input, now)` inside one stora
 The transaction:
 1. Validates event identity, employee identity, bounded integer delta, event type, actor UID and session tuple.
 2. Enforces retained type constraints: wrong Pop Quiz answer is negative; Audit Area requires team attribution; Audit Individu reward is positive and tied to one audit session; SPV appreciation requires positive points, reason and evidence; manual adjustment requires a reason.
-3. Checks active lease session ID, generation and expiry in the same transaction.
+3. Checks the actor-specific active lease session ID, generation and expiry in the same transaction.
 4. Returns a duplicate result for an identical event ID/payload, but rejects reuse of an event ID with a different payload.
 5. Updates the net balance without flooring at zero and writes an outbox item atomically.
 
