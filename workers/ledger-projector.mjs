@@ -49,7 +49,7 @@ function todayWib(){
 }
 async function projectEmployeeBalance(base,token,event){
   const day=String(event.scoreDate||''),daily=Number(event.dailyBalanceAfter),lifetime=Number(event.balanceAfter);
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)||!Number.isSafeInteger(daily)||!Number.isSafeInteger(lifetime))return {status:'skipped'};
+  if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day)||!Number.isSafeInteger(daily)||!Number.isSafeInteger(lifetime))return {status:'skipped'};
   if(!['pop_quiz_session','individual_audit_session','individual_audit_reward','spv_appreciation','point_adjustment'].includes(String(event.type)))return {status:'skipped'};
   const path='soppulse_v11/employees/'+encodeURIComponent(String(event.employeeId));
   const read=await firebaseRequest(base,path,token);
