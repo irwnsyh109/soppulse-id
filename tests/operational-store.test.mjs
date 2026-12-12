@@ -74,6 +74,10 @@ const auditStaleBaseline=await call({operation:'ledger-commit',uid:uidA,sessionI
 assert.equal(auditStaleBaseline.status,409,'stale audit baseline must be rejected');
 const auditZeroNet=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{eventId:'audit-event-00000004',employeeId:'EMP003',type:'individual_audit_session',previousValues:{grooming:-5,uniform:0,hygiene:0,posture:0},values:{grooming:0,uniform:-5},reasons:{grooming:'Perbaikan grooming',uniform:'Temuan uniform'}}});
 assert.equal(auditZeroNet.body.event.delta,0,'offsetting changes are retained as a zero-net session');
+const badAuditReason=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{eventId:'audit-event-00000005',employeeId:'EMP002',type:'individual_audit_session',previousValues:{grooming:0,uniform:-5,hygiene:0,posture:0},values:{grooming:-5},reasons:{grooming:''}}});
+assert.equal(badAuditReason.status,400,'every changed Individual Audit aspect must include a reason');
+const auditNoDelta=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{eventId:'audit-event-00000006',employeeId:'EMP002',type:'individual_audit_session',previousValues:{grooming:0,uniform:-5,hygiene:0,posture:0},values:{grooming:0},reasons:{grooming:'Tidak berubah'}}});
+assert.equal(auditNoDelta.status,400,'unchanged aspects must not be submitted as an audit change');
 const invalidQuiz=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{...event,eventId:'quiz-event-00000004',passCount:51,failCount:0},quizRules});
 assert.equal(invalidQuiz.status,400,'Pop Quiz counts must be bounded');
 const auditMissingTeam=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{...event,eventId:'audit-event-00000001',type:'audit_area',delta:-5}});
