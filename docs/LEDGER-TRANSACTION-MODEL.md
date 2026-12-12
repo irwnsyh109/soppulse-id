@@ -30,3 +30,10 @@ No production RTDB writes, Firebase Rules, Worker routes, secrets, deployment, o
 A Pop Quiz event is submitted as `type: pop_quiz_session` with stable `eventId`, `employeeId`, `passCount`, `failCount`, and question text. The browser must not send `delta` or point-rule values. The authenticated Worker reads `meta/rules/pts` from RTDB using the caller's Firebase ID token and forwards a normalized rule snapshot to the OperationalStore. The Durable Object validates counts (0–50), derives both components and their net delta, and persists the event atomically with lease fencing, idempotency, balance, and outbox. Zero-net sessions are retained as events without changing the balance.
 
 This contract protects the Ledger event calculation, but does not yet make the employee profile or leaderboard projection authoritative. The current legacy employee write still happens before the Ledger commit; that write path must be moved behind a server-controlled, recoverable projection before production use.
+
+
+## Outbox handoff status
+
+The production Durable Object now exposes internal `outbox-read` and `outbox-ack` operations. The parent Worker exposes them only at `/internal/ledger/outbox/read` and `/internal/ledger/outbox/ack`, requiring a separately configured `LEDGER_PROJECTOR_TOKEN` secret. Reads return pending committed events (maximum 100 per call); acknowledgements are idempotent.
+
+This is only the durable handoff layer. There is **no Firebase RTDB projection worker yet**. Never acknowledge an event before a downstream projector has successfully applied it using an idempotent transaction. The existing employee score, pointlog, daily snapshot, and monthly aggregation fields remain legacy UI sources; do not treat the Ledger balance as the leaderboard source until projection and legacy reconciliation are completed.
