@@ -12,7 +12,8 @@ const events=[
   {eventId:'quiz-event-00000002',employeeId:'EMP001',type:'pop_quiz_session',delta:-5,scoreDate:'2026-12-12',dailyBalanceAfter:0,createdAt:2000,balanceAfter:0,ledgerVersion:2}
 ];
 const originalFetch=globalThis.fetch;
-let acked=[],writes=0,duplicateReads=0,employeePatches=[];\nlet employeeRecord={id:'EMP001',name:'Test Employee',division:'Kasir',ledgerVersion:0,dailySnapshots:{'2026-12-12':{date:'2026-12-12',netScore:0,countedDay:true,attendanceStatus:'present',schemaVersion:2,source:'qr_attendance_v2'}}};
+let acked=[],writes=0,duplicateReads=0,employeePatches=[];
+let employeeRecord={id:'EMP001',name:'Test Employee',division:'Kasir',ledgerVersion:0,dailySnapshots:{'2026-12-12':{date:'2026-12-12',netScore:0,countedDay:true,attendanceStatus:'present',schemaVersion:2,source:'qr_attendance_v2'}}};
 globalThis.fetch=async(url,init={})=>{
   const target=new URL(String(url));
   if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
