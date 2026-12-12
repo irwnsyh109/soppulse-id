@@ -1,3 +1,4 @@
+import {deriveQuizDelta,normalizeQuizRules} from './quiz-scoring.mjs';
 const LEASE_TTL_MS=5*60*1000;
 const UID_RE=/^[A-Za-z0-9_-]{8,128}$/;
 const SESSION_RE=/^[A-Za-z0-9_-]{20,128}$/;
@@ -22,11 +23,20 @@ export class OperationalStore {
     if(operation==='ledger-commit'){
       const sessionId=String(input.sessionId||''),generation=Number(input.generation),raw=input.event||{};
       if(!SESSION_RE.test(sessionId)||!Number.isSafeInteger(generation)||generation<1)return json({ok:false,error:'Invalid session tuple'},400);
-      const event={eventId:String(raw.eventId||''),employeeId:String(raw.employeeId||''),delta:raw.delta,type:String(raw.type||''),actorUid:uid,sessionId,generation,teamId:raw.teamId?String(raw.teamId):null,auditSessionId:raw.auditSessionId?String(raw.auditSessionId):null,reason:raw.reason?String(raw.reason).trim():null,evidenceRef:raw.evidenceRef?String(raw.evidenceRef).trim():null};
+      const type=String(raw.type||'');
+      let delta=raw.delta,quizFields={};
+      if(type==='pop_quiz_session'){
+        try{
+          const derived=deriveQuizDelta(Number(raw.passCount),Number(raw.failCount),input.quizRules);
+          delta=derived.delta;
+          quizFields={passCount:Number(raw.passCount),failCount:Number(raw.failCount),question:String(raw.question||'').trim().slice(0,200),quizPassPoints:derived.rules.quizPass,quizFailPoints:derived.rules.quizFail,correctDelta:derived.correctDelta,wrongDelta:derived.wrongDelta};
+        }catch(error){return json({ok:false,error:error.message||'Invalid Pop Quiz session'},error.status||400);}
+        if(!quizFields.question)return json({ok:false,error:'Pop Quiz question is required'},400);
+      }
+      const event={eventId:String(raw.eventId||''),employeeId:String(raw.employeeId||''),delta,type,actorUid:uid,sessionId,generation,teamId:raw.teamId?String(raw.teamId):null,auditSessionId:raw.auditSessionId?String(raw.auditSessionId):null,reason:raw.reason?String(raw.reason).trim():null,evidenceRef:raw.evidenceRef?String(raw.evidenceRef).trim():null,...quizFields};
       if(!/^[A-Za-z0-9_-]{16,128}$/.test(event.eventId)||!/^[A-Za-z0-9_-]{1,64}$/.test(event.employeeId))return json({ok:false,error:'Invalid event or employee id'},400);
-      if(!Number.isSafeInteger(event.delta)||event.delta===0||Math.abs(event.delta)>1000)return json({ok:false,error:'Invalid point delta'},400);
-      if(!new Set(['pop_quiz_wrong','audit_area','individual_audit_reward','spv_appreciation','point_adjustment']).has(event.type))return json({ok:false,error:'Unsupported ledger event type'},400);
-      if(event.type==='pop_quiz_wrong'&&event.delta>=0)return json({ok:false,error:'Wrong Pop Quiz answers must be negative'},400);
+      if(!Number.isSafeInteger(event.delta)||Math.abs(event.delta)>10000||(event.delta===0&&type!=='pop_quiz_session'))return json({ok:false,error:'Invalid point delta'},400);
+      if(!new Set(['pop_quiz_session','audit_area','individual_audit_reward','spv_appreciation','point_adjustment']).has(event.type))return json({ok:false,error:'Unsupported ledger event type'},400);
       if(event.type==='audit_area'&&!event.teamId)return json({ok:false,error:'Audit Area events require team attribution'},400);
       if(event.type==='individual_audit_reward'&&(event.delta<=0||!event.auditSessionId))return json({ok:false,error:'Individual audit reward requires a positive per-session event'},400);
       if(event.type==='spv_appreciation'&&(event.delta<=0||!event.reason||!event.evidenceRef))return json({ok:false,error:'SPV appreciation requires positive points, reason and evidence'},400);
@@ -34,7 +44,7 @@ export class OperationalStore {
       const result=await this.ctx.storage.transaction(async txn=>{
         const lease=await txn.get(key);if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
         const eventKey='ledger:event:'+event.eventId,prior=await txn.get(eventKey);
-        if(prior){const same=prior.employeeId===event.employeeId&&prior.delta===event.delta&&prior.type===event.type&&prior.actorUid===uid&&prior.sessionId===sessionId&&prior.generation===generation&&(prior.teamId||null)===(event.teamId||null)&&(prior.auditSessionId||null)===(event.auditSessionId||null)&&(prior.reason||null)===(event.reason||null)&&(prior.evidenceRef||null)===(event.evidenceRef||null);return same?{duplicate:true,event:prior,balance:await txn.get('ledger:balance:'+event.employeeId)||0}:{conflict:true,duplicateConflict:true};}
+        if(prior){const same=prior.employeeId===event.employeeId&&prior.delta===event.delta&&prior.type===event.type&&prior.actorUid===uid&&prior.sessionId===sessionId&&prior.generation===generation&&(prior.teamId||null)===(event.teamId||null)&&(prior.auditSessionId||null)===(event.auditSessionId||null)&&(prior.reason||null)===(event.reason||null)&&(prior.evidenceRef||null)===(event.evidenceRef||null)&&prior.passCount===event.passCount&&prior.failCount===event.failCount&&(prior.question||null)===(event.question||null)&&prior.quizPassPoints===event.quizPassPoints&&prior.quizFailPoints===event.quizFailPoints;return same?{duplicate:true,event:prior,balance:await txn.get('ledger:balance:'+event.employeeId)||0}:{conflict:true,duplicateConflict:true};}
         const balanceKey='ledger:balance:'+event.employeeId,previous=Number(await txn.get(balanceKey)||0);
         if(!Number.isSafeInteger(previous))throw new Error('Stored ledger balance is invalid');
         const balance=previous+event.delta;if(!Number.isSafeInteger(balance))throw new Error('Ledger balance overflow');
