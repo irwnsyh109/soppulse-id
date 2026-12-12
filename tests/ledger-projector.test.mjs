@@ -7,13 +7,14 @@ const der=new Uint8Array(await webcrypto.subtle.exportKey('pkcs8',pair.privateKe
 const pem='-----BEGIN PRIVATE KEY-----\n'+Buffer.from(der).toString('base64').match(/.{1,64}/g).join('\n')+'\n-----END PRIVATE KEY-----';
 const serviceAccount={client_email:'ledger-projector@soppulse-beta-12345.iam.gserviceaccount.com',private_key:pem};
 const env={FIREBASE_DATABASE_URL:'https://soppulse-beta-12345-default-rtdb.firebaseio.com',LEDGER_OUTBOX_API_URL:'https://worker.example',LEDGER_PROJECTOR_TOKEN:'projector-secret',FIREBASE_SERVICE_ACCOUNT_JSON:JSON.stringify(serviceAccount)};
+const scoreDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const events=[
-  {eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_session',delta:5,scoreDate:'2026-12-12',dailyBalanceAfter:5,createdAt:1000,balanceAfter:5,ledgerVersion:1},
-  {eventId:'quiz-event-00000002',employeeId:'EMP001',type:'pop_quiz_session',delta:-5,scoreDate:'2026-12-12',dailyBalanceAfter:0,createdAt:2000,balanceAfter:0,ledgerVersion:2}
+  {eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_session',delta:5,scoreDate,dailyBalanceAfter:5,createdAt:1000,balanceAfter:5,ledgerVersion:1},
+  {eventId:'quiz-event-00000002',employeeId:'EMP001',type:'pop_quiz_session',delta:-5,scoreDate,dailyBalanceAfter:0,createdAt:2000,balanceAfter:0,ledgerVersion:2}
 ];
 const originalFetch=globalThis.fetch;
 let acked=[],writes=0,duplicateReads=0,employeePatches=[];
-let employeeRecord={id:'EMP001',name:'Test Employee',division:'Kasir',ledgerVersion:0,dailySnapshots:{'2026-12-12':{date:'2026-12-12',netScore:0,countedDay:true,attendanceStatus:'present',schemaVersion:2,source:'qr_attendance_v2'}}};
+let employeeRecord={id:'EMP001',name:'Test Employee',division:'Kasir',ledgerVersion:0,dailySnapshots:{[scoreDate]:{date:scoreDate,netScore:0,countedDay:true,attendanceStatus:'present',schemaVersion:2,source:'qr_attendance_v2'}}};
 globalThis.fetch=async(url,init={})=>{
   const target=new URL(String(url));
   if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
@@ -64,7 +65,7 @@ try{
   assert.equal(employeePatches[1].ledgerBalance,0);
   assert.equal(employeePatches[0].ledgerVersion,1);
   assert.equal(employeePatches[1].ledgerVersion,2);
-  assert.equal(employeeRecord.dailySnapshots['2026-12-12'].netScore,0,'daily snapshot net score must follow the committed Ledger balance');
+  assert.equal(employeeRecord.dailySnapshots[scoreDate].netScore,0,'daily snapshot net score must follow the committed Ledger balance');
   await assert.rejects(()=>runLedgerProjection({...env,FIREBASE_DATABASE_URL:'http://insecure.example'}),/HTTPS Firebase RTDB root/);
   const badEvent={...events[0],eventId:'quiz-event-00000003'};
   acked=[];
@@ -85,7 +86,7 @@ try{
   assert.deepEqual(acked,[],'a mismatched existing projection must never be acknowledged');
   // Recovery after Firebase projection succeeds but the outbox acknowledgement fails.
   async function verifyReplayAndConcurrency({concurrent=false,failFirstAck=false,eventId}){
-    const event={eventId,employeeId:'EMP002',type:'pop_quiz_session',delta:7,scoreDate:'2026-12-12',dailyBalanceAfter:7,createdAt:3000,balanceAfter:7,ledgerVersion:1};
+    const event={eventId,employeeId:'EMP002',type:'pop_quiz_session',delta:7,scoreDate,dailyBalanceAfter:7,createdAt:3000,balanceAfter:7,ledgerVersion:1};
     let storedEvent=null,employee={id:'EMP002',ledgerVersion:0,ledgerBalance:0,ledgerDailyScore:0,finalScore:0,liveScore:0,closingScore:0,manualAdj:0,dailySnapshots:{}};
     let etagVersion=0,employeePatchCount=0,ackCount=0,failAck=failFirstAck;
     const pending=true;
