@@ -12,6 +12,8 @@ const checks = [
   ['Server response delta retained', 'quizEntry.ledgerDelta'],
   ['Stable quiz event id', 'eventId:quizSessionId'],
   ['Pending ledger state retained', "quizEntry.ledgerStatus='pending'"],
+  ['Pending Ledger retry action', 'async function retryPendingPopQuizLedger(eventId)'],
+  ['Retry action exported to the UI', 'retryPendingPopQuizLedger, approveAppeal'],
   ['Committed ledger state retained', "quizEntry.ledgerStatus='committed'"]
 ];
 for (const [label, needle] of checks) {
