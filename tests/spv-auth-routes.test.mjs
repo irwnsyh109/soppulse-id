@@ -52,6 +52,7 @@ try{
   assert.equal(forwarded.operation,'outbox-ack');
   assert.equal(forwarded.eventId,'quiz-event-00000001');
 
+  forwarded=null;
   const noAuth=await worker.fetch(new Request('https://worker.example/api/spv/session/claim',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}),env);
   assert.equal(noAuth.status,401);
   assert.equal(forwarded,null,'unauthenticated requests must not reach the lease coordinator');
