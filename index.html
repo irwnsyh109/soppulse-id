@@ -749,6 +749,7 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
               </div>
               <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Database URL</label><input type="text" id="fb-db-url" placeholder="https://xxx-default-rtdb.asia-southeast1.firebasedatabase.app" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /></div>
               <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Storage Bucket <span class="font-normal text-slate-400">(opsional, untuk foto audit)</span></label><input type="text" id="fb-bucket" placeholder="xxx.firebasestorage.app atau xxx.appspot.com (salin dari Firebase Console → Storage)" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /></div>
+              <div><label class="block text-[11px] font-bold text-slate-700 mb-1">SPV Session API URL <span class="font-normal text-rose-600">(wajib untuk login SPV)</span></label><input type="url" id="fb-spv-auth-url" placeholder="https://nama-worker.workers.dev" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /><p class="text-[10px] text-slate-500 mt-1">URL Worker SOPPulse untuk verifikasi Firebase ID token dan Session Lease.</p></div>
               <div class="flex flex-wrap items-center gap-2 pt-1">
                 <button onclick="saveFirebaseConfig()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">☁️ Hubungkan</button>
                 <button onclick="copySpvLink()" class="px-3 py-1.5 rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold">📋 Link SPV</button>
@@ -1135,6 +1136,8 @@ let empIdleTimer = null, empLastActivity = Date.now(), empHiddenAt = 0;
 let dbConnecting = false, dbAccess = 'unknown', dbReason = ''; // dbAccess: unknown | ok | denied | error
 let connRef = null, connTimer = null, anonTimer = null, anonBlocked = false, authFallbackTimer = null;
 let fbEpoch = 0, authSeq = 0, listenSig = '', probeSeq = 0, fbAnnounce = false;
+let spvLease = null, spvLeaseTimer = null, spvLeaseBusy = false, spvLeaseEnding = false;
+const SPV_LEASE_HEARTBEAT_MS = 60 * 1000;
 const sync = { pending: 0, lastOk: 0, lastErr: '' };
 const compare = { localOnly: 0, localAhead: 0 };
 let pointMeta = null, pointBusy = false, pointTx = null;
@@ -1570,6 +1573,15 @@ async function verifySpvPin() {
     const name = ($('spv-name-input')?.value || '').trim();
     if (name.length < 2) { msg.textContent = 'Nama SPV wajib diisi (min 2 karakter).'; msg.classList.remove('hidden'); return; }
     const val = ($('spv-pin-input')?.value || '').trim();
+    const fbEmail = ($('spv-fb-email')?.value || '').trim(), fbPass = $('spv-fb-pass')?.value || '';
+    if (!firebaseAuth || !firebaseDb || !spvLeaseApiUrl()) {
+      msg.textContent = 'Firebase Auth dan SPV Session API wajib dikonfigurasi sebelum SPV dapat masuk.';
+      msg.classList.remove('hidden'); return;
+    }
+    if (!fbEmail || !fbPass) {
+      msg.textContent = 'Email dan password Firebase SPV wajib diisi.';
+      msg.classList.remove('hidden'); return;
+    }
     const ok = await checkSpvPin(val);
     if (!ok) {
       bumpSpvPinAttempt();
@@ -1580,19 +1592,17 @@ async function verifySpvPin() {
     }
     resetSpvPinAttempts();
     spvName = name.slice(0, 40);
-    userRole = 'spv'; isSpvUnlocked = true;
-    try { sessionStorage.setItem(LS_SPV_AUTH, 'true'); localStorage.setItem(LS + 'spv_name', spvName); } catch(_) {}
-    const fbEmail = ($('spv-fb-email')?.value || '').trim(), fbPass = $('spv-fb-pass')?.value || '';
-    if (firebaseAuth && fbEmail && fbPass) {
-      // v12.1: memakai alur login tunggal (tanpa signOut() manual yang memicu login anonim paralel)
-      const r = await signInAdminWithEmail(fbEmail, fbPass);
-      if (!r.ok) showToast('Login Firebase gagal: ' + r.reason, 'warning');
-      else if ($('spv-fb-pass')) $('spv-fb-pass').value = '';
+    const r = await signInAdminWithEmail(fbEmail, fbPass);
+    if (!r.ok || !isAdminSession || !spvLease) {
+      msg.textContent = 'Login SPV ditolak: ' + (r.reason || authReason || 'Session Lease belum aktif.');
+      msg.classList.remove('hidden'); return;
     }
-    closePinModal();
-    unlockSpvRole();
-    addLog('LOGIN_SPV', spvName, isAdminSession ? 'Masuk via PIN + admin Firebase' : 'Masuk via PIN');
-    showToast('Selamat datang, ' + spvName + '.' + (isAdminSession ? '' : ' (Belum login admin Firebase: data tidak tersinkron.)'), isAdminSession ? 'success' : 'info');
+    isSpvUnlocked = true; userRole = 'spv';
+    try { sessionStorage.setItem(LS_SPV_AUTH, 'true'); localStorage.setItem(LS + 'spv_name', spvName); } catch(_) {}
+    if ($('spv-fb-pass')) $('spv-fb-pass').value = '';
+    closePinModal(); unlockSpvRole();
+    addLog('LOGIN_SPV', spvName, 'Firebase Auth + Session Lease aktif');
+    showToast('Selamat datang, ' + spvName + '. Sesi perangkat ini aktif.', 'success');
   } finally { spvPinBusy = false; }
 }
 
@@ -1636,6 +1646,7 @@ async function doLogout() {
   const wasEmp = userRole === 'employee';
   try {
     clearTimeout(anonTimer); anonTimer = null;
+    if (spvLease) await releaseSpvLease();
     const cu = firebaseAuth?.currentUser;
     if (cu && !cu.isAnonymous) {
       // 1) signOut Firebase dulu; status UI baru berubah setelah logout terkonfirmasi
@@ -3328,7 +3339,8 @@ function readFbConfigForm() {
     apiKey: ($('fb-api-key')?.value || '').trim(),
     projectId: ($('fb-project-id')?.value || '').trim(),
     databaseURL: ($('fb-db-url')?.value || '').trim(),
-    storageBucket: ($('fb-bucket')?.value || '').trim()
+    storageBucket: ($('fb-bucket')?.value || '').trim(),
+    spvAuthApiUrl: ($('fb-spv-auth-url')?.value || '').trim().replace(/\\/$/, '')
   };
 }
 function fillFbConfigForm(cfg) {
@@ -3336,10 +3348,15 @@ function fillFbConfigForm(cfg) {
   if ($('fb-project-id')) $('fb-project-id').value = cfg.projectId || '';
   if ($('fb-db-url')) $('fb-db-url').value = cfg.databaseURL || '';
   if ($('fb-bucket')) $('fb-bucket').value = cfg.storageBucket || '';
+  if ($('fb-spv-auth-url')) $('fb-spv-auth-url').value = cfg.spvAuthApiUrl || '';
 }
 async function saveFirebaseConfig() {
   const cfg = readFbConfigForm();
   if (!cfg.apiKey || !cfg.databaseURL) { showToast('API Key dan Database URL wajib.', 'warning'); return; }
+  if (cfg.spvAuthApiUrl) {
+    try { const api = new URL(cfg.spvAuthApiUrl); if (api.protocol !== 'https:') throw new Error(); }
+    catch(_) { showToast('SPV Session API URL harus berupa URL HTTPS yang valid.', 'warning'); return; }
+  }
   const v = validateFbConfig(cfg);
   if (v.errors.length) {
     dbReason = v.errors.join(' ');
@@ -3395,7 +3412,7 @@ function validateFbConfig(cfg) {
 }
 function sameFbConfig(a, b) {
   const g = (o, k) => String((o && o[k]) || '');
-  return ['apiKey', 'databaseURL', 'projectId', 'storageBucket'].every(k => g(a, k) === g(b, k));
+  return ['apiKey', 'databaseURL', 'projectId', 'storageBucket', 'spvAuthApiUrl'].every(k => g(a, k) === g(b, k));
 }
 function setFbBadge(text, kind) {
   const el = $('firebase-badge-status'); if (!el) return;
@@ -3536,6 +3553,89 @@ async function checkAdminRecord(u) {
   }
 }
 
+
+/* ===== SPV Session Lease: Firebase Auth + one active device per UID ===== */
+function spvLeaseApiUrl() {
+  const cfg = lsGet(LS_FB_CONFIG, null);
+  return String(cfg?.spvAuthApiUrl || '').replace(/\\/$/, '');
+}
+function stopSpvLeaseHeartbeat() { clearInterval(spvLeaseTimer); spvLeaseTimer = null; }
+async function spvLeaseRequest(operation, tuple = null) {
+  const base = spvLeaseApiUrl(), user = firebaseAuth?.currentUser;
+  if (!base) throw new Error('SPV Session API URL belum diatur di Pengaturan Admin.');
+  if (!user || user.isAnonymous || isEmpUser(user)) throw new Error('Firebase SPV session tidak aktif.');
+  const token = await user.getIdToken();
+  const response = await fetch(base + '/api/spv/session/' + operation, {
+    method:'POST', headers:{'authorization':'Bearer ' + token,'content-type':'application/json'},
+    body:JSON.stringify(tuple || {})
+  });
+  let data = {}; try { data = await response.json(); } catch(_) {}
+  if (!response.ok || data.ok !== true) {
+    const error = new Error(data.error || 'Validasi sesi SPV gagal.');
+    error.status = response.status; throw error;
+  }
+  return data;
+}
+async function acquireSpvLease(user) {
+  stopSpvLeaseHeartbeat(); spvLease = null;
+  if (!user || !spvLeaseApiUrl()) throw new Error('SPV Session API URL belum dikonfigurasi. Login SPV ditolak demi keamanan.');
+  const token = await user.getIdToken();
+  const response = await fetch(spvLeaseApiUrl() + '/api/spv/session/claim', {
+    method:'POST', headers:{'authorization':'Bearer ' + token,'content-type':'application/json'}, body:'{}'
+  });
+  let data = {}; try { data = await response.json(); } catch(_) {}
+  if (!response.ok || data.ok !== true || !data.sessionId || !Number.isSafeInteger(Number(data.generation))) {
+    throw new Error(data.error || 'Server tidak dapat menerbitkan Session Lease.');
+  }
+  spvLease = {uid:user.uid,sessionId:data.sessionId,generation:Number(data.generation),expiresAt:Number(data.expiresAt)||0};
+  spvLeaseEnding = false;
+  spvLeaseTimer = setInterval(() => heartbeatSpvLease(), SPV_LEASE_HEARTBEAT_MS);
+  return spvLease;
+}
+async function heartbeatSpvLease() {
+  if (spvLeaseBusy || !spvLease || spvLeaseEnding || !firebaseAuth?.currentUser) return;
+  if (firebaseAuth.currentUser.uid !== spvLease.uid) { await expireSpvLease('Identitas Firebase berubah.'); return; }
+  spvLeaseBusy = true;
+  try {
+    const data = await spvLeaseRequest('heartbeat', {sessionId:spvLease.sessionId,generation:spvLease.generation});
+    if (spvLease) spvLease.expiresAt = Number(data.expiresAt)||spvLease.expiresAt;
+  } catch(error) {
+    if (error.status === 409 || error.status === 401 || error.status === 403) await expireSpvLease('Sesi SPV ini telah digantikan perangkat lain atau tidak lagi valid.');
+    else console.warn('SPV lease heartbeat', error);
+  } finally { spvLeaseBusy = false; }
+}
+async function validateSpvLease() {
+  if (!spvLease) return false;
+  try {
+    await spvLeaseRequest('check', {sessionId:spvLease.sessionId,generation:spvLease.generation});
+    return true;
+  } catch(error) {
+    if (error.status === 409 || error.status === 401 || error.status === 403) await expireSpvLease('Sesi SPV sudah tidak aktif. Silakan login kembali.');
+    return false;
+  }
+}
+async function releaseSpvLease() {
+  stopSpvLeaseHeartbeat();
+  const lease = spvLease; spvLease = null;
+  if (!lease || !firebaseAuth?.currentUser || firebaseAuth.currentUser.uid !== lease.uid) return;
+  try { await spvLeaseRequest('release', {sessionId:lease.sessionId,generation:lease.generation}); }
+  catch(error) { console.warn('SPV lease release', error); }
+}
+async function expireSpvLease(message) {
+  if (spvLeaseEnding) return;
+  spvLeaseEnding = true; stopSpvLeaseHeartbeat(); spvLease = null;
+  try { await firebaseAuth?.signOut(); } catch(error) { console.warn('SPV forced sign-out', error); }
+  await settleAuthFor(null);
+  isSpvUnlocked = false; isAdminSession = false; adminProvisional = false;
+  try { sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
+  userRole = null; currentMode = null; spvName = '';
+  showRoleLanding(true); renderApp(); showToast(message, 'warning');
+  spvLeaseEnding = false;
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && spvLease && userRole === 'spv') validateSpvLease();
+});
+
 /* Anonymous sign-in hanya bila benar-benar tidak ada user & tidak sedang proses login/logout (cegah balapan). */
 function scheduleAnonymous() {
   if (anonBlocked || anonTimer || !firebaseAuth) return;
@@ -3564,7 +3664,17 @@ async function handleAuthState(u, epoch) {
     renderAuthButton(); renderSignupQueue();
     const res = await checkAdminRecord(u);
     if (seq !== authSeq || epoch !== fbEpoch) return; // hasil basi: ada perubahan auth yang lebih baru
-    if (res.status === 'admin') { authPhase = 'admin'; isAdminSession = true; rememberAdminUid(u.uid); }
+    if (res.status === 'admin') {
+      try {
+        await acquireSpvLease(u);
+        if (seq !== authSeq || epoch !== fbEpoch) { await releaseSpvLease(); return; }
+        authPhase = 'admin'; isAdminSession = true; rememberAdminUid(u.uid);
+      } catch (leaseError) {
+        authPhase = 'error'; authReason = 'Firebase Auth valid, tetapi Session Lease gagal: ' + leaseError.message;
+        isAdminSession = false; forgetAdminUid();
+        try { await firebaseAuth.signOut(); } catch(_) {}
+      }
+    }
     else if (res.status === 'unreachable' && recallAdminUid() === u.uid) {
       authPhase = 'admin'; isAdminSession = true; adminProvisional = true;
       authReason = 'Koneksi ke database terputus — status admin memakai verifikasi terakhir dan akan diverifikasi ulang saat tersambung.';
