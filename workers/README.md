@@ -41,3 +41,19 @@ Required Worker secrets/variables:
 Configure these only in a dedicated test Worker environment first. Do not copy the daily-rollover service-account key into this auth-only Worker. The auth gate verifies Firebase ID-token signature, issuer, audience, issue/expiry times, UID allowlist, and then calls Firebase Identity Toolkit `accounts:lookup` to reject disabled accounts and sessions older than `validSince` (revoked sessions). Set `FIREBASE_API_KEY` as a Worker variable; it is the Firebase project's web API key, not a service-account credential. Account-status lookup fails closed if the key is missing or Firebase cannot confirm the account. This endpoint remains read-only and is not an operational write API.
 
 The Worker config intentionally has `workers_dev = false` and no route. Do not add a production route or deploy it to production yet. First complete revocation checks, app integration, SPV account provisioning/rotation, and integration tests. The eventual operational write API must perform server-side validation and atomic ledger writes; this auth-check endpoint is not that API.
+
+
+## SPV single-session lease coordinator (implemented on branch; not deployed)
+
+The SPV auth Worker now has a Durable Object binding named `SPV_SESSION_LEASES` and a SQLite-backed Durable Object class `SpvSessionLease`. One Durable Object instance is selected per verified Firebase UID. Claims are serialized using Durable Object storage transactions and monotonically increasing fencing generations; an older device cannot refresh or release a newer device's lease.
+
+Routes (all require a valid, non-anonymous Firebase ID token from an allowlisted SPV/Admin UID):
+- `GET /api/spv/auth-check` — existing read-only identity check.
+- `POST /api/spv/session/claim` — claim and replace the active session for this UID.
+- `POST /api/spv/session/heartbeat` — renew only the matching session tuple.
+- `POST /api/spv/session/check` — verify the matching session tuple.
+- `POST /api/spv/session/release` — release only the matching session tuple.
+
+Lease TTL is five minutes. Clients should heartbeat more frequently while foregrounded and must re-check after reconnect. A network failure is not proof of ownership. A stale or expired tuple receives HTTP 409. Session IDs are opaque; generation is a fencing token.
+
+Important: this is the coordinator primitive, not yet a complete app integration. The HTML client does not yet claim/heartbeat/release leases, and no operational ledger write endpoint exists. Until every privileged write validates the current tuple at commit time, do not claim that cross-device session exclusion protects data writes. Configure only a dedicated test Worker first; no production deployment or route is authorized by this commit.
