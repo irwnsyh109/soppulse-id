@@ -1,0 +1,161 @@
+const META_PATH='soppulse_v11/meta';
+const MAX_PAGES=20;
+const MAX_EVENTS=500;
+const ID_RE=/^[A-Za-z0-9_-]{16,128}$/;
+const EMP_RE=/^[A-Za-z0-9_-]{1,64}$/;
+
+function pemBytes(pem){
+  const base64=String(pem||'').replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\\s/g,'');
+  const binary=atob(base64),bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  return bytes;
+}
+function base64Url(value){
+  const bytes=value instanceof Uint8Array?value:new TextEncoder().encode(String(value));
+  let binary='';for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);
+  return btoa(binary).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
+}
+async function serviceAccessToken(account){
+  const now=Math.floor(Date.now()/1000);
+  const header=base64Url(JSON.stringify({alg:'RS256',typ:'JWT'}));
+  const claim=base64Url(JSON.stringify({iss:account.client_email,scope:'https://www.googleapis.com/auth/firebase.database',aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600}));
+  const unsigned=header+'.'+claim;
+  const key=await crypto.subtle.importKey('pkcs8',pemBytes(account.private_key),{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
+  const signature=new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,new TextEncoder().encode(unsigned)));
+  const response=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:unsigned+'.'+base64Url(signature)})});
+  if(!response.ok)throw new Error('Google OAuth token request failed: HTTP '+response.status);
+  const data=await response.json();if(!data.access_token)throw new Error('Google OAuth returned no access token');
+  return data.access_token;
+}
+function databaseRoot(value){
+  let url;try{url=new URL(String(value||''));}catch(_){throw new Error('FIREBASE_DATABASE_URL is missing or invalid');}
+  if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||url.pathname!=='/'||!(url.hostname.endsWith('.firebaseio.com')||url.hostname.endsWith('.firebasedatabase.app')))throw new Error('FIREBASE_DATABASE_URL must be an HTTPS Firebase RTDB root URL');
+  return url.origin;
+}
+function canonical(value){
+  if(Array.isArray(value))return '['+value.map(canonical).join(',')+']';
+  if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonical(value[k])).join(',')+'}';
+  return JSON.stringify(value);
+}
+function projectionPath(event){
+  if(!EMP_RE.test(String(event.employeeId||''))||!ID_RE.test(String(event.eventId||'')))throw new Error('Outbox event has an invalid employee or event ID');
+  return 'soppulse_v11/ledgerProjection/'+encodeURIComponent(event.employeeId)+'/events/'+encodeURIComponent(event.eventId);
+}
+async function firebaseRequest(base,path,token,init={}){
+  return fetch(base+'/'+path+'.json?access_token='+encodeURIComponent(token),init);
+}
+function todayWib(){
+  return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+}
+async function projectEmployeeBalance(base,token,event){
+  const day=String(event.scoreDate||''),daily=Number(event.dailyBalanceAfter),lifetime=Number(event.balanceAfter),version=Number(event.ledgerVersion);
+  if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day)||!Number.isSafeInteger(daily)||!Number.isSafeInteger(lifetime)||!Number.isSafeInteger(version)||version<1)return {status:'skipped'};
+  if(!['pop_quiz_session','individual_audit_session','individual_audit_reward','spv_appreciation','point_adjustment'].includes(String(event.type)))return {status:'skipped'};
+  const path='soppulse_v11/employees/'+encodeURIComponent(String(event.employeeId));
+  for(let attempt=0;attempt<5;attempt++){
+    const read=await firebaseRequest(base,path,token,{headers:{'X-Firebase-ETag':'true'}});
+    if(!read.ok)throw new Error('Firebase employee score read failed: HTTP '+read.status);
+    const employee=await read.json();
+    if(!employee||String(employee.id||'')!==String(event.employeeId))throw new Error('Ledger event references an employee profile that does not exist');
+    const currentVersion=Number(employee.ledgerVersion||0);
+    if(!Number.isSafeInteger(currentVersion)||currentVersion<0)throw new Error('Employee Ledger projection version is invalid');
+    if(version<=currentVersion)return {status:'already-current',employeeId:event.employeeId,ledgerVersion:currentVersion};
+    if(version!==currentVersion+1)throw new Error('Ledger projection sequence gap for '+event.employeeId+': expected '+(currentVersion+1)+' but received '+version);
+    const patch={ledgerBalance:lifetime,ledgerVersion:version};
+    const snapshot=employee.dailySnapshots?.[day];
+    if(snapshot&&Number(snapshot.schemaVersion)>=2&&snapshot.source==='qr_attendance_v2')patch['dailySnapshots/'+day+'/netScore']=daily;
+    if(day===todayWib())Object.assign(patch,{ledgerScoreDate:day,ledgerDailyScore:daily,baseScore:0,finalScore:daily,liveScore:daily,closingScore:daily,manualAdj:0});
+    const etag=read.headers.get('etag');
+    const update=await firebaseRequest(base,path,token,{method:'PATCH',headers:{'content-type':'application/json',...(etag?{'if-match':etag}:{})},body:JSON.stringify(patch)});
+    if(update.status===412)continue;
+    if(!update.ok)throw new Error('Firebase employee Ledger balance projection failed: HTTP '+update.status);
+    return {status:'updated',employeeId:event.employeeId,scoreDate:day,dailyBalance:daily,lifetimeBalance:lifetime,ledgerVersion:version};
+  }
+  throw new Error('Employee Ledger projection remained contended after five compare-and-set attempts');
+}
+async function projectEvent(base,token,event){
+  const path=projectionPath(event),headers={'content-type':'application/json'};
+  const put=await firebaseRequest(base,path,token,{method:'PUT',headers:{...headers,'if-match':'null_etag'},body:JSON.stringify(event)});
+  let status='written';
+  if(!put.ok){
+    if(put.status!==412)throw new Error('Firebase projection write failed: HTTP '+put.status);
+    const read=await firebaseRequest(base,path,token,{headers:{'X-Firebase-ETag':'true'}});
+    if(!read.ok)throw new Error('Firebase projection verification failed: HTTP '+read.status);
+    const existing=await read.json();
+    if(canonical(existing)!==canonical(event))throw new Error('Projection event ID collision: existing Firebase event differs from Ledger payload');
+    status='already-projected';
+  }
+  const employeeProjection=await projectEmployeeBalance(base,token,event);
+  return {status,employeeProjection};
+}
+async function callOutbox(apiRoot,route,token,payload={}){
+  const url=new URL(route,apiRoot.endsWith('/')?apiRoot:apiRoot+'/');
+  const response=await fetch(url.toString(),{method:'POST',headers:{'content-type':'application/json','x-ledger-projector-token':token},body:JSON.stringify(payload)});
+  let data;try{data=await response.json();}catch(_){throw new Error('Outbox API returned invalid JSON');}
+  if(!response.ok||data.ok!==true)throw new Error(data.error||'Outbox API failed: HTTP '+response.status);
+  return data;
+}
+export async function resetLedgerProjection(env){
+  const base=databaseRoot(env.FIREBASE_DATABASE_URL);
+  if(!env.FIREBASE_SERVICE_ACCOUNT_JSON)throw new Error('Firebase service account is not configured');
+  const account=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+  if(!account.client_email||!account.private_key)throw new Error('Firebase service account JSON is invalid');
+  const token=await serviceAccessToken(account);
+  const paths=['soppulse_v11/ledgerProjection','soppulse_v11/pointlog'];
+  for(const path of paths){
+    const response=await firebaseRequest(base,path,token,{method:'DELETE'});
+    if(!response.ok)throw new Error('Firebase legacy scoring cleanup failed at '+path+': HTTP '+response.status);
+  }
+  return {status:'reset',paths,at:new Date().toISOString()};
+}
+async function secretMatches(provided,expected){
+  if(typeof provided!=='string'||typeof expected!=='string'||!expected)return false;
+  const a=new TextEncoder().encode(provided),b=new TextEncoder().encode(expected);
+  let diff=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)diff|=(a[i]||0)^(b[i]||0);
+  return diff===0;
+}
+export async function runLedgerProjection(env){
+  const base=databaseRoot(env.FIREBASE_DATABASE_URL);
+  const apiRoot=String(env.LEDGER_OUTBOX_API_URL||'').trim();
+  const apiToken=String(env.LEDGER_PROJECTOR_TOKEN||'');
+  if(!apiRoot||!apiToken||!env.FIREBASE_SERVICE_ACCOUNT_JSON)throw new Error('Set LEDGER_OUTBOX_API_URL, LEDGER_PROJECTOR_TOKEN and FIREBASE_SERVICE_ACCOUNT_JSON Worker secrets/vars');
+  const apiUrl=new URL(apiRoot);
+  if(apiUrl.protocol!=='https:'||apiUrl.username||apiUrl.password||apiUrl.search||apiUrl.hash)throw new Error('LEDGER_OUTBOX_API_URL must be a clean HTTPS Worker origin/base URL');
+  const account=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+  if(!account.client_email||!account.private_key)throw new Error('Firebase service account JSON is invalid');
+  const firebaseToken=await serviceAccessToken(account);
+  let cursor='',processed=0,duplicates=0,acknowledged=0,pages=0;
+  while(pages<MAX_PAGES&&processed<MAX_EVENTS){
+    const page=await callOutbox(apiUrl.toString(),'/internal/ledger/outbox/read',apiToken,cursor?{cursor}:{});
+    pages++;
+    for(const item of page.items||[]){
+      if(processed>=MAX_EVENTS)break;
+      const event=item?.event;
+      if(!event||!ID_RE.test(String(event.eventId||'')))throw new Error('Outbox returned an invalid event');
+      const result=await projectEvent(base,firebaseToken,event);
+      if(result.status==='already-projected')duplicates++;
+      await callOutbox(apiUrl.toString(),'/internal/ledger/outbox/ack',apiToken,{eventId:event.eventId});
+      processed++;acknowledged++;
+    }
+    if(!page.hasMore||!page.nextCursor)break;
+    cursor=String(page.nextCursor);
+  }
+  return {status:'processed',processed,duplicates,acknowledged,pages,at:new Date().toISOString()};
+}
+export default {
+  async fetch(request,env){
+    const url=new URL(request.url);
+    if(url.pathname!=='/internal/ledger/reset')return new Response('Not found',{status:404});
+    if(request.method!=='POST')return new Response('Method not allowed',{status:405});
+    if(!await secretMatches(request.headers.get('x-ledger-projector-token')||'',String(env.LEDGER_PROJECTOR_TOKEN||'')))return new Response(JSON.stringify({ok:false,error:'Projector authorization required'}),{status:401,headers:{'content-type':'application/json','cache-control':'no-store'}});
+    try{
+      const result=await resetLedgerProjection(env);
+      return new Response(JSON.stringify({ok:true,...result}),{status:200,headers:{'content-type':'application/json','cache-control':'no-store'}});
+    }catch(error){
+      return new Response(JSON.stringify({ok:false,error:String(error?.message||error).slice(0,240)}),{status:503,headers:{'content-type':'application/json','cache-control':'no-store'}});
+    }
+  },
+  async scheduled(controller,env,ctx){
+    ctx.waitUntil(runLedgerProjection(env).then(result=>console.log('SOPPulse Ledger projection:',JSON.stringify(result))).catch(error=>console.error('SOPPulse Ledger projection failed:',error?.message||error)));
+  }
+};

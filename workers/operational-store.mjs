@@ -1,6 +1,27 @@
+import {deriveQuizDelta,normalizeQuizRules} from './quiz-scoring.mjs';
 const LEASE_TTL_MS=5*60*1000;
 const UID_RE=/^[A-Za-z0-9_-]{8,128}$/;
 const SESSION_RE=/^[A-Za-z0-9_-]{20,128}$/;
+const AUDIT_KEYS=['grooming','uniform','hygiene','posture'];
+function normalizeIndividualAudit(rawPrevious,rawValues,rawReasons){
+  if(!rawPrevious||typeof rawPrevious!=='object'||Array.isArray(rawPrevious)||!rawValues||typeof rawValues!=='object'||Array.isArray(rawValues)||!rawReasons||typeof rawReasons!=='object'||Array.isArray(rawReasons))throw Object.assign(new Error('Individual Audit requires previous values, changed values and reasons'),{status:400});
+  const previous={};
+  for(const key of AUDIT_KEYS){const value=Number(rawPrevious[key]);if(!Number.isInteger(value)||![0,-5,-10,-15].includes(value))throw Object.assign(new Error('Invalid previous Individual Audit value: '+key),{status:400});previous[key]=value;}
+  if(Object.keys(rawPrevious).some(k=>!AUDIT_KEYS.includes(k)))throw Object.assign(new Error('Unknown previous Individual Audit aspect'),{status:400});
+  const values={},reasons={};
+  const changed=Object.keys(rawValues);
+  if(!changed.length||changed.some(k=>!AUDIT_KEYS.includes(k)))throw Object.assign(new Error('Invalid Individual Audit changed aspects'),{status:400});
+  for(const key of changed){
+    const value=Number(rawValues[key]),reason=String(rawReasons[key]||'').trim().slice(0,240);
+    if(!Number.isInteger(value)||![0,-5,-10,-15].includes(value))throw Object.assign(new Error('Invalid Individual Audit value: '+key),{status:400});
+    if(value===previous[key])throw Object.assign(new Error('Individual Audit event contains an unchanged aspect'),{status:400});
+    if(!reason)throw Object.assign(new Error('Individual Audit reason required: '+key),{status:400});
+    values[key]=value;reasons[key]=reason;
+  }
+  if(Object.keys(rawReasons).length!==changed.length||Object.keys(rawReasons).some(k=>!changed.includes(k)))throw Object.assign(new Error('Individual Audit reasons must match changed aspects'),{status:400});
+  const delta=changed.reduce((sum,key)=>sum+(values[key]-previous[key]),0);
+  return {previous,values,reasons,delta};
+}
 function json(body,status=200){return new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});}
 function validTuple(current,input,now){return !!current&&current.status==='active'&&current.sessionId===input.sessionId&&Number(current.generation)===Number(input.generation)&&Number(current.expiresAt)>now;}
 export class OperationalStore {
@@ -9,6 +30,98 @@ export class OperationalStore {
     if(request.method!=='POST')return json({ok:false,error:'Method not allowed'},405);
     let input;try{const raw=await request.text();if(raw.length>2048)return json({ok:false,error:'Payload too large'},413);input=JSON.parse(raw||'{}');}catch(_){return json({ok:false,error:'Invalid JSON'},400);}
     const uid=String(input.uid||''),operation=String(input.operation||''),now=Date.now();
+    // Projector-only operations are reachable solely through the parent Worker
+    // after its dedicated secret check. Never expose the DO binding directly.
+    if(operation==='ledger-reset'){
+      const result=await this.ctx.storage.transaction(async txn=>{
+        const markerKey='ledger:reset:zero-baseline:v1',marker=await txn.get(markerKey);
+        if(marker?.status==='completed')return {alreadyReset:true,marker};
+        let deletedLedgerKeys=0,ledgerCursor;
+        while(true){
+          const options={prefix:'ledger:',limit:1000};
+          if(ledgerCursor)options.startAfter=ledgerCursor;
+          const ledgerRows=await txn.list(options);
+          if(!ledgerRows.size)break;
+          const keys=[...ledgerRows.keys()];
+          for(const ledgerKey of keys){
+            if(ledgerKey!==markerKey){await txn.delete(ledgerKey);deletedLedgerKeys++;}
+          }
+          ledgerCursor=keys[keys.length-1];
+          if(ledgerRows.size<1000)break;
+        }
+        let deletedLeaseKeys=0,leaseCursor;
+        while(true){
+          const options={prefix:'lease:',limit:1000};
+          if(leaseCursor)options.startAfter=leaseCursor;
+          const leaseRows=await txn.list(options);
+          if(!leaseRows.size)break;
+          const keys=[...leaseRows.keys()];
+          for(const leaseKey of keys){await txn.delete(leaseKey);deletedLeaseKeys++;}
+          leaseCursor=keys[keys.length-1];
+          if(leaseRows.size<1000)break;
+        }
+        const resetMarker={version:1,status:'in_progress',baseline:0,startedAt:marker?.startedAt||now,lastAttemptAt:now,actorUid:uid,deletedLedgerKeys,deletedLeaseKeys};
+        await txn.put(markerKey,resetMarker);
+        return {alreadyReset:false,marker:resetMarker};
+      });
+      return json({ok:true,alreadyReset:result.alreadyReset===true,reset:result.marker,serverTime:now});
+    }
+    if(operation==='ledger-reset-complete'){
+      const result=await this.ctx.storage.transaction(async txn=>{
+        const markerKey='ledger:reset:zero-baseline:v1',marker=await txn.get(markerKey);
+        if(!marker)return {missing:true};
+        if(marker.status==='completed')return {alreadyCompleted:true,marker};
+        if(marker.status!=='in_progress')return {conflict:true};
+        const completed={...marker,status:'completed',completedAt:now,completedBy:uid};
+        await txn.put(markerKey,completed);
+        return {alreadyCompleted:false,marker:completed};
+      });
+      if(result.missing)return json({ok:false,error:'Zero-baseline reset has not started'},409);
+      if(result.conflict)return json({ok:false,error:'Zero-baseline reset state is invalid'},409);
+      return json({ok:true,alreadyCompleted:result.alreadyCompleted===true,reset:result.marker,serverTime:now});
+    }
+    if(operation==='outbox-read'){
+      const cursor=input.cursor?String(input.cursor):'';
+      const cursorMatch=cursor.match(/^ledger:outbox:([A-Za-z0-9_-]{1,64}):(\\d{16}):([A-Za-z0-9_-]{16,128})$/);
+      if(cursor&&!cursorMatch)return json({ok:false,error:'Invalid outbox cursor'},400);
+      const after=cursorMatch?{employeeId:cursorMatch[1],version:Number(cursorMatch[2]),eventId:cursorMatch[3]}:null;
+      const pending=[];
+      let scanCursor='';
+      while(true){
+        const options={prefix:'ledger:outbox:',limit:1000};
+        if(scanCursor)options.startAfter=scanCursor;
+        const rows=await this.ctx.storage.list(options);
+        if(!rows.size)break;
+        for(const row of rows.values()){
+          if(row?.status!=='pending')continue;
+          const event=await this.ctx.storage.get('ledger:event:'+row.eventId);
+          if(event)pending.push({outbox:row,event});
+        }
+        const keys=[...rows.keys()];
+        scanCursor=keys[keys.length-1];
+        if(rows.size<1000)break;
+      }
+      pending.sort((a,b)=>String(a.event.employeeId).localeCompare(String(b.event.employeeId))||Number(a.event.ledgerVersion||0)-Number(b.event.ledgerVersion||0)||String(a.event.eventId).localeCompare(String(b.event.eventId)));
+      const remaining=after?pending.filter(item=>String(item.event.employeeId)>after.employeeId||(String(item.event.employeeId)===after.employeeId&&(Number(item.event.ledgerVersion||0)>after.version||(Number(item.event.ledgerVersion||0)===after.version&&String(item.event.eventId)>after.eventId)))):pending;
+      const items=remaining.slice(0,100),hasMore=remaining.length>100,last=items[items.length-1];
+      const nextCursor=hasMore&&last?'ledger:outbox:'+last.event.employeeId+':'+String(last.event.ledgerVersion).padStart(16,'0')+':'+last.event.eventId:null;
+      return json({ok:true,items,hasMore,nextCursor,serverTime:now});
+    }
+    if(operation==='outbox-ack'){
+      const eventId=String(input.eventId||'');
+      if(!/^[A-Za-z0-9_-]{16,128}$/.test(eventId))return json({ok:false,error:'Invalid event id'},400);
+      const result=await this.ctx.storage.transaction(async txn=>{
+        const outboxKey='ledger:outbox:'+eventId, row=await txn.get(outboxKey);
+        if(!row)return {missing:true};
+        if(row.status==='acknowledged')return {duplicate:true,row};
+        if(row.status!=='pending')return {conflict:true};
+        const next={...row,status:'acknowledged',acknowledgedAt:now};
+        await txn.put(outboxKey,next);return {duplicate:false,row:next};
+      });
+      if(result.missing)return json({ok:false,error:'Outbox event not found'},404);
+      if(result.conflict)return json({ok:false,error:'Outbox event is not pending'},409);
+      return json({ok:true,...result,serverTime:now});
+    }
     if(!UID_RE.test(uid))return json({ok:false,error:'Invalid verified UID'},400);
     const key='lease:'+uid;
     if(operation==='claim'){
@@ -22,27 +135,59 @@ export class OperationalStore {
     if(operation==='ledger-commit'){
       const sessionId=String(input.sessionId||''),generation=Number(input.generation),raw=input.event||{};
       if(!SESSION_RE.test(sessionId)||!Number.isSafeInteger(generation)||generation<1)return json({ok:false,error:'Invalid session tuple'},400);
-      const event={eventId:String(raw.eventId||''),employeeId:String(raw.employeeId||''),delta:raw.delta,type:String(raw.type||''),actorUid:uid,sessionId,generation,teamId:raw.teamId?String(raw.teamId):null,auditSessionId:raw.auditSessionId?String(raw.auditSessionId):null,reason:raw.reason?String(raw.reason).trim():null,evidenceRef:raw.evidenceRef?String(raw.evidenceRef).trim():null};
+      const type=String(raw.type||'');
+      let delta=raw.delta,quizFields={},auditFields={};
+      if(type==='pop_quiz_session'){
+        try{
+          const derived=deriveQuizDelta(Number(raw.passCount),Number(raw.failCount),input.quizRules);
+          delta=derived.delta;
+          quizFields={passCount:Number(raw.passCount),failCount:Number(raw.failCount),question:String(raw.question||'').trim().slice(0,200),quizPassPoints:derived.rules.quizPass,quizFailPoints:derived.rules.quizFail,correctDelta:derived.correctDelta,wrongDelta:derived.wrongDelta};
+        }catch(error){return json({ok:false,error:error.message||'Invalid Pop Quiz session'},error.status||400);}
+        if(!quizFields.question)return json({ok:false,error:'Pop Quiz question is required'},400);
+      }
+      if(type==='individual_audit_session'){
+        try{auditFields=normalizeIndividualAudit(raw.previousValues,raw.values,raw.reasons);delta=auditFields.delta;}
+        catch(error){return json({ok:false,error:error.message||'Invalid Individual Audit session'},error.status||400);}
+      }
+      const event={eventId:String(raw.eventId||''),employeeId:String(raw.employeeId||''),delta,type,actorUid:uid,sessionId,generation,scoreDate:raw.scoreDate?String(raw.scoreDate):null,teamId:raw.teamId?String(raw.teamId):null,auditSessionId:raw.auditSessionId?String(raw.auditSessionId):null,reason:raw.reason?String(raw.reason).trim():null,evidenceRef:raw.evidenceRef?String(raw.evidenceRef).trim():null,...quizFields,...(type==='individual_audit_session'?{auditPreviousValues:auditFields.previous,auditValues:auditFields.values,auditReasons:auditFields.reasons}: {})};
       if(!/^[A-Za-z0-9_-]{16,128}$/.test(event.eventId)||!/^[A-Za-z0-9_-]{1,64}$/.test(event.employeeId))return json({ok:false,error:'Invalid event or employee id'},400);
-      if(!Number.isSafeInteger(event.delta)||event.delta===0||Math.abs(event.delta)>1000)return json({ok:false,error:'Invalid point delta'},400);
-      if(!new Set(['pop_quiz_wrong','audit_area','individual_audit_reward','spv_appreciation','point_adjustment']).has(event.type))return json({ok:false,error:'Unsupported ledger event type'},400);
-      if(event.type==='pop_quiz_wrong'&&event.delta>=0)return json({ok:false,error:'Wrong Pop Quiz answers must be negative'},400);
+      if(type==='audit_area')return json({ok:false,error:'Audit Area points are not enabled until team-level Ledger projection is implemented'},400);
+      if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(event.scoreDate||''))return json({ok:false,error:'Point event requires a valid WIB scoreDate'},400);
+      if(!Number.isSafeInteger(event.delta)||Math.abs(event.delta)>10000||(event.delta===0&&!['pop_quiz_session','individual_audit_session'].includes(type)))return json({ok:false,error:'Invalid point delta'},400);
+      if(!new Set(['pop_quiz_session','individual_audit_session','audit_area','individual_audit_reward','spv_appreciation','point_adjustment']).has(event.type))return json({ok:false,error:'Unsupported ledger event type'},400);
       if(event.type==='audit_area'&&!event.teamId)return json({ok:false,error:'Audit Area events require team attribution'},400);
       if(event.type==='individual_audit_reward'&&(event.delta<=0||!event.auditSessionId))return json({ok:false,error:'Individual audit reward requires a positive per-session event'},400);
       if(event.type==='spv_appreciation'&&(event.delta<=0||!event.reason||!event.evidenceRef))return json({ok:false,error:'SPV appreciation requires positive points, reason and evidence'},400);
       if(event.type==='point_adjustment'&&!event.reason)return json({ok:false,error:'Point adjustment requires a reason'},400);
       const result=await this.ctx.storage.transaction(async txn=>{
+        const resetMarker=await txn.get('ledger:reset:zero-baseline:v1');
+        if(resetMarker?.status==='in_progress')return {resetPending:true};
         const lease=await txn.get(key);if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
         const eventKey='ledger:event:'+event.eventId,prior=await txn.get(eventKey);
-        if(prior){const same=prior.employeeId===event.employeeId&&prior.delta===event.delta&&prior.type===event.type&&prior.actorUid===uid&&prior.sessionId===sessionId&&prior.generation===generation&&(prior.teamId||null)===(event.teamId||null)&&(prior.auditSessionId||null)===(event.auditSessionId||null)&&(prior.reason||null)===(event.reason||null)&&(prior.evidenceRef||null)===(event.evidenceRef||null);return same?{duplicate:true,event:prior,balance:await txn.get('ledger:balance:'+event.employeeId)||0}:{conflict:true,duplicateConflict:true};}
+        if(prior){const same=prior.employeeId===event.employeeId&&prior.delta===event.delta&&prior.type===event.type&&prior.actorUid===uid&&(prior.scoreDate||null)===(event.scoreDate||null)&&(prior.teamId||null)===(event.teamId||null)&&(prior.auditSessionId||null)===(event.auditSessionId||null)&&(prior.reason||null)===(event.reason||null)&&(prior.evidenceRef||null)===(event.evidenceRef||null)&&prior.passCount===event.passCount&&prior.failCount===event.failCount&&(prior.question||null)===(event.question||null)&&prior.quizPassPoints===event.quizPassPoints&&prior.quizFailPoints===event.quizFailPoints&&JSON.stringify(prior.auditPreviousValues||null)===JSON.stringify(event.auditPreviousValues||null)&&JSON.stringify(prior.auditValues||null)===JSON.stringify(event.auditValues||null)&&JSON.stringify(prior.auditReasons||null)===JSON.stringify(event.auditReasons||null);return same?{duplicate:true,event:prior,balance:await txn.get('ledger:balance:'+event.employeeId)||0}:{conflict:true,duplicateConflict:true};}
+        if(type==='individual_audit_session'){
+          const auditKey='ledger:individual-audit:'+event.employeeId+':'+event.scoreDate;
+          const currentAudit=await txn.get(auditKey);
+          const baseline=currentAudit?.values||event.auditPreviousValues;
+          if(AUDIT_KEYS.some(key=>Number(baseline?.[key])!==Number(event.auditPreviousValues[key])))return {conflict:true,auditConflict:true};
+          const nextValues={...baseline,...event.auditValues};
+          await txn.put(auditKey,{values:nextValues,updatedAt:now,lastEventId:event.eventId});
+        }
         const balanceKey='ledger:balance:'+event.employeeId,previous=Number(await txn.get(balanceKey)||0);
         if(!Number.isSafeInteger(previous))throw new Error('Stored ledger balance is invalid');
         const balance=previous+event.delta;if(!Number.isSafeInteger(balance))throw new Error('Ledger balance overflow');
-        const committed={...event,createdAt:now,balanceAfter:balance};
+        let dailyBalanceAfter=null;
+        if(event.scoreDate){const dailyKey='ledger:daily-balance:'+event.employeeId+':'+event.scoreDate;const dailyPrevious=Number(await txn.get(dailyKey)||0);if(!Number.isSafeInteger(dailyPrevious))throw new Error('Stored daily Ledger balance is invalid');dailyBalanceAfter=dailyPrevious+event.delta;if(!Number.isSafeInteger(dailyBalanceAfter))throw new Error('Daily Ledger balance overflow');await txn.put(dailyKey,dailyBalanceAfter);}
+        const sequenceKey='ledger:sequence:'+event.employeeId,previousSequence=Number(await txn.get(sequenceKey)||0);
+        if(!Number.isSafeInteger(previousSequence)||previousSequence<0||previousSequence>=Number.MAX_SAFE_INTEGER)throw new Error('Ledger employee sequence is invalid or exhausted');
+        const ledgerVersion=previousSequence+1;
+        await txn.put(sequenceKey,ledgerVersion);
+        const committed={...event,ledgerVersion,createdAt:now,balanceAfter:balance,dailyBalanceAfter};
         await txn.put(eventKey,committed);await txn.put(balanceKey,balance);await txn.put('ledger:outbox:'+event.eventId,{eventId:event.eventId,status:'pending',createdAt:now});
-        return {duplicate:false,event:committed,balance};
+        return {duplicate:false,event:committed,balance,dailyBalance:dailyBalanceAfter};
       });
-      if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Event id already used with a different payload':'SPV session is no longer active'},409);
+      if(result.resetPending)return json({ok:false,error:'Score reset migration is in progress; new point transactions are temporarily locked'},423);
+      if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Event id already used with a different payload':result.auditConflict?'Individual Audit baseline differs from the last committed session':'SPV session is no longer active'},409);
       return json({ok:true,...result,serverTime:now});
     }
     const sessionId=String(input.sessionId||''),generation=Number(input.generation);

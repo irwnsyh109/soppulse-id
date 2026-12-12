@@ -20,22 +20,43 @@ async function makeToken(sub='spv-user-12345678'){
 }
 const token=await makeToken();
 const originalFetch=globalThis.fetch;
-globalThis.fetch=async url=>{
+globalThis.fetch=async (url,init={})=>{
   if(String(url).startsWith('https://www.googleapis.com/service_accounts/'))
     return new Response(JSON.stringify({keys:[jwk]}),{status:200});
+  if(String(url).startsWith('https://projector.example/')){
+    assert.equal(init.headers['x-ledger-projector-token'],'projector-test-secret');
+    return new Response(JSON.stringify({ok:true,status:'reset'}),{status:200});
+  }
+  if(String(url).startsWith('https://soppulse-beta-12345-default-rtdb.firebaseio.com/')){
+    assert.equal(init.headers.authorization,'Bearer '+token,'Firebase ID token must be sent in the Authorization header');
+    return new Response(JSON.stringify({quizPass:7,quizFail:-4}),{status:200});
+  }
   return new Response(JSON.stringify({users:[{localId:'spv-user-12345678',disabled:false,validSince:String(now-60)}]}),{status:200});
 };
-let forwarded=null, namespaceUid=null;
+let forwarded=null, namespaceUid=null, forwardedCount=0;
 const env={
-  FIREBASE_PROJECT_ID:projectId,FIREBASE_API_KEY:'test-api-key',
+  FIREBASE_PROJECT_ID:projectId,FIREBASE_API_KEY:'test-api-key',LEDGER_PROJECTOR_TOKEN:'projector-test-secret',FIREBASE_DATABASE_URL:'https://soppulse-beta-12345-default-rtdb.firebaseio.com',
   SPV_UID_ALLOWLIST:'spv-user-12345678',ADMIN_UID_ALLOWLIST:'',
-  APP_ORIGIN:'https://irwnsyh109.github.io',
+  APP_ORIGIN:'https://irwnsyh109.github.io',LEDGER_PROJECTOR_URL:'https://projector.example',
   OPERATIONAL_STORE:{
     idFromName(name){namespaceUid=name;return name;},
-    get(id){assert.equal(id,'soppulse-single-installation-v1');return {async fetch(_url,init){forwarded=JSON.parse(init.body);return new Response(JSON.stringify({ok:true,sessionId:'a'.repeat(32),generation:7,expiresAt:Date.now()+300000,active:true}),{status:200});}};}
+    get(id){assert.equal(id,'soppulse-single-installation-v1');return {async fetch(_url,init){forwarded=JSON.parse(init.body);forwardedCount++;return new Response(JSON.stringify({ok:true,sessionId:'a'.repeat(32),generation:7,expiresAt:Date.now()+300000,active:true}),{status:200});}};}
   }
 };
 try{
+  const noProjectorSecret=await worker.fetch(new Request('https://worker.example/internal/ledger/outbox/read',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}),{...env,LEDGER_PROJECTOR_TOKEN:''});
+  assert.equal(noProjectorSecret.status,503,'outbox endpoints must fail closed when projector secret is not configured');
+  const badProjectorSecret=await worker.fetch(new Request('https://worker.example/internal/ledger/outbox/read',{method:'POST',headers:{'content-type':'application/json','x-ledger-projector-token':'wrong-secret'},body:'{}'}),env);
+  assert.equal(badProjectorSecret.status,401,'outbox endpoints must reject unauthorized callers');
+  const outboxRead=await worker.fetch(new Request('https://worker.example/internal/ledger/outbox/read',{method:'POST',headers:{'content-type':'application/json','x-ledger-projector-token':'projector-test-secret'},body:'{}'}),env);
+  assert.equal(outboxRead.status,200);
+  assert.equal(forwarded.operation,'outbox-read','authorized projector must reach the Durable Object outbox');
+  const outboxAck=await worker.fetch(new Request('https://worker.example/internal/ledger/outbox/ack',{method:'POST',headers:{'content-type':'application/json','x-ledger-projector-token':'projector-test-secret'},body:JSON.stringify({eventId:'quiz-event-00000001'})}),env);
+  assert.equal(outboxAck.status,200);
+  assert.equal(forwarded.operation,'outbox-ack');
+  assert.equal(forwarded.eventId,'quiz-event-00000001');
+
+  forwarded=null;
   const noAuth=await worker.fetch(new Request('https://worker.example/api/spv/session/claim',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}),env);
   assert.equal(noAuth.status,401);
   assert.equal(forwarded,null,'unauthenticated requests must not reach the lease coordinator');
@@ -58,19 +79,36 @@ try{
   assert.equal(heartbeat.status,200);
   assert.equal(forwarded.operation,'heartbeat');
   assert.equal(forwarded.generation,7);
-  const ledgerEvent={eventId:'quiz-event-00000001',employeeId:'EMP001',delta:-5,type:'pop_quiz_wrong'};
-  const ledger=await worker.fetch(new Request('https://worker.example/api/spv/ledger/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:ledgerEvent})}),env);
-  assert.equal(ledger.status,200);
+  const ledgerEvent={eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_session',passCount:2,failCount:1,question:'SOP kasir'};
+  const ledger=await worker.fetch(new Request('https://worker.example/api/spv/ledger/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:{...ledgerEvent,delta:9999},quizRules:{quizPass:99,quizFail:-99}})}),env);
+  assert.equal(ledger.status,200,JSON.stringify(await ledger.clone().json()));
   assert.equal(forwarded.operation,'ledger-commit');
   assert.equal(forwarded.uid,'spv-user-12345678');
   assert.equal(forwarded.event.eventId,ledgerEvent.eventId);
-  assert.equal(forwarded.event.type,'pop_quiz_wrong');
+  assert.equal(forwarded.event.type,'pop_quiz_session');
+  assert.deepEqual(forwarded.quizRules,{quizPass:7,quizFail:-4},'server must read the current rules from Firebase instead of accepting browser-supplied point values');
+  const forwardsBeforeMissingConfig=forwardedCount;
+  const noDatabaseConfig=await worker.fetch(new Request('https://worker.example/api/spv/ledger/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:ledgerEvent})}),{...env,FIREBASE_DATABASE_URL:''});
+  assert.equal(noDatabaseConfig.status,503,'Pop Quiz commits must fail closed when authoritative Firebase rules cannot be read');
+  assert.equal(forwardedCount,forwardsBeforeMissingConfig,'missing rule configuration must not reach the Durable Object');
   const missingEvent=await worker.fetch(new Request('https://worker.example/api/spv/ledger/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7})}),env);
   assert.equal(missingEvent.status,400,'ledger route must require an event payload');
 
+  const nonAdminReset=await worker.fetch(new Request('https://worker.example/api/spv/ledger/reset',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),env);
+  assert.equal(nonAdminReset.status,403,'SPV role cannot run a destructive score reset');
+  const adminEnv={...env,ADMIN_UID_ALLOWLIST:'spv-user-12345678'};
+  const reset=await worker.fetch(new Request('https://worker.example/api/spv/ledger/reset',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),adminEnv);
+  assert.equal(reset.status,200,JSON.stringify(await reset.clone().json()));
+  assert.equal(forwarded.operation,'ledger-reset','admin reset must reach the Durable Object');
+  const resetComplete=await worker.fetch(new Request('https://worker.example/api/spv/ledger/reset/complete',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),adminEnv);
+  assert.equal(resetComplete.status,200);
+  assert.equal(forwarded.operation,'ledger-reset-complete','only the admin route may finalize the reset');
+
+  forwarded=null;
+  const forwardsBeforeMalformed=forwardedCount;
   const malformed=await worker.fetch(new Request('https://worker.example/api/spv/session/check',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'short',generation:0})}),env);
   assert.equal(malformed.status,400);
-  assert.equal(forwarded.operation,'ledger-commit','malformed tuples must not reach the coordinator');
+  assert.equal(forwardedCount,forwardsBeforeMalformed,'malformed tuples must not reach the coordinator');
 
   const badOrigin=await worker.fetch(new Request('https://worker.example/api/spv/session/claim',{method:'POST',headers:{origin:'https://evil.example',authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),env);
   assert.equal(badOrigin.status,403);

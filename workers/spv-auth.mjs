@@ -5,6 +5,25 @@ const SESSION_ID_RE = /^[A-Za-z0-9_-]{20,128}$/;
 
 async function jsonBody(request,maxBytes=2048){const raw=await request.text();if(raw.length>maxBytes)throw Object.assign(new Error('Payload too large'),{status:413});try{return JSON.parse(raw||'{}');}catch(_){throw Object.assign(new Error('Invalid JSON'),{status:400});}}
 async function sessionRequest(env,uid,input){if(!env.OPERATIONAL_STORE)return {ok:false,status:503,error:'OperationalStore is not configured'};const id=env.OPERATIONAL_STORE.idFromName('soppulse-single-installation-v1'),stub=env.OPERATIONAL_STORE.get(id);const res=await stub.fetch('https://operational-store.internal/session',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...input,uid})});let data;try{data=await res.json();}catch(_){return {ok:false,status:503,error:'OperationalStore returned an invalid response'};}return {...data,status:res.status};}
+async function projectorSecretMatches(provided,expected){
+  if(typeof provided!=='string'||typeof expected!=='string'||!expected)return false;
+  const a=new TextEncoder().encode(provided),b=new TextEncoder().encode(expected);
+  let diff=a.length^b.length;const length=Math.max(a.length,b.length);
+  for(let i=0;i<length;i++)diff|=(a[i]||0)^(b[i]||0);
+  return diff===0;
+}
+
+async function readQuizRules(env,token){
+  let databaseUrl;
+  try{databaseUrl=new URL(String(env.FIREBASE_DATABASE_URL||''));}catch(_){throw Object.assign(new Error('Firebase Database URL is not configured'),{status:503});}
+  if(databaseUrl.protocol!=='https:'||databaseUrl.username||databaseUrl.password||databaseUrl.search||databaseUrl.hash||databaseUrl.pathname!=='/'||!(databaseUrl.hostname.toLowerCase().endsWith('.firebaseio.com')||databaseUrl.hostname.toLowerCase().endsWith('.firebasedatabase.app'))){
+    throw Object.assign(new Error('Firebase Database URL is invalid'),{status:503});
+  }
+  const url=databaseUrl.origin+'/soppulse_v11/meta/rules/pts.json';
+  const response=await fetch(url,{headers:{accept:'application/json',authorization:'Bearer '+token}});
+  if(!response.ok)throw Object.assign(new Error('Unable to read authoritative Pop Quiz rules from Firebase'),{status:503});
+  return normalizeQuizRules(await response.json());
+}
 
 function json(body, status=200, origin=null) {
   const headers = { 'content-type':'application/json; charset=utf-8', 'cache-control':'no-store', 'x-content-type-options':'nosniff', 'vary':'Origin' };
@@ -110,6 +129,7 @@ export async function authorizeSpvRequest(request, env, fetchImpl=fetch) {
   }
 }
 
+import { normalizeQuizRules } from './quiz-scoring.mjs';
 import { OperationalStore } from './operational-store.mjs';
 import { SpvSessionLease } from './spv-session-lease.mjs'; // retained for the historical v1 DO migration
 export { OperationalStore, SpvSessionLease };
@@ -130,22 +150,69 @@ export default {
       }});
     }
     if (origin && origin !== allowedOrigin) return json({ok:false,error:'Origin not allowed'},403);
+    const projectorRoutes=new Map([
+      ['/internal/ledger/outbox/read','outbox-read'],
+      ['/internal/ledger/outbox/ack','outbox-ack']
+    ]);
+    if(projectorRoutes.has(url.pathname)){
+      if(request.method!=='POST')return json({ok:false,error:'Method not allowed'},405);
+      if(!env.LEDGER_PROJECTOR_TOKEN)return json({ok:false,error:'Ledger projector secret is not configured'},503);
+      if(!await projectorSecretMatches(request.headers.get('x-ledger-projector-token')||'',String(env.LEDGER_PROJECTOR_TOKEN)))return json({ok:false,error:'Projector authorization required'},401);
+      if(!env.OPERATIONAL_STORE)return json({ok:false,error:'OperationalStore is not configured'},503);
+      let payload;try{payload=await jsonBody(request,1024);}catch(error){return json({ok:false,error:error.message},error.status||400);}
+      const operation=projectorRoutes.get(url.pathname);
+      const id=env.OPERATIONAL_STORE.idFromName('soppulse-single-installation-v1');
+      const stub=env.OPERATIONAL_STORE.get(id);
+      const response=await stub.fetch('https://operational-store.internal/outbox',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({operation,eventId:payload.eventId,cursor:payload.cursor})});
+      let data;try{data=await response.json();}catch(_){return json({ok:false,error:'OperationalStore returned an invalid response'},503);}
+      return json(data,response.status);
+    }
     if (url.pathname === '/api/spv/auth-check' && request.method === 'GET') {
       const result = await authorizeSpvRequest(request,env);
       if (!result.ok) return json({ok:false,error:result.reason},result.status,origin || allowedOrigin);
       return json({ok:true,role:result.role,serverTime:new Date().toISOString(),uid:result.uid},200,origin || allowedOrigin);
     }
-    const routes = new Set(['/api/spv/session/claim','/api/spv/session/heartbeat','/api/spv/session/check','/api/spv/session/release','/api/spv/ledger/commit']);
+    const routes = new Set(['/api/spv/session/claim','/api/spv/session/heartbeat','/api/spv/session/check','/api/spv/session/release','/api/spv/ledger/commit','/api/spv/ledger/reset','/api/spv/ledger/reset/complete']);
     if (!routes.has(url.pathname) || request.method !== 'POST') return json({ok:false,error:'Not found'},404);
     const auth = await authorizeSpvRequest(request,env);
     if (!auth.ok) return json({ok:false,error:auth.reason},auth.status,origin || allowedOrigin);
+    const bearerToken=(request.headers.get('authorization')||'').slice(7).trim();
     let input;
     try { input = await jsonBody(request); } catch(error) { return json({ok:false,error:error.message},error.status || 400,origin || allowedOrigin); }
+    const isLedgerReset=url.pathname==='/api/spv/ledger/reset';
+    const isLedgerResetComplete=url.pathname==='/api/spv/ledger/reset/complete';
+    if(isLedgerReset||isLedgerResetComplete){
+      if(auth.role!=='admin')return json({ok:false,error:'Only an authorized Firebase admin may reset the Ledger'},403,origin||allowedOrigin);
+      if(isLedgerResetComplete){
+        const completed=await sessionRequest(env,auth.uid,{operation:'ledger-reset-complete'});
+        if(!completed.ok)return json({ok:false,error:completed.error||'Unable to finalize score reset'},completed.status||503,origin||allowedOrigin);
+        return json({ok:true,resetCompleted:true,alreadyCompleted:completed.alreadyCompleted===true,serverTime:completed.serverTime},200,origin||allowedOrigin);
+      }
+      const projectorToken=String(env.LEDGER_PROJECTOR_TOKEN||'');
+      let projectorUrl;
+      try{projectorUrl=new URL(String(env.LEDGER_PROJECTOR_URL||''));}catch(_){return json({ok:false,error:'LEDGER_PROJECTOR_URL is not configured'},503,origin||allowedOrigin);}
+      if(projectorUrl.protocol!=='https:'||projectorUrl.username||projectorUrl.password||projectorUrl.search||projectorUrl.hash||projectorUrl.pathname!=='/'||!projectorToken)return json({ok:false,error:'Ledger projection reset is not configured securely'},503,origin||allowedOrigin);
+      const reset=await sessionRequest(env,auth.uid,{operation:'ledger-reset'});
+      if(!reset.ok)return json({ok:false,error:reset.error||'Ledger reset failed'},reset.status||503,origin||allowedOrigin);
+      if(reset.reset?.status==='completed')return json({ok:true,alreadyReset:true,ledgerStoreReset:true,projectionReset:true,serverTime:reset.serverTime},200,origin||allowedOrigin);
+      try{
+        const projectionResponse=await fetch(new URL('/internal/ledger/reset',projectorUrl.origin),{method:'POST',headers:{'content-type':'application/json','x-ledger-projector-token':projectorToken},body:'{}'});
+        let projectionBody={};try{projectionBody=await projectionResponse.json();}catch(_){}
+        if(!projectionResponse.ok||projectionBody.ok!==true)return json({ok:false,error:projectionBody.error||'Ledger projection reset failed; safely retry after signing in again',ledgerStoreReset:true},503,origin||allowedOrigin);
+        return json({ok:true,ledgerStoreReset:true,projectionReset:true,alreadyReset:reset.alreadyReset===true,serverTime:reset.serverTime},200,origin||allowedOrigin);
+      }catch(error){
+        return json({ok:false,error:'Ledger store reset started but projection cleanup failed: '+String(error?.message||error).slice(0,160),ledgerStoreReset:true},503,origin||allowedOrigin);
+      }
+    }
     const operation = url.pathname === '/api/spv/ledger/commit' ? 'ledger-commit' : url.pathname.split('/').pop();
     if (operation !== 'claim' && (!SESSION_ID_RE.test(String(input.sessionId || '')) || !Number.isSafeInteger(Number(input.generation)) || Number(input.generation) < 1)) return json({ok:false,error:'Valid sessionId and generation required'},400,origin || allowedOrigin);
     if (operation === 'ledger-commit' && (!input.event || typeof input.event !== 'object' || Array.isArray(input.event))) return json({ok:false,error:'Ledger event object required'},400,origin || allowedOrigin);
-    const result = await sessionRequest(env,auth.uid,{operation,sessionId:input.sessionId,generation:input.generation,event:input.event});
+    let quizRules=null;
+    if(operation==='ledger-commit'&&input.event?.type==='pop_quiz_session'){
+      try{quizRules=await readQuizRules(env,bearerToken);}catch(error){return json({ok:false,error:error.message||'Pop Quiz rules unavailable'},error.status||503,origin||allowedOrigin);}
+    }
+    const result = await sessionRequest(env,auth.uid,{operation,sessionId:input.sessionId,generation:input.generation,event:input.event,quizRules});
     if (!result.ok) return json({ok:false,error:result.error || 'Session operation failed',active:result.active === true},result.status || 503,origin || allowedOrigin);
-    return json({ok:true,uid:auth.uid,role:auth.role,sessionId:result.sessionId,generation:result.generation,expiresAt:result.expiresAt,active:result.active,serverTime:result.serverTime},200,origin || allowedOrigin);
+    return json({ok:true,uid:auth.uid,role:auth.role,sessionId:result.sessionId,generation:result.generation,expiresAt:result.expiresAt,active:result.active,serverTime:result.serverTime,event:result.event||null,balance:result.balance,duplicate:result.duplicate===true},200,origin || allowedOrigin);
   }
 };

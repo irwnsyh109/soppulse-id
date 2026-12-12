@@ -13,6 +13,8 @@ const config = JSON.parse(jsonText);
 const rules = config.rules;
 
 assert(rules.soppulse_v11, 'soppulse_v11 rules must exist');
+assert.equal(rules.soppulse_v11.ledgerProjection['.read'],adminCondition,'ledger projection reads must be restricted to verified admins');
+assert.equal(rules.soppulse_v11.ledgerProjection['.write'],false,'ledger projection must be server-owned and not client-writable');
 assert.equal(
   Object.hasOwn(rules.soppulse_v11, '.read'),
   false,
@@ -48,51 +50,47 @@ assert(rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes("status'
   'only approved members may create QR attendance');
 
 
-const scoreFnMatch = html.match(/function scoreBreakdown\(emp\) \{[\s\S]*?return \{ base, delta, raw, score: ([^,]+), checks: c/);
-assert(scoreFnMatch, 'scoreBreakdown must expose the uncapped net score');
-assert.equal(scoreFnMatch[1].trim(), 'raw',
-  'net score must preserve negative values and must not cap positive totals');
-assert(!html.includes('Math.max(0, Math.min(500, raw))'),
-  'legacy 0–500 score clamp must be removed');
-assert(!html.includes('Math.max(0, Math.min(500, Number(emp.closingScore)))'),
-  'legacy closing-score clamp must be removed');
-assert(html.includes('emp.closingScore = b.score;'),
-  'closed score must be refreshed from the uncapped net score');
-
-
-const logPointMatch = html.match(/function logPoint\(emp, before, after, metaInfo\) \{([\s\S]*?)\n\}/);
-assert(logPointMatch, 'logPoint must exist');
-assert(logPointMatch[1].includes('metaInfo && metaInfo.txId'),
-  'ledger must reuse stable event transaction IDs');
-assert(logPointMatch[1].includes('if (ledger[txId])'),
-  'ledger must reject duplicate transaction IDs');
-assert(logPointMatch[1].includes('emp.pointlog = ledger'),
-  'ledger entry must be included in the employee record');
-
-assert(logPointMatch[1].includes('lsSet(LS_EMP(emp.id), emp)'),
-  'ledger changes must be persisted in the local employee record');
-assert(!logPointMatch[1].includes('firebaseDb.ref('),
-  'ledger must be included in the parent employee write to avoid racing separate writes');
-const quizStart = html.indexOf('async function submitPopQuiz()');
-const quizLedger = html.indexOf('logPoint(emp,oldScore', quizStart);
-const quizWrite = html.indexOf("firebaseDb.ref(P_EMP+'/'+emp.id).set(pub)", quizStart);
-assert(quizLedger > quizStart && quizWrite > quizLedger,
-  'Pop Quiz ledger entry must be prepared before the atomic employee write');
-const auditStart = html.indexOf('async function saveIndividualAudit');
-const auditLedger = html.indexOf('logPoint(e,oldFinal', auditStart);
-const auditWrite = html.indexOf("firebaseDb.ref(P_EMP+'/'+e.id).set(pub)", auditStart);
-assert(auditLedger > auditStart && auditWrite > auditLedger,
-  'Individual Audit ledger entry must be prepared before the atomic employee write');
-
-assert(!logPointMatch[1].includes('.catch(() => {})'),
-  'ledger write failures must not be silently swallowed');
-assert(/txId:\s*quizSessionId/.test(html),
-  'Pop Quiz ledger transaction must reuse its quiz session ID');
-assert(/txId:\s*auditEventId/.test(html),
-  'Individual Audit ledger transaction must reuse its audit event ID');
-
-
-
+const scoreFnMatch = html.match(/function scoreBreakdown\(emp\) \{[\s\S]*?const base = 0;[\s\S]*?const delta=ledgerScoreDate===effectiveDate\?safeNumber\(emp\.ledgerDailyScore,0\):0;[\s\S]*?return \{base,delta,raw,score:raw,checks:c/);
+assert(scoreFnMatch, 'daily score display must use only the server Ledger daily balance with a zero legacy base');
+assert(html.includes('next.baseScore=0;next.finalScore=0;next.liveScore=0;next.closingScore=0;next.manualAdj=0;') &&
+  html.includes('emp.baseScore=0;emp.finalScore=todayLedgerScore;emp.liveScore=todayLedgerScore;emp.closingScore=todayLedgerScore;'),
+  'migration must reset the opening baseline and compatibility fields must mirror only new Ledger points');
+assert(html.includes('emp.manualAdj = 0;') && html.includes('delete emp.pointlog;') && html.includes('delete emp.history;'),
+  'legacy score adjustments and per-employee score history must be discarded');
+assert(html.includes('ledgerScoreDate===effectiveDate?safeNumber(emp.ledgerDailyScore,0):0'),
+  'daily score display must read only the server-projected Ledger daily balance for the matching WIB date');
+assert(html.includes('emp.ledgerBalance = Math.max') && html.includes('emp.finalScore=todayLedgerScore'),
+  'compatibility score fields must mirror the new Ledger projection, not legacy assessment data');
+assert(html.includes('emp.checks.areaFindings = [];') && html.includes('emp.checks.areaImprovements = [];') &&
+  html.includes('emp.checks.individualAudit = {grooming:0,uniform:0,hygiene:0,posture:0};') && html.includes('emp.checks.quizPassCount = 0;') &&
+  html.includes('emp.checks.quizFailCount = 0;'),
+  'legacy assessment aggregates must be cleared');
+assert(!html.includes('function logPoint(') && !html.includes('logPoint('),
+  'legacy pointlog writer must be removed; new scoring is server Ledger-only');
+assert(html.includes('function zeroScoreEmployeeRecord(raw,id)'),
+  'one-time migration must have an explicit employee scoring reset transform');
+assert(html.includes('next.baseScore=0;next.finalScore=0;next.liveScore=0;next.closingScore=0;next.manualAdj=0;'),
+  'migration must set every legacy score field to zero');
+assert(html.includes('delete next.pointlog;delete next.history;') &&
+  html.includes("day,{...(snapshot&&typeof snapshot==='object'?snapshot:{}),netScore:0}"),
+  'migration must delete old point history and zero daily score snapshots without deleting attendance metadata');
+assert(html.includes('individualAuditHistory:[],quizSessions:[]') && html.includes('quizLocked:false'),
+  'zero-baseline migration must discard all pre-reset pending and completed assessment retries');
+assert(html.includes("updates[P_MONTHS+'/'+month]=null;"),
+  'migration must delete old monthly leaderboard archives');
+assert(html.includes("/api/spv/ledger/reset/complete"),
+  'migration must finalize the server reset before enabling new Ledger transactions');
+assert(html.includes("window.prompt('Ketik RESET SKOR 0 untuk melanjutkan:')"),
+  'destructive reset must require explicit typed confirmation');
+assert(html.includes("meta.scoreReset?.status==='completed'"),
+  'migration must be guarded against repeat execution');
+const saveEmpStart = html.indexOf('function saveEmp(');
+const saveEmpEnd = html.indexOf('\n}', saveEmpStart);
+assert(saveEmpStart >= 0 && saveEmpEnd > saveEmpStart &&
+  !html.slice(saveEmpStart, saveEmpEnd).includes('logPoint('),
+  'employee saves must not recreate legacy pointlog data');
+assert(html.includes('ledgerStatus:\'pending\''),
+  'pending new Ledger transactions must remain retryable');
 const snapshotStart = html.indexOf('function upsertDailySnapshot');
 assert(snapshotStart >= 0, 'daily snapshot upsert must exist');
 const snapshotCode = html.slice(snapshotStart, html.indexOf('function monthAggregate', snapshotStart));
@@ -105,7 +103,8 @@ const monthlyCode = html.slice(monthlyStart, monthlyEnd);
 assert(monthlyStart >= 0 && monthlyEnd > monthlyStart, 'monthly aggregate must exist');
 assert(monthlyCode.includes('sum + Number(s.netScore)'), 'monthly total must sum daily net snapshots');
 assert(monthlyCode.includes('s.schemaVersion >= 2') && monthlyCode.includes("s.source === 'qr_attendance_v2'"), 'monthly leaderboard must exclude pre-QR legacy snapshots');
-assert(monthlyCode.includes("source: 'legacy_average'"), 'legacy averages must be marked as non-convertible');
+assert(monthlyCode.includes("userRole === 'guest' ? lsGet(LS_MONTH(mon), {}) : {}"), 'local demo monthly data must be isolated to guest mode');
+assert(!monthlyCode.includes('legacy_average'), 'legacy average archives must never enter monthly net-score rankings');
 assert(!monthlyCode.includes('avg -'), 'monthly rank must not use legacy averages');
 const monthlyUiEnd = html.indexOf('function onLbFilter', monthlyEnd);
 const monthlyUiCode = html.slice(monthlyEnd, monthlyUiEnd);

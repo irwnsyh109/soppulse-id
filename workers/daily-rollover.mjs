@@ -3,7 +3,6 @@ const EMP_PATH = 'soppulse_v11/employees';
 const ATT_PATH = 'soppulse_attendance_v11';
 const LOCK_PATH = META_PATH + '/rolloverLock';
 const WIB_TZ = 'Asia/Jakarta';
-const DEFAULT_POINTS = { dirtyLight:-5, dirtyMedium:-10, dirtyHeavy:-15, remedial:5, quizPass:5, quizFail:-5 };
 
 const num = (value, fallback=0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -21,54 +20,64 @@ function addDays(key, amount) {
   return new Date(Date.UTC(year, month-1, day+amount)).toISOString().slice(0,10);
 }
 
-export function normalizeChecks(raw={}) {
-  const individualAudit = Object.fromEntries(
-    ['grooming','uniform','hygiene','posture'].map(key => [
-      key, clamp(Math.round(num(raw.individualAudit?.[key])/5)*5, -15, 0)
-    ])
-  );
-  const areaFindings = Array.isArray(raw.areaFindings)
-    ? raw.areaFindings.filter(x => x && typeof x === 'object').slice(0,100).map(x => ({
-        severity:['ringan','sedang','berat'].includes(x.severity) ? x.severity : 'ringan'
-      }))
-    : [];
-  const areaImprovements = Array.isArray(raw.areaImprovements)
-    ? raw.areaImprovements.filter(x => x && typeof x === 'object').slice(0,100)
-    : [];
-  return {
-    individualAudit,
-    areaFindings,
-    areaImprovements,
-    quizPassCount:clamp(Math.floor(num(raw.quizPassCount ?? raw.quizPass)),0,50),
-    quizFailCount:clamp(Math.floor(num(raw.quizFailCount ?? raw.quizFail)),0,50),
-    individualAuditHistory:Array.isArray(raw.individualAuditHistory) ? raw.individualAuditHistory.filter(x => x && typeof x === 'object').slice(-100) : [],
-    quizSessions:Array.isArray(raw.quizSessions) ? raw.quizSessions.filter(x => x && typeof x === 'object').slice(-100) : []
-  };
+export function calculateNetScore(emp={}, checkedIn=false, scoreDate='') {
+  if (!checkedIn || String(emp.ledgerScoreDate || '') !== String(scoreDate || '')) return 0;
+  const value = Number(emp.ledgerDailyScore);
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(-Number.MAX_SAFE_INTEGER, Math.min(Number.MAX_SAFE_INTEGER, Math.trunc(value)));
 }
 
-function pointRules(meta={}) {
-  const p = meta.rules?.pts || {};
-  return {
-    dirtyLight:clamp(Math.round(num(p.dirtyLight,DEFAULT_POINTS.dirtyLight)),-100,0),
-    dirtyMedium:clamp(Math.round(num(p.dirtyMedium,DEFAULT_POINTS.dirtyMedium)),-100,0),
-    dirtyHeavy:clamp(Math.round(num(p.dirtyHeavy,DEFAULT_POINTS.dirtyHeavy)),-100,0),
-    remedial:clamp(Math.round(num(p.remedial,DEFAULT_POINTS.remedial)),0,100),
-    quizPass:clamp(Math.round(num(p.quizPass,DEFAULT_POINTS.quizPass)),0,100),
-    quizFail:clamp(Math.round(num(p.quizFail,DEFAULT_POINTS.quizFail)),-100,0)
-  };
-}
+export function buildRolloverEmployee(source,id,priorDate,today,attendanceDays={},now=Date.now()) {
+  const emp = {...(source || {}),id};
+  const snapshots = emp.dailySnapshots && typeof emp.dailySnapshots === 'object' && !Array.isArray(emp.dailySnapshots)
+    ? {...emp.dailySnapshots} : {};
+  const alreadyRolled = emp.scoreDate === today &&
+    snapshots[priorDate]?.schemaVersion === 2 &&
+    snapshots[priorDate]?.source === 'qr_attendance_v2';
+  const priorAttendance = attendanceDays[priorDate];
+  const hasAttendancePrior = !!priorAttendance;
 
-export function calculateNetScore(emp={}, checkedIn=false, rules=DEFAULT_POINTS) {
-  if (!checkedIn) return 0;
-  const c = normalizeChecks(emp.checks || {});
-  const p = { ...DEFAULT_POINTS, ...(rules || {}) };
-  const areaDelta = c.areaFindings.reduce((sum, item) =>
-    sum + (item.severity === 'berat' ? p.dirtyHeavy : item.severity === 'sedang' ? p.dirtyMedium : p.dirtyLight), 0);
-  const improvementDelta = c.areaImprovements.length * p.remedial;
-  const individualDelta = Object.values(c.individualAudit).reduce((sum, value) => sum + value, 0);
-  return areaDelta + improvementDelta + individualDelta +
-    c.quizPassCount * p.quizPass + c.quizFailCount * p.quizFail +
-    Math.round(num(emp.manualAdj));
+  // A retry after a partial rollover must preserve the already-created snapshot.
+  if (!alreadyRolled) {
+    snapshots[priorDate] = {
+      date:priorDate,
+      netScore:calculateNetScore(emp,hasAttendancePrior && emp.scoreDate === priorDate,priorDate),
+      attendanceStatus:hasAttendancePrior ? 'present' : 'off',
+      countedDay:hasAttendancePrior,
+      snapshotAt:now,
+      schemaVersion:2,
+      source:'qr_attendance_v2'
+    };
+  }
+  Object.entries(attendanceDays).forEach(([date]) => {
+    if (date !== priorDate && !snapshots[date]) {
+      snapshots[date] = {
+        date,netScore:0,attendanceStatus:'present',countedDay:true,
+        snapshotAt:now,schemaVersion:2,source:'qr_attendance_v2'
+      };
+    }
+  });
+
+  const oldChecks = emp.checks || {};
+  emp.dailySnapshots = snapshots;
+  emp.checks = {
+    individualAudit:{grooming:0,uniform:0,hygiene:0,posture:0},
+    individualAuditHistory:Array.isArray(oldChecks.individualAuditHistory) ? oldChecks.individualAuditHistory.filter(x=>x&&typeof x==='object').slice(-100) : [],
+    quizDraftPassCount:0,quizDraftFailCount:0,quizLocked:false,
+    quizSessions:Array.isArray(oldChecks.quizSessions) ? oldChecks.quizSessions.filter(x=>x&&typeof x==='object').slice(-100) : [],
+    areaFindings:[],areaImprovements:[],dirtyCount:0,remedialFixed:false,
+    quizPassCount:0,quizFailCount:0,quizQuestion:''
+  };
+  emp.checkIn='';
+  emp.attendanceStatus='off';
+  emp.scoreDate=today;
+  emp.manualAdj=0;
+  emp.isClosed=false;
+  emp.baseScore=0;emp.finalScore=0;emp.liveScore=0;emp.closingScore=0;
+  emp.updatedAt=now;
+  delete emp.checkOut;delete emp.shift;delete emp.lateWaivedOn;
+  delete emp.pwHash;delete emp.firebaseEmail;
+  return emp;
 }
 
 function pemBytes(pem) {
@@ -204,64 +213,39 @@ export async function runRollover(env, scheduledTime=Date.now()) {
       });
     });
 
-    const rules = pointRules(freshMeta);
-    const updates = {};
-    Object.entries(employees).forEach(([id,source]) => {
-      if (!source || typeof source !== 'object' || !/^[A-Za-z0-9_-]{2,40}$/.test(id)) return;
-      const emp = {...source,id};
-      const snapshots = emp.dailySnapshots && typeof emp.dailySnapshots === 'object' && !Array.isArray(emp.dailySnapshots)
-        ? {...emp.dailySnapshots} : {};
-      const attendanceDays = attendanceByEmployee[id] || {};
-      const priorAttendance = attendanceDays[priorDate];
-      const hasAttendancePrior = !!priorAttendance;
-      const checkedInPrior = hasAttendancePrior && emp.scoreDate === priorDate;
-      snapshots[priorDate] = {
-        date:priorDate,
-        netScore:checkedInPrior ? calculateNetScore(emp,true,rules) : 0,
-        attendanceStatus:hasAttendancePrior ? 'present' : 'off',
-        countedDay:hasAttendancePrior,
-        snapshotAt:now,
-        schemaVersion:2, source:'qr_attendance_v2'
-      };
-      Object.entries(attendanceDays).forEach(([date]) => {
-        if (date !== priorDate && !snapshots[date]) {
-          snapshots[date] = {
-            date, netScore:0, attendanceStatus:'present',
-            countedDay:true, snapshotAt:now, schemaVersion:2, source:'qr_attendance_v2'
-          };
-        }
-      });
+    // Update each employee with an ETag compare-and-set. If the Ledger projector
+    // changes a balance after our read, refetch and rebuild instead of clobbering it.
+    for (const id of Object.keys(employees)) {
+      if (!/^[A-Za-z0-9_-]{2,40}$/.test(id)) continue;
+      let saved = false;
+      for (let attempt=0;attempt<5;attempt++) {
+        const current = await getJson(base,EMP_PATH+'/'+id,token,true);
+        if (!current.value || typeof current.value !== 'object') break;
+        const next = buildRolloverEmployee(current.value,id,priorDate,today,attendanceByEmployee[id] || {},now);
+        const write = await putJson(base,EMP_PATH+'/'+id,token,next,current.etag || 'null_etag');
+        if (write.status === 412) continue;
+        if (!write.ok) throw new Error('Firebase employee rollover failed for '+id+': HTTP '+write.status);
+        saved = true;
+        break;
+      }
+      if (!saved) throw new Error('Employee rollover remained contended for '+id+'; retry will resume safely.');
+    }
 
-      const oldChecks = emp.checks || {};
-      emp.dailySnapshots = snapshots;
-      emp.checks = {
-        individualAudit:{grooming:0,uniform:0,hygiene:0,posture:0},
-        individualAuditHistory:Array.isArray(oldChecks.individualAuditHistory) ? oldChecks.individualAuditHistory.filter(x=>x&&typeof x==='object').slice(-100) : [],
-        quizDraftPassCount:0, quizDraftFailCount:0, quizLocked:false,
-        quizSessions:Array.isArray(oldChecks.quizSessions) ? oldChecks.quizSessions.filter(x=>x&&typeof x==='object').slice(-100) : [],
-        areaFindings:[], areaImprovements:[], dirtyCount:0, remedialFixed:false,
-        quizPassCount:0, quizFailCount:0, quizQuestion:''
-      };
-      emp.checkIn = '';
-      emp.attendanceStatus = 'off';
-      emp.scoreDate = today;
-      emp.manualAdj = 0;
-      emp.isClosed = false;
-      emp.baseScore = 0; emp.finalScore = 0; emp.liveScore = 0; emp.closingScore = 0;
-      emp.updatedAt = now;
-      delete emp.checkOut; delete emp.shift; delete emp.lateWaivedOn;
-      delete emp.pwHash; delete emp.firebaseEmail;
-      updates[EMP_PATH + '/' + id] = emp;
-    });
-
-    const nextMeta = {...freshMeta,isClosed:false,date:today,lastUpdated:now,rolloverLock:null};
-    updates[META_PATH] = nextMeta;
-    const response = await fetch(firebaseUrl(base,'',token), {
-      method:'PATCH',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(updates)
-    });
-    if (!response.ok) throw new Error('Firebase rollover update failed: HTTP ' + response.status);
+    // Advance the date only after every employee write is durable. A retry is safe:
+    // buildRolloverEmployee preserves a snapshot already written for this priorDate.
+    const latestMeta = await getJson(base,META_PATH,token,true);
+    if (String(latestMeta.value?.date || '') !== priorDate) {
+      await releaseLock(base,token,owner);
+      lockOwned = false;
+      return {status:'date-already-advanced',date:wibDateKey()};
+    }
+    if (latestMeta.value?.rolloverLock?.owner !== owner) {
+      throw new Error('Rollover lock ownership changed before finalization.');
+    }
+    const nextMeta = {...latestMeta.value,isClosed:false,date:today,lastUpdated:now,rolloverLock:null};
+    const metaWrite = await putJson(base,META_PATH,token,nextMeta,latestMeta.etag || 'null_etag');
+    if (metaWrite.status === 412) throw new Error('Rollover metadata changed during finalization; retry safely.');
+    if (!metaWrite.ok) throw new Error('Firebase rollover metadata update failed: HTTP '+metaWrite.status);
     lockOwned = false;
     return {status:'rolled-over',from:priorDate,to:today,employees:Object.keys(employees).length};
   } finally {
