@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, security-hardening-v0.9]
   pull_request:
-    branches: [main]
+    branches: [main, security-hardening-v0.9]
   workflow_dispatch:
 
 jobs:
@@ -47,6 +47,7 @@ jobs:
           node tests/spv-auth.test.mjs
           node tests/spv-auth-routes.test.mjs
           node tests/spv-client-session.test.mjs
+          node tests/spv-client-ledger.test.mjs
           node --check workers/spv-session-lease.mjs
           node tests/spv-session-lease.test.mjs
           node --check workers/ledger-transaction-model.mjs
