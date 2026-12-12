@@ -1,6 +1,10 @@
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const CLOCK_SKEW_SECONDS = 60;
 const MAX_TOKEN_LENGTH = 12000;
+const SESSION_ID_RE = /^[A-Za-z0-9_-]{20,128}$/;
+
+async function jsonBody(request,maxBytes=2048){const raw=await request.text();if(raw.length>maxBytes)throw Object.assign(new Error('Payload too large'),{status:413});try{return JSON.parse(raw||'{}');}catch(_){throw Object.assign(new Error('Invalid JSON'),{status:400});}}
+async function sessionRequest(env,uid,input){if(!env.SPV_SESSION_LEASES)return {ok:false,status:503,error:'SPV session lease storage is not configured'};const id=env.SPV_SESSION_LEASES.idFromName(uid),stub=env.SPV_SESSION_LEASES.get(id);const res=await stub.fetch('https://spv-session.internal/lease',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(input)});let data;try{data=await res.json();}catch(_){return {ok:false,status:503,error:'Session coordinator returned an invalid response'};}return {...data,status:res.status};}
 
 function json(body, status=200, origin=null) {
   const headers = { 'content-type':'application/json; charset=utf-8', 'cache-control':'no-store', 'x-content-type-options':'nosniff', 'vary':'Origin' };
@@ -121,10 +125,22 @@ export default {
         'vary':'Origin'
       }});
     }
-    if (url.pathname !== '/api/spv/auth-check' || request.method !== 'GET') return json({ok:false,error:'Not found'},404);
     if (origin && origin !== allowedOrigin) return json({ok:false,error:'Origin not allowed'},403);
-    const result = await authorizeSpvRequest(request,env);
-    if (!result.ok) return json({ok:false,error:result.reason},result.status,origin || allowedOrigin);
-    return json({ok:true,role:result.role,serverTime:new Date().toISOString(),uid:result.uid},200,origin || allowedOrigin);
+    if (url.pathname === '/api/spv/auth-check' && request.method === 'GET') {
+      const result = await authorizeSpvRequest(request,env);
+      if (!result.ok) return json({ok:false,error:result.reason},result.status,origin || allowedOrigin);
+      return json({ok:true,role:result.role,serverTime:new Date().toISOString(),uid:result.uid},200,origin || allowedOrigin);
+    }
+    const routes = new Set(['/api/spv/session/claim','/api/spv/session/heartbeat','/api/spv/session/check','/api/spv/session/release']);
+    if (!routes.has(url.pathname) || request.method !== 'POST') return json({ok:false,error:'Not found'},404);
+    const auth = await authorizeSpvRequest(request,env);
+    if (!auth.ok) return json({ok:false,error:auth.reason},auth.status,origin || allowedOrigin);
+    let input;
+    try { input = await jsonBody(request); } catch(error) { return json({ok:false,error:error.message},error.status || 400,origin || allowedOrigin); }
+    const operation = url.pathname.split('/').pop();
+    if (operation !== 'claim' && (!SESSION_ID_RE.test(String(input.sessionId || '')) || !Number.isSafeInteger(Number(input.generation)) || Number(input.generation) < 1)) return json({ok:false,error:'Valid sessionId and generation required'},400,origin || allowedOrigin);
+    const result = await sessionRequest(env,auth.uid,{operation,sessionId:input.sessionId,generation:input.generation});
+    if (!result.ok) return json({ok:false,error:result.error || 'Session operation failed',active:result.active === true},result.status || 503,origin || allowedOrigin);
+    return json({ok:true,uid:auth.uid,role:auth.role,sessionId:result.sessionId,generation:result.generation,expiresAt:result.expiresAt,active:result.active,serverTime:result.serverTime},200,origin || allowedOrigin);
   }
 };
