@@ -2734,8 +2734,8 @@ async function saveIndividualAuditDraft(){
     values[k]=value;
     reasons[k]=String(individualAuditDraftReasons[k]).trim();
   });
-  const ts=Date.now(),previousValues={...current};
-  const auditEventId=uid('IAUD');const auditRow={id:auditEventId,previousValues,values,reasons,ts,by:currentUser?.email||spvName||'SPV',ledgerStatus:'pending'};e.checks.individualAuditHistory.push(auditRow);
+  const ts=Date.now(),previousValues={...current},scoreDate=String(e.scoreDate||todayKey());
+  const auditEventId=uid('IAUD');const auditRow={id:auditEventId,scoreDate,previousValues,values,reasons,ts,by:currentUser?.email||spvName||'SPV',ledgerStatus:'pending'};e.checks.individualAuditHistory.push(auditRow);
   e.checks.individualAuditHistory=e.checks.individualAuditHistory.slice(-100);
   const detail=changes.map(k=>`${labels[k]} ${values[k]} (${reasons[k]})`).join(' • ');
   pointMeta = {category:'Audit Individu',reason:detail,kind:'auto', txId: auditEventId};
@@ -2748,7 +2748,7 @@ async function saveIndividualAuditDraft(){
     await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id).set(pub),15000);
     addLog('AUDIT_INDIVIDU',e.id,detail);
     try {
-      const ledgerResult=await commitSpvLedgerEvent({eventId:auditEventId,employeeId:String(e.id),type:'individual_audit_session',previousValues,values,reasons});
+      const ledgerResult=await commitSpvLedgerEvent({eventId:auditEventId,employeeId:String(e.id),type:'individual_audit_session',scoreDate,previousValues,values,reasons});
       auditRow.ledgerStatus='committed';auditRow.ledgerDelta=Number(ledgerResult.event?.delta)||0;
       await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id+'/checks/individualAuditHistory').set(e.checks.individualAuditHistory),10000);
       showToast('Audit individu tersimpan; perubahan poin dihitung server per sesi.','success');
@@ -2770,7 +2770,7 @@ async function retryPendingIndividualAuditLedger(eventId){
   const row=e.checks.individualAuditHistory.find(x=>String(x.id)===String(eventId));
   if(!row||row.ledgerStatus!=='pending'||!row.previousValues||!row.values||!row.reasons){showToast('Audit ini tidak memiliki transaksi Ledger pending yang valid.','warning');return;}
   try{
-    const result=await commitSpvLedgerEvent({eventId:String(row.id),employeeId:String(e.id),type:'individual_audit_session',previousValues:row.previousValues,values:row.values,reasons:row.reasons});
+    const result=await commitSpvLedgerEvent({eventId:String(row.id),employeeId:String(e.id),type:'individual_audit_session',scoreDate:String(row.scoreDate||''),previousValues:row.previousValues,values:row.values,reasons:row.reasons});
     row.ledgerStatus='committed';row.ledgerDelta=Number(result.event?.delta)||0;delete row.ledgerError;
     await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id+'/checks/individualAuditHistory').set(e.checks.individualAuditHistory),10000);
     renderApp();showToast('Audit Individu berhasil direkonsiliasi ke Ledger.','success');
