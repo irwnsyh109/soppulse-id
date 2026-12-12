@@ -31,7 +31,10 @@ const collision=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.
 assert.equal(collision.status,409,'same event id with a different outcome must be rejected');
 const staleCommit=await call({operation:'ledger-commit',uid:uidA,sessionId:stale.sessionId,generation:stale.generation,event:{...event,eventId:'quiz-event-00000002'},quizRules});
 assert.equal(staleCommit.status,409,'stale SPV session cannot commit ledger events');
-const zeroNet=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{...event,eventId:'quiz-event-00000003',passCount:1,failCount:1},quizRules});
+const renewed=await call({operation:'claim',uid:uidA});
+const replayAfterRenewal=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event,quizRules});
+assert.equal(replayAfterRenewal.status,200);assert.equal(replayAfterRenewal.body.duplicate,true,'same actor and payload must be idempotent after session renewal');
+const zeroNet=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{...event,eventId:'quiz-event-00000003',passCount:1,failCount:1},quizRules});
 assert.equal(zeroNet.status,200);assert.equal(zeroNet.body.event.delta,0);assert.equal(zeroNet.body.balance,-5,'zero-net quiz session must be recorded without changing balance');
 const invalidQuiz=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{...event,eventId:'quiz-event-00000004',passCount:51,failCount:0},quizRules});
 assert.equal(invalidQuiz.status,400,'Pop Quiz counts must be bounded');
