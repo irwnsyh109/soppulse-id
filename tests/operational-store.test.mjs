@@ -21,7 +21,7 @@ assert.equal((await call({operation:'heartbeat',uid:uidA,sessionId:winner.sessio
 assert.equal((await call({operation:'release',uid:uidA,sessionId:stale.sessionId,generation:stale.generation})).status,200);
 assert.equal((await call({operation:'check',uid:uidA,sessionId:winner.sessionId,generation:winner.generation})).status,200,'stale release must not release the newer session');
 assert.equal((await call({operation:'check',uid:uidB,sessionId:b.body.sessionId,generation:b.body.generation})).status,200,'one SPV claim must not revoke another UID');
-const event={eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_session',passCount:1,failCount:2,question:'SOP kasir'};
+const event={eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_session',passCount:1,failCount:2,question:'SOP kasir',delta:9999};
 const quizRules={quizPass:5,quizFail:-5};
 const commit=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event,quizRules});
 assert.equal(commit.status,200);assert.equal(commit.body.balance,-5);assert.equal(commit.body.event.delta,-5);assert.equal(commit.body.event.correctDelta,5);assert.equal(commit.body.event.wrongDelta,-10);assert.equal(commit.body.duplicate,false);
