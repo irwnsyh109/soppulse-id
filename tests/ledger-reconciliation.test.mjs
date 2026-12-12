@@ -34,6 +34,7 @@ const fixture = {
 const report=analyze(fixture);
 assert.equal(report.mode,'READ_ONLY');
 assert.equal(report.summary.employees,1);
+assert.equal(report.summary.ledgerProjectionIncluded,true);
 assert.equal(report.summary.ledgerEvents,2);
 assert.equal(report.summary.ledgerDelta,-10);
 assert.equal(report.summary.pointlogEntries,2);
@@ -47,4 +48,7 @@ assert.equal(employee.dailySnapshots[0].ledgerKnownDelta,-10);
 assert.equal(employee.dailySnapshots[0].unexplainedVsKnownLedger,5);
 assert.deepEqual(employee.legacyAverageArchiveMonths,['2026-11']);
 assert.ok(report.warnings.some(x=>x.message.includes('Do not add Ledger delta')));
+const archiveOnly=analyze({employees:{EMP002:{}}});
+assert.equal(archiveOnly.summary.ledgerProjectionIncluded,false);
+assert.ok(archiveOnly.warnings.some(x=>x.message.includes('ledgerProjection is absent')));
 console.log('Ledger reconciliation tests passed');
