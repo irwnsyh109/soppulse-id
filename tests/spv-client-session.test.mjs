@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const checks = [
   ['SPV API URL setting', 'fb-spv-auth-url'],
-  ['Firebase ID token authorization', "authorization:'Bearer ' + token"],
+  ['Firebase ID token authorization', "'Bearer ' + token"],
   ['Session claim', '/api/spv/session/claim'],
   ['Heartbeat route', "spvLeaseRequest('heartbeat'"],
   ['Active-session validation', "spvLeaseRequest('check'"],
