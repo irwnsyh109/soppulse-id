@@ -23,7 +23,7 @@ assert.equal((await call({operation:'heartbeat',uid:uidA,sessionId:winner.sessio
 assert.equal((await call({operation:'release',uid:uidA,sessionId:stale.sessionId,generation:stale.generation})).status,200);
 assert.equal((await call({operation:'check',uid:uidA,sessionId:winner.sessionId,generation:winner.generation})).status,200,'stale release must not release the newer session');
 assert.equal((await call({operation:'check',uid:uidB,sessionId:b.body.sessionId,generation:b.body.generation})).status,200,'one SPV claim must not revoke another UID');
-const event={eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_session',passCount:1,failCount:2,question:'SOP kasir',delta:9999};
+const event={eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_session',scoreDate:'2026-12-12',passCount:1,failCount:2,question:'SOP kasir',delta:9999};
 const quizRules={quizPass:5,quizFail:-5};
 const commit=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event,quizRules});
 assert.equal(commit.status,200);assert.equal(commit.body.balance,-5);assert.equal(commit.body.event.delta,-5);assert.equal(commit.body.event.correctDelta,5);assert.equal(commit.body.event.wrongDelta,-10);assert.equal(commit.body.duplicate,false);
@@ -63,6 +63,7 @@ const auditFirst=await call({operation:'ledger-commit',uid:uidA,sessionId:renewe
 assert.equal(auditFirst.status,200);
 assert.equal(auditFirst.body.event.delta,-15,'Individual Audit session delta must be derived from the previous and new values');
 assert.equal(auditFirst.body.balance,-15);
+assert.equal(auditFirst.body.event.dailyBalanceAfter,-15,'daily Ledger balance must start from zero for the WIB score date');
 assert.deepEqual(auditFirst.body.event.auditValues,{grooming:-10,uniform:-5});
 const auditDuplicate=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{eventId:'audit-event-00000001',employeeId:'EMP002',type:'individual_audit_session',scoreDate:'2026-12-12',previousValues:auditBaseline,values:{grooming:-10,uniform:-5},reasons:{grooming:'Rambut tidak rapi',uniform:'Name tag tidak dipakai'}}});
 assert.equal(auditDuplicate.status,200);
