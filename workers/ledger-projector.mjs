@@ -1,0 +1,97 @@
+const META_PATH='soppulse_v11/meta';
+const MAX_PAGES=20;
+const MAX_EVENTS=500;
+const ID_RE=/^[A-Za-z0-9_-]{16,128}$/;
+const EMP_RE=/^[A-Za-z0-9_-]{1,64}$/;
+
+function pemBytes(pem){
+  const base64=String(pem||'').replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\\s/g,'');
+  const binary=atob(base64),bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  return bytes;
+}
+function base64Url(value){
+  const bytes=value instanceof Uint8Array?value:new TextEncoder().encode(String(value));
+  let binary='';for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');
+}
+async function serviceAccessToken(account){
+  const now=Math.floor(Date.now()/1000);
+  const header=base64Url(JSON.stringify({alg:'RS256',typ:'JWT'}));
+  const claim=base64Url(JSON.stringify({iss:account.client_email,scope:'https://www.googleapis.com/auth/firebase.database',aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600}));
+  const unsigned=header+'.'+claim;
+  const key=await crypto.subtle.importKey('pkcs8',pemBytes(account.private_key),{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
+  const signature=new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,new TextEncoder().encode(unsigned)));
+  const response=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:unsigned+'.'+base64Url(signature)})});
+  if(!response.ok)throw new Error('Google OAuth token request failed: HTTP '+response.status);
+  const data=await response.json();if(!data.access_token)throw new Error('Google OAuth returned no access token');
+  return data.access_token;
+}
+function databaseRoot(value){
+  let url;try{url=new URL(String(value||''));}catch(_){throw new Error('FIREBASE_DATABASE_URL is missing or invalid');}
+  if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||url.pathname!=='/'||!(url.hostname.endsWith('.firebaseio.com')||url.hostname.endsWith('.firebasedatabase.app')))throw new Error('FIREBASE_DATABASE_URL must be an HTTPS Firebase RTDB root URL');
+  return url.origin;
+}
+function canonical(value){
+  if(Array.isArray(value))return '['+value.map(canonical).join(',')+']';
+  if(value&&typeof value==='object')return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonical(value[k])).join(',')+'}';
+  return JSON.stringify(value);
+}
+function projectionPath(event){
+  if(!EMP_RE.test(String(event.employeeId||''))||!ID_RE.test(String(event.eventId||'')))throw new Error('Outbox event has an invalid employee or event ID');
+  return 'soppulse_v11/ledgerProjection/'+encodeURIComponent(event.employeeId)+'/events/'+encodeURIComponent(event.eventId);
+}
+async function firebaseRequest(base,path,token,init={}){
+  return fetch(base+'/'+path+'.json?access_token='+encodeURIComponent(token),init);
+}
+async function projectEvent(base,token,event){
+  const path=projectionPath(event),headers={'content-type':'application/json'};
+  const put=await firebaseRequest(base,path,token,{method:'PUT',headers:{...headers,'if-match':'null_etag'},body:JSON.stringify(event)});
+  if(put.ok)return {status:'written'};
+  if(put.status!==412)throw new Error('Firebase projection write failed: HTTP '+put.status);
+  const read=await firebaseRequest(base,path,token,{headers:{'X-Firebase-ETag':'true'}});
+  if(!read.ok)throw new Error('Firebase projection verification failed: HTTP '+read.status);
+  const existing=await read.json();
+  if(canonical(existing)!==canonical(event))throw new Error('Projection event ID collision: existing Firebase event differs from Ledger payload');
+  return {status:'already-projected'};
+}
+async function callOutbox(apiRoot,route,token,payload={}){
+  const url=new URL(route,apiRoot.endsWith('/')?apiRoot:apiRoot+'/');
+  const response=await fetch(url.toString(),{method:'POST',headers:{'content-type':'application/json','x-ledger-projector-token':token},body:JSON.stringify(payload)});
+  let data;try{data=await response.json();}catch(_){throw new Error('Outbox API returned invalid JSON');}
+  if(!response.ok||data.ok!==true)throw new Error(data.error||'Outbox API failed: HTTP '+response.status);
+  return data;
+}
+export async function runLedgerProjection(env){
+  const base=databaseRoot(env.FIREBASE_DATABASE_URL);
+  const apiRoot=String(env.LEDGER_OUTBOX_API_URL||'').trim();
+  const apiToken=String(env.LEDGER_PROJECTOR_TOKEN||'');
+  if(!apiRoot||!apiToken||!env.FIREBASE_SERVICE_ACCOUNT_JSON)throw new Error('Set LEDGER_OUTBOX_API_URL, LEDGER_PROJECTOR_TOKEN and FIREBASE_SERVICE_ACCOUNT_JSON Worker secrets/vars');
+  const apiUrl=new URL(apiRoot);
+  if(apiUrl.protocol!=='https:'||apiUrl.username||apiUrl.password||apiUrl.search||apiUrl.hash)throw new Error('LEDGER_OUTBOX_API_URL must be a clean HTTPS Worker origin/base URL');
+  const account=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+  if(!account.client_email||!account.private_key)throw new Error('Firebase service account JSON is invalid');
+  const firebaseToken=await serviceAccessToken(account);
+  let cursor='',processed=0,duplicates=0,acknowledged=0,pages=0;
+  while(pages<MAX_PAGES&&processed<MAX_EVENTS){
+    const page=await callOutbox(apiUrl.toString(),'/internal/ledger/outbox/read',apiToken,cursor?{cursor}:{});
+    pages++;
+    for(const item of page.items||[]){
+      if(processed>=MAX_EVENTS)break;
+      const event=item?.event;
+      if(!event||!ID_RE.test(String(event.eventId||'')))throw new Error('Outbox returned an invalid event');
+      const result=await projectEvent(base,firebaseToken,event);
+      if(result.status==='already-projected')duplicates++;
+      await callOutbox(apiUrl.toString(),'/internal/ledger/outbox/ack',apiToken,{eventId:event.eventId});
+      processed++;acknowledged++;
+    }
+    if(!page.hasMore||!page.nextCursor)break;
+    cursor=String(page.nextCursor);
+  }
+  return {status:'processed',processed,duplicates,acknowledged,pages,at:new Date().toISOString()};
+}
+export default {
+  async scheduled(controller,env,ctx){
+    ctx.waitUntil(runLedgerProjection(env).then(result=>console.log('SOPPulse Ledger projection:',JSON.stringify(result))).catch(error=>console.error('SOPPulse Ledger projection failed:',error?.message||error)));
+  }
+};
