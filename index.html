@@ -1811,9 +1811,11 @@ function setupAdminSettingsPanel() {
   const panel = document.createElement('section');
   panel.id = 'panel-admin-settings';
   panel.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hidden';
-  panel.innerHTML = '<div class="admin-settings-heading"><h2 class="font-extrabold text-base text-slate-900">Pengaturan Admin</h2><p class="text-xs text-slate-500 mt-1">Konfigurasi teknis dan keamanan koneksi.</p></div>';
+  panel.innerHTML = '<div class="admin-settings-heading"><h2 class="font-extrabold text-base text-slate-900">Pengaturan Admin</h2><p class="text-xs text-slate-500 mt-1">Konfigurasi teknis dan keamanan koneksi.</p></div><div class="p-4 border-b border-slate-200"><div class="rounded-xl border border-rose-200 bg-rose-50 p-4"><h3 class="font-bold text-sm text-rose-900">Reset penilaian lama</h3><p class="text-xs text-rose-800 mt-1">Menghapus seluruh riwayat skor dan arsip leaderboard lama, lalu menetapkan saldo semua karyawan ke 0. Akun, profil, absensi, pengajuan, dan data operasional tetap dipertahankan.</p><p id="score-reset-status" class="text-xs text-slate-600 mt-2">Hanya Admin Firebase yang dapat menjalankan migrasi satu kali ini.</p><button id="btn-zero-score-reset" type="button" class="mt-3 px-4 py-3 rounded-xl bg-rose-700 text-white text-xs font-bold disabled:opacity-50" disabled>Reset seluruh penilaian ke 0</button></div></div>';
   $('workspace-grid')?.insertAdjacentElement('afterend', panel);
   panel.appendChild(card);
+  const resetButton=$('btn-zero-score-reset');
+  if(resetButton)resetButton.addEventListener('click',runZeroScoreResetMigration);
 }
 function buildRoleNav() {
   let nav = $('soppulse-role-nav');
@@ -1922,6 +1924,104 @@ function renderReportLog() {
     const date = l.ts ? new Date(Number(l.ts)).toLocaleString('id-ID') : (l.time || 'Waktu tidak tersedia');
     return `<article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><div class="flex flex-wrap justify-between gap-1"><b class="text-xs text-slate-800">${escapeHtml(l.action || 'Aktivitas')}</b><time class="text-[10px] text-slate-400">${escapeHtml(date)}</time></div><p class="text-[11px] text-slate-600 mt-1">${escapeHtml(l.target || '—')} • ${escapeHtml(l.detail || 'Tidak ada detail')}</p><p class="text-[10px] text-slate-400 mt-1">Pelaksana: ${escapeHtml(l.actor || '—')}</p></article>`;
   }).join('') : '<p class="text-xs text-slate-500 py-4 text-center">Belum ada log audit yang tersedia.</p>';
+}
+const ZERO_SCORE_RESET_VERSION = 1;
+const ZERO_SCORE_LOG_ACTIONS = new Set(['POP_QUIZ_SUBMIT','AUDIT_AREA','AUDIT_INDIVIDU','AREA_IMPROVEMENT','POINT_CORRECTION']);
+function zeroScoreEmployeeRecord(raw,id){
+  const next={...(raw||{}),id:String(raw?.id||id)};
+  next.baseScore=0;next.finalScore=0;next.liveScore=0;next.closingScore=0;next.manualAdj=0;
+  next.checks={individualAudit:{grooming:0,uniform:0,hygiene:0,posture:0}};
+  delete next.pointlog;delete next.history;delete next.dailySnapshots;
+  delete next.areaFindings;delete next.areaImprovements;delete next.individualAuditHistory;
+  delete next.quizSessions;delete next.quizPassCount;delete next.quizFailCount;
+  next.updatedAt=Date.now();
+  delete next.pwHash;delete next.firebaseEmail;
+  return next;
+}
+async function runZeroScoreResetMigration(){
+  const button=$('btn-zero-score-reset'),status=$('score-reset-status');
+  const setStatus=value=>{if(status)status.textContent=value;};
+  if(button)button.disabled=true;
+  try{
+    if(!firebaseDb||!firebaseAuth?.currentUser||!isAdminSession||adminProvisional||userRole!=='spv'||!isSpvUnlocked)
+      throw new Error('Login Admin Firebase diperlukan. Akun SPV biasa tidak memiliki izin reset.');
+    if(!spvLease||!await validateSpvLease())throw new Error('Session Lease SPV tidak valid. Login ulang sebelum reset.');
+    const adminSnap=await firebaseDb.ref(P_ADMINS+'/'+firebaseAuth.currentUser.uid).get();
+    if(adminSnap.val()!==true)throw new Error('UID Firebase tidak terdaftar sebagai Admin.');
+    const metaRef=firebaseDb.ref(P_META);
+    const lock=await metaRef.transaction(current=>{
+      if(!current||typeof current!=='object')return;
+      if(current.scoreReset?.status==='completed'&&Number(current.scoreReset.version)>=ZERO_SCORE_RESET_VERSION)return;
+      const started=Number(current.scoreReset?.startedAt)||0;
+      if(current.scoreReset?.status==='running'&&Date.now()-started<10*60*1000)return;
+      return {...current,scoreReset:{version:ZERO_SCORE_RESET_VERSION,status:'running',startedAt:Date.now(),actorUid:firebaseAuth.currentUser.uid},lastUpdated:Date.now()};
+    },undefined,false);
+    if(!lock.committed){
+      const latest=lock.snapshot?.val()?.scoreReset;
+      if(latest?.status==='completed')throw new Error('Reset skor versi ini sudah selesai. Migrasi tidak dijalankan ulang.');
+      throw new Error('Migrasi reset sedang berjalan di perangkat lain. Tunggu atau periksa statusnya.');
+    }
+    setStatus('Mengunci penilaian dan menyiapkan reset Ledger…');
+    const [employeeSnap,monthSnap,logSnap]=await Promise.all([
+      firebaseDb.ref(P_EMP).get(),firebaseDb.ref(P_MONTHS).get(),firebaseDb.ref(P_LOGS).get()
+    ]);
+    const cloudEmployees=employeeSnap.val()||{},months=monthSnap.val()||{},allLogs=logSnap.val()||{};
+    const updates={};
+    for(const [id,raw] of Object.entries(cloudEmployees)){
+      if(!EMP_ID_RE.test(id)||!raw||typeof raw!=='object')continue;
+      updates[P_EMP+'/'+id]=zeroScoreEmployeeRecord(raw,id);
+    }
+    for(const month of Object.keys(months))updates[P_MONTHS+'/'+month]=null;
+    let removedLogRows=0;
+    for(const [day,rawRows] of Object.entries(allLogs)){
+      const rows=Array.isArray(rawRows)?rawRows:Object.values(rawRows||{});
+      const kept=rows.filter(row=>!ZERO_SCORE_LOG_ACTIONS.has(String(row?.action||'')));
+      removedLogRows+=rows.length-kept.length;
+      if(kept.length!==rows.length)updates[P_LOGS+'/'+day]=kept.length?kept:null;
+    }
+    setStatus('Membersihkan saldo server, proyeksi Ledger, dan arsip Firebase…');
+    const apiBase=spvLeaseApiUrl();
+    const user=firebaseAuth.currentUser;
+    const resetResponse=await fetch(apiBase+'/api/spv/ledger/reset',{
+      method:'POST',headers:{authorization:'Bearer '+await user.getIdToken(),'content-type':'application/json'},
+      body:JSON.stringify({sessionId:spvLease.sessionId,generation:spvLease.generation})
+    });
+    let resetBody={};try{resetBody=await resetResponse.json();}catch(_){}
+    if(!resetResponse.ok||resetBody.ok!==true)throw new Error(resetBody.error||'Reset Ledger server gagal.');
+    if(Object.keys(updates).length){
+      const rootUpdate={};
+      for(const [path,value] of Object.entries(updates))rootUpdate[path]=value;
+      await withTimeout(firebaseDb.ref().update(rootUpdate),30000);
+    }
+    const completedAt=Date.now();
+    await withTimeout(firebaseDb.ref(P_META+'/scoreReset').set({
+      version:ZERO_SCORE_RESET_VERSION,status:'completed',baseline:0,completedAt,
+      actorUid:user.uid,employeesReset:Object.keys(updates).filter(path=>path.startsWith(P_EMP+'/')).length,
+      monthlyArchivesRemoved:Object.keys(months).length,scoringLogsRemoved:removedLogRows
+    }),15000);
+    for(const [id,raw] of Object.entries(cloudEmployees)){
+      if(!EMP_ID_RE.test(id)||!raw||typeof raw!=='object')continue;
+      employees[id]=zeroScoreEmployeeRecord(raw,id);lsSet(LS_EMP(id),employees[id]);
+    }
+    Object.keys(localStorage).filter(key=>key.startsWith(LS+'month_')).forEach(key=>localStorage.removeItem(key));
+    logs=logs.filter(row=>!ZERO_SCORE_LOG_ACTIONS.has(String(row?.action||'')));
+    lsSet(LS_LOGS(todayKey()),logs);
+    const updatedMeta={...(meta||{}),scoreReset:{version:ZERO_SCORE_RESET_VERSION,status:'completed',baseline:0,completedAt},lastUpdated:completedAt};
+    meta=updatedMeta;lsSet(LS_META,meta);
+    stopSpvLeaseHeartbeat();spvLease=null;
+    setStatus('Reset selesai: saldo seluruh karyawan 0, arsip skor lama dihapus, data nonpenilaian dipertahankan. Login ulang diperlukan.');
+    showToast('Reset skor selesai. Semua saldo dimulai dari 0.','success');
+    renderApp();
+    if(firebaseAuth?.currentUser)await firebaseAuth.signOut();
+  }catch(error){
+    setStatus('Reset belum selesai: '+String(error?.message||error));
+    showToast('Reset skor gagal: '+String(error?.message||error),'warning');
+    try{
+      if(firebaseDb&&firebaseAuth?.currentUser)await firebaseDb.ref(P_META+'/scoreReset').set({version:ZERO_SCORE_RESET_VERSION,status:'failed',failedAt:Date.now(),actorUid:firebaseAuth.currentUser.uid,error:String(error?.message||error).slice(0,180)});
+    }catch(_){}
+  }finally{
+    if(button)button.disabled=!(firebaseDb&&isAdminSession&&!adminProvisional&&userRole==='spv'&&isSpvUnlocked);
+  }
 }
 function setupV13UI() {
   setupAdminSettingsPanel();
