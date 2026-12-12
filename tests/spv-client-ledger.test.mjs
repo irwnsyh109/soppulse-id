@@ -13,7 +13,11 @@ const checks = [
   ['Stable quiz event id', 'eventId:quizSessionId'],
   ['Pending ledger state retained', "quizEntry.ledgerStatus='pending'"],
   ['Pending Ledger retry action', 'async function retryPendingPopQuizLedger(eventId)'],
-  ['Retry action exported to the UI', 'retryPendingPopQuizLedger, approveAppeal'],
+  ['Retry action exported to the UI', 'retryPendingPopQuizLedger, retryPendingIndividualAuditLedger, approveAppeal'],
+  ['Individual Audit session event type', "type:'individual_audit_session'"],
+  ['Individual Audit sends previous baseline', 'previousValues,values,reasons'],
+  ['Individual Audit retry action', 'async function retryPendingIndividualAuditLedger(eventId)'],
+  ['Individual Audit pending retry button', 'retryPendingIndividualAuditLedger(&quot;'],
   ['Committed ledger state retained', "quizEntry.ledgerStatus='committed'"]
 ];
 for (const [label, needle] of checks) {
