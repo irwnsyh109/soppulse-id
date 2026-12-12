@@ -3,7 +3,7 @@ import { OperationalStore } from '../workers/operational-store.mjs';
 class MemoryStorage {
   data=new Map();lock=Promise.resolve();
   async get(k){return structuredClone(this.data.get(k));}
-  async list({prefix='',limit=100}={}){return new Map([...this.data.entries()].filter(([k])=>k.startsWith(prefix)).sort(([a],[b])=>a.localeCompare(b)).slice(0,limit).map(([k,v])=>[k,structuredClone(v)]));}
+  async list({prefix='',startAfter='',limit=100}={}){return new Map([...this.data.entries()].filter(([k])=>k.startsWith(prefix)&&(!startAfter||k>startAfter)).sort(([a],[b])=>a.localeCompare(b)).slice(0,limit).map(([k,v])=>[k,structuredClone(v)]));}
   async transaction(fn){let release;const prior=this.lock;this.lock=new Promise(r=>release=r);await prior;const snapshot=new Map(this.data);
     const tx={get:async k=>structuredClone(snapshot.get(k)),put:async(k,v)=>snapshot.set(k,structuredClone(v))};
     try{const value=await fn(tx);this.data=snapshot;return value;}finally{release();}}
@@ -49,6 +49,14 @@ const replayAfterRenewal=await call({operation:'ledger-commit',uid:uidA,sessionI
 assert.equal(replayAfterRenewal.status,200);assert.equal(replayAfterRenewal.body.duplicate,true,'same actor and payload must be idempotent after session renewal');
 const zeroNet=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{...event,eventId:'quiz-event-00000003',passCount:1,failCount:1},quizRules});
 assert.equal(zeroNet.status,200);assert.equal(zeroNet.body.event.delta,0);assert.equal(zeroNet.body.balance,-5,'zero-net quiz session must be recorded without changing balance');
+for(let i=0;i<100;i++)storage.data.set('ledger:outbox:000000000000'+String(i).padStart(4,'0'),{eventId:'archived-'+i,status:'acknowledged',createdAt:i});
+const firstOutboxPage=await call({operation:'outbox-read'});
+assert.equal(firstOutboxPage.status,200);
+assert.equal(firstOutboxPage.body.items.length,0,'first page can contain already acknowledged rows');
+assert.equal(firstOutboxPage.body.hasMore,true);
+const nextOutboxPage=await call({operation:'outbox-read',cursor:firstOutboxPage.body.nextCursor});
+assert.equal(nextOutboxPage.body.items.length,1,'cursor pagination must reach pending rows after acknowledged history');
+assert.equal(nextOutboxPage.body.items[0].event.eventId,'quiz-event-00000003');
 const invalidQuiz=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{...event,eventId:'quiz-event-00000004',passCount:51,failCount:0},quizRules});
 assert.equal(invalidQuiz.status,400,'Pop Quiz counts must be bounded');
 const auditMissingTeam=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{...event,eventId:'audit-event-00000001',type:'audit_area',delta:-5}});
