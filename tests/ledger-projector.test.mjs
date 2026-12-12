@@ -83,6 +83,72 @@ try{
   };
   await assert.rejects(()=>runLedgerProjection(env),/event ID collision/);
   assert.deepEqual(acked,[],'a mismatched existing projection must never be acknowledged');
+  // Recovery after Firebase projection succeeds but the outbox acknowledgement fails.
+  async function verifyReplayAndConcurrency({concurrent=false,failFirstAck=false,eventId}){
+    const event={eventId,employeeId:'EMP002',type:'pop_quiz_session',delta:7,scoreDate:'2026-12-12',dailyBalanceAfter:7,createdAt:3000,balanceAfter:7,ledgerVersion:1};
+    let storedEvent=null,employee={id:'EMP002',ledgerVersion:0,ledgerBalance:0,ledgerDailyScore:0,finalScore:0,liveScore:0,closingScore:0,manualAdj:0,dailySnapshots:{}};
+    let etagVersion=0,employeePatchCount=0,ackCount=0,failAck=failFirstAck;
+    const pending=true;
+    globalThis.fetch=async(url,init={})=>{
+      const target=new URL(String(url));
+      if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
+      if(target.hostname==='worker.example'){
+        const body=JSON.parse(init.body||'{}');
+        if(target.pathname.endsWith('/read'))return new Response(JSON.stringify({ok:true,items:pending?[{outbox:{eventId,status:'pending'},event}]:[],hasMore:false,nextCursor:null}),{status:200});
+        if(target.pathname.endsWith('/ack')){
+          ackCount++;
+          if(failAck){failAck=false;return new Response(JSON.stringify({ok:false,error:'simulated ack outage'}),{status:503});}
+          return new Response(JSON.stringify({ok:true}),{status:200});
+        }
+      }
+      if(target.hostname.endsWith('firebaseio.com')){
+        if(target.pathname.endsWith('/events/'+eventId+'.json')&&init.method==='PUT'){
+          if(storedEvent!==null)return new Response('precondition failed',{status:412});
+          storedEvent=JSON.parse(init.body);return new Response('null',{status:200});
+        }
+        if(target.pathname.endsWith('/events/'+eventId+'.json')&&!init.method){
+          return new Response(JSON.stringify(storedEvent),{status:200});
+        }
+        if(target.pathname.endsWith('/employees/EMP002.json')&&init.method==='PATCH'){
+          if(init.headers['if-match']!=='"v'+etagVersion+'"')return new Response('precondition failed',{status:412});
+          const patch=JSON.parse(init.body);
+          for(const [key,value] of Object.entries(patch)){
+            const parts=key.split('/');let node=employee;
+            for(const part of parts.slice(0,-1))node=node[part]||(node[part]={});
+            node[parts.at(-1)]=value;
+          }
+          etagVersion++;employeePatchCount++;
+          return new Response('null',{status:200});
+        }
+        if(target.pathname.endsWith('/employees/EMP002.json')&&!init.method){
+          return new Response(JSON.stringify(employee),{status:200,headers:{etag:'"v'+etagVersion+'" }});
+        }
+      }
+      throw new Error('Unexpected recovery/concurrency fetch: '+url);
+    };
+    if(failFirstAck){
+      await assert.rejects(()=>runLedgerProjection(env),/simulated ack outage/);
+      assert.equal(employee.ledgerVersion,1,'Firebase projection must have committed before the failed acknowledgement');
+      assert.equal(employee.ledgerBalance,7);
+      assert.equal(employeePatchCount,1);
+      const retry=await runLedgerProjection(env);
+      assert.equal(retry.processed,1);
+      assert.equal(retry.duplicates,1);
+      assert.equal(employee.ledgerVersion,1,'retry must not advance the same Ledger version twice');
+      assert.equal(employee.ledgerBalance,7,'retry must not double-count the employee balance');
+      assert.equal(employeePatchCount,1,'already-current replay must not patch the employee twice');
+      assert.equal(ackCount,2);
+    }else{
+      const results=await Promise.all([runLedgerProjection(env),runLedgerProjection(env)]);
+      assert(results.every(result=>result.processed===1&&result.acknowledged===1));
+      assert.equal(employee.ledgerVersion,1,'concurrent projectors must advance the employee projection once');
+      assert.equal(employee.ledgerBalance,7,'concurrent projectors must not double-count the employee balance');
+      assert.equal(employeePatchCount,1,'ETag compare-and-set must allow only one employee balance patch');
+      assert.equal(ackCount,2,'both concurrent projector attempts may safely acknowledge the same event');
+    }
+  }
+  await verifyReplayAndConcurrency({failFirstAck:true,eventId:'quiz-event-retry00001'});
+  await verifyReplayAndConcurrency({concurrent:true,eventId:'quiz-event-race000001'});
   const deletedPaths=[];
   globalThis.fetch=async(url,init={})=>{
     const target=new URL(String(url));
@@ -97,5 +163,5 @@ try{
   const resetResult=await resetLedgerProjection(env);
   assert.equal(resetResult.status,'reset');
   assert.deepEqual(deletedPaths,['soppulse_v11/ledgerProjection','soppulse_v11/pointlog']);
-  console.log('Ledger projector tests passed: Firebase event idempotency, duplicate replay, acknowledgement ordering and fail-closed collision handling.');
+  console.log('Ledger projector tests passed: Firebase event idempotency, duplicate replay, failed-ack recovery, concurrent projector CAS and fail-closed collision handling.');
 }finally{globalThis.fetch=originalFetch;}
