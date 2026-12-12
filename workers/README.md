@@ -94,7 +94,7 @@ npx wrangler deploy --config wrangler.spv-auth.toml
 npx wrangler deploy --config wrangler.ledger-projector.toml
 ```
 
-The Firebase Rules reserve `soppulse_v11/ledgerProjection` as admin-readable and client-nonwritable. The projector's service-account access bypasses RTDB client rules; protect and scope that credential carefully. The projection is an audit mirror. The Admin reset migration clears this projection, legacy root `pointlog` and `audits`, old employee score fields/history/daily snapshots, monthly archives, and scoring-only log actions. It preserves employee identity/profile, attendance, requests, appeals, and non-scoring operational logs. Automated tests do not replace a live Firebase/Cloudflare test.
+The Firebase Rules reserve `soppulse_v11/ledgerProjection` as admin-readable and client-nonwritable. The projector's service-account access bypasses RTDB client rules; protect and scope that credential carefully. Each committed scoring event also carries a monotonically increasing per-employee `ledgerVersion`; the projector applies lifetime/daily balance fields with Firebase ETag compare-and-set, rejects sequence gaps, and updates an existing attendance snapshot's `netScore` without changing its attendance metadata. This becomes the leaderboard's score source only after the projector is deployed and tested. Automated tests do not replace a live Firebase/Cloudflare test.
 
 
 ## Individual Audit per-session Ledger event
@@ -105,24 +105,6 @@ Existing employees bootstrap their first server-side audit state from the previo
 
 Audit Area remains intentionally unconnected to point transactions: the current application does not expose a verified team ID / membership source, while the agreed rule requires team attribution. Do not infer a team from an employee division or award individual points for a team finding.
 
-
-## One-time zero-point scoring migration (implemented; not run)
-
-The Admin settings panel includes a guarded **Reset seluruh penilaian ke 0** action. It requires an authenticated Firebase Admin UID, an active SPV lease, browser confirmation, and the exact phrase `RESET SKOR 0`. It is versioned and cannot be repeated after completion.
-
-The reset is coordinated across the Durable Object Ledger, Firebase projection, employee records, and monthly archives:
-- Durable Object deletes prior `ledger:event`, `ledger:outbox`, lifetime/daily balances, and Individual Audit baseline keys; all active SPV leases are invalidated.
-- New point commits are locked while reset status is `in_progress`; the lock is released only by the Admin finalization endpoint after Firebase cleanup succeeds.
-- Projector service account deletes `soppulse_v11/ledgerProjection`, legacy root `soppulse_v11/pointlog`, and `soppulse_v11/audits`.
-- The app sets all employee compatibility score fields and Ledger opening balances to 0, clears legacy assessment aggregates/history and pending pre-reset Quiz/Audit retries, deletes daily score snapshots and monthly archives, and removes pre-reset scoring-only log actions. Employee profiles, memberships, attendance, requests, appeals, and non-scoring operational logs are preserved.
-- A completion marker in `soppulse_v11/meta/scoreReset` clears stale local monthly and assessment-log caches on connected devices.
-
-Additional SPV auth Worker configuration:
-- Var: `LEDGER_PROJECTOR_URL` — HTTPS origin of the deployed Ledger projector Worker.
-- Secret: `LEDGER_PROJECTOR_TOKEN` — same random secret on the SPV auth and projector Workers.
-- Projector Worker must have `FIREBASE_DATABASE_URL` and `FIREBASE_SERVICE_ACCOUNT_JSON` configured.
-
-Do not run the migration until both Workers are deployed to the intended test environment, their URLs/secrets are configured, Firebase Rules are published, and a fresh RTDB export is retained as a backup. The migration code is idempotent/resumable, but it is destructive to historical scoring records. No Firebase data has been changed by repository commits or CI tests.
 
 ## One-time zero-score reset migration (Admin only; not deployed)
 
