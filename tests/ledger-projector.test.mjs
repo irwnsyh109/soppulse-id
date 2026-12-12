@@ -121,7 +121,7 @@ try{
           return new Response('null',{status:200});
         }
         if(target.pathname.endsWith('/employees/EMP002.json')&&!init.method){
-          return new Response(JSON.stringify(employee),{status:200,headers:{etag:'"v'+etagVersion+'" }});
+          return new Response(JSON.stringify(employee),{status:200,headers:{etag:'"v' + etagVersion + '"'}});
         }
       }
       throw new Error('Unexpected recovery/concurrency fetch: '+url);
