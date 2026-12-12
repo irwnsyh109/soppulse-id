@@ -6,6 +6,7 @@
  * Never writes to Firebase or modifies the input.
  */
 import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 const WIB = 'Asia/Jakarta';
 const dateKey = value => {
@@ -23,7 +24,7 @@ function unwrap(root) {
   if (root.soppulse_v11 && typeof root.soppulse_v11 === 'object') return root.soppulse_v11;
   return root;
 }
-function analyze(input) {
+export function analyze(input) {
   const root = unwrap(object(input));
   const employees = object(root.employees);
   const projection = object(root.ledgerProjection);
