@@ -2594,7 +2594,9 @@ function upsertDailySnapshot(emp, date = todayKey()) {
   return snapshot;
 }
 function monthAggregate(mon) {
-  const legacy = lsGet(LS_MONTH(mon), {});
+  // Local synthetic/demo month data is permitted only in read-only guest mode.
+  // Operational SPV rankings must use verified server QR-attendance Ledger snapshots only.
+  const legacy = userRole === 'guest' ? lsGet(LS_MONTH(mon), {}) : {};
   const aggregate = {};
   empList().forEach(emp => {
     const snapshots = Object.values(emp.dailySnapshots || {})
@@ -2610,9 +2612,6 @@ function monthAggregate(mon) {
       };
     } else if (demoEmployee && Number.isFinite(Number(demoEmployee.net))) {
       aggregate[emp.id] = { days: Number(demoEmployee.days || 0), net: Number(demoEmployee.net), snapshotCount: Object.keys(demoEmployee.snapshots || {}).length, source: 'demo_snapshots' };
-    } else if (legacy && legacy[emp.id] && Number.isFinite(Number(legacy[emp.id].avg))) {
-      // Legacy average archives cannot be converted into a trustworthy monthly net total.
-      aggregate[emp.id] = { days: Number(legacy[emp.id].days || 0), net: null, source: 'legacy_average' };
     } else {
       aggregate[emp.id] = { days: 0, net: 0, snapshotCount: 0, source: 'empty' };
     }
