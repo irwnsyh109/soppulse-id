@@ -135,15 +135,16 @@ export default {
       if (!result.ok) return json({ok:false,error:result.reason},result.status,origin || allowedOrigin);
       return json({ok:true,role:result.role,serverTime:new Date().toISOString(),uid:result.uid},200,origin || allowedOrigin);
     }
-    const routes = new Set(['/api/spv/session/claim','/api/spv/session/heartbeat','/api/spv/session/check','/api/spv/session/release']);
+    const routes = new Set(['/api/spv/session/claim','/api/spv/session/heartbeat','/api/spv/session/check','/api/spv/session/release','/api/spv/ledger/commit']);
     if (!routes.has(url.pathname) || request.method !== 'POST') return json({ok:false,error:'Not found'},404);
     const auth = await authorizeSpvRequest(request,env);
     if (!auth.ok) return json({ok:false,error:auth.reason},auth.status,origin || allowedOrigin);
     let input;
     try { input = await jsonBody(request); } catch(error) { return json({ok:false,error:error.message},error.status || 400,origin || allowedOrigin); }
-    const operation = url.pathname.split('/').pop();
+    const operation = url.pathname === '/api/spv/ledger/commit' ? 'ledger-commit' : url.pathname.split('/').pop();
     if (operation !== 'claim' && (!SESSION_ID_RE.test(String(input.sessionId || '')) || !Number.isSafeInteger(Number(input.generation)) || Number(input.generation) < 1)) return json({ok:false,error:'Valid sessionId and generation required'},400,origin || allowedOrigin);
-    const result = await sessionRequest(env,auth.uid,{operation,sessionId:input.sessionId,generation:input.generation});
+    if (operation === 'ledger-commit' && (!input.event || typeof input.event !== 'object' || Array.isArray(input.event))) return json({ok:false,error:'Ledger event object required'},400,origin || allowedOrigin);
+    const result = await sessionRequest(env,auth.uid,{operation,sessionId:input.sessionId,generation:input.generation,event:input.event});
     if (!result.ok) return json({ok:false,error:result.error || 'Session operation failed',active:result.active === true},result.status || 503,origin || allowedOrigin);
     return json({ok:true,uid:auth.uid,role:auth.role,sessionId:result.sessionId,generation:result.generation,expiresAt:result.expiresAt,active:result.active,serverTime:result.serverTime},200,origin || allowedOrigin);
   }
