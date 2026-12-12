@@ -34,6 +34,6 @@ This contract protects the Ledger event calculation, but does not yet make the e
 
 ## Outbox handoff status
 
-The production Durable Object now exposes internal `outbox-read` and `outbox-ack` operations. The parent Worker exposes them only at `/internal/ledger/outbox/read` and `/internal/ledger/outbox/ack`, requiring a separately configured `LEDGER_PROJECTOR_TOKEN` secret. Reads return pending committed events (maximum 100 per call); acknowledgements are idempotent.
+The production Durable Object now exposes internal `outbox-read` and `outbox-ack` operations. The parent Worker exposes them only at `/internal/ledger/outbox/read` and `/internal/ledger/outbox/ack`, requiring a separately configured `LEDGER_PROJECTOR_TOKEN` secret. Reads return cursor-paginated committed events (maximum 100 rows per call; continue with nextCursor while hasMore is true); acknowledgements are idempotent.
 
 This is only the durable handoff layer. There is **no Firebase RTDB projection worker yet**. Never acknowledge an event before a downstream projector has successfully applied it using an idempotent transaction. The existing employee score, pointlog, daily snapshot, and monthly aggregation fields remain legacy UI sources; do not treat the Ledger balance as the leaderboard source until projection and legacy reconciliation are completed.
