@@ -13,7 +13,9 @@ export class OperationalStore {
     // Projector-only operations are reachable solely through the parent Worker
     // after its dedicated secret check. Never expose the DO binding directly.
     if(operation==='outbox-read'){
-      const rows=await this.ctx.storage.list({prefix:'ledger:outbox:',limit:100});
+      const cursor=input.cursor?String(input.cursor):'';
+      if(cursor&&(!cursor.startsWith('ledger:outbox:')||cursor.length>160))return json({ok:false,error:'Invalid outbox cursor'},400);
+      const rows=await this.ctx.storage.list({prefix:'ledger:outbox:',startAfter:cursor||undefined,limit:100});
       const items=[];
       for(const [key,row] of rows){
         if(row?.status!=='pending')continue;
@@ -21,7 +23,8 @@ export class OperationalStore {
         if(event)items.push({outbox:row,event});
       }
       items.sort((a,b)=>Number(a.outbox.createdAt)-Number(b.outbox.createdAt));
-      return json({ok:true,items,hasMore:rows.size>=100,serverTime:now});
+      const keys=[...rows.keys()];
+      return json({ok:true,items,hasMore:rows.size>=100,nextCursor:rows.size>=100?keys[keys.length-1]:null,serverTime:now});
     }
     if(operation==='outbox-ack'){
       const eventId=String(input.eventId||'');
