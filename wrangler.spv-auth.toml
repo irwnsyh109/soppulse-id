@@ -5,12 +5,16 @@ workers_dev = false
 
 [durable_objects]
 bindings = [
-  { name = "SPV_SESSION_LEASES", class_name = "SpvSessionLease" }
+  { name = "OPERATIONAL_STORE", class_name = "OperationalStore" }
 ]
 
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["SpvSessionLease"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["OperationalStore"]
 
 [observability]
 enabled = true
