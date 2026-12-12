@@ -44,16 +44,45 @@ function projectionPath(event){
 async function firebaseRequest(base,path,token,init={}){
   return fetch(base+'/'+path+'.json?access_token='+encodeURIComponent(token),init);
 }
+function todayWib(){
+  return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+}
+async function projectEmployeeBalance(base,token,event){
+  const day=String(event.scoreDate||''),daily=Number(event.dailyBalanceAfter),lifetime=Number(event.balanceAfter);
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)||!Number.isSafeInteger(daily)||!Number.isSafeInteger(lifetime))return {status:'skipped'};
+  if(!['pop_quiz_session','individual_audit_session','individual_audit_reward','spv_appreciation','point_adjustment'].includes(String(event.type)))return {status:'skipped'};
+  const path='soppulse_v11/employees/'+encodeURIComponent(String(event.employeeId));
+  const read=await firebaseRequest(base,path,token);
+  if(!read.ok)throw new Error('Firebase employee score read failed: HTTP '+read.status);
+  const employee=await read.json();
+  if(!employee||String(employee.id||'')!==String(event.employeeId))throw new Error('Ledger event references an employee profile that does not exist');
+  const patch={ledgerBalance:lifetime};
+  if(day===todayWib()){
+    Object.assign(patch,{ledgerScoreDate:day,ledgerDailyScore:daily,baseScore:0,finalScore:daily,liveScore:daily,closingScore:daily});
+  }else{
+    const snapshot=employee.dailySnapshots?.[day];
+    if(snapshot&&Number(snapshot.schemaVersion)>=2&&snapshot.source==='qr_attendance_v2'){
+      patch['dailySnapshots/'+day+'/netScore']=daily;
+    }
+  }
+  const update=await firebaseRequest(base,path,token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(patch)});
+  if(!update.ok)throw new Error('Firebase employee Ledger balance projection failed: HTTP '+update.status);
+  return {status:'updated',employeeId:event.employeeId,scoreDate:day,dailyBalance:daily,lifetimeBalance:lifetime};
+}
 async function projectEvent(base,token,event){
   const path=projectionPath(event),headers={'content-type':'application/json'};
   const put=await firebaseRequest(base,path,token,{method:'PUT',headers:{...headers,'if-match':'null_etag'},body:JSON.stringify(event)});
-  if(put.ok)return {status:'written'};
-  if(put.status!==412)throw new Error('Firebase projection write failed: HTTP '+put.status);
-  const read=await firebaseRequest(base,path,token,{headers:{'X-Firebase-ETag':'true'}});
-  if(!read.ok)throw new Error('Firebase projection verification failed: HTTP '+read.status);
-  const existing=await read.json();
-  if(canonical(existing)!==canonical(event))throw new Error('Projection event ID collision: existing Firebase event differs from Ledger payload');
-  return {status:'already-projected'};
+  let status='written';
+  if(!put.ok){
+    if(put.status!==412)throw new Error('Firebase projection write failed: HTTP '+put.status);
+    const read=await firebaseRequest(base,path,token,{headers:{'X-Firebase-ETag':'true'}});
+    if(!read.ok)throw new Error('Firebase projection verification failed: HTTP '+read.status);
+    const existing=await read.json();
+    if(canonical(existing)!==canonical(event))throw new Error('Projection event ID collision: existing Firebase event differs from Ledger payload');
+    status='already-projected';
+  }
+  const employeeProjection=await projectEmployeeBalance(base,token,event);
+  return {status,employeeProjection};
 }
 async function callOutbox(apiRoot,route,token,payload={}){
   const url=new URL(route,apiRoot.endsWith('/')?apiRoot:apiRoot+'/');
