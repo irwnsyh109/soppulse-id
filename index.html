@@ -1943,6 +1943,8 @@ async function runZeroScoreResetMigration(){
   const setStatus=value=>{if(status)status.textContent=value;};
   if(button)button.disabled=true;
   try{
+    if(!window.confirm('Reset seluruh skor lama dan mulai semua karyawan dari 0 poin? Tindakan ini menghapus riwayat penilaian lama dan tidak dapat dibatalkan.'))return;
+    if(window.prompt('Ketik RESET SKOR 0 untuk melanjutkan:')!=='RESET SKOR 0')return;
     if(!firebaseDb||!firebaseAuth?.currentUser||!isAdminSession||adminProvisional||userRole!=='spv'||!isSpvUnlocked)
       throw new Error('Login Admin Firebase diperlukan. Akun SPV biasa tidak memiliki izin reset.');
     if(!spvLease||!await validateSpvLease())throw new Error('Session Lease SPV tidak valid. Login ulang sebelum reset.');
@@ -1983,8 +1985,7 @@ async function runZeroScoreResetMigration(){
     const apiBase=spvLeaseApiUrl();
     const user=firebaseAuth.currentUser;
     const resetResponse=await fetch(apiBase+'/api/spv/ledger/reset',{
-      method:'POST',headers:{authorization:'Bearer '+await user.getIdToken(),'content-type':'application/json'},
-      body:JSON.stringify({sessionId:spvLease.sessionId,generation:spvLease.generation})
+      method:'POST',headers:{authorization:'Bearer '+await user.getIdToken(),'content-type':'application/json'},body:'{}'
     });
     let resetBody={};try{resetBody=await resetResponse.json();}catch(_){}
     if(!resetResponse.ok||resetBody.ok!==true)throw new Error(resetBody.error||'Reset Ledger server gagal.');
@@ -1994,6 +1995,11 @@ async function runZeroScoreResetMigration(){
       await withTimeout(firebaseDb.ref().update(rootUpdate),30000);
     }
     const completedAt=Date.now();
+    const finalizeResponse=await fetch(apiBase+'/api/spv/ledger/reset/complete',{
+      method:'POST',headers:{authorization:'Bearer '+await user.getIdToken(),'content-type':'application/json'},body:'{}'
+    });
+    let finalizeBody={};try{finalizeBody=await finalizeResponse.json();}catch(_){}
+    if(!finalizeResponse.ok||finalizeBody.ok!==true)throw new Error(finalizeBody.error||'Finalisasi reset Ledger gagal; transaksi baru tetap dikunci.');
     await withTimeout(firebaseDb.ref(P_META+'/scoreReset').set({
       version:ZERO_SCORE_RESET_VERSION,status:'completed',baseline:0,completedAt,
       actorUid:user.uid,employeesReset:Object.keys(updates).filter(path=>path.startsWith(P_EMP+'/')).length,
@@ -2020,8 +2026,16 @@ async function runZeroScoreResetMigration(){
       if(firebaseDb&&firebaseAuth?.currentUser)await firebaseDb.ref(P_META+'/scoreReset').set({version:ZERO_SCORE_RESET_VERSION,status:'failed',failedAt:Date.now(),actorUid:firebaseAuth.currentUser.uid,error:String(error?.message||error).slice(0,180)});
     }catch(_){}
   }finally{
-    if(button)button.disabled=!(firebaseDb&&isAdminSession&&!adminProvisional&&userRole==='spv'&&isSpvUnlocked);
+    applyZeroScoreResetAccess();
   }
+}
+function applyZeroScoreResetAccess(){
+  const button=$('btn-zero-score-reset');
+  if(!button)return;
+  const completed=meta?.scoreReset?.status==='completed';
+  button.disabled=completed||!(firebaseDb&&isAdminSession&&!adminProvisional&&userRole==='spv'&&isSpvUnlocked);
+  const status=$('score-reset-status');
+  if(status&&completed)status.textContent='Reset skor versi '+ZERO_SCORE_RESET_VERSION+' sudah selesai. Semua saldo dimulai dari 0.';
 }
 function setupV13UI() {
   setupAdminSettingsPanel();
@@ -4206,6 +4220,7 @@ function renderPerformanceTimeline() {
 
 function renderApp() {
   setupV13UI();
+  applyZeroScoreResetAccess();
   renderAuthButton();
   applyRoleUI();
   applyLayoutMode();
