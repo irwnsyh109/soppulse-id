@@ -1926,6 +1926,15 @@ function renderReportLog() {
   }).join('') : '<p class="text-xs text-slate-500 py-4 text-center">Belum ada log audit yang tersedia.</p>';
 }
 const ZERO_SCORE_RESET_VERSION = 1;
+function applyZeroScoreResetCache(){
+  Object.keys(localStorage).filter(key=>key.startsWith(LS+'month_')).forEach(key=>localStorage.removeItem(key));
+  Object.keys(localStorage).filter(key=>key.startsWith(LS+'logs_')).forEach(key=>{
+    try{
+      const rows=JSON.parse(localStorage.getItem(key)||'[]');
+      if(Array.isArray(rows))localStorage.setItem(key,JSON.stringify(rows.filter(row=>!ZERO_SCORE_LOG_ACTIONS.has(String(row?.action||'')))));
+    }catch(_){localStorage.removeItem(key);}
+  });
+}
 const ZERO_SCORE_LOG_ACTIONS = new Set(['POP_QUIZ_SUBMIT','AUDIT_AREA','AUDIT_INDIVIDU','AREA_IMPROVEMENT','POINT_CORRECTION']);
 function zeroScoreEmployeeRecord(raw,id){
   const next={...(raw||{}),id:String(raw?.id||id)};
@@ -4018,7 +4027,7 @@ function attachRealtimeListeners() {
     });
     realtimeRefs.push(ref);
   };
-  on(P_META, v => { if (v && typeof v === 'object') { const incomingDate=String(v.date || meta.date || ''); const dateChanged=!!incomingDate && incomingDate!==lastMetaDateSeen; meta = { ...meta, ...v }; if(dateChanged){ lastMetaDateSeen=incomingDate; if(meta.date !== todayKey()) maybeRolloverDay(); else if(isAdminSession) refreshTodayAttendance(); } renderApp(); } });
+  on(P_META, v => { if (v && typeof v === 'object') { const incomingDate=String(v.date || meta.date || ''); const dateChanged=!!incomingDate && incomingDate!==lastMetaDateSeen; meta = { ...meta, ...v }; if(meta.scoreReset?.status==='completed'&&Number(meta.scoreReset.version)>=ZERO_SCORE_RESET_VERSION)applyZeroScoreResetCache(); if(dateChanged){ lastMetaDateSeen=incomingDate; if(meta.date !== todayKey()) maybeRolloverDay(); else if(isAdminSession) refreshTodayAttendance(); } renderApp(); } });
   if (isAdminSession) {
     on(P_EMP, v => {
       // Admin membaca direktori; employee tidak pernah subscribe ke seluruh direktori.
