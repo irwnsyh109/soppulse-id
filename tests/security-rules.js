@@ -57,7 +57,7 @@ assert(html.includes('emp.baseScore = 0; emp.finalScore = 0; emp.liveScore = 0; 
 assert(html.includes('emp.manualAdj = 0;') && html.includes('delete emp.pointlog;') && html.includes('delete emp.history;'),
   'legacy score adjustments and per-employee score history must be discarded');
 assert(html.includes('emp.checks.areaFindings = [];') && html.includes('emp.checks.areaImprovements = [];') &&
-  html.includes('emp.checks.individualAudit = {};') && html.includes('emp.checks.quizPassCount = 0;') &&
+  html.includes('emp.checks.individualAudit = {grooming:0,uniform:0,hygiene:0,posture:0};') && html.includes('emp.checks.quizPassCount = 0;') &&
   html.includes('emp.checks.quizFailCount = 0;'),
   'legacy assessment aggregates must be cleared');
 assert(!html.includes('function logPoint(') && !html.includes('logPoint('),
