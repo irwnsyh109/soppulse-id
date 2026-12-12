@@ -31,7 +31,7 @@ globalThis.fetch=async (url,init={})=>{
 };
 let forwarded=null, namespaceUid=null, forwardedCount=0;
 const env={
-  FIREBASE_PROJECT_ID:projectId,FIREBASE_API_KEY:'test-api-key',FIREBASE_DATABASE_URL:'https://soppulse-beta-12345-default-rtdb.firebaseio.com',
+  FIREBASE_PROJECT_ID:projectId,FIREBASE_API_KEY:'test-api-key',LEDGER_PROJECTOR_TOKEN:'projector-test-secret',FIREBASE_DATABASE_URL:'https://soppulse-beta-12345-default-rtdb.firebaseio.com',
   SPV_UID_ALLOWLIST:'spv-user-12345678',ADMIN_UID_ALLOWLIST:'',
   APP_ORIGIN:'https://irwnsyh109.github.io',
   OPERATIONAL_STORE:{
@@ -40,6 +40,18 @@ const env={
   }
 };
 try{
+  const noProjectorSecret=await worker.fetch(new Request('https://worker.example/internal/ledger/outbox/read',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}),{...env,LEDGER_PROJECTOR_TOKEN:''});
+  assert.equal(noProjectorSecret.status,503,'outbox endpoints must fail closed when projector secret is not configured');
+  const badProjectorSecret=await worker.fetch(new Request('https://worker.example/internal/ledger/outbox/read',{method:'POST',headers:{'content-type':'application/json','x-ledger-projector-token':'wrong-secret'},body:'{}'}),env);
+  assert.equal(badProjectorSecret.status,401,'outbox endpoints must reject unauthorized callers');
+  const outboxRead=await worker.fetch(new Request('https://worker.example/internal/ledger/outbox/read',{method:'POST',headers:{'content-type':'application/json','x-ledger-projector-token':'projector-test-secret'},body:'{}'}),env);
+  assert.equal(outboxRead.status,200);
+  assert.equal(forwarded.operation,'outbox-read','authorized projector must reach the Durable Object outbox');
+  const outboxAck=await worker.fetch(new Request('https://worker.example/internal/ledger/outbox/ack',{method:'POST',headers:{'content-type':'application/json','x-ledger-projector-token':'projector-test-secret'},body:JSON.stringify({eventId:'quiz-event-00000001'})}),env);
+  assert.equal(outboxAck.status,200);
+  assert.equal(forwarded.operation,'outbox-ack');
+  assert.equal(forwarded.eventId,'quiz-event-00000001');
+
   const noAuth=await worker.fetch(new Request('https://worker.example/api/spv/session/claim',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}),env);
   assert.equal(noAuth.status,401);
   assert.equal(forwarded,null,'unauthenticated requests must not reach the lease coordinator');
