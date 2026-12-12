@@ -114,7 +114,7 @@ The reset is coordinated across the Durable Object Ledger, Firebase projection, 
 - Durable Object deletes prior `ledger:event`, `ledger:outbox`, lifetime/daily balances, and Individual Audit baseline keys; all active SPV leases are invalidated.
 - New point commits are locked while reset status is `in_progress`; the lock is released only by the Admin finalization endpoint after Firebase cleanup succeeds.
 - Projector service account deletes `soppulse_v11/ledgerProjection`, legacy root `soppulse_v11/pointlog`, and `soppulse_v11/audits`.
-- The app sets all employee compatibility score fields to 0, clears legacy assessment aggregates/history and daily score snapshots, deletes monthly archives, and removes scoring-only log actions. Employee profiles, memberships, attendance, requests, appeals, and non-scoring operational logs are preserved.
+- The app sets all employee compatibility score fields and Ledger opening balances to 0, clears legacy assessment aggregates/history and pending pre-reset Quiz/Audit retries, deletes daily score snapshots and monthly archives, and removes pre-reset scoring-only log actions. Employee profiles, memberships, attendance, requests, appeals, and non-scoring operational logs are preserved.
 - A completion marker in `soppulse_v11/meta/scoreReset` clears stale local monthly and assessment-log caches on connected devices.
 
 Additional SPV auth Worker configuration:
