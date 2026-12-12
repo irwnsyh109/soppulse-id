@@ -45,4 +45,17 @@ assert.ok(html.includes("firebaseDb.ref(P_EMP+'/'+e.id).update(patch)"),
   'Individual Audit employee writes must preserve server-owned Ledger projections');
 assert.ok(!html.includes('.set(pub)'), 'full employee set(pub) writes must be removed');
 
+
+const monthAggregateStart = html.indexOf('function monthAggregate(mon) {');
+const monthAggregateEnd = html.indexOf('\nfunction renderMonthly()', monthAggregateStart);
+assert.ok(monthAggregateStart >= 0 && monthAggregateEnd > monthAggregateStart,
+  'monthly aggregate function must exist');
+const monthAggregateCode = html.slice(monthAggregateStart, monthAggregateEnd);
+assert.ok(monthAggregateCode.includes("userRole === 'guest' ? lsGet(LS_MONTH(mon), {}) : {}"),
+  'synthetic local monthly demo data must be isolated to guest mode');
+assert.ok(!monthAggregateCode.includes('legacy_average'),
+  'legacy monthly average archives must never be used in net-point ranking');
+assert.ok(monthAggregateCode.includes("source: 'daily_snapshots'"),
+  'operational monthly net ranking must be sourced from verified daily snapshots');
+
 console.log('SPV client ledger integration checks passed.');
