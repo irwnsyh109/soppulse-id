@@ -1,6 +1,6 @@
 # SOPPulse SPV session and operational-write API design
 
-Status: implementation specification only. This document does not deploy a Worker, publish Firebase Rules, change the SPV PIN, or enable production writes.
+Status: backend session-lease primitive and authenticated routes implemented on the beta branch; client integration and operational write API remain pending. This document does not deploy a Worker, publish Firebase Rules, change the SPV PIN, or enable production writes.
 
 ## Goals and non-negotiable compatibility
 
@@ -16,6 +16,10 @@ Status: implementation specification only. This document does not deploy a Worke
 
 - `workers/spv-auth.mjs` verifies Firebase ID-token RS256 signature, project audience/issuer, subject, issue/expiry times, anonymous-provider rejection, UID allowlists, disabled-account state, and revocation via Identity Toolkit `accounts:lookup` / `validSince`.
 - `GET /api/spv/auth-check` is read-only. The HTML app does not call this endpoint yet.
+- Authenticated `POST /api/spv/session/{claim,heartbeat,check,release}` routes are implemented and forward to a per-UID SQLite-backed Durable Object coordinator.
+- Lease claims are serialized in a Durable Object storage transaction; each replacement increments a fencing generation. Stale heartbeat/check requests are rejected, and a stale release cannot release a newer lease.
+- Route-level tests cover CORS, bearer authentication, UID-bound coordinator selection, request tuple validation, and forwarding. CI passed for commit `1de98e0d727e49a53089a318d79794d51cc0dfbe`.
+- The Worker remains undeployed (`workers_dev = false`, no route), and the HTML app does not yet call the lease routes.
 - `verifySpvPin()` currently unlocks the SPV UI after the PIN succeeds. Firebase email/password sign-in is optional; a PIN-only session can still enter the local SPV UI with synchronization unavailable.
 - Existing Firebase Rules authorize privileged writes through the Admin UID condition. They do not provide a server-enforced cross-device SPV session lease.
 - The latest validation run for the current branch head passed. Older failed runs belong to earlier commits and are not the current head result.
@@ -120,8 +124,8 @@ Initial operation boundaries:
 
 ## Immediate next implementation sequence
 
-1. Add session-lease storage and atomic-claim tests in isolation.
-2. Add session endpoints to a separate Worker module; do not expand the read-only auth-check endpoint into a write endpoint.
-3. Add client integration behind a disabled-by-default test configuration, retaining PIN-only local mode.
-4. Add server-side ledger transaction handlers and idempotency tests.
+1. Completed: add session-lease storage and atomic-claim tests in isolation.
+2. Completed: add authenticated session endpoints to the separate Worker module; the auth-check endpoint remains read-only.
+3. Pending: obtain an explicit dedicated test Worker URL/configuration and add client integration behind a disabled-by-default test configuration, retaining PIN-only local mode. Do not point the app at an unconfigured or production endpoint.
+4. Pending: implement server-side ledger transaction handlers and idempotency tests. Direct Firebase client writes must remain blocked from any claim of effective single-session protection until the write path validates the fencing tuple atomically at commit time.
 5. Run the full CI suite and review the complete PR diff before requesting deployment approval.
