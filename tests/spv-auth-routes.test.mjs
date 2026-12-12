@@ -23,11 +23,13 @@ const originalFetch=globalThis.fetch;
 globalThis.fetch=async url=>{
   if(String(url).startsWith('https://www.googleapis.com/service_accounts/'))
     return new Response(JSON.stringify({keys:[jwk]}),{status:200});
+  if(String(url).startsWith('https://soppulse-beta-12345-default-rtdb.firebaseio.com/'))
+    return new Response(JSON.stringify({quizPass:7,quizFail:-4}),{status:200});
   return new Response(JSON.stringify({users:[{localId:'spv-user-12345678',disabled:false,validSince:String(now-60)}]}),{status:200});
 };
 let forwarded=null, namespaceUid=null;
 const env={
-  FIREBASE_PROJECT_ID:projectId,FIREBASE_API_KEY:'test-api-key',
+  FIREBASE_PROJECT_ID:projectId,FIREBASE_API_KEY:'test-api-key',FIREBASE_DATABASE_URL:'https://soppulse-beta-12345-default-rtdb.firebaseio.com',
   SPV_UID_ALLOWLIST:'spv-user-12345678',ADMIN_UID_ALLOWLIST:'',
   APP_ORIGIN:'https://irwnsyh109.github.io',
   OPERATIONAL_STORE:{
@@ -58,13 +60,14 @@ try{
   assert.equal(heartbeat.status,200);
   assert.equal(forwarded.operation,'heartbeat');
   assert.equal(forwarded.generation,7);
-  const ledgerEvent={eventId:'quiz-event-00000001',employeeId:'EMP001',delta:-5,type:'pop_quiz_wrong'};
+  const ledgerEvent={eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_session',passCount:2,failCount:1,question:'SOP kasir'};
   const ledger=await worker.fetch(new Request('https://worker.example/api/spv/ledger/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:ledgerEvent})}),env);
   assert.equal(ledger.status,200);
   assert.equal(forwarded.operation,'ledger-commit');
   assert.equal(forwarded.uid,'spv-user-12345678');
   assert.equal(forwarded.event.eventId,ledgerEvent.eventId);
-  assert.equal(forwarded.event.type,'pop_quiz_wrong');
+  assert.equal(forwarded.event.type,'pop_quiz_session');
+  assert.deepEqual(forwarded.quizRules,{quizPass:7,quizFail:-4},'server must read the current rules from Firebase instead of accepting browser-supplied point values');
   const missingEvent=await worker.fetch(new Request('https://worker.example/api/spv/ledger/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7})}),env);
   assert.equal(missingEvent.status,400,'ledger route must require an event payload');
 
