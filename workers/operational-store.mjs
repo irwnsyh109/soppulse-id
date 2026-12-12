@@ -36,13 +36,13 @@ export class OperationalStore {
       const result=await this.ctx.storage.transaction(async txn=>{
         const markerKey='ledger:reset:zero-baseline:v1',marker=await txn.get(markerKey);
         if(marker?.status==='completed')return {alreadyReset:true,marker};
-        const ledgerRows=await txn.list({prefix:'ledger:'});
+        const ledgerRows=await txn.list({prefix:'ledger:',limit:1000});
         let deletedLedgerKeys=0;
         for(const ledgerKey of ledgerRows.keys()){
           if(ledgerKey===markerKey)continue;
           await txn.delete(ledgerKey);deletedLedgerKeys++;
         }
-        const leaseRows=await txn.list({prefix:'lease:'});
+        const leaseRows=await txn.list({prefix:'lease:',limit:1000});
         for(const leaseKey of leaseRows.keys())await txn.delete(leaseKey);
         const resetMarker={version:1,status:'in_progress',baseline:0,startedAt:marker?.startedAt||now,lastAttemptAt:now,actorUid:uid,deletedLedgerKeys};
         await txn.put(markerKey,resetMarker);
