@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { OperationalStore } from '../workers/operational-store.mjs';
 class MemoryStorage {
   data=new Map();lock=Promise.resolve();
+  async get(k){return structuredClone(this.data.get(k));}
   async list({prefix='',limit=100}={}){return new Map([...this.data.entries()].filter(([k])=>k.startsWith(prefix)).sort(([a],[b])=>a.localeCompare(b)).slice(0,limit).map(([k,v])=>[k,structuredClone(v)]));}
   async transaction(fn){let release;const prior=this.lock;this.lock=new Promise(r=>release=r);await prior;const snapshot=new Map(this.data);
     const tx={get:async k=>structuredClone(snapshot.get(k)),put:async(k,v)=>snapshot.set(k,structuredClone(v))};
