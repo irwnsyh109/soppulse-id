@@ -30,9 +30,9 @@ const env={
   FIREBASE_PROJECT_ID:projectId,FIREBASE_API_KEY:'test-api-key',
   SPV_UID_ALLOWLIST:'spv-user-12345678',ADMIN_UID_ALLOWLIST:'',
   APP_ORIGIN:'https://irwnsyh109.github.io',
-  SPV_SESSION_LEASES:{
-    idFromName(uid){namespaceUid=uid;return uid;},
-    get(id){assert.equal(id,'spv-user-12345678');return {async fetch(_url,init){forwarded=JSON.parse(init.body);return new Response(JSON.stringify({ok:true,sessionId:'a'.repeat(32),generation:7,expiresAt:Date.now()+300000,active:true}),{status:200});}};}
+  OPERATIONAL_STORE:{
+    idFromName(name){namespaceUid=name;return name;},
+    get(id){assert.equal(id,'soppulse-single-installation-v1');return {async fetch(_url,init){forwarded=JSON.parse(init.body);return new Response(JSON.stringify({ok:true,sessionId:'a'.repeat(32),generation:7,expiresAt:Date.now()+300000,active:true}),{status:200});}};}
   }
 };
 try{
@@ -50,7 +50,8 @@ try{
   assert.equal(claimBody.ok,true);
   assert.equal(claimBody.role,'spv');
   assert.equal(claimBody.sessionId,'a'.repeat(32));
-  assert.equal(namespaceUid,'spv-user-12345678');
+  assert.equal(namespaceUid,'soppulse-single-installation-v1');
+  assert.equal(forwarded.uid,'spv-user-12345678');
   assert.equal(forwarded.operation,'claim');
 
   const heartbeat=await worker.fetch(new Request('https://worker.example/api/spv/session/heartbeat',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7})}),env);
