@@ -1,0 +1,60 @@
+const LEASE_TTL_MS=5*60*1000;
+const UID_RE=/^[A-Za-z0-9_-]{8,128}$/;
+const SESSION_RE=/^[A-Za-z0-9_-]{20,128}$/;
+function json(body,status=200){return new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});}
+function validTuple(current,input,now){return !!current&&current.status==='active'&&current.sessionId===input.sessionId&&Number(current.generation)===Number(input.generation)&&Number(current.expiresAt)>now;}
+export class OperationalStore {
+  constructor(ctx,env){this.ctx=ctx;this.env=env;}
+  async fetch(request){
+    if(request.method!=='POST')return json({ok:false,error:'Method not allowed'},405);
+    let input;try{const raw=await request.text();if(raw.length>2048)return json({ok:false,error:'Payload too large'},413);input=JSON.parse(raw||'{}');}catch(_){return json({ok:false,error:'Invalid JSON'},400);}
+    const uid=String(input.uid||''),operation=String(input.operation||''),now=Date.now();
+    if(!UID_RE.test(uid))return json({ok:false,error:'Invalid verified UID'},400);
+    const key='lease:'+uid;
+    if(operation==='claim'){
+      const lease=await this.ctx.storage.transaction(async txn=>{
+        const current=await txn.get(key),generation=Math.max(0,Number(current?.generation)||0)+1;
+        const next={status:'active',uid,sessionId:crypto.randomUUID().replace(/-/g,''),generation,createdAt:now,lastSeenAt:now,expiresAt:now+LEASE_TTL_MS};
+        await txn.put(key,next);return next;
+      });
+      return json({ok:true,sessionId:lease.sessionId,generation:lease.generation,expiresAt:lease.expiresAt,serverTime:now});
+    }
+    if(operation==='ledger-commit'){
+      const sessionId=String(input.sessionId||''),generation=Number(input.generation),raw=input.event||{};
+      if(!SESSION_RE.test(sessionId)||!Number.isSafeInteger(generation)||generation<1)return json({ok:false,error:'Invalid session tuple'},400);
+      const event={eventId:String(raw.eventId||''),employeeId:String(raw.employeeId||''),delta:raw.delta,type:String(raw.type||''),actorUid:uid,sessionId,generation,teamId:raw.teamId?String(raw.teamId):null,auditSessionId:raw.auditSessionId?String(raw.auditSessionId):null,reason:raw.reason?String(raw.reason).trim():null,evidenceRef:raw.evidenceRef?String(raw.evidenceRef).trim():null};
+      if(!/^[A-Za-z0-9_-]{16,128}$/.test(event.eventId)||!/^[A-Za-z0-9_-]{1,64}$/.test(event.employeeId))return json({ok:false,error:'Invalid event or employee id'},400);
+      if(!Number.isSafeInteger(event.delta)||event.delta===0||Math.abs(event.delta)>1000)return json({ok:false,error:'Invalid point delta'},400);
+      if(!new Set(['pop_quiz_wrong','audit_area','individual_audit_reward','spv_appreciation','point_adjustment']).has(event.type))return json({ok:false,error:'Unsupported ledger event type'},400);
+      if(event.type==='pop_quiz_wrong'&&event.delta>=0)return json({ok:false,error:'Wrong Pop Quiz answers must be negative'},400);
+      if(event.type==='audit_area'&&!event.teamId)return json({ok:false,error:'Audit Area events require team attribution'},400);
+      if(event.type==='individual_audit_reward'&&(event.delta<=0||!event.auditSessionId))return json({ok:false,error:'Individual audit reward requires a positive per-session event'},400);
+      if(event.type==='spv_appreciation'&&(event.delta<=0||!event.reason||!event.evidenceRef))return json({ok:false,error:'SPV appreciation requires positive points, reason and evidence'},400);
+      if(event.type==='point_adjustment'&&!event.reason)return json({ok:false,error:'Point adjustment requires a reason'},400);
+      const result=await this.ctx.storage.transaction(async txn=>{
+        const lease=await txn.get(key);if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
+        const eventKey='ledger:event:'+event.eventId,prior=await txn.get(eventKey);
+        if(prior){const same=prior.employeeId===event.employeeId&&prior.delta===event.delta&&prior.type===event.type&&prior.actorUid===uid&&prior.sessionId===sessionId&&prior.generation===generation&&(prior.teamId||null)===(event.teamId||null)&&(prior.auditSessionId||null)===(event.auditSessionId||null)&&(prior.reason||null)===(event.reason||null)&&(prior.evidenceRef||null)===(event.evidenceRef||null);return same?{duplicate:true,event:prior,balance:await txn.get('ledger:balance:'+event.employeeId)||0}:{conflict:true,duplicateConflict:true};}
+        const balanceKey='ledger:balance:'+event.employeeId,previous=Number(await txn.get(balanceKey)||0);
+        if(!Number.isSafeInteger(previous))throw new Error('Stored ledger balance is invalid');
+        const balance=previous+event.delta;if(!Number.isSafeInteger(balance))throw new Error('Ledger balance overflow');
+        const committed={...event,createdAt:now,balanceAfter:balance};
+        await txn.put(eventKey,committed);await txn.put(balanceKey,balance);await txn.put('ledger:outbox:'+event.eventId,{eventId:event.eventId,status:'pending',createdAt:now});
+        return {duplicate:false,event:committed,balance};
+      });
+      if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Event id already used with a different payload':'SPV session is no longer active'},409);
+      return json({ok:true,...result,serverTime:now});
+    }
+    const sessionId=String(input.sessionId||''),generation=Number(input.generation);
+    if(!SESSION_RE.test(sessionId)||!Number.isSafeInteger(generation)||generation<1)return json({ok:false,error:'Invalid session tuple'},400);
+    if(!['heartbeat','check','release'].includes(operation))return json({ok:false,error:'Unknown operation'},404);
+    const result=await this.ctx.storage.transaction(async txn=>{
+      const current=await txn.get(key);if(!validTuple(current,{sessionId,generation},now))return {active:false};
+      if(operation==='heartbeat'){const next={...current,lastSeenAt:now,expiresAt:now+LEASE_TTL_MS};await txn.put(key,next);return {active:true,expiresAt:next.expiresAt};}
+      if(operation==='release'){await txn.put(key,{...current,status:'released',releasedAt:now,expiresAt:now});return {active:false,released:true};}
+      return {active:true,expiresAt:current.expiresAt};
+    });
+    if(!result.active&&operation!=='release')return json({ok:false,active:false,error:'SPV session is no longer active'},409);
+    return json({ok:true,...result,serverTime:now});
+  }
+}

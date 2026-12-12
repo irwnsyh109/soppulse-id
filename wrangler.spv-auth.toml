@@ -1,0 +1,26 @@
+name = "soppulse-spv-auth"
+main = "workers/spv-auth.mjs"
+compatibility_date = "2026-12-11"
+workers_dev = true
+
+[durable_objects]
+bindings = [
+  { name = "OPERATIONAL_STORE", class_name = "OperationalStore" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SpvSessionLease"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["OperationalStore"]
+
+[observability]
+enabled = true
+
+[vars]
+APP_ORIGIN = "https://irwnsyh109.github.io"
+FIREBASE_PROJECT_ID = "SET_FIREBASE_PROJECT_ID"
+SPV_UID_ALLOWLIST = ""
+ADMIN_UID_ALLOWLIST = ""

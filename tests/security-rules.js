@@ -1,0 +1,136 @@
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+
+const html = fs.readFileSync('index.html', 'utf8');
+const adminMatch = html.match(/const ADMIN_COND = ("(?:\\.|[^"])*");/);
+assert(adminMatch, 'ADMIN_COND must exist');
+const adminCondition = JSON.parse(adminMatch[1]);
+
+const rulesMatch = html.match(/const FIREBASE_RULES = \`([\s\S]*?)\`;/);
+assert(rulesMatch, 'FIREBASE_RULES template must exist');
+const jsonText = rulesMatch[1].replaceAll('${ADMIN_COND}', adminCondition);
+const config = JSON.parse(jsonText);
+const rules = config.rules;
+
+assert(rules.soppulse_v11, 'soppulse_v11 rules must exist');
+assert.equal(
+  Object.hasOwn(rules.soppulse_v11, '.read'),
+  false,
+  'soppulse_v11 must not grant a broad parent-level read'
+);
+assert.equal(
+  rules.soppulse_v11.employees['.read'],
+  adminCondition,
+  'employee directory reads must be restricted to verified admins'
+);
+assert(rules.soppulse_v11.employees['$id']['.read'].includes('soppulse_members_v11'),
+  'approved employees may read only their own Firebase profile');
+
+for (const path of ['logs', 'requests', 'appeals', 'pointlog', 'audits']) {
+  assert.equal(
+    rules.soppulse_v11[path]['.read'],
+    adminCondition,
+    path + ' reads must be restricted to verified admins'
+  );
+}
+
+assert.equal(rules.soppulse_admins['$uid']['.write'], false,
+  'clients must not be able to grant themselves admin status');
+assert.equal(rules.soppulse_employee_qr['.read'], true,
+  'public QR token read is intentional for the employee QR entry flow');
+
+for (const path of ['soppulse_members_v11', 'soppulse_attendance_v11', 'soppulse_employee_requests_v11', 'soppulse_notifications_v1']) {
+  assert(rules[path], path + ' rules must exist');
+}
+assert(rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes('auth.uid === $uid'),
+  'employees may create attendance only under their own UID');
+assert(rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes("status').val() === 'approved'"),
+  'only approved members may create QR attendance');
+
+
+const scoreFnMatch = html.match(/function scoreBreakdown\(emp\) \{[\s\S]*?return \{ base, delta, raw, score: ([^,]+), checks: c/);
+assert(scoreFnMatch, 'scoreBreakdown must expose the uncapped net score');
+assert.equal(scoreFnMatch[1].trim(), 'raw',
+  'net score must preserve negative values and must not cap positive totals');
+assert(!html.includes('Math.max(0, Math.min(500, raw))'),
+  'legacy 0–500 score clamp must be removed');
+assert(!html.includes('Math.max(0, Math.min(500, Number(emp.closingScore)))'),
+  'legacy closing-score clamp must be removed');
+assert(html.includes('emp.closingScore = b.score;'),
+  'closed score must be refreshed from the uncapped net score');
+
+
+const logPointMatch = html.match(/function logPoint\(emp, before, after, metaInfo\) \{([\s\S]*?)\n\}/);
+assert(logPointMatch, 'logPoint must exist');
+assert(logPointMatch[1].includes('metaInfo && metaInfo.txId'),
+  'ledger must reuse stable event transaction IDs');
+assert(logPointMatch[1].includes('if (ledger[txId])'),
+  'ledger must reject duplicate transaction IDs');
+assert(logPointMatch[1].includes('emp.pointlog = ledger'),
+  'ledger entry must be included in the employee record');
+
+assert(logPointMatch[1].includes('lsSet(LS_EMP(emp.id), emp)'),
+  'ledger changes must be persisted in the local employee record');
+assert(!logPointMatch[1].includes('firebaseDb.ref('),
+  'ledger must be included in the parent employee write to avoid racing separate writes');
+const quizStart = html.indexOf('async function submitPopQuiz()');
+const quizLedger = html.indexOf('logPoint(emp,oldScore', quizStart);
+const quizWrite = html.indexOf("firebaseDb.ref(P_EMP+'/'+emp.id).set(pub)", quizStart);
+assert(quizLedger > quizStart && quizWrite > quizLedger,
+  'Pop Quiz ledger entry must be prepared before the atomic employee write');
+const auditStart = html.indexOf('async function saveIndividualAudit');
+const auditLedger = html.indexOf('logPoint(e,oldFinal', auditStart);
+const auditWrite = html.indexOf("firebaseDb.ref(P_EMP+'/'+e.id).set(pub)", auditStart);
+assert(auditLedger > auditStart && auditWrite > auditLedger,
+  'Individual Audit ledger entry must be prepared before the atomic employee write');
+
+assert(!logPointMatch[1].includes('.catch(() => {})'),
+  'ledger write failures must not be silently swallowed');
+assert(/txId:\s*quizSessionId/.test(html),
+  'Pop Quiz ledger transaction must reuse its quiz session ID');
+assert(/txId:\s*auditEventId/.test(html),
+  'Individual Audit ledger transaction must reuse its audit event ID');
+
+
+
+const snapshotStart = html.indexOf('function upsertDailySnapshot');
+assert(snapshotStart >= 0, 'daily snapshot upsert must exist');
+const snapshotCode = html.slice(snapshotStart, html.indexOf('function monthAggregate', snapshotStart));
+assert(snapshotCode.includes('snapshots[date] = snapshot'), 'daily snapshot must use a stable employee/date key');
+assert(snapshotCode.includes('netScore: checkedIn && breakdown.checkedInToday'), 'daily snapshot must capture net score only for a verified attendance day');
+assert(snapshotCode.includes('schemaVersion: 2') && snapshotCode.includes("source: 'qr_attendance_v2'"), 'new snapshots must be tagged as QR attendance v2');
+const monthlyStart = html.indexOf('function monthAggregate');
+const monthlyEnd = html.indexOf('function renderMonthly', monthlyStart);
+const monthlyCode = html.slice(monthlyStart, monthlyEnd);
+assert(monthlyStart >= 0 && monthlyEnd > monthlyStart, 'monthly aggregate must exist');
+assert(monthlyCode.includes('sum + Number(s.netScore)'), 'monthly total must sum daily net snapshots');
+assert(monthlyCode.includes('s.schemaVersion >= 2') && monthlyCode.includes("s.source === 'qr_attendance_v2'"), 'monthly leaderboard must exclude pre-QR legacy snapshots');
+assert(monthlyCode.includes("source: 'legacy_average'"), 'legacy averages must be marked as non-convertible');
+assert(!monthlyCode.includes('avg -'), 'monthly rank must not use legacy averages');
+const monthlyUiEnd = html.indexOf('function onLbFilter', monthlyEnd);
+const monthlyUiCode = html.slice(monthlyEnd, monthlyUiEnd);
+assert(monthlyUiCode.includes('if (aRankable !== bRankable)'), 'employees without snapshots must not outrank employees with negative net totals');
+assert(monthlyUiCode.includes('a.days > 0') && monthlyUiCode.includes('r.days > 0'), 'employees with no verified check-in days must not receive monthly ranks');
+assert(monthlyUiCode.includes("r.rank || '—'"), 'only employees with a monthly snapshot may receive a rank number');
+assert(html.includes('upsertDailySnapshot(e, meta.date || todayKey())'), 'store close must persist daily snapshots');
+assert(html.includes('upsertDailySnapshot(emp, priorDate)'), 'automatic rollover must snapshot the date being closed');
+assert(html.includes("const checkedInToday = !!todayAttendanceByEmp[emp.id]"), 'daily score must require a verified QR check-in');
+assert(html.includes('emp.scoreDate === effectiveDate'), 'daily points must be tied to the same WIB score date as the check-in');
+assert(html.includes('if (!b.checkedInToday) return 0;'), 'closed-day score must not leak into a new unverified day');
+assert(html.includes("on(P_EMP + '/' + selfEmpId"), 'employee clients must subscribe only to their own profile');
+assert(html.includes('function ensureDailyScoreDateForCheckedIn()'), 'first daily check-in must initialize clean daily score fields');
+assert(html.includes("meta.date !== todayKey()"), 'writes must remain locked until server WIB rollover completes');
+assert(html.includes("attendancePayload = { empId:id, date:attendanceDate, checkIn:checkInAt, status:'present'"), 'employee login must write a daily attendance record');
+assert(html.includes("source:'spv_qr_login'"), 'check-in must originate from the SPV QR login flow');
+assert(html.includes('async function maybeRolloverDay()') && html.includes('rolloverLock'), 'daily rollover must be idempotently locked across clients');
+assert(html.includes('attendanceByEmployee[a.empId][day] = a'), 'client rollover must preserve attendance dates missed while SPV devices were offline');
+assert(html.includes('netScore:0, attendanceStatus:\'present\', countedDay:true'), 'missed check-in dates without assessment must be recorded with zero net points');
+assert(html.includes("timeZone:WIB_TZ") && html.includes("const WIB_TZ = 'Asia/Jakarta'"), 'operational date must use WIB');
+assert(!html.includes('function selfCheckIn()') && !html.includes('function selfCheckOut()'), 'manual attendance functions must be removed');
+assert(!html.includes('function resetAllDayData()'), 'manual day reset must be removed');
+assert(!html.includes('DEFAULT_SHIFTS') && !html.includes('shift-management-p1.js'), 'shift management must be removed from the app');
+assert(html.includes("['ID','Nama','Divisi','Hari Tercatat','Total Poin Bersih','Sumber']"), 'monthly export must report net totals and provenance');
+
+assert(!rules.soppulse_shift_schedule_v1 && !rules.soppulse_shift_management_p1, 'shift database rules must be retired');
+assert(html.includes("newData.hasChildren(['id','name','division'])"), 'employee profiles must not require a shift field');
+console.log('Firebase Rules, QR attendance, net-score, point-ledger and daily rollover checks passed.');

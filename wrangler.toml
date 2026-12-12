@@ -1,0 +1,10 @@
+name = "soppulse-daily-rollover"
+main = "workers/daily-rollover.mjs"
+compatibility_date = "2026-12-11"
+workers_dev = false
+
+[triggers]
+crons = ["0 17 * * *", "10 17 * * *"]
+
+[observability]
+enabled = true

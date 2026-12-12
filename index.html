@@ -4,13 +4,13 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=5" />
 <meta name="theme-color" content="#0f172a" />
-<meta name="soppulse-build" content="2026-12-10-p1-shift-management-02" />
+<meta name="soppulse-build" content="2026-12-11-v0.9-qr-attendance" />
 <meta name="description" content="SOPPulse — sistem absensi, evaluasi SOP, dan leaderboard karyawan." />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="SOPPulse" />
-<title>SOPPulse v14.1 — Retail Operations</title>
+<title>SOPPulse v0.9 — Beta</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -190,13 +190,6 @@ button { min-height: 38px; }
     padding: 18px !important;
     border-radius: 18px !important;
   }
-  #panel-employee-att button[onclick="selfCheckIn()"],
-  #panel-employee-att button[onclick="selfCheckOut()"] {
-    min-height: 58px;
-    border-radius: 15px !important;
-    font-size: 15px !important;
-    box-shadow: 0 5px 12px rgba(15,23,42,.10);
-  }
   #panel-employee-att button[onclick^="submitSelfRequest"] {
     min-height: 48px;
     border-radius: 13px !important;
@@ -350,6 +343,7 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
 #panel-inbox #approval-list, #panel-inbox #signup-list { max-height:min(48vh,520px); }
 #report-tools button { min-height:42px; }
 @media(max-width:767px){#panel-inbox #inbox-queues{grid-template-columns:minmax(0,1fr)} #report-tools{align-items:flex-start}}
+
 </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
@@ -576,7 +570,6 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
             <button id="btn-close-store" onclick="toggleStoreClosing()" class="flex-1 py-2.5 px-3 rounded-xl font-bold text-xs text-white bg-emerald-600 hover:bg-emerald-700">🔒 Tutup Toko</button>
           </div>
           <div class="flex flex-wrap items-center justify-between text-[11px] text-slate-500 gap-2">
-            <button onclick="resetAllDayData()" class="text-rose-600 hover:underline font-medium">↺ Hari Baru</button>
           </div>
         </div>
       </div>
@@ -625,15 +618,10 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
       <div class="p-3 sm:p-5 space-y-3 sm:space-y-4">
         <div data-emp-sec="profile" id="emp-self-card" class="p-3 sm:p-4 rounded-2xl bg-sky-50 border border-sky-200"></div>
         <button data-emp-sec="profile" type="button" onclick="setMode('performance')" class="w-full px-3 py-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-sm font-bold">📈 Lihat Performance Timeline</button>
-        <div class="grid grid-cols-2 gap-2">
-          <button type="button" onclick="selfCheckIn()" class="px-3 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">⏱️ Masuk</button>
-          <button type="button" onclick="selfCheckOut()" class="px-3 py-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-bold">🏁 Pulang</button>
-        </div>
         <div data-emp-sec="requests" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <button type="button" onclick="submitSelfRequest('permit')" class="px-2 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-[11px] font-bold">📝 Izin</button>
           <button type="button" onclick="submitSelfRequest('sick')" class="px-2 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-800 text-[11px] font-bold">🤒 Sakit</button>
           <button type="button" onclick="submitSelfRequest('leave')" class="px-2 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-800 text-[11px] font-bold">🏖️ Cuti</button>
-          <button type="button" onclick="submitSelfRequest('late-fix')" class="px-2 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-300 text-indigo-800 text-[11px] font-bold">⏰ Koreksi</button>
           <button type="button" onclick="submitSelfRequest('audit-clarify')" class="px-2 py-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-300 text-teal-800 text-[11px] font-bold">🔍 Klarifikasi Audit</button>
           <button type="button" onclick="submitSelfRequest('point-appeal')" class="px-2 py-2.5 rounded-xl bg-orange-50 hover:bg-orange-100 border border-orange-300 text-orange-800 text-[11px] font-bold">⚖️ Banding Poin</button>
           <button type="button" onclick="submitSelfRequest('recheck')" class="px-2 py-2.5 rounded-xl bg-violet-50 hover:bg-violet-100 border border-violet-300 text-violet-800 text-[11px] font-bold">🔁 Periksa Ulang</button>
@@ -689,7 +677,7 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead><tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            <th class="py-2.5 px-3 w-12">Rank</th><th class="py-2.5 px-2">Karyawan</th><th class="py-2.5 px-2 hidden md:table-cell">Hari</th><th class="py-2.5 px-3 text-right">Rata-rata</th>
+            <th class="py-2.5 px-3 w-12">Rank</th><th class="py-2.5 px-2">Karyawan</th><th class="py-2.5 px-2 hidden md:table-cell">Hari</th><th class="py-2.5 px-3 text-right">Total Bersih</th>
           </tr></thead>
           <tbody id="monthly-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
         </table>
@@ -707,20 +695,20 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
     <section id="panel-roster" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       <div class="p-3 sm:p-5 border-b border-slate-200">
         <h2 class="text-base sm:text-lg font-extrabold text-slate-900">👥 Karyawan & Absensi Hari Ini</h2>
-        <p class="text-[11px] text-slate-500 mt-0.5">Atur shift, status, jam masuk/pulang.</p>
+        <p class="text-[11px] text-slate-500 mt-0.5">Pantau check-in karyawan melalui QR SPV.</p>
         <div id="roster-summary" class="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-bold"></div>
       </div>
       <div class="p-3 sm:p-5 border-b border-slate-200 flex flex-wrap items-center gap-2">
         <input type="text" id="roster-search" oninput="renderRoster()" placeholder="Cari..." class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 outline-none flex-1 sm:flex-none sm:w-40" />
         <select id="roster-dept" onchange="renderRoster()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white outline-none"><option value="ALL">Semua Divisi</option><option>Kasir</option><option>Display</option><option>Gudang</option><option>Admin</option><option>Layanan</option></select>
         <select id="roster-status-filter" onchange="renderRoster()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white outline-none">
-          <option value="ALL">Semua Status</option><option value="unchecked">Belum absen</option><option value="present">Hadir</option><option value="permit">Izin</option><option value="leave">Cuti</option><option value="sick">Sakit</option><option value="absent">Alpa</option><option value="off">Libur</option>
+          <option value="ALL">Semua Karyawan</option><option value="unchecked">Belum check-in</option><option value="present">Sudah check-in</option>
         </select>
       </div>
       <div class="overflow-x-auto max-h-[480px] overflow-y-auto custom-scroll">
         <table class="w-full text-left border-collapse">
           <thead class="sticky top-0 bg-slate-50 z-10"><tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            <th class="py-2.5 px-3">Karyawan</th><th class="py-2.5 px-2">Shift</th><th class="py-2.5 px-2">Status</th><th class="py-2.5 px-2">Masuk</th><th class="py-2.5 px-2">Pulang</th>
+            <th class="py-2.5 px-3">Karyawan</th><th class="py-2.5 px-3">Kehadiran Hari Ini</th>
           </tr></thead>
           <tbody id="roster-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
         </table>
@@ -761,6 +749,7 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
               </div>
               <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Database URL</label><input type="text" id="fb-db-url" placeholder="https://xxx-default-rtdb.asia-southeast1.firebasedatabase.app" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /></div>
               <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Storage Bucket <span class="font-normal text-slate-400">(opsional, untuk foto audit)</span></label><input type="text" id="fb-bucket" placeholder="xxx.firebasestorage.app atau xxx.appspot.com (salin dari Firebase Console → Storage)" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /></div>
+              <div><label class="block text-[11px] font-bold text-slate-700 mb-1">SPV Session API URL <span class="font-normal text-rose-600">(wajib untuk login SPV)</span></label><input type="url" id="fb-spv-auth-url" placeholder="https://nama-worker.workers.dev" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /><p class="text-[10px] text-slate-500 mt-1">URL Worker SOPPulse untuk verifikasi Firebase ID token dan Session Lease.</p></div>
               <div class="flex flex-wrap items-center gap-2 pt-1">
                 <button onclick="saveFirebaseConfig()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">☁️ Hubungkan</button>
                 <button onclick="copySpvLink()" class="px-3 py-1.5 rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold">📋 Link SPV</button>
@@ -799,7 +788,8 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
     <input type="text" id="spv-name-input" maxlength="40" placeholder="Nama SPV" class="w-full px-3.5 py-3 text-sm rounded-xl border border-slate-300 outline-none" />
     <input type="password" id="spv-pin-input" maxlength="8" onkeydown="if(event.key==='Enter')verifySpvPin()" placeholder="PIN" class="w-full px-3.5 py-3 text-center tracking-widest font-mono text-base font-bold rounded-xl border border-slate-300 outline-none" />
     <div id="spv-fb-fields" class="hidden space-y-2 pt-1">
-      <p class="text-[11px] font-bold text-slate-500 text-center">Login Firebase SPV (wajib untuk sinkronisasi)</p>
+      <p class="text-[11px] font-bold text-slate-500 text-center">Login Firebase SPV (wajib)</p>
+      <input type="url" id="spv-session-api-url" placeholder="https://soppulse-spv-auth.workers.dev" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
       <input type="email" id="spv-fb-email" placeholder="Email SPV" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
       <input type="password" id="spv-fb-pass" placeholder="Password" onkeydown="if(event.key==='Enter')verifySpvPin()" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
     </div>
@@ -914,7 +904,6 @@ const LS_ARCHIVES = day => LS + 'arch_' + day;
 const LS_MONTH = mon => LS + 'month_' + mon;
 const LS_REQUESTS = day => LS + 'req_' + day;
 const LS_APPEALS = day => LS + 'appeal_' + day;
-const LS_SHIFTS = LS + 'shifts';
 const LS_SPV_AUTH = LS + 'spv_authed';
 const LS_PIN_ATTEMPTS = LS + 'pin_attempts';
 const LS_PIN_LOCK = LS + 'pin_lock';
@@ -951,7 +940,6 @@ const MONTHLY_PER_PAGE = 20;
 const DEPARTMENTS = ['Kasir','Display','Gudang','Admin','Layanan'];
 const ATT_STATUS = ['present','permit','leave','sick','absent','off'];
 const ATT_LABEL = { present:'Hadir', permit:'Izin', leave:'Cuti', sick:'Sakit', absent:'Alpa', off:'Libur' };
-const DEFAULT_SHIFTS = { Pagi:{start:'07:00',end:'15:00',grace:0}, Siang:{start:'15:00',end:'23:00',grace:0}, Malam:{start:'23:00',end:'07:00',grace:0} };
 
 const ADMIN_COND = "root.child('soppulse_admins').child(auth.uid).val() === true";
 const FIREBASE_RULES = `{
@@ -960,17 +948,17 @@ const FIREBASE_RULES = `{
       "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": false }
     },
     "soppulse_v11": {
-      ".read": "auth != null",
       "meta": {
         ".read": "auth != null",
         ".write": "${ADMIN_COND}",
         ".validate": "newData.hasChildren(['isClosed','date','lastUpdated']) && newData.child('date').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
       },
       "employees": {
-        ".read": "auth != null",
+        ".read": "${ADMIN_COND}",
         "$id": {
+          ".read": "${ADMIN_COND} || (auth != null && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === $id)",
           ".write": "${ADMIN_COND}",
-          ".validate": "newData.hasChildren(['id','name','division','shift']) && newData.child('id').val() === $id && !newData.child('pwHash').exists() && !newData.child('firebaseEmail').exists()"
+          ".validate": "newData.hasChildren(['id','name','division']) && newData.child('id').val() === $id && !newData.child('pwHash').exists() && !newData.child('firebaseEmail').exists()"
         }
       },
       "logs": {
@@ -1012,7 +1000,7 @@ const FIREBASE_RULES = `{
         "$cid": {
           "head": {
             ".write": "auth != null && auth.uid === $uid && !data.exists()",
-            ".validate": "newData.hasChildren(['id','type','empId','uid','createdAt']) && newData.child('uid').val() === $uid && newData.child('type').val().matches(/^(permit|sick|leave|late-fix|audit-clarify|point-appeal|recheck)$/)"
+            ".validate": "newData.hasChildren(['id','type','empId','uid','createdAt']) && newData.child('uid').val() === $uid && newData.child('type').val().matches(/^(permit|sick|leave|audit-clarify|point-appeal|recheck)$/)"
           },
           "content": {
             ".write": "auth != null && auth.uid === $uid && (!data.exists() || root.child('soppulse_claims_v11').child($uid).child($cid).child('status').val() === 'revision')",
@@ -1047,7 +1035,7 @@ const FIREBASE_RULES = `{
         ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
         "$day": {
           ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val())",
-          ".validate": "newData.hasChildren(['empId','date','checkIn','checkOut','status','updatedAt']) && newData.child('date').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('status').val().matches(/^(present|permit|leave|sick|absent|off)$/)"
+          ".validate": "newData.hasChildren(['empId','date','checkIn','status','updatedAt']) && newData.child('date').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('status').val().matches(/^(present|permit|leave|sick|absent|off)$/)"
         }
       }
     },
@@ -1057,53 +1045,7 @@ const FIREBASE_RULES = `{
         ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
         "$rid": {
           ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && !data.exists() && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val())",
-          ".validate": "newData.hasChildren(['id','uid','empId','type','note','status','ts']) && newData.child('uid').val() === $uid && newData.child('status').val().matches(/^(pending|approved|rejected)$/) && newData.child('type').val().matches(/^(permit|sick|leave|late-fix|audit-clarify|point-appeal|recheck)$/)"
-        }
-      }
-    },
-    "soppulse_shift_schedule_v1": {
-      "$date": {
-        "$empId": {
-          ".read": "auth != null && (root.child('soppulse_admins').child(auth.uid).val() === true || (root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === $empId))",
-          ".write": false,
-          ".validate": "newData.hasChildren(['date','empId','shift','start','end','updatedAt']) && newData.child('date').val() === $date && newData.child('empId').val() === $empId && $date.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
-        }
-      }
-    },
-    "soppulse_shift_management_p1": {
-      "rules": {
-        ".read": "auth != null",
-        ".write": "${ADMIN_COND}"
-      },
-      "picAssignments": {
-        ".read": "${ADMIN_COND}",
-        ".write": "${ADMIN_COND}"
-      },
-      "picAssignmentsByUid": {
-        "$uid": {
-          ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
-          ".write": "${ADMIN_COND}"
-        }
-      },
-      "drafts": {
-        "$month": {
-          ".read": "${ADMIN_COND} || (auth != null && root.child('soppulse_shift_management_p1').child('picAssignmentsByUid').child(auth.uid).child($month).val() === true)",
-          ".write": "${ADMIN_COND} || (auth != null && root.child('soppulse_shift_management_p1').child('picAssignmentsByUid').child(auth.uid).child($month).val() === true)"
-        }
-      },
-      "revisions": {
-        "$month": {
-          ".read": "${ADMIN_COND}",
-          ".write": "${ADMIN_COND} || (auth != null && root.child('soppulse_shift_management_p1').child('picAssignmentsByUid').child(auth.uid).child($month).val() === true)"
-        }
-      },
-      "published": {
-        ".read": "${ADMIN_COND}",
-        "$month": {
-          "$empId": {
-            ".read": "${ADMIN_COND} || (auth != null && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === $empId)",
-            ".write": "${ADMIN_COND}"
-          }
+          ".validate": "newData.hasChildren(['id','uid','empId','type','note','status','ts']) && newData.child('uid').val() === $uid && newData.child('status').val().matches(/^(pending|approved|rejected)$/) && newData.child('type').val().matches(/^(permit|sick|leave|audit-clarify|point-appeal|recheck)$/)"
         }
       }
     },
@@ -1128,9 +1070,12 @@ const FIREBASE_RULES = `{
 
 /* ---------- utils ---------- */
 const $ = id => document.getElementById(id);
-const nowTime = () => new Date().toLocaleTimeString('id-ID', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
-const nowHHMM = () => { const d=new Date(); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
-const todayKey = () => new Date().toLocaleDateString('en-CA');
+const WIB_TZ = 'Asia/Jakarta';
+let firebaseServerOffset = 0;
+const wibParts = (date = new Date(Date.now() + firebaseServerOffset)) => Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone:WIB_TZ, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23' }).formatToParts(date).filter(p => p.type !== 'literal').map(p => [p.type,p.value]));
+const nowTime = () => { const p=wibParts(); return p.hour+':'+p.minute+':'+p.second; };
+const nowHHMM = () => { const p=wibParts(); return p.hour+':'+p.minute; };
+const todayKey = () => { const p=wibParts(); return p.year+'-'+p.month+'-'+p.day; };
 const thisMonth = () => todayKey().slice(0,7);
 const escapeHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeNumber = (v, f=0) => Number.isFinite(Number(v)) ? Number(v) : f;
@@ -1149,19 +1094,6 @@ async function sha256(text) {
 }
 const hashPw = (id, pw) => sha256('soppulse:' + id + ':' + pw);
 
-function normalizeShiftDefs(raw) {
-  const out = {};
-  if (raw && typeof raw === 'object') {
-    Object.keys(raw).forEach(k => {
-      const d = raw[k];
-      if (d && toMin(d.start) !== null && toMin(d.end) !== null) {
-        out[String(k)] = { start:d.start, end:d.end, grace: Math.max(0, Math.min(60, Math.floor(safeNumber(d.grace,0)))) };
-      }
-    });
-  }
-  return Object.keys(out).length ? out : JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
-}
-
 function lsGet(key, fallback) {
   try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch(_) { return fallback; }
 }
@@ -1170,10 +1102,11 @@ function lsSet(key, val) { try { localStorage.setItem(key, JSON.stringify(val));
 /* ---------- state ---------- */
 let meta = { isClosed:false, date:todayKey(), lastUpdated:Date.now() };
 let employees = {};
+let todayAttendanceByEmp = {};
+let rolloverBusy = false, rolloverTimerStarted = false, snapshotDateOverride = '', lastMetaDateSeen = '';
 let logs = [];
 let requests = [];
 let appeals = [];
-let shiftDefs = JSON.parse(JSON.stringify(DEFAULT_SHIFTS));
 let selectedEmpId = '';
 let lbPage = 1, monthlyPage = 1, monthlyMonth = thisMonth();
 let currentMode = 'spv';
@@ -1204,6 +1137,8 @@ let empIdleTimer = null, empLastActivity = Date.now(), empHiddenAt = 0;
 let dbConnecting = false, dbAccess = 'unknown', dbReason = ''; // dbAccess: unknown | ok | denied | error
 let connRef = null, connTimer = null, anonTimer = null, anonBlocked = false, authFallbackTimer = null;
 let fbEpoch = 0, authSeq = 0, listenSig = '', probeSeq = 0, fbAnnounce = false;
+let spvLease = null, spvLeaseTimer = null, spvLeaseBusy = false, spvLeaseEnding = false;
+const SPV_LEASE_HEARTBEAT_MS = 60 * 1000;
 const sync = { pending: 0, lastOk: 0, lastErr: '' };
 const compare = { localOnly: 0, localAhead: 0 };
 let pointMeta = null, pointBusy = false, pointTx = null;
@@ -1271,6 +1206,7 @@ function canPush(silent = false) {
   if (userRole !== 'spv') return false;
   let why = '';
   if (!firebaseDb) why = 'Firebase belum tersambung. Buka menu Pengaturan, isi konfigurasi, lalu tekan Hubungkan.';
+  else if (meta.date !== todayKey()) why = 'Pergantian hari WIB sedang diproses. Penilaian akan terbuka setelah tanggal server tersinkron.';
   else if (!isAdminSession || adminProvisional || !currentUser || currentUser.isAnonymous || isEmpUser(currentUser))
     why = 'Mode baca-saja: tekan Login dan masuk dengan email SPV (admin Firebase) agar perubahan tersimpan.';
   if (!why) return true;
@@ -1280,8 +1216,12 @@ function canPush(silent = false) {
 
 // Hak input penilaian hanya aktif setelah role SPV dibuka DAN UID Firebase
 // terverifikasi sebagai admin pada soppulse_admins/{uid}.
+function isSelectedEmployeeCheckedIn() {
+  const emp = getSelectedEmployee();
+  return !!(emp && scoreBreakdown(emp).checkedInToday);
+}
 function canEditAuditInputs() {
-  return userRole === 'spv' && isSpvUnlocked && canPush(true);
+  return userRole === 'spv' && isSpvUnlocked && canPush(true) && isSelectedEmployeeCheckedIn();
 }
 function applyAuditInputAccess() {
   const allowed = canEditAuditInputs();
@@ -1320,58 +1260,49 @@ function defaultChecks(raw = {}) {
   };
 }
 
-const DEFAULT_RULES = { autoLate: true, tolerance: 0,
-  lateTiers: [{ label: 'Ringan', upTo: 10, pts: -10 }, { label: 'Sedang', upTo: null, pts: -25 }],
-  pts: { dirtyLight: -5, dirtyMedium: -10, dirtyHeavy: -15, remedial: 5, quizPass: 5, quizFail: -5 } };
+const DEFAULT_RULES = { pts: { dirtyLight:-5, dirtyMedium:-10, dirtyHeavy:-15, remedial:5, quizPass:5, quizFail:-5 } };
 function getRules() {
-  const r = meta.rules || {}, d = DEFAULT_RULES, p = r.pts || {};
+  const p = (meta.rules && meta.rules.pts) || {}, d = DEFAULT_RULES.pts;
   const n = (v, f, lo, hi) => Math.max(lo, Math.min(hi, Math.round(safeNumber(v, f))));
-  const lateTiers = [0, 1].map(i => { const t = (r.lateTiers || [])[i] || {}; return { label: String(t.label || d.lateTiers[i].label).slice(0, 20), upTo: i === 0 ? n(t.upTo, 10, 1, 600) : null, pts: n(t.pts, d.lateTiers[i].pts, -200, 0) }; });
-  return { autoLate: r.autoLate !== false, tolerance: n(r.tolerance, 0, 0, 60), lateTiers,
-    pts: { dirtyLight: n(p.dirtyLight, -5, -100, 0), dirtyMedium: n(p.dirtyMedium, -10, -100, 0), dirtyHeavy: n(p.dirtyHeavy, -15, -100, 0), remedial: n(p.remedial, 5, 0, 100), quizPass: n(p.quizPass, 5, 0, 100), quizFail: n(p.quizFail, -5, -100, 0) } };
+  return { pts: {
+    dirtyLight:n(p.dirtyLight,d.dirtyLight,-100,0), dirtyMedium:n(p.dirtyMedium,d.dirtyMedium,-100,0),
+    dirtyHeavy:n(p.dirtyHeavy,d.dirtyHeavy,-100,0), remedial:n(p.remedial,d.remedial,0,100),
+    quizPass:n(p.quizPass,d.quizPass,0,100), quizFail:n(p.quizFail,d.quizFail,-100,0)
+  } };
 }
-function lateInfo(emp) {
-  const R = getRules(), out = { known: false, minutes: 0, tier: '', pts: 0 };
-  if (emp.lateWaivedOn && emp.lateWaivedOn === todayKey()) return out;
-  const ci = toMin(emp.checkIn), sd = shiftDefs[emp.shift], st = sd ? toMin(sd.start) : null;
-  if (!R.autoLate || ci === null || st === null) return out;
-  out.known = true;
-  let diff = (ci - st + 1440) % 1440; if (diff > 720) diff = 0;
-  const m = diff - R.tolerance - safeNumber(sd.grace, 0);
-  if (m <= 0) return out;
-  const t = R.lateTiers.find(t => t.upTo == null || m <= t.upTo) || R.lateTiers[1];
-  out.minutes = m; out.tier = t.label; out.pts = t.pts; return out;
-}
-
 function scoreBreakdown(emp) {
-  const status = normStatus(emp.attendanceStatus);
-  const absent = status === 'absent';
-  const excused = status !== 'present' && !absent;
-  const inactive = absent || excused;
-  const base = (status === 'present' && emp.checkIn) ? 100 : 0;
-  const c = defaultChecks(emp.checks), R = getRules(), late = lateInfo(emp);
+  const effectiveDate = snapshotDateOverride || todayKey();
+  const checkedInToday = !!todayAttendanceByEmp[emp.id] && emp.scoreDate === effectiveDate && (meta.date === todayKey() || snapshotDateOverride === meta.date);
+  const status = checkedInToday ? 'present' : 'off';
+  const absent = false;
+  const excused = !checkedInToday;
+  const inactive = !checkedInToday;
+  const base = 0;
+  const c = defaultChecks(emp.checks), R = getRules();
   const areaDelta = c.areaFindings.reduce((sum, f) => sum + (f.severity === 'berat' ? R.pts.dirtyHeavy : f.severity === 'sedang' ? R.pts.dirtyMedium : R.pts.dirtyLight), 0);
   const improvementDelta = c.areaImprovements.length * R.pts.remedial;
   const individualDelta = Object.values(c.individualAudit).reduce((sum,v)=>sum+v,0);
-  const delta = inactive ? 0 : late.pts + areaDelta + improvementDelta + individualDelta + c.quizPassCount * R.pts.quizPass + c.quizFailCount * R.pts.quizFail + Math.round(safeNumber(emp.manualAdj, 0));
+  const delta = inactive ? 0 : areaDelta + improvementDelta + individualDelta + c.quizPassCount * R.pts.quizPass + c.quizFailCount * R.pts.quizFail + Math.round(safeNumber(emp.manualAdj, 0));
   const raw = base + delta;
-  return { base, delta, raw, score: Math.max(0, Math.min(500, raw)), checks: c, areaDelta, improvementDelta, individualDelta, absent, excused, status, late };
+  return { base, delta, raw, score: raw, checks: c, areaDelta, improvementDelta, individualDelta, absent, excused, status, checkedInToday };
 }
 
 function syncEmp(emp) {
   emp.checks = defaultChecks(emp.checks);
   emp.attendanceStatus = normStatus(emp.attendanceStatus);
   emp.checkIn = toMin(emp.checkIn) !== null ? String(emp.checkIn) : '';
-  emp.checkOut = toMin(emp.checkOut) !== null ? String(emp.checkOut) : '';
+  emp.scoreDate = /^\d{4}-\d{2}-\d{2}$/.test(String(emp.scoreDate || '')) ? String(emp.scoreDate) : '';
+  delete emp.checkOut; delete emp.shift; delete emp.lateWaivedOn;
   const b = scoreBreakdown(emp);
   emp.baseScore = b.base; emp.finalScore = b.score; emp.liveScore = b.score;
-  emp.closingScore = emp.isClosed && Number.isFinite(Number(emp.closingScore)) ? Math.max(0, Math.min(500, Number(emp.closingScore))) : b.score;
+  emp.closingScore = b.score;
   emp.history = Array.isArray(emp.history) ? emp.history.slice(0, 30) : [];
   return emp;
 }
 
 function activeScore(emp) {
   const b = scoreBreakdown(emp);
+  if (!b.checkedInToday) return 0;
   return (meta.isClosed || emp.isClosed) ? safeNumber(emp.closingScore, b.score) : b.score;
 }
 
@@ -1408,16 +1339,11 @@ function saveAppeals() {
   lsSet(LS_APPEALS(todayKey()), appeals);
   if (canPush()) trackWrite('pengajuan', firebaseDb.ref(P_APPEALS + '/' + todayKey()).set(appeals)).catch(() => {});
 }
-function saveRequests() {
-  lsSet(LS_REQUESTS(todayKey()), requests);
-  if (canPush()) trackWrite('permintaan', firebaseDb.ref(P_REQUESTS + '/' + todayKey()).set(requests)).catch(() => {});
-}
 function persistEmployeeIds() { lsSet(LS_EMP_IDS, Object.keys(employees)); }
 
 function loadAll() {
   meta = lsGet(LS_META, { isClosed:false, date:todayKey(), lastUpdated:Date.now() });
-  if (meta.date !== todayKey()) { meta.date = todayKey(); meta.isClosed = false; }
-  shiftDefs = normalizeShiftDefs(lsGet(LS_SHIFTS, DEFAULT_SHIFTS));
+  // Jangan majukan tanggal hanya di localStorage; tanggal server harus lebih dulu di-rollover.
   // Daftar karyawan resmi hanya dimuat dari Firebase; cache prototype lama diabaikan.
   employees = {};
   logs = lsGet(LS_LOGS(todayKey()), []);
@@ -1445,9 +1371,23 @@ function addLog(action, target = '', detail = '', actorOverride = null) {
   return entry;
 }
 function logPoint(emp, before, after, metaInfo) {
-  if (!firebaseDb || !canPush(true) || !emp) return;
-  const entry = { ts: Date.now(), before, after, delta: after - before, category: (metaInfo && metaInfo.category) || 'Penyesuaian', reason: (metaInfo && metaInfo.reason) || 'Perubahan skor', by: spvName || 'sistem' };
-  try { firebaseDb.ref(P_EMP + '/' + emp.id + '/pointlog/' + uid('TX')).set(entry).catch(() => {}); } catch(_) {}
+  if (!emp) return Promise.resolve(false);
+  const txId = String((metaInfo && metaInfo.txId) || uid('TX')).replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80);
+  const existing = emp.pointlog && typeof emp.pointlog === 'object' ? emp.pointlog : {};
+  const ledger = Array.isArray(existing)
+    ? Object.fromEntries(existing.map((item, index) => [String(item && item.id || 'legacy_' + index), item]))
+    : { ...existing };
+  if (ledger[txId]) return Promise.resolve(false);
+  const entry = {
+    id: txId, ts: Date.now(), before, after, delta: after - before,
+    category: (metaInfo && metaInfo.category) || 'Penyesuaian',
+    reason: (metaInfo && metaInfo.reason) || 'Perubahan skor',
+    by: spvName || 'sistem'
+  };
+  ledger[txId] = entry;
+  emp.pointlog = ledger;
+  lsSet(LS_EMP(emp.id), emp);
+  return Promise.resolve(true);
 }
 
 /* ---------- queries ---------- */
@@ -1457,6 +1397,7 @@ function getSelectedEmployee() { return findEmp(selectedEmpId) || empList()[0] |
 
 function getSortedEmployees() {
   return empList()
+    .filter(e => scoreBreakdown(e).checkedInToday)
     .filter(e => !scoreBreakdown(e).excused)
     .sort((a, b) => activeScore(b) - activeScore(a) || a.name.localeCompare(b.name, 'id') || a.id.localeCompare(b.id));
 }
@@ -1591,6 +1532,7 @@ function requestSpvAccess(mode = 'spv') {
   if ($('spv-name-input')) $('spv-name-input').value = '';
   if ($('spv-pin-input')) $('spv-pin-input').value = '';
   $('spv-fb-fields')?.classList.toggle('hidden', !firebaseAuth);
+  if ($('spv-session-api-url')) $('spv-session-api-url').value = spvLeaseApiUrl();
   $('spv-pin-lock-msg')?.classList.add('hidden');
   modal?.classList.remove('hidden'); modal?.classList.add('flex');
   setTimeout(() => $('spv-name-input')?.focus(), 80);
@@ -1633,6 +1575,21 @@ async function verifySpvPin() {
     const name = ($('spv-name-input')?.value || '').trim();
     if (name.length < 2) { msg.textContent = 'Nama SPV wajib diisi (min 2 karakter).'; msg.classList.remove('hidden'); return; }
     const val = ($('spv-pin-input')?.value || '').trim();
+    const fbEmail = ($('spv-fb-email')?.value || '').trim(), fbPass = $('spv-fb-pass')?.value || '';
+    const sessionApi = ($('spv-session-api-url')?.value || spvLeaseApiUrl()).trim().replace(/[/]$/, '');
+    try { const api = new URL(sessionApi); if (api.protocol !== 'https:') throw new Error(); }
+    catch(_) { msg.textContent = 'Masukkan URL HTTPS Worker Session API yang valid.'; msg.classList.remove('hidden'); return; }
+    if (!firebaseAuth || !firebaseDb) {
+      msg.textContent = 'Firebase Auth dan Realtime Database wajib dikonfigurasi sebelum SPV dapat masuk.';
+      msg.classList.remove('hidden'); return;
+    }
+    const savedConfig = lsGet(LS_FB_CONFIG, null) || {};
+    savedConfig.spvAuthApiUrl = sessionApi;
+    lsSet(LS_FB_CONFIG, savedConfig);
+    if (!fbEmail || !fbPass) {
+      msg.textContent = 'Email dan password Firebase SPV wajib diisi.';
+      msg.classList.remove('hidden'); return;
+    }
     const ok = await checkSpvPin(val);
     if (!ok) {
       bumpSpvPinAttempt();
@@ -1643,19 +1600,17 @@ async function verifySpvPin() {
     }
     resetSpvPinAttempts();
     spvName = name.slice(0, 40);
-    userRole = 'spv'; isSpvUnlocked = true;
-    try { sessionStorage.setItem(LS_SPV_AUTH, 'true'); localStorage.setItem(LS + 'spv_name', spvName); } catch(_) {}
-    const fbEmail = ($('spv-fb-email')?.value || '').trim(), fbPass = $('spv-fb-pass')?.value || '';
-    if (firebaseAuth && fbEmail && fbPass) {
-      // v12.1: memakai alur login tunggal (tanpa signOut() manual yang memicu login anonim paralel)
-      const r = await signInAdminWithEmail(fbEmail, fbPass);
-      if (!r.ok) showToast('Login Firebase gagal: ' + r.reason, 'warning');
-      else if ($('spv-fb-pass')) $('spv-fb-pass').value = '';
+    const r = await signInAdminWithEmail(fbEmail, fbPass);
+    if (!r.ok || !isAdminSession || !spvLease) {
+      msg.textContent = 'Login SPV ditolak: ' + (r.reason || authReason || 'Session Lease belum aktif.');
+      msg.classList.remove('hidden'); return;
     }
-    closePinModal();
-    unlockSpvRole();
-    addLog('LOGIN_SPV', spvName, isAdminSession ? 'Masuk via PIN + admin Firebase' : 'Masuk via PIN');
-    showToast('Selamat datang, ' + spvName + '.' + (isAdminSession ? '' : ' (Belum login admin Firebase: data tidak tersinkron.)'), isAdminSession ? 'success' : 'info');
+    isSpvUnlocked = true; userRole = 'spv';
+    try { sessionStorage.setItem(LS_SPV_AUTH, 'true'); localStorage.setItem(LS + 'spv_name', spvName); } catch(_) {}
+    if ($('spv-fb-pass')) $('spv-fb-pass').value = '';
+    closePinModal(); unlockSpvRole();
+    addLog('LOGIN_SPV', spvName, 'Firebase Auth + Session Lease aktif');
+    showToast('Selamat datang, ' + spvName + '. Sesi perangkat ini aktif.', 'success');
   } finally { spvPinBusy = false; }
 }
 
@@ -1699,6 +1654,7 @@ async function doLogout() {
   const wasEmp = userRole === 'employee';
   try {
     clearTimeout(anonTimer); anonTimer = null;
+    if (spvLease) await releaseSpvLease();
     const cu = firebaseAuth?.currentUser;
     if (cu && !cu.isAnonymous) {
       // 1) signOut Firebase dulu; status UI baru berubah setelah logout terkonfirmasi
@@ -1883,13 +1839,12 @@ function buildRoleNav() {
 }
 const SPV_MORE_ITEMS = [
   ['monthly','▦','Bulanan'],['performance','↗','Timeline'],
-  ['history','🗂','Riwayat'],['shift','🗓','Shift Management'],['admin-settings','⚙','Pengaturan']
+  ['history','🗂','Riwayat'],['admin-settings','⚙','Pengaturan']
 ];
 let spViewOverride = '';
 function spNavigate(mode) {
   if (mode === 'split') mode = 'spv';
   closeMoreMenu();
-  if (mode === 'shift') { window.SOPPulseShiftManagement?.open(); return; }
   if (mode === 'history') { spViewOverride = 'history'; window.SOPPulseHistory?.open(); buildRoleNav(); return; }
   window.setMode(mode);
   window.scrollTo({ top: 0 });
@@ -2004,7 +1959,7 @@ function renderSpvEmployeeList() {
     const chosen = e.id === selectedEmpId, b = scoreBreakdown(e);
     return `<button type="button" onclick="selectEmployeeForSpv('${e.id}')" class="text-left p-2 rounded-lg border text-xs transition ${chosen ? 'bg-indigo-100 border-indigo-400' : 'bg-white border-slate-200 hover:border-indigo-300'}">
       <span class="font-bold truncate block">${escapeHtml(e.name)}</span>
-      <span class="block text-[10px] text-slate-500 truncate">${e.id} • ${escapeHtml(e.division)} • ${b.excused ? attLabel(e.attendanceStatus) : (b.score + ' pts')}</span>
+      <span class="block text-[10px] text-slate-500 truncate">${e.id} • ${escapeHtml(e.division)} • ${b.excused ? 'Belum check-in' : (b.score + ' pts')}</span>
     </button>`;
   }).join('');
   renderSelectedEmployee();
@@ -2023,24 +1978,19 @@ function renderSelectedEmployee() {
   const b = scoreBreakdown(e);
   if (card) card.innerHTML = `<div class="flex justify-between gap-3">
     <div class="min-w-0">
-      <span class="text-[11px] font-bold text-indigo-700 truncate block">${e.id} • ${escapeHtml(e.division)} / ${escapeHtml(e.shift)}</span>
+      <span class="text-[11px] font-bold text-indigo-700 truncate block">${e.id} • ${escapeHtml(e.division)}</span>
       <h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-0.5 truncate">${escapeHtml(e.name)}</h3>
-      <p class="text-[11px] text-slate-500">${attLabel(e.attendanceStatus)} • ${b.base}${b.delta>=0?'+':''}${b.delta}</p>
+      <p class="text-[11px] text-slate-500">${todayAttendanceByEmp[e.id] ? 'Check-in hari ini pukul ' + escapeHtml(e.checkIn || '—') : 'Belum check-in hari ini'}</p>
     </div>
     <div class="text-right bg-white rounded-xl p-2 sm:p-3 border border-indigo-200 shrink-0">
       <span class="block text-[10px] text-slate-400">SKOR</span>
       <strong class="text-xl sm:text-2xl text-indigo-700">${b.excused ? '—' : b.score}</strong>
     </div>
   </div>
-  <div class="mt-2 p-2 rounded-xl bg-white border border-indigo-100 text-[11px]">
-    <div class="flex items-center gap-1.5 flex-wrap"><span class="font-bold text-slate-700">Jam masuk aktual</span>
-      <input id="spv-checkin-input" type="time" value="${e.checkIn || ''}" class="px-2 py-1 rounded-lg border border-slate-300 text-xs" />
-      <button type="button" onclick="spvSetCheckIn()" class="px-2 py-1 rounded-lg bg-indigo-600 text-white font-bold">Simpan</button></div>
-    <p class="mt-1 text-slate-500">${escapeHtml(e.shift)}${shiftDefs[e.shift] ? ' mulai ' + shiftDefs[e.shift].start : ''} • ${!e.checkIn ? 'Belum ada jam masuk aktual (tidak dihitung terlambat)' : !getRules().autoLate ? 'Hitung otomatis nonaktif' : b.late.minutes > 0 ? 'Terlambat ' + b.late.minutes + ' mnt • ' + escapeHtml(b.late.tier) + ' (' + b.late.pts + ')' : 'Tepat waktu'}</p>
-  </div>
+  <div class="mt-2 p-3 rounded-xl bg-white border border-indigo-100 text-[11px]">${todayAttendanceByEmp[e.id] ? '<span class="font-bold text-emerald-700">✓ Check-in terverifikasi dari QR SPV</span>' : '<span class="font-bold text-slate-500">Belum check-in — penilaian dikunci</span>'}</div>
   <div class="mt-2 pt-2 border-t border-indigo-200 flex flex-wrap justify-end gap-2">
     <button type="button" onclick="auditTab('person')" class="text-[11px] font-bold text-indigo-700 hover:underline">👤 Profil</button>
-    <button type="button" onclick="openPointCorrection()" class="text-[11px] font-bold text-emerald-700 hover:underline">✏️ Koreksi poin</button>
+    ${scoreBreakdown(e).checkedInToday ? '<button type="button" onclick="openPointCorrection()" class="text-[11px] font-bold text-emerald-700 hover:underline">✏️ Koreksi poin</button>' : ''}
     <button type="button" onclick="openPointHistory()" class="text-[11px] font-bold text-slate-700 hover:underline">📜 Riwayat poin</button>
     <button type="button" onclick="openRulesEditor()" class="text-[11px] font-bold text-amber-700 hover:underline">⚙️ Aturan poin</button>
     <button type="button" onclick="resetEmployeePassword('${escapeHtml(e.id)}')" class="text-[11px] font-bold text-indigo-700 hover:underline">🗝 Reset password</button>
@@ -2090,13 +2040,14 @@ async function submitPopQuiz() {
   if(pass+fail<1){showToast('Isi jumlah jawaban tepat atau gagal terlebih dahulu.','warning');return;}
   const before=JSON.parse(JSON.stringify(emp)),oldScore=Number(emp.finalScore),ts=Date.now(),points=pass*5-fail*5;
   c.quizPassCount=Math.min(50,Number(c.quizPassCount||0)+pass);c.quizFailCount=Math.min(50,Number(c.quizFailCount||0)+fail);
-  c.quizSessions.push({id:uid('QUIZ'),question,passCount:pass,failCount:fail,points,ts,by:currentUser?.email||spvName||'SPV'});
+  const quizSessionId=uid('QUIZ');c.quizSessions.push({id:quizSessionId,question,passCount:pass,failCount:fail,points,ts,by:currentUser?.email||spvName||'SPV'});
   c.quizSessions=c.quizSessions.slice(-100);c.quizDraftPassCount=0;c.quizDraftFailCount=0;c.quizQuestion='';c.quizLocked=true;
   const reason='Submit kuis: '+question+' • Tepat '+pass+' • Gagal '+fail;
-  pointMeta={category:'Pop-Quiz',reason,kind:'auto'};syncEmp(emp);emp.updatedAt=ts;lsSet(LS_EMP(emp.id),emp);
+  pointMeta = {category:'Pop-Quiz',reason,kind:'auto', txId: quizSessionId};syncEmp(emp);
+  if(Number.isFinite(oldScore)&&Number(emp.finalScore)!==oldScore)logPoint(emp,oldScore,Number(emp.finalScore),{category:'Pop-Quiz',reason,kind:'auto',txId:quizSessionId});
+  emp.updatedAt=ts;lsSet(LS_EMP(emp.id),emp);
   const pub={...emp};delete pub.pwHash;delete pub.firebaseEmail;
   try{await withTimeout(firebaseDb.ref(P_EMP+'/'+emp.id).set(pub),15000);
-    if(Number.isFinite(oldScore)&&Number(emp.finalScore)!==oldScore)logPoint(emp,oldScore,Number(emp.finalScore),{category:'Pop-Quiz',reason,kind:'auto'});
     addLog('POP_QUIZ_SUBMIT',emp.id,'Tepat '+pass+' • Gagal '+fail+' • '+question);pointMeta=null;renderApp();showToast('Penilaian Pop Quiz tersimpan dan terkunci.','success');
   }catch(err){employees[emp.id]=before;lsSet(LS_EMP(emp.id),before);pointMeta=null;renderApp();showToast('Submit Pop Quiz gagal tersimpan di Firebase: '+fbErr(err),'warning');}
 }
@@ -2107,26 +2058,13 @@ function startNextPopQuiz() {
 }
 
 /* ---------- checklist toggles ---------- */
-function toggleChecklistRule(key) {
-  if (userRole !== 'spv' || !isSpvUnlocked || !canPush()) return;
-  const emp = getSelectedEmployee(); if (!emp) return;
-  emp.checks = defaultChecks(emp.checks);
-  if (key === 'remedialFixed') {
-    emp.checks.remedialFixed = !!$('chk-remedial')?.checked;
-  } else {
-    emp.checks[key] = !!$('chk-' + (key === 'lateMinor' ? 'late-minor' : 'late-major'))?.checked;
-  }
-  pointMeta = { category: 'Ceklis SPV', reason: key, kind: 'auto' };
-  saveEmp(emp);
-  renderApp();
-}
 function adjustDirtyCount(delta) {
-  if (userRole !== 'spv' || !isSpvUnlocked || !canPush()) return;
+  if (!canEditAuditInputs() || !canPush()) return;
   const emp = getSelectedEmployee(); if (!emp) return;
   emp.checks = defaultChecks(emp.checks);
   emp.checks.dirtyCount = Math.max(0, Math.min(50, emp.checks.dirtyCount + delta));
   if (emp.checks.dirtyCount === 0) emp.checks.remedialFixed = false;
-  pointMeta = { category: 'Ceklis SPV', reason: 'Area kotor', kind: 'auto' };
+  pointMeta = { category: 'Ceklis SPV', reason: 'Area kotor', kind: 'auto' , txId: uid('TX')};
   saveEmp(emp);
   renderApp();
 }
@@ -2140,19 +2078,6 @@ function adjustQuizFailCount(delta) {
   if(emp.checks.quizLocked)return;emp.checks.quizDraftFailCount=Math.max(0,Math.min(50,emp.checks.quizDraftFailCount+Math.trunc(Number(delta)||0)));
   saveEmp(emp,false);renderApp();
 }
-function spvSetCheckIn() {
-  if (userRole !== 'spv' || !isSpvUnlocked || !canPush()) return;
-  const emp = getSelectedEmployee(); if (!emp) return;
-  const v = ($('spv-checkin-input')?.value || '').trim();
-  if (v && toMin(v) === null) { showToast('Format jam tidak valid.', 'warning'); return; }
-  emp.checkIn = v;
-  if (emp.attendanceStatus === 'off') emp.attendanceStatus = 'present';
-  pointMeta = { category: 'Absensi', reason: 'SPV mengisi jam masuk', kind: 'auto' };
-  saveEmp(emp);
-  renderApp();
-  showToast('Jam masuk tersimpan.', 'success');
-}
-
 /* ---------- approval queue ---------- */
 function renderApprovalQueue() {
   const list = $('approval-list'), count = $('approval-count');
@@ -2185,58 +2110,31 @@ async function decideAppeal(id, ok) {
   const a = appeals.find(x => x.id === id); if (!a || a.status !== 'pending') return;
   const nextStatus = ok ? 'approved' : 'rejected';
   const reviewedAt = new Date().toISOString(), reviewedBy = spvName;
-  const emp = findEmp(a.empId); let updatedEmp = null;
-  if (ok && emp) {
-    updatedEmp = { ...emp, checks: defaultChecks(emp.checks) };
-    if (a.type === 'permit') updatedEmp.attendanceStatus = 'permit';
-    if (a.type === 'sick') updatedEmp.attendanceStatus = 'sick';
-    if (a.type === 'leave') updatedEmp.attendanceStatus = 'leave';
-    if (a.type === 'late-fix') {
-      updatedEmp.checks.lateMinor = false; updatedEmp.checks.lateMajor = false;
-      updatedEmp.lateWaivedOn = todayKey();
-    }
-    syncEmp(updatedEmp); updatedEmp.updatedAt = Date.now();
-  }
   try {
     const updates = {};
-    if (updatedEmp) {
-      const pub = { ...updatedEmp }; delete pub.pwHash; delete pub.firebaseEmail;
-      updates[P_EMP + '/' + a.empId] = pub;
-      if (a.uid && ['permit','sick','leave'].includes(a.type)) {
-        const attRef = firebaseDb.ref(P_ATTENDANCE + '/' + a.uid + '/' + todayKey());
-        const prior = (await withTimeout(attRef.get(), 10000)).val() || {};
-        updates[P_ATTENDANCE + '/' + a.uid + '/' + todayKey()] = {
-          empId: a.empId, date: todayKey(), checkIn: prior.checkIn || updatedEmp.checkIn || '',
-          checkOut: prior.checkOut || updatedEmp.checkOut || '', status: updatedEmp.attendanceStatus,
-          updatedAt: Date.now()
-        };
-      }
-    }
-    if (a.uid) updates[P_EMP_REQUESTS + '/' + a.uid + '/' + a.id] = { ...a, status: nextStatus, reviewedAt, reviewedBy };
-    else updates[P_APPEALS + '/' + todayKey()] = appeals.map(x => x.id === id ? { ...x, status: nextStatus, reviewedAt, reviewedBy } : x);
+    if (a.uid) updates[P_EMP_REQUESTS + '/' + a.uid + '/' + a.id] = { ...a, status:nextStatus, reviewedAt, reviewedBy };
+    else updates[P_APPEALS + '/' + todayKey()] = appeals.map(x => x.id === id ? { ...x, status:nextStatus, reviewedAt, reviewedBy } : x);
     if (a.uid) {
       const notificationId = uid('NOTIF');
       updates['soppulse_notifications_v1/' + a.uid + '/' + notificationId] = {
-        id: notificationId,
-        title: 'Pengajuan ' + (nextStatus === 'approved' ? 'disetujui' : 'ditolak'),
-        body: 'Pengajuan ' + a.type + ' Anda untuk karyawan ' + a.empId + ' telah ' + (nextStatus === 'approved' ? 'disetujui' : 'ditolak') + '.',
-        ts: Date.now(), read: false
+        id:notificationId, title:'Pengajuan ' + (nextStatus === 'approved' ? 'disetujui' : 'ditolak'),
+        body:'Pengajuan ' + a.type + ' Anda untuk karyawan ' + a.empId + ' telah ' + (nextStatus === 'approved' ? 'disetujui' : 'ditolak') + '.',
+        ts:Date.now(), read:false
       };
     }
-    // Multi-location update: either every related record is stored, or none are.
     await withTimeout(firebaseDb.ref().update(updates), 15000);
   } catch (e) {
     showToast('Pengajuan belum selesai tersimpan. Keputusan belum dianggap berhasil: ' + fbErr(e), 'warning');
     return;
   }
   a.status = nextStatus; a.reviewedAt = reviewedAt; a.reviewedBy = reviewedBy;
-  if (updatedEmp && emp) Object.assign(emp, updatedEmp);
   if (!a.uid) saveAppeals();
   addLog('APPROVE_APPEAL', a.empId, a.type + ' → ' + nextStatus);
   renderApp();
   showToast('Pengajuan ' + (ok ? 'disetujui' : 'ditolak') + ' dan tersimpan online.', ok ? 'success' : 'info');
 }
-/* ---------- signup queue ---------- */
+
+/* ---------- signup queue ---------- *//* ---------- signup queue ---------- */
 function attachPendingListener() {
   if (!firebaseDb || !isAdminSession) return;
   try { pendingListener?.off(); } catch(_) {}
@@ -2288,7 +2186,7 @@ async function approveSignup(empId, ok) {
   try {
     if (ok) {
       const existing = findEmp(empId);
-      const emp = syncEmp(existing || { id: empId, name: String(p.name || '').slice(0, 60), division: String(p.division || 'Kasir'), shift: 'Pagi', attendanceStatus: 'off', checks: {}, history: [], createdAt: Date.now() });
+      const emp = syncEmp(existing || { id: empId, name: String(p.name || '').slice(0, 60), division: String(p.division || 'Kasir'), attendanceStatus: 'off', checks: {}, history: [], createdAt: Date.now() });
       const pub = { ...emp }; delete pub.pwHash; delete pub.firebaseEmail;
       await withTimeout(firebaseDb.ref(P_EMP + '/' + empId).set(pub), 12000);
       await withTimeout(firebaseDb.ref(P_MEMBERS + '/' + p.uid).set({ status: 'approved', empId, ts: Date.now() }), 12000);
@@ -2374,31 +2272,12 @@ function renderPodium() {
 /* ---------- employee modal ---------- */
 function openEmployeeModal(id) {
   const emp = findEmp(id); if (!emp) return;
-  const b = scoreBreakdown(emp);
-  const box = $('modal-content');
-  if (!box) return;
-  box.innerHTML = `
-    <div class="flex items-start justify-between gap-2 mb-3">
-      <div class="min-w-0">
-        <p class="text-[11px] font-bold text-indigo-700">${emp.id} • ${escapeHtml(emp.division)}</p>
-        <h3 class="text-lg font-extrabold text-slate-900 truncate">${escapeHtml(emp.name)}</h3>
-      </div>
-      <button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold shrink-0">✕</button>
-    </div>
-    <div class="grid grid-cols-3 gap-2 text-center mb-3">
-      <div class="p-2 rounded-xl bg-slate-50 border border-slate-200"><p class="text-[10px] text-slate-500">Dasar</p><p class="text-base font-black text-slate-700">${b.base}</p></div>
-      <div class="p-2 rounded-xl bg-slate-50 border border-slate-200"><p class="text-[10px] text-slate-500">Delta</p><p class="text-base font-black ${b.delta>=0?'text-emerald-600':'text-rose-600'}">${b.delta>=0?'+':''}${b.delta}</p></div>
-      <div class="p-2 rounded-xl bg-indigo-50 border border-indigo-200"><p class="text-[10px] text-indigo-700">Skor</p><p class="text-base font-black text-indigo-700">${b.excused ? '—' : b.score}</p></div>
-    </div>
-    <div class="space-y-1 text-[11px] text-slate-600">
-      <p>Status: <b>${attLabel(emp.attendanceStatus)}</b></p>
-      <p>Shift: <b>${escapeHtml(emp.shift)}</b> • Masuk: <b>${emp.checkIn || '—'}</b> • Pulang: <b>${emp.checkOut || '—'}</b></p>
-      <p>Telat: <b>${b.late.minutes ? b.late.minutes + ' mnt' : '—'}</b></p>
-      <p>Area kotor: <b>${b.checks.dirtyCount}</b> • Quiz ✓: <b>${b.checks.quizPassCount}</b> • Quiz ✗: <b>${b.checks.quizFailCount}</b></p>
-    </div>
-    <div class="mt-3 flex justify-end">
-      <button onclick="closeEmployeeModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Tutup</button>
-    </div>`;
+  const b = scoreBreakdown(emp), checked = !!todayAttendanceByEmp[id];
+  const box = $('modal-content'); if (!box) return;
+  box.innerHTML = '<div class="flex items-start justify-between gap-2 mb-3"><div class="min-w-0"><p class="text-[11px] font-bold text-indigo-700">' + escapeHtml(emp.id) + ' • ' + escapeHtml(emp.division) + '</p><h3 class="text-lg font-extrabold text-slate-900 truncate">' + escapeHtml(emp.name) + '</h3></div><button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 font-bold shrink-0">✕</button></div>' +
+    '<div class="grid grid-cols-3 gap-2 text-center mb-3"><div class="p-2 rounded-xl bg-slate-50 border"><p class="text-[10px] text-slate-500">Dasar</p><p class="text-base font-black">' + b.base + '</p></div><div class="p-2 rounded-xl bg-slate-50 border"><p class="text-[10px] text-slate-500">Delta</p><p class="text-base font-black ' + (b.delta>=0?'text-emerald-600':'text-rose-600') + '">' + (b.delta>=0?'+':'') + b.delta + '</p></div><div class="p-2 rounded-xl bg-indigo-50 border border-indigo-200"><p class="text-[10px] text-indigo-700">Skor</p><p class="text-base font-black text-indigo-700">' + (checked?b.score:'—') + '</p></div></div>' +
+    '<div class="space-y-1 text-[11px] text-slate-600"><p>Kehadiran: <b>' + (checked?'Check-in terverifikasi':'Belum check-in') + '</b></p><p>Waktu check-in: <b>' + (checked?escapeHtml(emp.checkIn || '—'):'—') + '</b></p><p>Area kotor: <b>' + b.checks.dirtyCount + '</b> • Quiz ✓: <b>' + b.checks.quizPassCount + '</b> • Quiz ✗: <b>' + b.checks.quizFailCount + '</b></p></div>' +
+    '<div class="mt-3 flex justify-end"><button onclick="closeEmployeeModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Tutup</button></div>';
   $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
 }
 function closeEmployeeModal() {
@@ -2407,17 +2286,132 @@ function closeEmployeeModal() {
 window.openEmployeeModal = openEmployeeModal;
 window.closeEmployeeModal = closeEmployeeModal;
 
-/* ---------- monthly ---------- */
+function startDailyRolloverWatch() {
+  if (rolloverTimerStarted) return;
+  rolloverTimerStarted = true;
+  setInterval(() => { if (isAdminSession && meta.date !== todayKey()) maybeRolloverDay(); }, 30000);
+}
+async function maybeRolloverDay() {
+  if (!isAdminSession || !firebaseDb || rolloverBusy) return;
+  const priorDate = String(meta.date || '');
+  const nextDate = todayKey();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(priorDate) || priorDate >= nextDate) return;
+  rolloverBusy = true;
+  const lockRef = firebaseDb.ref(P_META + '/rolloverLock');
+  const owner = firebaseAuth?.currentUser?.uid || 'admin-session';
+  let lockOwned = false;
+  try {
+    const lockResult = await withTimeout(lockRef.transaction(current => {
+      if (current && current.date === priorDate && (Date.now() + firebaseServerOffset - Number(current.startedAt || 0)) < 120000) return;
+      return { date:priorDate, owner, startedAt:Date.now() + firebaseServerOffset };
+    }, undefined, false), 12000);
+    lockOwned = !!(lockResult?.committed && lockResult.snapshot?.val()?.owner === owner);
+    if (!lockOwned) return;
+    const [empSnap, attendanceSnap] = await Promise.all([
+      withTimeout(firebaseDb.ref(P_EMP).get(), 15000),
+      withTimeout(firebaseDb.ref(P_ATTENDANCE).get(), 15000)
+    ]);
+    const cloudEmployees = empSnap.val() || {};
+    const allAttendance = attendanceSnap.val() || {};
+    const attendanceByEmployee = {};
+    Object.entries(allAttendance).forEach(([uid, days]) => Object.entries(days || {}).forEach(([day, a]) => {
+      if (day < priorDate || day >= nextDate || !a || a.date !== day || a.status !== 'present' || !a.checkIn || !EMP_ID_RE.test(String(a.empId || ''))) return;
+      attendanceByEmployee[a.empId] ||= {};
+      attendanceByEmployee[a.empId][day] = a;
+    }));
+    snapshotDateOverride = priorDate;
+    todayAttendanceByEmp = {};
+    const nextEmployees = {};
+    const updates = {};
+    Object.entries(cloudEmployees).forEach(([id, remote]) => {
+      if (!EMP_ID_RE.test(id) || !remote || typeof remote !== 'object') return;
+      const emp = syncEmp({ ...remote, id });
+      const employeeAttendance = attendanceByEmployee[id] || {};
+      const attendance = employeeAttendance[priorDate];
+      if (attendance) { emp.checkIn = attendance.checkIn; emp.attendanceStatus = 'present'; todayAttendanceByEmp[id] = true; }
+      else { emp.checkIn = ''; emp.attendanceStatus = 'off'; }
+      upsertDailySnapshot(emp, priorDate);
+      Object.keys(employeeAttendance).forEach(day => {
+        if (day !== priorDate && !emp.dailySnapshots[day]) emp.dailySnapshots[day] = { date:day, netScore:0, attendanceStatus:'present', countedDay:true, snapshotAt:Date.now(), schemaVersion:2, source:'qr_attendance_v2' };
+      });
+      emp.checkIn = ''; emp.attendanceStatus = 'off'; emp.scoreDate = nextDate;
+      emp.manualAdj = 0; emp.isClosed = false;
+      emp.checks = defaultChecks({ individualAuditHistory: emp.checks?.individualAuditHistory, quizSessions: emp.checks?.quizSessions });
+      syncEmp(emp); emp.updatedAt = Date.now();
+      const pub = { ...emp }; delete pub.pwHash; delete pub.firebaseEmail;
+      updates[P_EMP + '/' + id] = pub;
+      nextEmployees[id] = emp;
+    });
+    const nextMeta = { ...meta, isClosed:false, date:nextDate, lastUpdated:Date.now(), rolloverLock:null };
+    updates[P_META] = nextMeta;
+    await withTimeout(firebaseDb.ref().update(updates), 20000);
+    lockOwned = false;
+    employees = nextEmployees; meta = nextMeta; todayAttendanceByEmp = {};
+    Object.values(employees).forEach(syncEmp);
+    logs = []; requests = []; appeals = []; serverLegacyAppeals = []; serverEmployeeRequests = [];
+    lsSet(LS_META, meta); persistEmployeeIds();
+    Object.values(employees).forEach(emp => lsSet(LS_EMP(emp.id), emp));
+    listenSig = ''; syncListenersToAuth();
+    renderApp();
+    showToast('Hari baru ' + nextDate + ' dimulai otomatis. Poin harian kembali ke 0; rekap kemarin tersimpan.', 'success');
+  } catch (e) {
+    showToast('Pergantian hari belum tersimpan. Data lama dipertahankan: ' + fbErr(e), 'warning');
+  } finally {
+    if (lockOwned) { try { await withTimeout(lockRef.transaction(current => current?.owner === owner ? null : current, undefined, false), 8000); } catch(_) {} }
+    snapshotDateOverride = '';
+    rolloverBusy = false;
+  }
+}
+/* ---------- monthly net snapshots ---------- */
+function upsertDailySnapshot(emp, date = todayKey()) {
+  if (!emp || !/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return null;
+  const breakdown = scoreBreakdown(emp);
+  const snapshots = emp.dailySnapshots && typeof emp.dailySnapshots === 'object' && !Array.isArray(emp.dailySnapshots)
+    ? emp.dailySnapshots : {};
+  const checkedIn = !!todayAttendanceByEmp[emp.id];
+  const snapshot = {
+    date, netScore: checkedIn && breakdown.checkedInToday ? (Number(breakdown.score) || 0) : 0,
+    attendanceStatus: checkedIn ? 'present' : 'off',
+    countedDay: checkedIn,
+    snapshotAt: Date.now(), schemaVersion: 2, source: 'qr_attendance_v2'
+  };
+  // One key per employee/date: re-closing revises the same snapshot instead of double-counting.
+  snapshots[date] = snapshot;
+  emp.dailySnapshots = snapshots;
+  return snapshot;
+}
 function monthAggregate(mon) {
-  const data = lsGet(LS_MONTH(mon), {});
-  return data;
+  const legacy = lsGet(LS_MONTH(mon), {});
+  const aggregate = {};
+  empList().forEach(emp => {
+    const snapshots = Object.values(emp.dailySnapshots || {})
+      .filter(s => s && s.schemaVersion >= 2 && s.source === 'qr_attendance_v2' && s.date && String(s.date).slice(0, 7) === mon && Number.isFinite(Number(s.netScore)));
+    const demoEmployee = legacy && legacy.demo && legacy.employees ? legacy.employees[emp.id] : null;
+    const todaySnapshotExists = snapshots.some(s => s.date === todayKey());
+    const liveToday = mon === thisMonth() && !!todayAttendanceByEmp[emp.id] && !todaySnapshotExists ? scoreBreakdown(emp).score : 0;
+    if (snapshots.length || liveToday !== 0 || (mon === thisMonth() && todayAttendanceByEmp[emp.id])) {
+      aggregate[emp.id] = {
+        days: snapshots.filter(s => s.countedDay).length + (liveToday || (mon === thisMonth() && todayAttendanceByEmp[emp.id] && !todaySnapshotExists) ? 1 : 0),
+        net: snapshots.reduce((sum, s) => sum + Number(s.netScore), 0) + liveToday,
+        snapshotCount: snapshots.length, source: 'daily_snapshots'
+      };
+    } else if (demoEmployee && Number.isFinite(Number(demoEmployee.net))) {
+      aggregate[emp.id] = { days: Number(demoEmployee.days || 0), net: Number(demoEmployee.net), snapshotCount: Object.keys(demoEmployee.snapshots || {}).length, source: 'demo_snapshots' };
+    } else if (legacy && legacy[emp.id] && Number.isFinite(Number(legacy[emp.id].avg))) {
+      // Legacy average archives cannot be converted into a trustworthy monthly net total.
+      aggregate[emp.id] = { days: Number(legacy[emp.id].days || 0), net: null, source: 'legacy_average' };
+    } else {
+      aggregate[emp.id] = { days: 0, net: 0, snapshotCount: 0, source: 'empty' };
+    }
+  });
+  return aggregate;
 }
 function renderMonthly() {
   const sel = $('monthly-select');
   if (sel) {
     const months = [];
-    const now = new Date();
-    for (let i = 0; i < 12; i++) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); months.push(d.toISOString().slice(0,7)); }
+    const [wibYear, wibMonth] = todayKey().split('-').map(Number);
+    for (let i = 0; i < 12; i++) { const d = new Date(Date.UTC(wibYear, wibMonth - 1 - i, 1)); months.push(d.toISOString().slice(0,7)); }
     sel.innerHTML = months.map(m => `<option value="${m}"${m === monthlyMonth ? ' selected' : ''}>${m}</option>`).join('');
   }
   const agg = monthAggregate(monthlyMonth);
@@ -2425,30 +2419,40 @@ function renderMonthly() {
   const dept = $('monthly-dept')?.value || 'ALL';
   const rows = empList()
     .filter(e => (dept === 'ALL' || e.division === dept) && (!q || [e.name, e.id].some(v => String(v).toLowerCase().includes(q))))
-    .map(e => { const a = agg[e.id]; return { emp: e, days: a ? a.days || 0 : 0, avg: a ? Number(a.avg || 0) : 0 }; })
-    .sort((a, b) => b.avg - a.avg);
+    .map(e => { const a = agg[e.id] || {days:0,net:0,source:'empty'}; return { emp:e, days:Number(a.days||0), net:a.net === null ? null : Number(a.net||0), source:a.source }; })
+    .sort((a,b) => {
+      const aRankable = a.days > 0 && (a.source === 'daily_snapshots' || a.source === 'demo_snapshots');
+      const bRankable = b.days > 0 && (b.source === 'daily_snapshots' || b.source === 'demo_snapshots');
+      if (aRankable !== bRankable) return aRankable ? -1 : 1;
+      if (a.source !== b.source && !aRankable) return a.source === 'empty' ? -1 : 1;
+      if (a.net === null && b.net !== null) return 1;
+      if (b.net === null && a.net !== null) return -1;
+      return (b.net || 0) - (a.net || 0) || a.emp.name.localeCompare(b.emp.name);
+    });
+  const ranked = rows.filter(r => r.days > 0 && r.net !== null && (r.source === 'daily_snapshots' || r.source === 'demo_snapshots'));
+  ranked.forEach((r, i) => { r.rank = i + 1; });
   const totalPages = Math.max(1, Math.ceil(rows.length / MONTHLY_PER_PAGE));
   monthlyPage = Math.min(Math.max(1, monthlyPage), totalPages);
   const start = (monthlyPage - 1) * MONTHLY_PER_PAGE;
   const page = rows.slice(start, start + MONTHLY_PER_PAGE);
   const tbody = $('monthly-tbody');
   if (tbody) tbody.innerHTML = page.length ? page.map((r, i) => `<tr class="hover:bg-slate-50 cursor-pointer" onclick="openEmployeeModal('${r.emp.id}')">
-    <td class="py-2 px-3 font-black text-slate-700">${start + i + 1}</td>
+    <td class="py-2 px-3 font-black text-slate-700">${r.rank || '—'}</td>
     <td class="py-2 px-2"><div class="font-semibold truncate">${escapeHtml(r.emp.name)}</div><div class="text-[10px] text-slate-500">${r.emp.id}</div></td>
     <td class="py-2 px-2 hidden md:table-cell">${r.days}</td>
-    <td class="py-2 px-3 text-right font-black text-indigo-700">${r.avg.toFixed(1)}</td>
+    <td class="py-2 px-3 text-right font-black text-indigo-700">${r.net === null ? '<span class="text-slate-400 text-[10px]">Arsip lama</span>' : (r.source === 'daily_snapshots' || r.source === 'demo_snapshots' ? r.net.toFixed(1) : '<span class="text-slate-400 text-[10px]">Belum ada</span>')}</td>
   </tr>`).join('') : '<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">Belum ada data bulan ini.</td></tr>';
-  if ($('monthly-pagination-info')) $('monthly-pagination-info').textContent = rows.length ? `Hal ${monthlyPage}/${totalPages} • ${rows.length} karyawan` : '—';
+  if ($('monthly-pagination-info')) $('monthly-pagination-info').textContent = rows.length ? `Hal ${monthlyPage}/${totalPages} • ${rows.length} karyawan • ${ranked.length} punya snapshot` : '—';
   const podium = $('monthly-podium');
   if (podium) {
-    const top = rows.slice(0, 3);
+    const top = ranked.slice(0, 3);
     const styles = ['from-amber-400 to-amber-600', 'from-slate-300 to-slate-500', 'from-amber-600 to-amber-800'];
     podium.innerHTML = top.length ? top.map((r, i) => `<div class="rounded-2xl bg-gradient-to-br ${styles[i]} p-3 text-white shadow">
       <p class="text-[10px] font-bold opacity-90">Peringkat ${i+1}</p>
       <p class="text-base font-black truncate mt-0.5">${escapeHtml(r.emp.name)}</p>
-      <p class="text-[11px] opacity-90">${r.days} hari</p>
-      <p class="text-xl font-black mt-1">${r.avg.toFixed(1)}</p>
-    </div>`).join('') : '<p class="col-span-full text-xs text-slate-400 text-center py-3">Belum ada data.</p>';
+      <p class="text-[11px] opacity-90">${r.days} hari tercatat</p>
+      <p class="text-xl font-black mt-1">${r.net.toFixed(1)} poin bersih</p>
+    </div>`).join('') : '<p class="col-span-full text-xs text-slate-400 text-center py-3">Belum ada snapshot harian. Arsip rata-rata lama tidak dapat dikonversi menjadi total bersih.</p>';
   }
   if ($('monthly-status-pill')) $('monthly-status-pill').textContent = monthlyMonth === thisMonth() ? 'Berjalan' : 'Arsip';
 }
@@ -2459,55 +2463,59 @@ function changeMonthlyPage(d) { monthlyPage += d; renderMonthly(); }
 function closeMonth() {
   if (userRole !== 'spv' || !canPush()) return;
   meta.isClosed = true; saveMeta();
-  empList().forEach(e => { e.isClosed = true; e.closingScore = scoreBreakdown(e).score; saveEmp(e, false); });
+  empList().forEach(e => { e.isClosed = true; e.closingScore = scoreBreakdown(e).score; upsertDailySnapshot(e, meta.date || todayKey()); saveEmp(e, false); });
   addLog('CLOSE_MONTH', monthlyMonth, 'Bulan dikunci');
   renderApp();
   showToast('Bulan dikunci.', 'success');
 }
 function generateDemoMonthly() {
-  const agg = {};
-  empList().forEach(e => { agg[e.id] = { days: 20 + Math.floor(Math.random() * 6), avg: 60 + Math.random() * 40 }; });
-  lsSet(LS_MONTH(monthlyMonth), agg);
+  const demo = { schemaVersion: 1, demo: true, employees: {} };
+  empList().forEach(e => {
+    const count = 20 + Math.floor(Math.random() * 6);
+    const snapshots = {};
+    for (let day = 1; day <= count; day++) {
+      const date = monthlyMonth + '-' + String(day).padStart(2, '0');
+      snapshots[date] = { date, netScore: Math.round((Math.random() * 180 - 30) * 10) / 10, countedDay: true, attendanceStatus: 'present', snapshotAt: Date.now(), schemaVersion: 1, demo: true };
+    }
+    demo.employees[e.id] = { days: count, net: Object.values(snapshots).reduce((sum, x) => sum + x.netScore, 0), snapshots };
+  });
+  lsSet(LS_MONTH(monthlyMonth), demo);
   renderMonthly();
-  showToast('Data demo bulanan dibuat.', 'success');
+  showToast('Data demo net bulanan dibuat (hanya browser ini).', 'success');
 }
 function clearDemoMonthly() {
   localStorage.removeItem(LS_MONTH(monthlyMonth));
   renderMonthly();
-  showToast('Data demo dihapus.', 'info');
+  showToast('Data demo/arsip lokal dihapus.', 'info');
 }
 
+/* ---------- roster ---------- */
 /* ---------- roster ---------- */
 function renderRoster() {
   const tbody = $('roster-tbody'); if (!tbody) return;
   const q = ($('roster-search')?.value || '').trim().toLowerCase();
   const dept = $('roster-dept')?.value || 'ALL';
   const status = $('roster-status-filter')?.value || 'ALL';
-  const list = empList().filter(e =>
-    (dept === 'ALL' || e.division === dept) &&
-    (status === 'ALL' || (status === 'unchecked' ? !e.checkIn : e.attendanceStatus === status)) &&
-    (!q || [e.name, e.id].some(v => String(v).toLowerCase().includes(q)))
-  );
-  tbody.innerHTML = list.length ? list.map(e => `<tr class="hover:bg-slate-50">
-    <td data-label="Karyawan" class="py-2 px-3"><div class="font-semibold truncate">${escapeHtml(e.name)}</div><div class="text-[10px] text-slate-500">${e.id} • ${escapeHtml(e.division)}</div></td>
-    <td data-label="Shift" class="py-2 px-2"><select onchange="changeEmpShift('${e.id}', this.value)" class="text-xs border border-slate-300 rounded-lg px-1.5 py-1 bg-white">${Object.keys(shiftDefs).map(s => `<option${s === e.shift ? ' selected' : ''}>${s}</option>`).join('')}</select></td>
-    <td data-label="Status" class="py-2 px-2"><select onchange="changeEmpStatus('${e.id}', this.value)" class="text-xs border border-slate-300 rounded-lg px-1.5 py-1 bg-white">${ATT_STATUS.map(s => `<option value="${s}"${s === e.attendanceStatus ? ' selected' : ''}>${attLabel(s)}</option>`).join('')}</select></td>
-    <td data-label="Masuk" class="py-2 px-2"><input type="time" value="${e.checkIn || ''}" onchange="changeEmpTime('${e.id}','in',this.value)" class="text-xs border border-slate-300 rounded-lg px-1.5 py-1" /></td>
-    <td data-label="Pulang" class="py-2 px-2"><input type="time" value="${e.checkOut || ''}" onchange="changeEmpTime('${e.id}','out',this.value)" class="text-xs border border-slate-300 rounded-lg px-1.5 py-1" /></td>
-  </tr>`).join('') : '<tr><td colspan="5" class="py-6 text-center text-xs text-slate-400">Tidak ada karyawan.</td></tr>';
+  const list = empList().filter(e => {
+    const checked = !!todayAttendanceByEmp[e.id];
+    return (dept === 'ALL' || e.division === dept) &&
+      (status === 'ALL' || (status === 'present' ? checked : !checked)) &&
+      (!q || [e.name,e.id].some(v => String(v).toLowerCase().includes(q)));
+  });
+  tbody.innerHTML = list.length ? list.map(e => {
+    const checked = !!todayAttendanceByEmp[e.id];
+    return '<tr class="hover:bg-slate-50">' +
+      '<td data-label="Karyawan" class="py-3 px-3"><div class="font-semibold truncate">' + escapeHtml(e.name) + '</div><div class="text-[10px] text-slate-500">' + escapeHtml(e.id) + ' • ' + escapeHtml(e.division) + '</div></td>' +
+      '<td data-label="Kehadiran Hari Ini" class="py-3 px-3"><span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full ' + (checked?'bg-emerald-100 text-emerald-700':'bg-slate-100 text-slate-500') + '">' + (checked?'✓ Check-in ' + escapeHtml(e.checkIn || ''):'Belum check-in') + '</span></td></tr>';
+  }).join('') : '<tr><td colspan="2" class="py-6 text-center text-xs text-slate-400">Tidak ada karyawan.</td></tr>';
   const summary = $('roster-summary');
   if (summary) {
-    const counts = {};
-    ATT_STATUS.forEach(s => counts[s] = 0);
-    empList().forEach(e => { counts[normStatus(e.attendanceStatus)] = (counts[normStatus(e.attendanceStatus)] || 0) + 1; });
-    summary.innerHTML = ATT_STATUS.map(s => `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${attLabel(s)}: ${counts[s] || 0}</span>`).join('');
+    const total = empList().length, present = Object.keys(todayAttendanceByEmp).length;
+    summary.innerHTML = '<span class="px-2 py-1 rounded-full bg-emerald-100 text-emerald-700">Sudah check-in: ' + present + '</span><span class="px-2 py-1 rounded-full bg-slate-100 text-slate-600">Belum check-in: ' + Math.max(0,total-present) + '</span>';
   }
 }
-function changeEmpShift(id, v) { if (!canPush()) return; const e = findEmp(id); if (!e) return; e.shift = v; pointMeta = { category:'Roster', reason:'Ganti shift' }; saveEmp(e); renderApp(); }
-function changeEmpStatus(id, v) { if (!canPush()) return; const e = findEmp(id); if (!e) return; e.attendanceStatus = normStatus(v); pointMeta = { category:'Roster', reason:'Ubah status' }; saveEmp(e); renderApp(); }
-function changeEmpTime(id, kind, v) { if (!canPush()) return; const e = findEmp(id); if (!e) return; if (kind === 'in') e.checkIn = v; else e.checkOut = v; pointMeta = { category:'Roster', reason:'Ubah jam ' + kind }; saveEmp(e); renderApp(); }
 
-/* ---------- analytics ---------- */
+/* ---------- analytics ---------- *//* ---------- analytics ---------- */
 function renderAnalytics() {
   const deptScores = {}, devCounts = {};
   DEPARTMENTS.forEach(d => { deptScores[d] = { sum: 0, n: 0 }; });
@@ -2516,7 +2524,6 @@ function renderAnalytics() {
     if (b.excused) return;
     deptScores[e.division] = deptScores[e.division] || { sum: 0, n: 0 };
     deptScores[e.division].sum += b.score; deptScores[e.division].n += 1;
-    if (b.checks.lateMinor || b.late.minutes > 0) devCounts['Terlambat'] = (devCounts['Terlambat'] || 0) + 1;
     if (b.checks.dirtyCount) devCounts['Area kotor'] = (devCounts['Area kotor'] || 0) + b.checks.dirtyCount;
     if (b.checks.quizFailCount) devCounts['Quiz gagal'] = (devCounts['Quiz gagal'] || 0) + b.checks.quizFailCount;
   });
@@ -2549,15 +2556,15 @@ function toCSV(rows) {
 }
 function exportLeaderboardCsv() {
   const list = getSortedEmployees();
-  const rows = [['Rank','ID','Nama','Divisi','Shift','Skor']];
-  list.forEach((e, i) => { const b = scoreBreakdown(e); rows.push([i+1, e.id, e.name, e.division, e.shift, b.excused ? '' : b.score]); });
+  const rows = [['Rank','ID','Nama','Divisi','Total Poin Bersih']];
+  list.forEach((e, i) => { const b = scoreBreakdown(e); rows.push([i+1, e.id, e.name, e.division, b.score]); });
   downloadBlob(`soppulse_leaderboard_${todayKey()}.csv`, toCSV(rows), 'text/csv;charset=utf-8');
   showToast('Rekap CSV diunduh.', 'success');
 }
 function exportMonthlyCsv() {
   const agg = monthAggregate(monthlyMonth);
-  const rows = [['ID','Nama','Divisi','Hari','Rata-rata']];
-  empList().forEach(e => { const a = agg[e.id]; rows.push([e.id, e.name, e.division, a ? a.days || 0 : 0, a ? Number(a.avg || 0).toFixed(1) : '0.0']); });
+  const rows = [['ID','Nama','Divisi','Hari Tercatat','Total Poin Bersih','Sumber']];
+  empList().forEach(e => { const a = agg[e.id] || {days:0,net:0,source:'empty'}; rows.push([e.id, e.name, e.division, a.days || 0, a.net === null ? '' : Number(a.net || 0).toFixed(1), a.source]); });
   downloadBlob(`soppulse_monthly_${monthlyMonth}.csv`, toCSV(rows), 'text/csv;charset=utf-8');
   showToast('Bulanan CSV diunduh.', 'success');
 }
@@ -2619,7 +2626,7 @@ function openIndividualAudit(){
   $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
 }
 function renderAreaChecklist(emp=getSelectedEmployee()){const list=$('area-checklist');if(!list||!emp)return;const rows=defaultChecks(emp.checks).areaFindings,canEdit=canEditAuditInputs();list.innerHTML=rows.length?rows.slice().reverse().map(f=>`<div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border text-[10px]"><span class="min-w-0"><b class="block truncate">${escapeHtml(f.division)} • ${escapeHtml(f.brand)}</b><span class="text-slate-500">${f.severity} • ${escapeHtml(f.note||'Tanpa keterangan')}</span></span><b>${f.severity==='berat'?-15:f.severity==='sedang'?-10:-5}</b>${canEdit?`<button onclick="removeAreaFinding('${f.id}')" class="text-rose-600 px-2">✕</button>`:''}</div>`).join(''):'<p class="text-[10px] text-slate-400">Belum ada checklist temuan.</p>'; }
-function addAreaFinding(){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;const division=($('area-division')?.value||'').trim(),brand=($('area-brand')?.value||'').trim(),note=($('area-note')?.value||'').trim();if(!division||!brand){showToast('Isi divisi dan brand.','warning');return;}const severity=$('area-severity')?.value||'ringan';e.checks=defaultChecks(e.checks);e.checks.areaFindings.push({id:uid('AREA'),division,brand,note,severity,ts:Date.now()});pointMeta={category:'Audit Area',reason:division+' / '+brand+' • '+severity+(note?' • '+note:''),kind:'auto'};saveEmp(e);addLog('AUDIT_AREA',e.id,division+' / '+brand+' • '+severity+(note?' • '+note:''));$('area-division').value='';$('area-brand').value='';$('area-note').value='';renderApp();showToast('Temuan Audit Area tersimpan.','success');}
+function addAreaFinding(){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;const division=($('area-division')?.value||'').trim(),brand=($('area-brand')?.value||'').trim(),note=($('area-note')?.value||'').trim();if(!division||!brand){showToast('Isi divisi dan brand.','warning');return;}const severity=$('area-severity')?.value||'ringan';e.checks=defaultChecks(e.checks);e.checks.areaFindings.push({id:uid('AREA'),division,brand,note,severity,ts:Date.now()});pointMeta = {category:'Audit Area',reason:division+' / '+brand+' • '+severity+(note?' • '+note:''),kind:'auto', txId: uid('TX')};saveEmp(e);addLog('AUDIT_AREA',e.id,division+' / '+brand+' • '+severity+(note?' • '+note:''));$('area-division').value='';$('area-brand').value='';$('area-note').value='';renderApp();showToast('Temuan Audit Area tersimpan.','success');}
 function renderIndividualAuditEmpty(){
   const root=$('individual-audit-bars'); if(!root)return;
   const total=$('individual-audit-total'); if(total)total.textContent='0';
@@ -2689,18 +2696,18 @@ async function saveIndividualAuditDraft(){
     reasons[k]=String(individualAuditDraftReasons[k]).trim();
   });
   const ts=Date.now();
-  e.checks.individualAuditHistory.push({id:uid('IAUD'),values,reasons,ts,by:currentUser?.email||spvName||'SPV'});
+  const auditEventId=uid('IAUD');e.checks.individualAuditHistory.push({id:auditEventId,values,reasons,ts,by:currentUser?.email||spvName||'SPV'});
   e.checks.individualAuditHistory=e.checks.individualAuditHistory.slice(-100);
   const detail=changes.map(k=>`${labels[k]} ${values[k]} (${reasons[k]})`).join(' • ');
-  pointMeta={category:'Audit Individu',reason:detail,kind:'auto'};
+  pointMeta = {category:'Audit Individu',reason:detail,kind:'auto', txId: auditEventId};
   syncEmp(e);
+  if(Number.isFinite(oldFinal) && Number(e.finalScore)!==oldFinal) logPoint(e,oldFinal,Number(e.finalScore),{category:'Audit Individu',reason:detail,kind:'auto',txId:auditEventId});
   e.updatedAt=Date.now();
   lsSet(LS_EMP(e.id),e);
   const pub={...e}; delete pub.pwHash; delete pub.firebaseEmail;
   individualAuditSaving=true;
   try {
     await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id).set(pub),15000);
-    if(Number.isFinite(oldFinal) && Number(e.finalScore)!==oldFinal) logPoint(e,oldFinal,Number(e.finalScore),{category:'Audit Individu',reason:detail,kind:'auto'});
     addLog('AUDIT_INDIVIDU',e.id,detail);
     individualAuditDraft={...e.checks.individualAudit};
     individualAuditDraftReasons={};
@@ -2716,9 +2723,9 @@ async function saveIndividualAuditDraft(){
   } finally { pointMeta=null; individualAuditSaving=false; }
 }
 function renderAreaImprovements(emp=getSelectedEmployee()){const root=$('area-improvements');if(!root||!emp)return;const rows=defaultChecks(emp.checks).areaImprovements,canEdit=canEditAuditInputs();root.innerHTML=rows.length?rows.slice().reverse().map(x=>`<div class="flex justify-between gap-2 p-2 rounded-lg bg-white border text-[10px]"><span><b>${escapeHtml(x.division)} • ${escapeHtml(x.brand)}</b><span class="block text-slate-500">${escapeHtml(x.note||'Perbaikan selesai')}</span></span><b class="text-emerald-700">+5</b>${canEdit?`<button onclick="removeAreaImprovement('${x.id}')" class="text-rose-600 px-2">✕</button>`:''}</div>`).join(''):'<p class="text-[10px] text-slate-400">Belum ada perbaikan tercatat.</p>';}
-function addAreaImprovement(){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;const division=($('improve-division')?.value||'').trim(),brand=($('improve-brand')?.value||'').trim(),note=($('improve-note')?.value||'').trim();if(!division||!brand){showToast('Isi divisi dan brand.','warning');return;}e.checks=defaultChecks(e.checks);e.checks.areaImprovements.push({id:uid('FIX'),division,brand,note,ts:Date.now()});pointMeta={category:'Perbaikan Area',reason:division+' / '+brand+' selesai (+5)',kind:'auto'};saveEmp(e);addLog('AREA_IMPROVEMENT',e.id,division+' / '+brand);renderApp();showToast('Perbaikan area dicatat: +5 poin.','success');}
-function removeAreaImprovement(id){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;e.checks=defaultChecks(e.checks);const i=e.checks.areaImprovements.findIndex(x=>x.id===id);if(i<0)return;if(!confirm('Hapus catatan perbaikan ini?'))return;const x=e.checks.areaImprovements[i];e.checks.areaImprovements.splice(i,1);pointMeta={category:'Perbaikan Area',reason:'Hapus '+x.division+' / '+x.brand,kind:'auto'};saveEmp(e);renderApp();}
-function removeAreaFinding(id){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;e.checks=defaultChecks(e.checks);const i=e.checks.areaFindings.findIndex(f=>f.id===id);if(i<0)return;const f=e.checks.areaFindings[i];if(!confirm('Hapus temuan '+f.division+' / '+f.brand+'?'))return;e.checks.areaFindings.splice(i,1);pointMeta={category:'Audit Area',reason:'Hapus temuan '+f.division+' / '+f.brand,kind:'auto'};saveEmp(e);renderApp();showToast('Temuan dihapus.','info');}
+function addAreaImprovement(){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;const division=($('improve-division')?.value||'').trim(),brand=($('improve-brand')?.value||'').trim(),note=($('improve-note')?.value||'').trim();if(!division||!brand){showToast('Isi divisi dan brand.','warning');return;}e.checks=defaultChecks(e.checks);e.checks.areaImprovements.push({id:uid('FIX'),division,brand,note,ts:Date.now()});pointMeta = {category:'Perbaikan Area',reason:division+' / '+brand+' selesai (+5)',kind:'auto', txId: uid('TX')};saveEmp(e);addLog('AREA_IMPROVEMENT',e.id,division+' / '+brand);renderApp();showToast('Perbaikan area dicatat: +5 poin.','success');}
+function removeAreaImprovement(id){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;e.checks=defaultChecks(e.checks);const i=e.checks.areaImprovements.findIndex(x=>x.id===id);if(i<0)return;if(!confirm('Hapus catatan perbaikan ini?'))return;const x=e.checks.areaImprovements[i];e.checks.areaImprovements.splice(i,1);pointMeta = {category:'Perbaikan Area',reason:'Hapus '+x.division+' / '+x.brand,kind:'auto', txId: uid('TX')};saveEmp(e);renderApp();}
+function removeAreaFinding(id){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;e.checks=defaultChecks(e.checks);const i=e.checks.areaFindings.findIndex(f=>f.id===id);if(i<0)return;const f=e.checks.areaFindings[i];if(!confirm('Hapus temuan '+f.division+' / '+f.brand+'?'))return;e.checks.areaFindings.splice(i,1);pointMeta = {category:'Audit Area',reason:'Hapus temuan '+f.division+' / '+f.brand,kind:'auto', txId: uid('TX')};saveEmp(e);renderApp();showToast('Temuan dihapus.','info');}
 function openClaimsList() {
   const box = $('modal-content');
   if (!box) return;
@@ -2738,6 +2745,8 @@ function openClaimsList() {
 /* ---------- point tools ---------- */
 function openPointCorrection() {
   const e = getSelectedEmployee(); if (!e) return;
+  if (!isSpvUnlocked) return;
+  if (!scoreBreakdown(e).checkedInToday) { showToast('Check-in belum tersinkron dengan tanggal poin WIB hari ini. Penilaian dikunci.', 'warning'); return; }
   const box = $('modal-content'); if (!box) return;
   box.innerHTML = `<div class="flex justify-between items-start gap-2 mb-3">
     <h3 class="text-lg font-extrabold">✏️ Koreksi Poin — ${escapeHtml(e.name)}</h3>
@@ -2754,12 +2763,13 @@ function openPointCorrection() {
   $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
 }
 function applyPointCorrection() {
-  if (!canPush()) return;
+  if (!canPush() || !isSpvUnlocked) return;
   const e = getSelectedEmployee(); if (!e) return;
+  if (!scoreBreakdown(e).checkedInToday) { showToast('Check-in belum tersinkron dengan tanggal poin WIB hari ini. Penilaian dikunci.', 'warning'); return; }
   const adj = Math.round(safeNumber($('pc-adj')?.value, 0));
   const reason = ($('pc-reason')?.value || 'Koreksi manual').slice(0, 200);
   e.manualAdj = adj;
-  pointMeta = { category: 'Koreksi Poin', reason, kind: 'manual' };
+  pointMeta = { category: 'Koreksi Poin', reason, kind: 'manual' , txId: uid('TX')};
   saveEmp(e);
   addLog('POINT_CORRECTION', e.id, reason + ' → ' + adj);
   closeEmployeeModal();
@@ -2783,13 +2793,7 @@ function openRulesEditor() {
     <h3 class="text-lg font-extrabold">⚙️ Aturan Poin</h3>
     <button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
   </div>
-  <label class="flex items-center gap-2 mb-2"><input id="rl-autolate" type="checkbox" ${R.autoLate?'checked':''} /> Hitung telat otomatis</label>
-  <label class="block text-[11px] font-bold text-slate-600 mb-1">Toleransi (menit)</label>
-  <input id="rl-tol" type="number" min="0" max="60" value="${R.tolerance}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 mb-2" />
   <div class="grid grid-cols-2 gap-2 mb-2">
-    <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Telat ≤ (mnt)</label><input id="rl-t1up" type="number" value="${R.lateTiers[0].upTo}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
-    <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Poin</label><input id="rl-t1pts" type="number" value="${R.lateTiers[0].pts}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
-    <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Telat &gt; (mnt) poin</label><input id="rl-t2pts" type="number" value="${R.lateTiers[1].pts}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
     <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Area ringan</label><input id="rl-light" type="number" value="${R.pts.dirtyLight}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
     <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Area sedang</label><input id="rl-medium" type="number" value="${R.pts.dirtyMedium}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
     <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Area berat</label><input id="rl-heavy" type="number" value="${R.pts.dirtyHeavy}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
@@ -2806,22 +2810,14 @@ function openRulesEditor() {
 function saveRules() {
   if (!canPush()) return;
   const n = (id, f) => safeNumber($(id)?.value, f);
-  meta.rules = {
-    autoLate: !!$('rl-autolate')?.checked,
-    tolerance: Math.max(0, Math.min(60, n('rl-tol', 0))),
-    lateTiers: [
-      { label: 'Ringan', upTo: Math.max(1, n('rl-t1up', 10)), pts: Math.max(-200, Math.min(0, n('rl-t1pts', -10))) },
-      { label: 'Sedang', upTo: null, pts: Math.max(-200, Math.min(0, n('rl-t2pts', -25))) }
-    ],
-    pts: { dirtyLight: Math.min(0,n('rl-light',-5)), dirtyMedium: Math.min(0,n('rl-medium',-10)), dirtyHeavy: Math.min(0,n('rl-heavy',-15)), remedial: Math.max(0,n('rl-remedial',5)), quizPass: n('rl-pass', 5), quizFail: n('rl-fail', -5) }
-  };
-  saveMeta();
-  closeEmployeeModal();
-  renderApp();
-  showToast('Aturan poin disimpan.', 'success');
+  meta.rules = { pts: {
+    dirtyLight:Math.min(0,n('rl-light',-5)), dirtyMedium:Math.min(0,n('rl-medium',-10)), dirtyHeavy:Math.min(0,n('rl-heavy',-15)),
+    remedial:Math.max(0,n('rl-remedial',5)), quizPass:n('rl-pass',5), quizFail:n('rl-fail',-5)
+  } };
+  saveMeta(); closeEmployeeModal(); renderApp(); showToast('Aturan poin disimpan.', 'success');
 }
 
-/* ---------- destructive ---------- */
+/* ---------- destructive ---------- *//* ---------- destructive ---------- */
 async function deleteEmployee(id) {
   if (userRole !== 'spv' || !canPush()) return;
   const yes = await openConfirm('Hapus karyawan?', id + ' akan dihapus dari roster online. Akun Firebase Authentication tidak ikut dihapus.');
@@ -2953,11 +2949,27 @@ async function submitEmployeeId() {
       }
     }
     if (!emp) { await firebaseAuth.signOut(); await settleAuthFor(null); showToast('Data karyawan tidak ditemukan di Firebase. Minta SPV periksa profil karyawan.', 'warning'); return; }
-    // Kunci konteks peran setelah autentikasi berhasil agar UI tidak kembali ke pemilih peran.
+    // Login melalui QR SPV sekaligus check-in otomatis. Satu catatan per UID/tanggal WIB.
+    const attendanceDate = todayKey();
+    const attendanceRef = firebaseDb.ref(P_ATTENDANCE + '/' + signedUser.uid + '/' + attendanceDate);
+    const checkInAt = nowHHMM();
+    const attendancePayload = { empId:id, date:attendanceDate, checkIn:checkInAt, status:'present', updatedAt:Date.now(), source:'spv_qr_login' };
+    const attendanceResult = await withTimeout(attendanceRef.transaction(current => current || attendancePayload, undefined, false), 12000);
+    const attendanceRecord = attendanceResult?.snapshot?.val();
+    if (!attendanceRecord || attendanceRecord.empId !== id || attendanceRecord.date !== attendanceDate || attendanceRecord.status !== 'present' || !attendanceRecord.checkIn) {
+      await firebaseAuth.signOut(); await settleAuthFor(null);
+      throw new Error('Check-in otomatis tidak berhasil diverifikasi. Pindai ulang QR SPV dan coba lagi.');
+    }
+    todayAttendanceByEmp[id] = true;
+    emp.checkIn = attendanceRecord.checkIn;
+    emp.attendanceStatus = 'present';
+    syncEmp(emp);
+    // Kunci konteks peran setelah autentikasi dan check-in berhasil.
     userRole = 'employee';
     isSpvUnlocked = false;
     selfEmpId = id;
     currentMode = 'employee';
+    listenSig = ''; syncListenersToAuth();
     attachSelfRequestListener(firebaseAuth.currentUser.uid);
     startEmployeeIdleWatch();
     safeRoleUrl('employee');
@@ -3007,48 +3019,6 @@ async function submitEmployeeSignup() {
   } finally { signupBusy = false; }
 }
 
-/* ---------- employee self check-in/out ---------- */
-async function pushSelfAttendance(emp) {
-  const u = firebaseAuth?.currentUser;
-  if (!firebaseDb || !u || u.isAnonymous || !isEmpUser(u)) throw new Error('Sesi Firebase karyawan tidak aktif.');
-  const member = await withTimeout(firebaseDb.ref(P_MEMBERS + '/' + u.uid).get(), 10000);
-  if (member.val()?.status !== 'approved' || member.val()?.empId !== emp.id) throw new Error('Akun karyawan belum disetujui atau ID tidak cocok.');
-  const payload = { empId: emp.id, date: todayKey(), checkIn: emp.checkIn || '', checkOut: emp.checkOut || '', status: normStatus(emp.attendanceStatus), updatedAt: Date.now() };
-  await withTimeout(firebaseDb.ref(P_ATTENDANCE + '/' + u.uid + '/' + todayKey()).set(payload), 12000);
-}
-async function selfCheckIn() {
-  if (!selfEmpId) { showToast('Belum login sebagai karyawan.', 'warning'); return; }
-  const e = findEmp(selfEmpId); if (!e) return;
-  if (e.checkIn) { showToast('Sudah absen masuk hari ini.', 'info'); return; }
-  const previous = { checkIn:e.checkIn, checkOut:e.checkOut, attendanceStatus:e.attendanceStatus };
-  e.checkIn = nowHHMM(); e.attendanceStatus = 'present';
-  try {
-    await pushSelfAttendance(e);
-    saveEmp(e, false);
-    addLog('SELF_CHECKIN', e.id, 'masuk ' + e.checkIn);
-    renderApp();
-    showToast('Absen masuk tersinkron ke server pukul ' + e.checkIn + '.', 'success');
-  } catch (err) {
-    Object.assign(e, previous);
-    showToast('Absen gagal disinkronkan: ' + fbErr(err), 'warning');
-  }
-}
-async function selfCheckOut() {
-  if (!selfEmpId) { showToast('Belum login sebagai karyawan.', 'warning'); return; }
-  const e = findEmp(selfEmpId); if (!e) return;
-  if (!e.checkIn) { showToast('Belum absen masuk.', 'warning'); return; }
-  const previous = e.checkOut; e.checkOut = nowHHMM();
-  try {
-    await pushSelfAttendance(e);
-    saveEmp(e, false);
-    addLog('SELF_CHECKOUT', e.id, 'pulang ' + e.checkOut);
-    renderApp();
-    showToast('Absen pulang tersinkron ke server pukul ' + e.checkOut + '.', 'success');
-  } catch (err) {
-    e.checkOut = previous;
-    showToast('Absen pulang gagal disinkronkan: ' + fbErr(err), 'warning');
-  }
-}
 async function submitSelfRequest(type) {
   if (!selfEmpId) { showToast('Belum login sebagai karyawan.', 'warning'); return; }
   const note = prompt('Catatan untuk pengajuan ' + type + '?') || '';
@@ -3095,8 +3065,8 @@ function renderSelfCard() {
     <div class="min-w-0">
       <p class="text-[11px] font-bold text-sky-700">${e.id} • ${escapeHtml(e.division)}</p>
       <h3 class="text-base font-extrabold text-slate-900 truncate">${escapeHtml(e.name)}</h3>
-      <p class="text-[11px] text-slate-600">Status: ${attLabel(e.attendanceStatus)} • Shift ${escapeHtml(e.shift)}</p>
-      <p class="text-[11px] text-slate-600">Masuk: ${e.checkIn || '—'} • Pulang: ${e.checkOut || '—'}</p>
+      <p class="text-[11px] text-slate-600">Kehadiran: ${todayAttendanceByEmp[e.id] ? 'Check-in terverifikasi' : 'Belum check-in'}</p>
+      <p class="text-[11px] text-slate-600">Waktu masuk: ${todayAttendanceByEmp[e.id] ? (e.checkIn || '—') : '—'}</p>
     </div>
     <div class="text-right bg-white rounded-xl p-2 border border-sky-200 shrink-0">
       <span class="block text-[10px] text-slate-400">SKOR</span>
@@ -3377,7 +3347,8 @@ function readFbConfigForm() {
     apiKey: ($('fb-api-key')?.value || '').trim(),
     projectId: ($('fb-project-id')?.value || '').trim(),
     databaseURL: ($('fb-db-url')?.value || '').trim(),
-    storageBucket: ($('fb-bucket')?.value || '').trim()
+    storageBucket: ($('fb-bucket')?.value || '').trim(),
+    spvAuthApiUrl: ($('fb-spv-auth-url')?.value || '').trim().replace(/[/]$/, '')
   };
 }
 function fillFbConfigForm(cfg) {
@@ -3385,10 +3356,15 @@ function fillFbConfigForm(cfg) {
   if ($('fb-project-id')) $('fb-project-id').value = cfg.projectId || '';
   if ($('fb-db-url')) $('fb-db-url').value = cfg.databaseURL || '';
   if ($('fb-bucket')) $('fb-bucket').value = cfg.storageBucket || '';
+  if ($('fb-spv-auth-url')) $('fb-spv-auth-url').value = cfg.spvAuthApiUrl || '';
 }
 async function saveFirebaseConfig() {
   const cfg = readFbConfigForm();
   if (!cfg.apiKey || !cfg.databaseURL) { showToast('API Key dan Database URL wajib.', 'warning'); return; }
+  if (cfg.spvAuthApiUrl) {
+    try { const api = new URL(cfg.spvAuthApiUrl); if (api.protocol !== 'https:') throw new Error(); }
+    catch(_) { showToast('SPV Session API URL harus berupa URL HTTPS yang valid.', 'warning'); return; }
+  }
   const v = validateFbConfig(cfg);
   if (v.errors.length) {
     dbReason = v.errors.join(' ');
@@ -3468,6 +3444,7 @@ const recallAdminUid = () => { try { return localStorage.getItem(LS_ADMIN_UID) |
 const forgetAdminUid = () => { try { localStorage.removeItem(LS_ADMIN_UID); } catch(_) {} };
 
 function teardownFirebaseSession() {
+  stopSpvLeaseHeartbeat(); spvLease = null; spvLeaseBusy = false;
   try { if (authUnsub) authUnsub(); } catch(_) {}
   authUnsub = null;
   try { connRef?.off(); } catch(_) {}
@@ -3585,6 +3562,89 @@ async function checkAdminRecord(u) {
   }
 }
 
+
+/* ===== SPV Session Lease: Firebase Auth + one active device per UID ===== */
+function spvLeaseApiUrl() {
+  const cfg = lsGet(LS_FB_CONFIG, null);
+  return String(cfg?.spvAuthApiUrl || '').replace(/[/]$/, '');
+}
+function stopSpvLeaseHeartbeat() { clearInterval(spvLeaseTimer); spvLeaseTimer = null; }
+async function spvLeaseRequest(operation, tuple = null) {
+  const base = spvLeaseApiUrl(), user = firebaseAuth?.currentUser;
+  if (!base) throw new Error('SPV Session API URL belum diatur di Pengaturan Admin.');
+  if (!user || user.isAnonymous || isEmpUser(user)) throw new Error('Firebase SPV session tidak aktif.');
+  const token = await user.getIdToken();
+  const response = await fetch(base + '/api/spv/session/' + operation, {
+    method:'POST', headers:{'authorization':'Bearer ' + token,'content-type':'application/json'},
+    body:JSON.stringify(tuple || {})
+  });
+  let data = {}; try { data = await response.json(); } catch(_) {}
+  if (!response.ok || data.ok !== true) {
+    const error = new Error(data.error || 'Validasi sesi SPV gagal.');
+    error.status = response.status; throw error;
+  }
+  return data;
+}
+async function acquireSpvLease(user) {
+  stopSpvLeaseHeartbeat(); spvLease = null;
+  if (!user || !spvLeaseApiUrl()) throw new Error('SPV Session API URL belum dikonfigurasi. Login SPV ditolak demi keamanan.');
+  const token = await user.getIdToken();
+  const response = await fetch(spvLeaseApiUrl() + '/api/spv/session/claim', {
+    method:'POST', headers:{'authorization':'Bearer ' + token,'content-type':'application/json'}, body:'{}'
+  });
+  let data = {}; try { data = await response.json(); } catch(_) {}
+  if (!response.ok || data.ok !== true || !data.sessionId || !Number.isSafeInteger(Number(data.generation))) {
+    throw new Error(data.error || 'Server tidak dapat menerbitkan Session Lease.');
+  }
+  spvLease = {uid:user.uid,sessionId:data.sessionId,generation:Number(data.generation),expiresAt:Number(data.expiresAt)||0};
+  spvLeaseEnding = false;
+  spvLeaseTimer = setInterval(() => heartbeatSpvLease(), SPV_LEASE_HEARTBEAT_MS);
+  return spvLease;
+}
+async function heartbeatSpvLease() {
+  if (spvLeaseBusy || !spvLease || spvLeaseEnding || !firebaseAuth?.currentUser) return;
+  if (firebaseAuth.currentUser.uid !== spvLease.uid) { await expireSpvLease('Identitas Firebase berubah.'); return; }
+  spvLeaseBusy = true;
+  try {
+    const data = await spvLeaseRequest('heartbeat', {sessionId:spvLease.sessionId,generation:spvLease.generation});
+    if (spvLease) spvLease.expiresAt = Number(data.expiresAt)||spvLease.expiresAt;
+  } catch(error) {
+    if (error.status === 409 || error.status === 401 || error.status === 403) await expireSpvLease('Sesi SPV ini telah digantikan perangkat lain atau tidak lagi valid.');
+    else console.warn('SPV lease heartbeat', error);
+  } finally { spvLeaseBusy = false; }
+}
+async function validateSpvLease() {
+  if (!spvLease) return false;
+  try {
+    await spvLeaseRequest('check', {sessionId:spvLease.sessionId,generation:spvLease.generation});
+    return true;
+  } catch(error) {
+    if (error.status === 409 || error.status === 401 || error.status === 403) await expireSpvLease('Sesi SPV sudah tidak aktif. Silakan login kembali.');
+    return false;
+  }
+}
+async function releaseSpvLease() {
+  stopSpvLeaseHeartbeat();
+  const lease = spvLease; spvLease = null;
+  if (!lease || !firebaseAuth?.currentUser || firebaseAuth.currentUser.uid !== lease.uid) return;
+  try { await spvLeaseRequest('release', {sessionId:lease.sessionId,generation:lease.generation}); }
+  catch(error) { console.warn('SPV lease release', error); }
+}
+async function expireSpvLease(message) {
+  if (spvLeaseEnding) return;
+  spvLeaseEnding = true; stopSpvLeaseHeartbeat(); spvLease = null;
+  try { await firebaseAuth?.signOut(); } catch(error) { console.warn('SPV forced sign-out', error); }
+  await settleAuthFor(null);
+  isSpvUnlocked = false; isAdminSession = false; adminProvisional = false;
+  try { sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
+  userRole = null; currentMode = null; spvName = '';
+  showRoleLanding(true); renderApp(); showToast(message, 'warning');
+  spvLeaseEnding = false;
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && spvLease && userRole === 'spv') validateSpvLease();
+});
+
 /* Anonymous sign-in hanya bila benar-benar tidak ada user & tidak sedang proses login/logout (cegah balapan). */
 function scheduleAnonymous() {
   if (anonBlocked || anonTimer || !firebaseAuth) return;
@@ -3613,7 +3673,17 @@ async function handleAuthState(u, epoch) {
     renderAuthButton(); renderSignupQueue();
     const res = await checkAdminRecord(u);
     if (seq !== authSeq || epoch !== fbEpoch) return; // hasil basi: ada perubahan auth yang lebih baru
-    if (res.status === 'admin') { authPhase = 'admin'; isAdminSession = true; rememberAdminUid(u.uid); }
+    if (res.status === 'admin') {
+      try {
+        await acquireSpvLease(u);
+        if (seq !== authSeq || epoch !== fbEpoch) { await releaseSpvLease(); return; }
+        authPhase = 'admin'; isAdminSession = true; rememberAdminUid(u.uid);
+      } catch (leaseError) {
+        authPhase = 'error'; authReason = 'Firebase Auth valid, tetapi Session Lease gagal: ' + leaseError.message;
+        isAdminSession = false; forgetAdminUid();
+        try { await firebaseAuth.signOut(); } catch(_) {}
+      }
+    }
     else if (res.status === 'unreachable' && recallAdminUid() === u.uid) {
       authPhase = 'admin'; isAdminSession = true; adminProvisional = true;
       authReason = 'Koneksi ke database terputus — status admin memakai verifikasi terakhir dan akan diverifikasi ulang saat tersambung.';
@@ -3696,10 +3766,44 @@ function onAuthToggleClick() {
   if (b.dataset.authState === 'logout') doLogout(); else openLoginModal();
 }
 
+function ensureDailyScoreDateForCheckedIn() {
+  if (!isAdminSession || meta.date !== todayKey()) return;
+  Object.keys(todayAttendanceByEmp).forEach(id => {
+    const emp = employees[id]; if (!emp || emp.scoreDate === todayKey()) return;
+    const oldChecks = emp.checks || {};
+    emp.checks = defaultChecks({ individualAuditHistory:oldChecks.individualAuditHistory, quizSessions:oldChecks.quizSessions });
+    emp.manualAdj = 0; emp.isClosed = false; emp.scoreDate = todayKey();
+    saveEmp(emp,false);
+  });
+  Object.values(employees).forEach(syncEmp);
+}
+function applyTodayAttendanceSnapshot(value) {
+  const nextAttendance = {};
+  Object.entries(value || {}).forEach(([uid,days]) => {
+    const a = days && days[todayKey()];
+    if (!a || a.date !== todayKey() || a.status !== 'present' || !a.checkIn || !EMP_ID_RE.test(String(a.empId || ''))) return;
+    nextAttendance[a.empId] = true;
+    const emp = employees[a.empId];
+    if (emp) { emp.checkIn = a.checkIn; emp.attendanceStatus = 'present'; }
+  });
+  todayAttendanceByEmp = nextAttendance;
+  ensureDailyScoreDateForCheckedIn();
+  Object.values(employees).forEach(syncEmp);
+  renderApp();
+}
+async function refreshTodayAttendance() {
+  if (!firebaseDb || !isAdminSession) return;
+  try { const snap = await withTimeout(firebaseDb.ref(P_ATTENDANCE).get(),12000); applyTodayAttendanceSnapshot(snap.val()); }
+  catch (e) { console.warn('attendance refresh', fbErr(e)); }
+}
 function attachRealtimeListeners() {
   if (!firebaseDb) return;
+  if (isAdminSession) startDailyRolloverWatch();
   realtimeRefs.forEach(r => { try { r.off(); } catch(_) {} });
-  realtimeRefs = [];
+  realtimeRefs = []; lastMetaDateSeen = '';
+  const serverClockRef = firebaseDb.ref('.info/serverTimeOffset');
+  serverClockRef.on('value', snap => { firebaseServerOffset = Number(snap.val()) || 0; }, () => {});
+  realtimeRefs.push(serverClockRef);
   const on = (path, handler) => {
     const ref = firebaseDb.ref(path);
     ref.on('value', snap => {
@@ -3714,20 +3818,32 @@ function attachRealtimeListeners() {
     });
     realtimeRefs.push(ref);
   };
-  on(P_META, v => { if (v && typeof v === 'object') { meta = { ...meta, ...v }; renderApp(); } });
-  on(P_EMP, v => {
-    // Snapshot Firebase (termasuk null) adalah sumber kebenaran; cache lama tidak dipertahankan.
-    const cloudEmployees = {};
-    Object.keys(v || {}).forEach(id => {
-      if (!EMP_ID_RE.test(id) || !v[id] || typeof v[id] !== 'object') return;
-      const merged = syncEmp({ ...v[id], id });
-      cloudEmployees[id] = merged; lsSet(LS_EMP(id), merged);
+  on(P_META, v => { if (v && typeof v === 'object') { const incomingDate=String(v.date || meta.date || ''); const dateChanged=!!incomingDate && incomingDate!==lastMetaDateSeen; meta = { ...meta, ...v }; if(dateChanged){ lastMetaDateSeen=incomingDate; if(meta.date !== todayKey()) maybeRolloverDay(); else if(isAdminSession) refreshTodayAttendance(); } renderApp(); } });
+  if (isAdminSession) {
+    on(P_EMP, v => {
+      // Admin membaca direktori; employee tidak pernah subscribe ke seluruh direktori.
+      const cloudEmployees = {};
+      Object.keys(v || {}).forEach(id => {
+        if (!EMP_ID_RE.test(id) || !v[id] || typeof v[id] !== 'object') return;
+        const merged = syncEmp({ ...v[id], id });
+        cloudEmployees[id] = merged; lsSet(LS_EMP(id), merged);
+      });
+      employees = cloudEmployees;
+      persistEmployeeIds();
+      ensureDailyScoreDateForCheckedIn();
+      if (meta.date !== todayKey()) maybeRolloverDay();
+      if (!selectedEmpId || !employees[selectedEmpId]) selectedEmpId = Object.keys(employees)[0] || '';
+      renderApp();
     });
-    employees = cloudEmployees;
-    persistEmployeeIds();
-    if (!selectedEmpId || !employees[selectedEmpId]) selectedEmpId = Object.keys(employees)[0] || '';
-    renderApp();
-  });
+  } else if (isEmpUser(firebaseAuth?.currentUser) && selfEmpId) {
+    on(P_EMP + '/' + selfEmpId, v => {
+      if (!v || typeof v !== 'object') return;
+      const emp = syncEmp({ ...v, id:selfEmpId });
+      employees = { ...employees, [selfEmpId]:emp };
+      lsSet(LS_EMP(selfEmpId), emp);
+      renderApp();
+    });
+  }
   // logs/requests/appeals hanya boleh dibaca admin (ADMIN_COND) -> pasang hanya untuk sesi admin
   if (isAdminSession) {
     on(P_LOGS + '/' + todayKey(), v => { logs = toArr(v); renderKPI(); });
@@ -3737,18 +3853,7 @@ function attachRealtimeListeners() {
       appeals = [...serverEmployeeRequests, ...serverLegacyAppeals].sort((a,b) => safeNumber(b.ts,0)-safeNumber(a.ts,0));
       renderApprovalQueue(); renderKPI();
     });
-    on(P_ATTENDANCE, v => {
-      let changed = false;
-      Object.entries(v || {}).forEach(([uid, days]) => Object.entries(days || {}).forEach(([day, a]) => {
-        if (!a || day !== todayKey() || !EMP_ID_RE.test(String(a.empId || ''))) return;
-        const emp = employees[a.empId]; if (!emp) return;
-        if (emp.checkIn !== (a.checkIn || '') || emp.checkOut !== (a.checkOut || '') || emp.attendanceStatus !== normStatus(a.status)) {
-          emp.checkIn = a.checkIn || ''; emp.checkOut = a.checkOut || ''; emp.attendanceStatus = normStatus(a.status);
-          saveEmp(emp, false); changed = true;
-        }
-      }));
-      if (changed) renderApp();
-    });
+    on(P_ATTENDANCE, applyTodayAttendanceSnapshot);
     on(P_EMP_REQUESTS, v => {
       const rows = [];
       Object.entries(v || {}).forEach(([uid, items]) => Object.entries(items || {}).forEach(([id, a]) => {
@@ -3815,31 +3920,13 @@ async function doLogin() {
 }
 
 /* ---------- demo / reset ---------- */
-function simulateBatchEvents() {
-  if (userRole !== 'spv' || !isSpvUnlocked || !canPush()) { showToast('Butuh akses SPV.', 'warning'); return; }
-  const list = empList();
-  if (!list.length) { showToast('Tambah karyawan dulu.', 'warning'); return; }
-  let changed = 0;
-  for (let i = 0; i < 3 && i < list.length; i++) {
-    const e = list[Math.floor(Math.random() * list.length)];
-    e.checks = defaultChecks(e.checks);
-    if (Math.random() < 0.5) e.checks.areaFindings.push({ id:uid('AREA'), division:e.division || 'Divisi Demo', brand:'Brand Demo', severity:['ringan','sedang','berat'][Math.floor(Math.random()*3)], cleanedUnder15:false, ts:Date.now() });
-    else e.checks.quizFailCount = Math.min(3, e.checks.quizFailCount + 1);
-    pointMeta = { category: 'Demo', reason: 'Simulasi audit', kind: 'auto' };
-    saveEmp(e, false);
-    changed++;
-  }
-  addLog('SIMULATE', '—', changed + ' karyawan disimulasi');
-  renderApp();
-  showToast('Audit acak disimulasikan.', 'success');
-}
 async function toggleStoreClosing() {
   if (userRole !== 'spv' || !canPush()) return;
   if (!meta.isClosed) {
     const yes = await openConfirm('Tutup toko?', 'Leaderboard hari ini akan dikunci.');
     if (!yes) return;
     meta.isClosed = true;
-    empList().forEach(e => { e.isClosed = true; e.closingScore = scoreBreakdown(e).score; saveEmp(e, false); });
+    empList().forEach(e => { e.isClosed = true; e.closingScore = scoreBreakdown(e).score; upsertDailySnapshot(e, meta.date || todayKey()); saveEmp(e, false); });
     saveMeta();
     addLog('CLOSE_STORE', '—', 'Toko dikunci');
     showToast('Toko ditutup. Skor dikunci.', 'success');
@@ -3851,52 +3938,6 @@ async function toggleStoreClosing() {
     showToast('Toko dibuka kembali.', 'info');
   }
   renderApp();
-}
-async function resetAllDayData() {
-  if (userRole !== 'spv' || !canPush()) return;
-  const yes = await openConfirm('Hari baru?', 'Data hari ini diarsipkan dan direset di server. Tindakan ini tidak dapat dibatalkan.');
-  if (!yes) return;
-  const archive = { meta, employees: JSON.parse(JSON.stringify(employees)), logs, requests, appeals };
-  const nextMeta = { isClosed: false, date: todayKey(), lastUpdated: Date.now() };
-  try {
-    const attendanceSnap = await withTimeout(firebaseDb.ref(P_ATTENDANCE).get(), 12000);
-    const updates = {
-      [P_META]: nextMeta,
-      [P_LOGS + '/' + todayKey()]: [],
-      [P_APPEALS + '/' + todayKey()]: [],
-      [P_REQUESTS + '/' + todayKey()]: []
-    };
-    const resetEmployees = {};
-    Object.values(employees).forEach(emp => {
-      const clean = { ...emp, checkIn: '', checkOut: '', attendanceStatus: 'off',
-        checks: defaultChecks({ individualAuditHistory: emp.checks?.individualAuditHistory }), manualAdj: 0, isClosed: false, closingScore: 0, updatedAt: Date.now() };
-      syncEmp(clean); resetEmployees[clean.id] = clean;
-      const pub = { ...clean }; delete pub.pwHash; delete pub.firebaseEmail;
-      updates[P_EMP + '/' + clean.id] = pub;
-    });
-    const allAttendance = attendanceSnap.val() || {};
-    Object.entries(allAttendance).forEach(([uid, days]) => {
-      const today = days && days[todayKey()];
-      if (!today || typeof today !== 'object') return;
-      updates[P_ATTENDANCE + '/' + uid + '/' + todayKey()] = {
-        ...today, checkIn: '', checkOut: '', status: 'off', updatedAt: Date.now()
-      };
-    });
-    // Semua node utama diperbarui dalam satu operasi; kegagalan tidak dianggap reset sukses.
-    await withTimeout(firebaseDb.ref().update(updates), 20000);
-    lsSet(LS_ARCHIVES(todayKey()), archive);
-    employees = resetEmployees; persistEmployeeIds();
-    Object.values(employees).forEach(e => lsSet(LS_EMP(e.id), e));
-    meta = nextMeta; logs = []; requests = []; appeals = [];
-    serverLegacyAppeals = []; serverEmployeeRequests = [];
-    lsSet(LS_META, meta); lsSet(LS_LOGS(todayKey()), logs);
-    lsSet(LS_REQUESTS(todayKey()), requests); lsSet(LS_APPEALS(todayKey()), appeals);
-    addLog('RESET_DAY', '—', 'Hari baru dimulai');
-    renderApp();
-    showToast('Hari baru berhasil direset dan tersimpan online.', 'success');
-  } catch (e) {
-    showToast('Reset hari gagal. Data server tidak dianggap berubah: ' + fbErr(e), 'warning');
-  }
 }
 /* ---------- refresh ---------- */
 async function refreshData(what = 'all') {
@@ -3962,11 +4003,10 @@ function renderPerformanceTimeline() {
   if(!emp){ if(summary)summary.innerHTML='<p class="col-span-full text-xs text-slate-500">Belum ada data karyawan untuk ditampilkan.</p>'; if(eventsBox)eventsBox.innerHTML=''; if(scoreBox)scoreBox.innerHTML='—'; return; }
   const b=scoreBreakdown(emp), checks=defaultChecks(emp.checks), list=[];
   const attendance=emp.history||emp.attendanceHistory||[];
-  if(Array.isArray(attendance)) attendance.forEach(h=>{const ts=Number(h.ts||h.timestamp||h.dateTs)||0;const status=h.status||h.attendanceStatus||'Riwayat';list.push(performanceEvent('attendance','Riwayat kehadiran',`${attLabel(normStatus(status))} • Masuk ${h.checkIn||h.in||'—'} • Pulang ${h.checkOut||h.out||'—'}`,ts)); if(h.lateMinutes||h.late){list.push(performanceEvent('attendance','Keterlambatan',`${h.lateMinutes||h.late} menit`,ts));} if(h.score!=null)list.push(performanceEvent('score','Skor harian',`Skor tercatat: ${h.score}`,ts));});
-  if(emp.checkIn||emp.checkOut||emp.attendanceStatus){list.push(performanceEvent('attendance','Kehadiran hari ini',`${attLabel(emp.attendanceStatus)} • Masuk ${emp.checkIn||'—'} • Pulang ${emp.checkOut||'—'}`,Date.now()));}
-  if(b.late && (b.late.minutes||b.late.pts)){list.push(performanceEvent('attendance','Evaluasi keterlambatan',`${b.late.minutes} menit • ${b.late.pts} poin`,Date.now()));}
+  if(Array.isArray(attendance)) attendance.forEach(h=>{const ts=Number(h.ts||h.timestamp||h.dateTs)||0;const status=h.status||h.attendanceStatus||'Riwayat';list.push(performanceEvent('attendance','Riwayat kehadiran',`${attLabel(normStatus(status))} • Masuk ${h.checkIn||h.in||'—'}`,ts)); if(h.score!=null)list.push(performanceEvent('score','Skor harian',`Skor tercatat: ${h.score}`,ts));});
+  if(todayAttendanceByEmp[emp.id]) list.push(performanceEvent('attendance','Check-in QR SPV',`Masuk ${emp.checkIn||'—'}`,Date.now()));
   // Snapshot rata-rata bulanan diambil dari arsip agregat yang memang dipakai leaderboard bulanan.
-  for(let i=0;i<12;i++){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);const mon=d.toISOString().slice(0,7);const snap=monthAggregate(mon)?.[emp.id];if(snap)list.push(performanceEvent('score','Skor bulanan '+mon,`Rata-rata ${Number(snap.avg||0).toFixed(1)} poin • ${Number(snap.days||0)} hari tercatat`,new Date(mon+'-28T12:00:00').getTime()));}
+  for(let i=0;i<12;i++){const p=wibParts();const d=new Date(Date.UTC(Number(p.year),Number(p.month)-1-i,1));const mon=d.toISOString().slice(0,7);const snap=monthAggregate(mon)?.[emp.id];if(snap)list.push(performanceEvent('score','Skor bulanan '+mon,`Total bersih ${Number(snap.net||0)} poin • ${Number(snap.days||0)} hari tercatat`,new Date(mon+'-28T12:00:00Z').getTime()));}
   const pointRows=emp.pointlog||emp.pointLog||[];
   (Array.isArray(pointRows)?pointRows:Object.values(pointRows||{})).forEach(x=>list.push(performanceEvent('score',`Perubahan poin ${Number(x.delta)>=0?'+':''}${x.delta??''}`,`${x.category||'Penyesuaian'} • ${x.reason||'Alasan tidak dicantumkan'}${x.by?' • oleh '+x.by:''}${x.before!=null&&x.after!=null?' • '+x.before+' → '+x.after:''}`,x.ts||x.timestamp)));
   const auditRows=[...(checks.areaFindings||[]).map(x=>({x,kind:'Temuan audit area'})),...(checks.areaImprovements||[]).map(x=>({x,kind:'Perbaikan area'}))];
@@ -3977,7 +4017,7 @@ function renderPerformanceTimeline() {
   logs.filter(l=>String(l.target)===String(emp.id)).forEach(l=>{const a=String(l.action||'').toLowerCase();const isEval=/audit|quiz|area|improv|point|score|evaluasi/.test(a);list.push(performanceEvent(isEval?'evaluation':'score',l.action||'Aktivitas SPV',`${l.detail||''}${l.actor?' • oleh '+l.actor:''}`,l.ts));});
   appeals.filter(a=>String(a.empId)===String(emp.id)).forEach(a=>list.push(performanceEvent('request','Pengajuan '+(a.type||'karyawan'),`${a.note||'Tanpa catatan'} • Status: ${a.status||'tidak diketahui'}`,a.ts||a.createdAt)));
   const filter=$('performance-filter')?.value||'all';const filtered=list.filter(x=>filter==='all'||x.type===filter).sort((a,b)=>b.ts-a.ts);
-  if(summary)summary.innerHTML=[['Skor saat ini',b.excused?'—':b.score,'text-indigo-700'],['Kehadiran',attLabel(emp.attendanceStatus),'text-emerald-700'],['Telat tercatat',`${b.late.minutes||0} menit`,'text-amber-700'],['Pengajuan',appeals.filter(a=>String(a.empId)===String(emp.id)).length,'text-sky-700']].map(([t,v,c])=>`<div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><p class="text-[10px] text-slate-500">${t}</p><p class="text-lg font-extrabold ${c} mt-1">${v}</p></div>`).join('');
+  if(summary)summary.innerHTML=[['Skor saat ini',b.excused?'—':b.score,'text-indigo-700'],['Check-in',todayAttendanceByEmp[emp.id]?'Terverifikasi':'Belum','text-emerald-700'],['Poin bersih hari ini',b.excused?'0':b.score,'text-amber-700'],['Pengajuan',appeals.filter(a=>String(a.empId)===String(emp.id)).length,'text-sky-700']].map(([t,v,c])=>`<div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><p class="text-[10px] text-slate-500">${t}</p><p class="text-lg font-extrabold ${c} mt-1">${v}</p></div>`).join('');
   if(scoreBox)scoreBox.innerHTML=`<div class="flex justify-between"><span class="text-slate-500">Skor dasar</span><b>${b.base}</b></div><div class="flex justify-between"><span class="text-slate-500">Perubahan total</span><b class="${b.delta>=0?'text-emerald-700':'text-rose-700'}">${b.delta>0?'+':''}${b.delta}</b></div><div class="flex justify-between"><span class="text-slate-500">Audit area</span><b>${b.areaDelta>0?'+':''}${b.areaDelta}</b></div><div class="flex justify-between"><span class="text-slate-500">Audit individu</span><b>${b.individualDelta>0?'+':''}${b.individualDelta}</b></div><div class="pt-2 border-t border-slate-200 flex justify-between font-extrabold"><span>Skor akhir</span><span class="text-indigo-700">${b.excused?'—':b.score}</span></div><p class="text-[10px] text-slate-500">Skor bulanan diambil dari arsip agregat leaderboard yang tersimpan. Skor harian ditampilkan jika catatannya tersedia di riwayat.</p>`;
   if(eventsBox){eventsBox.innerHTML=filtered.length?filtered.map(x=>{const color=x.type==='attendance'?'bg-emerald-500':x.type==='request'?'bg-amber-500':x.type==='evaluation'?'bg-violet-500':'bg-indigo-500';const icon=x.type==='attendance'?'🕒':x.type==='request'?'📨':x.type==='evaluation'?'📝':'⭐';return `<article class="relative pl-8"><span class="absolute left-1 top-3 w-3 h-3 rounded-full ${color} ring-4 ring-white shadow"></span><div class="p-3 rounded-xl border border-slate-200 bg-white shadow-sm"><div class="flex flex-wrap justify-between gap-1"><b class="text-xs text-slate-900">${icon} ${escapeHtml(x.title)}</b><time class="text-[10px] text-slate-400">${performanceDate(x.ts)}</time></div><p class="text-[11px] text-slate-600 mt-1">${escapeHtml(x.detail)}</p></div></article>`}).join(''):'<div class="p-5 rounded-xl border border-dashed border-slate-300 text-center text-xs text-slate-500">Belum ada aktivitas pada filter ini.</div>';}
   const count=$('performance-event-count');if(count)count.textContent=`${filtered.length} aktivitas`;
@@ -4090,20 +4130,20 @@ Object.assign(window, {
   renderLeaderboard, renderMonthly, renderRoster, renderSignupQueue, onLbFilter, onMonthlyFilter,
   openEmployeeTabDemo, showRoleLanding, requestSpvAccess, closePinModal, verifySpvPin,
   openLoginModal, closeLoginModal, doLogin, openConfirm, closeConfirm,
-  copyText, showToast, toggleChecklistRule, adjustDirtyCount, addAreaFinding, removeAreaFinding, addAreaImprovement, removeAreaImprovement, openIndividualAudit, adjustQuizPassCount,
-  adjustQuizFailCount, spvSetCheckIn, updateQuizQuestion, approveAppeal,
+  copyText, showToast, adjustDirtyCount, addAreaFinding, removeAreaFinding, addAreaImprovement, removeAreaImprovement, openIndividualAudit, adjustQuizPassCount,
+  adjustQuizFailCount, updateQuizQuestion, approveAppeal,
   approveSignup, approveAllSignups, openEmployeeModal, closeEmployeeModal,
   changeLbPage, changeMonth, changeMonthlyPage, closeMonth, generateDemoMonthly,
-  clearDemoMonthly, changeEmpShift, changeEmpStatus, changeEmpTime,
+  clearDemoMonthly,
   exportLeaderboardCsv, exportMonthlyCsv, exportArchivesJson, openExportHub,
   openAuditHub, auditTab, openClaimsList, openPointCorrection, applyPointCorrection,
   openPointHistory, openRulesEditor, saveRules, deleteEmployee, resetEmployeePassword,
   applyResetPw, resetEmpDevice, showEmpSignup, submitEmployeeId, submitEmployeeSignup,
-  selfCheckIn, selfCheckOut, submitSelfRequest, openShareEmployeeModal, closeShareEmployeeModal,
+  submitSelfRequest, openShareEmployeeModal, closeShareEmployeeModal,
   openGuestShareModal, closeGuestShareModal, copyEmployeeLink, copyGuestLink, copySpvLink,
   printEmpQr, printGuestQr, regenerateEmpQr, regenerateGuestQr, saveFirebaseConfig,
-  clearFirebaseConfig, copyFirebaseRules, simulateBatchEvents, toggleStoreClosing,
-  resetAllDayData, refreshData, selectEmployeeForSpv, renderSpvEmployeeList, renderPerformanceTimeline, setIndividualAuditDraft, saveIndividualAuditDraft, setIndividualAuditReason, selectPerformanceEmployee, renderApp, spNavigate, openMoreMenu, closeMoreMenu
+  clearFirebaseConfig, copyFirebaseRules, toggleStoreClosing,
+  refreshData, selectEmployeeForSpv, renderSpvEmployeeList, renderPerformanceTimeline, setIndividualAuditDraft, saveIndividualAuditDraft, setIndividualAuditReason, selectPerformanceEmployee, renderApp, spNavigate, openMoreMenu, closeMoreMenu
 });
 
 })();
@@ -4116,8 +4156,10 @@ Object.assign(window, {
 const ROOT='soppulse_v11', ATT='soppulse_attendance_v11', MEMBERS='soppulse_members_v11', REQUESTS='soppulse_employee_requests_v11', EMP='soppulse_v11/employees';
 const $=id=>document.getElementById(id);
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const dateKey=()=>new Date().toLocaleDateString('en-CA');
-let panel, rows=[], active=false, activeEmpId='', auditRows=[], calendarMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);
+const dateKey=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const dateKeyFromTs=ts=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Number(ts)||0));
+const wibMonthStart=()=>new Date(dateKey().slice(0,7)+'-01T00:00:00+07:00');
+let panel, rows=[], active=false, activeEmpId='', auditRows=[], calendarMonth=wibMonthStart();
 function addEntryPoints(){
  const nav=$('spv-main-nav');
  if(nav&&!$('tab-v18-history')){const b=document.createElement('button');b.id='tab-v18-history';b.type='button';b.className='px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-sm font-semibold whitespace-nowrap text-slate-300 hover:bg-slate-700';b.textContent='🗂️ Riwayat';b.addEventListener('click',open);nav.appendChild(b);}
@@ -4127,7 +4169,7 @@ function addEntryPoints(){
 function ensurePanel(){
  if(panel)return panel;
  panel=document.createElement('section');panel.id='v18-history-panel';panel.className='hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden';
- panel.innerHTML='<div class="p-4 sm:p-5 bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 text-white"><div class="flex flex-wrap justify-between gap-3 items-center"><div><p class="text-[10px] uppercase tracking-widest text-indigo-300 font-bold">SOPPulse v18 • P1</p><h2 class="text-xl font-extrabold mt-1">🗂️ Riwayat & Audit Trail</h2><p class="text-xs text-slate-300 mt-1">Riwayat absensi dan pengajuan berdasarkan catatan Firebase.</p></div><button id="v18-history-refresh" class="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-xs font-bold">↻ Muat ulang</button></div></div><div class="p-3 sm:p-5 space-y-4"><div id="v18-employee-pick-wrap" class="hidden"><label class="block text-[11px] font-bold text-slate-500 mb-1">KARYAWAN</label><select id="v18-employee-pick" class="w-full sm:max-w-sm px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"></select></div><div class="rounded-2xl border border-slate-200 overflow-hidden"><div class="p-3 bg-slate-50 border-b flex items-center justify-between gap-2"><button id="v18-cal-prev" type="button" class="px-3 py-2 rounded-lg border bg-white text-xs font-bold">‹</button><b id="v18-cal-title" class="text-sm">Kalender aktivitas</b><button id="v18-cal-next" type="button" class="px-3 py-2 rounded-lg border bg-white text-xs font-bold">›</button></div><div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-500 bg-slate-50"><span class="p-2">Min</span><span class="p-2">Sen</span><span class="p-2">Sel</span><span class="p-2">Rab</span><span class="p-2">Kam</span><span class="p-2">Jum</span><span class="p-2">Sab</span></div><div id="v18-calendar-grid" class="grid grid-cols-7 gap-px bg-slate-200"></div><div class="p-2 text-[10px] text-slate-500">Titik menandakan ada catatan absensi atau pengajuan pada tanggal tersebut.</div></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-[11px] font-bold text-slate-600">DARI TANGGAL<input id="v18-from" type="date" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl"></label><label class="text-[11px] font-bold text-slate-600">SAMPAI TANGGAL<input id="v18-to" type="date" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl"></label></div><div id="v18-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div><div class="flex flex-wrap gap-2"><button id="v18-export-csv" type="button" class="px-3 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">Ekspor Excel (CSV)</button><button id="v18-export-pdf" type="button" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">Cetak / Simpan PDF</button></div><div class="rounded-2xl border border-slate-200 overflow-hidden"><div class="p-3 bg-slate-50 border-b border-slate-200 flex justify-between"><b class="text-sm">📅 Riwayat Absensi</b><span id="v18-count" class="text-[10px] text-slate-500"></span></div><div class="overflow-x-auto"><table class="w-full min-w-[520px] text-left text-xs"><thead class="bg-slate-50 text-slate-500"><tr><th class="p-3">Tanggal</th><th class="p-3">Status</th><th class="p-3">Masuk</th><th class="p-3">Pulang</th><th class="p-3">Update</th></tr></thead><tbody id="v18-att-rows" class="divide-y divide-slate-100"></tbody></table></div></div><div class="rounded-2xl border border-indigo-200 overflow-hidden"><div class="p-3 bg-indigo-50 border-b border-indigo-100"><b class="text-sm text-indigo-950">🧾 Riwayat Pengajuan & Audit</b><p class="text-[10px] text-indigo-700 mt-1">Catatan yang benar-benar tersedia di database; tidak merekonstruksi data yang tidak pernah tersimpan.</p></div><div id="v18-event-rows" class="p-3 space-y-2"></div></div><div id="v18-audit-wrap" class="hidden rounded-2xl border border-amber-200 overflow-hidden"><div class="p-3 bg-amber-50 border-b border-amber-100"><b class="text-sm text-amber-950">🛡️ Audit Trail SPV</b><p class="text-[10px] text-amber-700 mt-1">Aktivitas operasional yang tersimpan di log Firebase.</p></div><div id="v18-audit-rows" class="p-3 space-y-2"></div></div><p id="v18-note" class="text-[10px] text-slate-500"></p><button id="v18-back" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">← Kembali</button></div>';
+ panel.innerHTML='<div class="p-4 sm:p-5 bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 text-white"><div class="flex flex-wrap justify-between gap-3 items-center"><div><p class="text-[10px] uppercase tracking-widest text-indigo-300 font-bold">SOPPulse v18 • P1</p><h2 class="text-xl font-extrabold mt-1">🗂️ Riwayat & Audit Trail</h2><p class="text-xs text-slate-300 mt-1">Riwayat absensi dan pengajuan berdasarkan catatan Firebase.</p></div><button id="v18-history-refresh" class="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-xs font-bold">↻ Muat ulang</button></div></div><div class="p-3 sm:p-5 space-y-4"><div id="v18-employee-pick-wrap" class="hidden"><label class="block text-[11px] font-bold text-slate-500 mb-1">KARYAWAN</label><select id="v18-employee-pick" class="w-full sm:max-w-sm px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"></select></div><div class="rounded-2xl border border-slate-200 overflow-hidden"><div class="p-3 bg-slate-50 border-b flex items-center justify-between gap-2"><button id="v18-cal-prev" type="button" class="px-3 py-2 rounded-lg border bg-white text-xs font-bold">‹</button><b id="v18-cal-title" class="text-sm">Kalender aktivitas</b><button id="v18-cal-next" type="button" class="px-3 py-2 rounded-lg border bg-white text-xs font-bold">›</button></div><div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-500 bg-slate-50"><span class="p-2">Min</span><span class="p-2">Sen</span><span class="p-2">Sel</span><span class="p-2">Rab</span><span class="p-2">Kam</span><span class="p-2">Jum</span><span class="p-2">Sab</span></div><div id="v18-calendar-grid" class="grid grid-cols-7 gap-px bg-slate-200"></div><div class="p-2 text-[10px] text-slate-500">Titik menandakan ada catatan absensi atau pengajuan pada tanggal tersebut.</div></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-[11px] font-bold text-slate-600">DARI TANGGAL<input id="v18-from" type="date" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl"></label><label class="text-[11px] font-bold text-slate-600">SAMPAI TANGGAL<input id="v18-to" type="date" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl"></label></div><div id="v18-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div><div class="flex flex-wrap gap-2"><button id="v18-export-csv" type="button" class="px-3 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">Ekspor Excel (CSV)</button><button id="v18-export-pdf" type="button" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">Cetak / Simpan PDF</button></div><div class="rounded-2xl border border-slate-200 overflow-hidden"><div class="p-3 bg-slate-50 border-b border-slate-200 flex justify-between"><b class="text-sm">📅 Riwayat Absensi</b><span id="v18-count" class="text-[10px] text-slate-500"></span></div><div class="overflow-x-auto"><table class="w-full min-w-[520px] text-left text-xs"><thead class="bg-slate-50 text-slate-500"><tr><th class="p-3">Tanggal</th><th class="p-3">Status</th><th class="p-3">Check-in</th><th class="p-3">Update</th></tr></thead><tbody id="v18-att-rows" class="divide-y divide-slate-100"></tbody></table></div></div><div class="rounded-2xl border border-indigo-200 overflow-hidden"><div class="p-3 bg-indigo-50 border-b border-indigo-100"><b class="text-sm text-indigo-950">🧾 Riwayat Pengajuan & Audit</b><p class="text-[10px] text-indigo-700 mt-1">Catatan yang benar-benar tersedia di database; tidak merekonstruksi data yang tidak pernah tersimpan.</p></div><div id="v18-event-rows" class="p-3 space-y-2"></div></div><div id="v18-audit-wrap" class="hidden rounded-2xl border border-amber-200 overflow-hidden"><div class="p-3 bg-amber-50 border-b border-amber-100"><b class="text-sm text-amber-950">🛡️ Audit Trail SPV</b><p class="text-[10px] text-amber-700 mt-1">Aktivitas operasional yang tersimpan di log Firebase.</p></div><div id="v18-audit-rows" class="p-3 space-y-2"></div></div><p id="v18-note" class="text-[10px] text-slate-500"></p><button id="v18-back" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">← Kembali</button></div>';
  const main=document.querySelector('main');(main||document.body).appendChild(panel);
  $('v18-history-refresh').addEventListener('click',load);
  $('v18-from').addEventListener('change',render);$('v18-to').addEventListener('change',render);$('v18-cal-prev').addEventListener('click',()=>{calendarMonth.setMonth(calendarMonth.getMonth()-1);renderCalendar()});$('v18-cal-next').addEventListener('click',()=>{calendarMonth.setMonth(calendarMonth.getMonth()+1);renderCalendar()});
@@ -4144,7 +4186,7 @@ async function open(){
  const w=$('workspace-grid');if(w)w.classList.add('hidden');
  document.querySelectorAll('main > section:not(#v18-history-panel)').forEach(x=>{if(x.id!=='toast-container')x.classList.add('hidden')});
  panel.classList.remove('hidden');
- $('v18-from').value=$('v18-from').value||new Date(new Date().getFullYear(),new Date().getMonth(),1).toLocaleDateString('en-CA');
+ $('v18-from').value=$('v18-from').value||dateKey().slice(0,7)+'-01';
  $('v18-to').value=$('v18-to').value||dateKey();
  const isEmp=role()==='employee';$('v18-employee-pick-wrap').classList.toggle('hidden',isEmp);
  await load();
@@ -4157,9 +4199,9 @@ function close(){
 }
 async function load(){
  const body=$('v18-att-rows');if(!body)return;
- body.innerHTML='<tr><td colspan="5" class="p-4 text-center text-slate-400">Memuat data…</td></tr>';
+ body.innerHTML='<tr><td colspan="4" class="p-4 text-center text-slate-400">Memuat data…</td></tr>';
  const a=auth(),d=db(),u=a?.currentUser;
- if(!d||!u){$('v18-note').textContent='Firebase belum tersambung atau sesi login belum aktif. Riwayat online memerlukan sesi yang sah.';body.innerHTML='<tr><td colspan="5" class="p-4 text-center text-amber-700">Hubungkan Firebase dan login terlebih dahulu.</td></tr>';return}
+ if(!d||!u){$('v18-note').textContent='Firebase belum tersambung atau sesi login belum aktif. Riwayat online memerlukan sesi yang sah.';body.innerHTML='<tr><td colspan="4" class="p-4 text-center text-amber-700">Hubungkan Firebase dan login terlebih dahulu.</td></tr>';return}
  try{
   const member=(await d.ref(MEMBERS+'/'+u.uid).get()).val();
   const isEmployee=member&&member.status==='approved';
@@ -4185,15 +4227,15 @@ async function load(){
   window.__soppulseV18Requests=Object.values(reqs||{});if(isAdmin){const allLogs=(await d.ref(ROOT+'/logs').get()).val()||{};auditRows=Object.entries(allLogs).flatMap(([day,items])=>(Array.isArray(items)?items:Object.values(items||{})).map(v=>({...v,date:v.date||day}))).filter(v=>String(v.target||'')===String(empId)).sort((x,y)=>(y.ts||0)-(x.ts||0)).slice(0,150);$('v18-audit-wrap').classList.remove('hidden')}else $('v18-audit-wrap').classList.add('hidden');
   $('v18-note').textContent='Terhubung ke Firebase. Akses '+(isAdmin?'SPV admin':'akun karyawan')+'. Data ditampilkan sesuai hak akses database.';
   render();
- }catch(e){$('v18-note').textContent='Tidak dapat memuat riwayat: '+(e.message||e)+' • Periksa Firebase Rules dan hak akses.';body.innerHTML='<tr><td colspan="5" class="p-4 text-center text-rose-600">'+esc(e.message||e)+'</td></tr>'}
+ }catch(e){$('v18-note').textContent='Tidak dapat memuat riwayat: '+(e.message||e)+' • Periksa Firebase Rules dan hak akses.';body.innerHTML='<tr><td colspan="4" class="p-4 text-center text-rose-600">'+esc(e.message||e)+'</td></tr>'}
 }
-function exportCsv(){const from=$('v18-from').value||'0000-00-00',to=$('v18-to').value||'9999-99-99',data=rows.filter(x=>x.date>=from&&x.date<=to),req=(window.__soppulseV18Requests||[]).filter(x=>{const t=Number(x.ts||0),day=x.date||(t?new Date(t).toLocaleDateString('en-CA'):'');return day>=from&&day<=to});const out=[['Jenis','Tanggal','Status/Tipe','Masuk','Pulang','Keterangan','Waktu'],...data.map(x=>['Absensi',x.date,x.status||'',x.checkIn||'',x.checkOut||'','',x.updatedAt?new Date(x.updatedAt).toLocaleString('id-ID'):'']),...req.map(x=>['Pengajuan',x.date||(x.ts?new Date(x.ts).toLocaleDateString('en-CA'):''),x.type||'', '', '',x.note||'',x.ts?new Date(x.ts).toLocaleString('id-ID'):''])];const csv='\ufeff'+out.map(r=>r.map(v=>'\"'+String(v==null?'':v).replace(/\"/g,'\"\"')+'\"').join(';')).join('\r\n'),blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SOPPulse-Riwayat-'+from+'-sd-'+to+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url)}
-function renderCalendar(){const grid=$('v18-calendar-grid');if(!grid)return;const y=calendarMonth.getFullYear(),m=calendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();$('v18-cal-title').textContent=calendarMonth.toLocaleDateString('id-ID',{month:'long',year:'numeric'});const att=new Set(rows.map(x=>String(x.date||'')));const req=new Set((window.__soppulseV18Requests||[]).map(x=>{const t=Number(x.ts||0);return x.date|| (t?new Date(t).toLocaleDateString('en-CA'):'' )}));let html='';for(let i=0;i<first;i++)html+='<div class="min-h-12 bg-white"></div>';for(let d=1;d<=days;d++){const key=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'),has=att.has(key)||req.has(key);html+='<div class="min-h-12 bg-white p-1 text-center"><span class="inline-flex items-center justify-center w-7 h-7 rounded-full text-xs '+(has?'bg-indigo-100 text-indigo-800 font-extrabold':'text-slate-600')+'">'+d+'</span>'+(has?'<span class="block mx-auto mt-0.5 w-1.5 h-1.5 rounded-full bg-indigo-500"></span>':'')+'</div>';}grid.innerHTML=html;}
+function exportCsv(){const from=$('v18-from').value||'0000-00-00',to=$('v18-to').value||'9999-99-99',data=rows.filter(x=>x.date>=from&&x.date<=to),req=(window.__soppulseV18Requests||[]).filter(x=>{const t=Number(x.ts||0),day=x.date||(t?dateKeyFromTs(t):'');return day>=from&&day<=to});const out=[['Jenis','Tanggal','Status/Tipe','Check-in','Keterangan','Waktu'],...data.map(x=>['Absensi',x.date,x.status||'',x.checkIn||'','',x.updatedAt?new Date(x.updatedAt).toLocaleString('id-ID'):'']),...req.map(x=>['Pengajuan',x.date||(x.ts?dateKeyFromTs(x.ts):''),x.type||'', '',x.note||'',x.ts?new Date(x.ts).toLocaleString('id-ID'):''])];const csv='\ufeff'+out.map(r=>r.map(v=>'\"'+String(v==null?'':v).replace(/\"/g,'\"\"')+'\"').join(';')).join('\r\n'),blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SOPPulse-Riwayat-'+from+'-sd-'+to+'.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url)}
+function renderCalendar(){const grid=$('v18-calendar-grid');if(!grid)return;const y=calendarMonth.getFullYear(),m=calendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();$('v18-cal-title').textContent=calendarMonth.toLocaleDateString('id-ID',{month:'long',year:'numeric'});const att=new Set(rows.map(x=>String(x.date||'')));const req=new Set((window.__soppulseV18Requests||[]).map(x=>{const t=Number(x.ts||0);return x.date|| (t?dateKeyFromTs(t):'' )}));let html='';for(let i=0;i<first;i++)html+='<div class="min-h-12 bg-white"></div>';for(let d=1;d<=days;d++){const key=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'),has=att.has(key)||req.has(key);html+='<div class="min-h-12 bg-white p-1 text-center"><span class="inline-flex items-center justify-center w-7 h-7 rounded-full text-xs '+(has?'bg-indigo-100 text-indigo-800 font-extrabold':'text-slate-600')+'">'+d+'</span>'+(has?'<span class="block mx-auto mt-0.5 w-1.5 h-1.5 rounded-full bg-indigo-500"></span>':'')+'</div>';}grid.innerHTML=html;}
 function render(){
  renderCalendar();
  const from=$('v18-from').value||'0000-00-00',to=$('v18-to').value||'9999-99-99';
  const data=rows.filter(x=>x.date>=from&&x.date<=to);
- $('v18-att-rows').innerHTML=data.length?data.map(x=>'<tr><td class="p-3 font-semibold">'+esc(x.date)+'</td><td class="p-3">'+esc(x.status||'—')+'</td><td class="p-3">'+esc(x.checkIn||'—')+'</td><td class="p-3">'+esc(x.checkOut||'—')+'</td><td class="p-3">'+(x.updatedAt?new Date(x.updatedAt).toLocaleString('id-ID'):'—')+'</td></tr>').join(''):'<tr><td colspan="5" class="p-4 text-center text-slate-400">Belum ada data pada rentang tanggal ini.</td></tr>';
+ $('v18-att-rows').innerHTML=data.length?data.map(x=>'<tr><td class="p-3 font-semibold">'+esc(x.date)+'</td><td class="p-3">'+esc(x.status||'—')+'</td><td class="p-3">'+esc(x.checkIn||'—')+'</td><td class="p-3">'+(x.updatedAt?new Date(x.updatedAt).toLocaleString('id-ID'):'—')+'</td></tr>').join(''):'<tr><td colspan="4" class="p-4 text-center text-slate-400">Belum ada data pada rentang tanggal ini.</td></tr>';
  const present=data.filter(x=>x.status==='present').length,leave=data.filter(x=>['permit','sick','leave'].includes(x.status)).length,absent=data.filter(x=>x.status==='absent').length;
  $('v18-summary').innerHTML=[['Catatan',data.length],['Hadir',present],['Izin/Sakit/Cuti',leave],['Alpa',absent]].map(x=>'<div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><p class="text-[10px] text-slate-500">'+x[0]+'</p><b class="text-xl">'+x[1]+'</b></div>').join('');
  $('v18-count').textContent=data.length+' catatan';
@@ -4209,7 +4251,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 window.SOPPulseHistory={open,close,load};
 })();
 </script>
-<script src="./shift-management-p1.js"></script>
 
 </body>
 </html>

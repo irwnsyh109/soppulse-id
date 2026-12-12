@@ -1,0 +1,59 @@
+# SOPPulse daily rollover worker
+
+This Worker closes the previous operational date and snapshots daily net points at **00:00 WIB**. The second cron at 00:10 WIB is an idempotent retry. The HTML app retains its online-client rollover as a fallback.
+
+## Free-tier deployment
+
+1. Create a Cloudflare account and use the Workers Free plan.
+2. From the repository root, install Wrangler temporarily and authenticate:
+   \`npx wrangler login\`
+3. Add the Firebase Realtime Database URL as a Worker secret:
+   \`npx wrangler secret put FIREBASE_DATABASE_URL\`
+4. Add a dedicated Google service-account JSON as a Worker secret:
+   \`npx wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON\`
+   Paste the complete service-account JSON when prompted. Give that service account only the Firebase Realtime Database administrative role required to read/write SOPPulse data. Never commit the JSON or paste its private key into chat.
+5. Deploy from the repository root:
+   \`npx wrangler deploy\`
+6. In Cloudflare Dashboard, open the Worker and verify Settings → Triggers lists 17:00 UTC and 17:10 UTC (00:00 and 00:10 WIB).
+
+The service account credential is highly privileged. Keep it only in Cloudflare's encrypted Worker secrets and rotate it if exposed.
+
+## Important operational notes
+
+- Cloudflare Cron Triggers run in UTC; 17:00 UTC is 00:00 the next day in Jakarta.
+- The Free plan has a 10 ms CPU-time limit per Cron invocation. This implementation is intentionally dependency-free, but a very large employee roster or unusually large employee records could exceed that limit. Monitor Worker logs after deployment.
+- Cron trigger changes can take up to 15 minutes to propagate; scheduled invocations may be missed until propagation finishes. The app's Firebase-backed rollover remains available when an authorized SPV session reconnects.
+- No Firebase Blaze upgrade or paid Firebase scheduler is required for this Worker.
+
+
+## SPV authorization gate (separate Worker; not deployed)
+
+The separate `wrangler.spv-auth.toml` targets `workers/spv-auth.mjs`. It exposes a read-only `GET /api/spv/auth-check` endpoint plus authenticated session-lease routes (`claim`, `heartbeat`, `check`, `release`). It does **not** write employee records, attendance, scores, or point ledger entries, and the app does not call the session routes yet.
+
+Before a test deployment, provision dedicated Firebase Authentication accounts for each SPV. Do not use the shared PIN as a server identity. Keep the PIN as the existing local entry gate, then bind each SPV to their own Firebase UID.
+
+Required Worker secrets/variables:
+- `FIREBASE_PROJECT_ID`: exact Firebase Project ID.
+- `SPV_UID_ALLOWLIST`: comma-separated Firebase UIDs authorized as SPV.
+- `ADMIN_UID_ALLOWLIST`: comma-separated Firebase UIDs authorized as Admin.
+- `APP_ORIGIN`: exact production/test app origin, e.g. the GitHub Pages origin.
+
+Configure these only in a dedicated test Worker environment first. Do not copy the daily-rollover service-account key into this auth-only Worker. The auth gate verifies Firebase ID-token signature, issuer, audience, issue/expiry times, UID allowlist, and then calls Firebase Identity Toolkit `accounts:lookup` to reject disabled accounts and sessions older than `validSince` (revoked sessions). Set `FIREBASE_API_KEY` as a Worker variable; it is the Firebase project's web API key, not a service-account credential. Account-status lookup fails closed if the key is missing or Firebase cannot confirm the account. This endpoint remains read-only and is not an operational write API.
+
+The Worker config intentionally has `workers_dev = false` and no route. Do not add a production route or deploy it to production yet. Token/account revocation checks, session coordinator routes, and route-level automated tests are implemented on this branch. Remaining gates are a verified test Worker URL/configuration, SPV account provisioning/rotation, safe client integration, and an operational write API. The session lease coordinator alone does not protect Firebase direct writes; every privileged write must be server-validated at commit time before cross-device exclusion can be considered effective.
+
+
+## SPV single-session lease coordinator (implemented on branch; not deployed)
+
+The SPV auth Worker now has a Durable Object binding named `SPV_SESSION_LEASES` and a SQLite-backed Durable Object class `SpvSessionLease`. One Durable Object instance is selected per verified Firebase UID. Claims are serialized using Durable Object storage transactions and monotonically increasing fencing generations; an older device cannot refresh or release a newer device's lease.
+
+Routes (all require a valid, non-anonymous Firebase ID token from an allowlisted SPV/Admin UID):
+- `GET /api/spv/auth-check` — existing read-only identity check.
+- `POST /api/spv/session/claim` — claim and replace the active session for this UID.
+- `POST /api/spv/session/heartbeat` — renew only the matching session tuple.
+- `POST /api/spv/session/check` — verify the matching session tuple.
+- `POST /api/spv/session/release` — release only the matching session tuple.
+
+Lease TTL is five minutes. Clients should heartbeat more frequently while foregrounded and must re-check after reconnect. A network failure is not proof of ownership. A stale or expired tuple receives HTTP 409. Session IDs are opaque; generation is a fencing token.
+
+Important: this is the coordinator primitive, not yet a complete app integration. The HTML client does not yet claim/heartbeat/release leases, and no operational ledger write endpoint exists. Until every privileged write validates the current tuple at commit time, do not claim that cross-device session exclusion protects data writes. Configure only a dedicated test Worker first; no production deployment or route is authorized by this commit.

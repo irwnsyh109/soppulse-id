@@ -2,9 +2,10 @@ name: SOPPulse validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, security-hardening-v0.9]
   pull_request:
-    branches: [main]
+    branches: [main, security-hardening-v0.9]
+  workflow_dispatch:
 
 jobs:
   syntax-and-links:
@@ -16,8 +17,6 @@ jobs:
           node-version: 22
       - name: Check JavaScript syntax
         run: |
-          node --check operational-history.js
-          node --check shift-management-p1.js
           python3 - <<'PY'
           import re
           from pathlib import Path
@@ -40,11 +39,30 @@ jobs:
           print("Global inline-handler exports resolved")
           PY
           node --check /tmp/soppulse-inline.js
+      - name: Check SPV authentication gate
+        run: |
+          node --check workers/spv-auth.mjs
+          node --check workers/operational-store.mjs
+          node tests/operational-store.test.mjs
+          node tests/spv-auth.test.mjs
+          node tests/spv-auth-routes.test.mjs
+          node tests/spv-client-session.test.mjs
+          node tests/spv-client-ledger.test.mjs
+          node --check workers/spv-session-lease.mjs
+          node tests/spv-session-lease.test.mjs
+          node --check workers/ledger-transaction-model.mjs
+          node tests/ledger-transaction-model.test.mjs
+          node --check workers/operational-store-model.mjs
+          node tests/operational-store-model.test.mjs
+      - name: Check Firebase Rules security structure
+        run: node tests/security-rules.js
       - name: Check expected feature wiring
         run: |
-          grep -q 'shift-management-p1.js' index.html
-          grep -q 'soppulse_shift_management_p1' index.html
-          grep -q 'soppulse_shift_schedule_v1' index.html
+          grep -q 'spv_qr_login' index.html
+          grep -q 'todayAttendanceByEmp' index.html
+          grep -q 'maybeRolloverDay' index.html
+          grep -q 'Asia/Jakarta' index.html
+          node --check --input-type=module < workers/daily-rollover.mjs
+          node tests/daily-rollover.test.mjs
           grep -q 'soppulse_notifications_v1' index.html
           grep -q 'soppulse_announcements_v1' index.html
-          grep -q 'v18-calendar-grid' operational-history.js
