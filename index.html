@@ -1286,21 +1286,29 @@ function scoreBreakdown(emp) {
   const areaDelta = c.areaFindings.reduce((sum, f) => sum + (f.severity === 'berat' ? R.pts.dirtyHeavy : f.severity === 'sedang' ? R.pts.dirtyMedium : R.pts.dirtyLight), 0);
   const improvementDelta = c.areaImprovements.length * R.pts.remedial;
   const individualDelta = Object.values(c.individualAudit).reduce((sum,v)=>sum+v,0);
-  const delta = inactive ? 0 : areaDelta + improvementDelta + individualDelta + c.quizPassCount * R.pts.quizPass + c.quizFailCount * R.pts.quizFail + Math.round(safeNumber(emp.manualAdj, 0));
-  const raw = base + delta;
-  return { base, delta, raw, score: raw, checks: c, areaDelta, improvementDelta, individualDelta, absent, excused, status, checkedInToday };
+  // Legacy assessment values are retired. All new points must come from the server Ledger.
+  const delta = 0;
+  const raw = 0;
+  return { base: 0, delta, raw, score: 0, checks: c, areaDelta: 0, improvementDelta: 0, individualDelta: 0, absent, excused, status, checkedInToday };
 }
 
 function syncEmp(emp) {
   emp.checks = defaultChecks(emp.checks);
+  // Remove legacy scoring inputs while retaining pending Ledger retry records.
+  emp.checks.areaFindings = [];
+  emp.checks.areaImprovements = [];
+  emp.checks.individualAudit = {};
+  emp.checks.quizPassCount = 0;
+  emp.checks.quizFailCount = 0;
   emp.attendanceStatus = normStatus(emp.attendanceStatus);
   emp.checkIn = toMin(emp.checkIn) !== null ? String(emp.checkIn) : '';
   emp.scoreDate = /^\d{4}-\d{2}-\d{2}$/.test(String(emp.scoreDate || '')) ? String(emp.scoreDate) : '';
   delete emp.checkOut; delete emp.shift; delete emp.lateWaivedOn;
-  const b = scoreBreakdown(emp);
-  emp.baseScore = b.base; emp.finalScore = b.score; emp.liveScore = b.score;
-  emp.closingScore = b.score;
-  emp.history = Array.isArray(emp.history) ? emp.history.slice(0, 30) : [];
+  // Opening balance is zero. These compatibility fields are never a scoring source.
+  emp.baseScore = 0; emp.finalScore = 0; emp.liveScore = 0; emp.closingScore = 0;
+  emp.manualAdj = 0;
+  delete emp.pointlog;
+  delete emp.history;
   return emp;
 }
 
@@ -1320,10 +1328,9 @@ function saveMeta(broadcast = true) {
 
 function saveEmp(emp, broadcast = true) {
   if (!emp) return;
-  const prev = emp.finalScore != null ? Number(emp.finalScore) : NaN;
-  const pm = pointMeta; pointMeta = null;
+  pointMeta = null;
   syncEmp(emp);
-  if (Number.isFinite(prev) && emp.finalScore !== prev) logPoint(emp, prev, emp.finalScore, pm);
+  // Do not create legacy pointlog entries; the server Ledger is the sole point authority.
   emp.updatedAt = Date.now();
   lsSet(LS_EMP(emp.id), emp);
   if (canPush()) {
