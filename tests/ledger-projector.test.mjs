@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
-import {runLedgerProjection} from '../workers/ledger-projector.mjs';
+import {runLedgerProjection,resetLedgerProjection} from '../workers/ledger-projector.mjs';
 
 const pair=await webcrypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
 const der=new Uint8Array(await webcrypto.subtle.exportKey('pkcs8',pair.privateKey));
@@ -62,5 +62,19 @@ try{
   };
   await assert.rejects(()=>runLedgerProjection(env),/event ID collision/);
   assert.deepEqual(acked,[],'a mismatched existing projection must never be acknowledged');
+  const deletedPaths=[];
+  globalThis.fetch=async(url,init={})=>{
+    const target=new URL(String(url));
+    if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
+    if(target.hostname.endsWith('firebaseio.com')&&init.method==='DELETE'){
+      assert.equal(target.searchParams.get('access_token'),'firebase-oauth-token');
+      deletedPaths.push(target.pathname.replace(/^\\//,'').replace(/\\.json$/,''));
+      return new Response('null',{status:200});
+    }
+    throw new Error('Unexpected reset fetch: '+url);
+  };
+  const resetResult=await resetLedgerProjection(env);
+  assert.equal(resetResult.status,'reset');
+  assert.deepEqual(deletedPaths,['soppulse_v11/ledgerProjection','soppulse_v11/pointlog','soppulse_v11/audits']);
   console.log('Ledger projector tests passed: Firebase event idempotency, duplicate replay, acknowledgement ordering and fail-closed collision handling.');
 }finally{globalThis.fetch=originalFetch;}
