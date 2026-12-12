@@ -3,7 +3,6 @@ const EMP_PATH = 'soppulse_v11/employees';
 const ATT_PATH = 'soppulse_attendance_v11';
 const LOCK_PATH = META_PATH + '/rolloverLock';
 const WIB_TZ = 'Asia/Jakarta';
-const DEFAULT_POINTS = { dirtyLight:-5, dirtyMedium:-10, dirtyHeavy:-15, remedial:5, quizPass:5, quizFail:-5 };
 
 const num = (value, fallback=0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -21,54 +20,11 @@ function addDays(key, amount) {
   return new Date(Date.UTC(year, month-1, day+amount)).toISOString().slice(0,10);
 }
 
-export function normalizeChecks(raw={}) {
-  const individualAudit = Object.fromEntries(
-    ['grooming','uniform','hygiene','posture'].map(key => [
-      key, clamp(Math.round(num(raw.individualAudit?.[key])/5)*5, -15, 0)
-    ])
-  );
-  const areaFindings = Array.isArray(raw.areaFindings)
-    ? raw.areaFindings.filter(x => x && typeof x === 'object').slice(0,100).map(x => ({
-        severity:['ringan','sedang','berat'].includes(x.severity) ? x.severity : 'ringan'
-      }))
-    : [];
-  const areaImprovements = Array.isArray(raw.areaImprovements)
-    ? raw.areaImprovements.filter(x => x && typeof x === 'object').slice(0,100)
-    : [];
-  return {
-    individualAudit,
-    areaFindings,
-    areaImprovements,
-    quizPassCount:clamp(Math.floor(num(raw.quizPassCount ?? raw.quizPass)),0,50),
-    quizFailCount:clamp(Math.floor(num(raw.quizFailCount ?? raw.quizFail)),0,50),
-    individualAuditHistory:Array.isArray(raw.individualAuditHistory) ? raw.individualAuditHistory.filter(x => x && typeof x === 'object').slice(-100) : [],
-    quizSessions:Array.isArray(raw.quizSessions) ? raw.quizSessions.filter(x => x && typeof x === 'object').slice(-100) : []
-  };
-}
-
-function pointRules(meta={}) {
-  const p = meta.rules?.pts || {};
-  return {
-    dirtyLight:clamp(Math.round(num(p.dirtyLight,DEFAULT_POINTS.dirtyLight)),-100,0),
-    dirtyMedium:clamp(Math.round(num(p.dirtyMedium,DEFAULT_POINTS.dirtyMedium)),-100,0),
-    dirtyHeavy:clamp(Math.round(num(p.dirtyHeavy,DEFAULT_POINTS.dirtyHeavy)),-100,0),
-    remedial:clamp(Math.round(num(p.remedial,DEFAULT_POINTS.remedial)),0,100),
-    quizPass:clamp(Math.round(num(p.quizPass,DEFAULT_POINTS.quizPass)),0,100),
-    quizFail:clamp(Math.round(num(p.quizFail,DEFAULT_POINTS.quizFail)),-100,0)
-  };
-}
-
-export function calculateNetScore(emp={}, checkedIn=false, rules=DEFAULT_POINTS) {
-  if (!checkedIn) return 0;
-  const c = normalizeChecks(emp.checks || {});
-  const p = { ...DEFAULT_POINTS, ...(rules || {}) };
-  const areaDelta = c.areaFindings.reduce((sum, item) =>
-    sum + (item.severity === 'berat' ? p.dirtyHeavy : item.severity === 'sedang' ? p.dirtyMedium : p.dirtyLight), 0);
-  const improvementDelta = c.areaImprovements.length * p.remedial;
-  const individualDelta = Object.values(c.individualAudit).reduce((sum, value) => sum + value, 0);
-  return areaDelta + improvementDelta + individualDelta +
-    c.quizPassCount * p.quizPass + c.quizFailCount * p.quizFail +
-    Math.round(num(emp.manualAdj));
+export function calculateNetScore(emp={}, checkedIn=false, scoreDate='') {
+  if (!checkedIn || String(emp.ledgerScoreDate || '') !== String(scoreDate || '')) return 0;
+  const value = Number(emp.ledgerDailyScore);
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(-Number.MAX_SAFE_INTEGER, Math.min(Number.MAX_SAFE_INTEGER, Math.trunc(value)));
 }
 
 function pemBytes(pem) {
@@ -204,7 +160,6 @@ export async function runRollover(env, scheduledTime=Date.now()) {
       });
     });
 
-    const rules = pointRules(freshMeta);
     const updates = {};
     Object.entries(employees).forEach(([id,source]) => {
       if (!source || typeof source !== 'object' || !/^[A-Za-z0-9_-]{2,40}$/.test(id)) return;
@@ -217,7 +172,7 @@ export async function runRollover(env, scheduledTime=Date.now()) {
       const checkedInPrior = hasAttendancePrior && emp.scoreDate === priorDate;
       snapshots[priorDate] = {
         date:priorDate,
-        netScore:checkedInPrior ? calculateNetScore(emp,true,rules) : 0,
+        netScore:calculateNetScore(emp,checkedInPrior,priorDate),
         attendanceStatus:hasAttendancePrior ? 'present' : 'off',
         countedDay:hasAttendancePrior,
         snapshotAt:now,
