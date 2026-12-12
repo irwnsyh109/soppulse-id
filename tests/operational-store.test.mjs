@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { OperationalStore } from '../workers/operational-store.mjs';
 class MemoryStorage {
   data=new Map();lock=Promise.resolve();
+  async list({prefix='',limit=100}={}){return new Map([...this.data.entries()].filter(([k])=>k.startsWith(prefix)).sort(([a],[b])=>a.localeCompare(b)).slice(0,limit).map(([k,v])=>[k,structuredClone(v)]));}
   async transaction(fn){let release;const prior=this.lock;this.lock=new Promise(r=>release=r);await prior;const snapshot=new Map(this.data);
     const tx={get:async k=>structuredClone(snapshot.get(k)),put:async(k,v)=>snapshot.set(k,structuredClone(v))};
     try{const value=await fn(tx);this.data=snapshot;return value;}finally{release();}}
@@ -25,6 +26,17 @@ const event={eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_se
 const quizRules={quizPass:5,quizFail:-5};
 const commit=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event,quizRules});
 assert.equal(commit.status,200);assert.equal(commit.body.balance,-5);assert.equal(commit.body.event.delta,-5);assert.equal(commit.body.event.correctDelta,5);assert.equal(commit.body.event.wrongDelta,-10);assert.equal(commit.body.duplicate,false);
+const outboxRead=await call({operation:'outbox-read'});
+assert.equal(outboxRead.status,200);
+assert.equal(outboxRead.body.items.length,1,'committed ledger event must appear in the durable outbox');
+assert.equal(outboxRead.body.items[0].event.eventId,event.eventId);
+const outboxAck=await call({operation:'outbox-ack',eventId:event.eventId});
+assert.equal(outboxAck.status,200);
+assert.equal(outboxAck.body.row.status,'acknowledged');
+const outboxAckAgain=await call({operation:'outbox-ack',eventId:event.eventId});
+assert.equal(outboxAckAgain.status,200);
+assert.equal(outboxAckAgain.body.duplicate,true,'acknowledgement must be idempotent');
+assert.equal((await call({operation:'outbox-read'})).body.items.length,0,'acknowledged events must not be returned as pending');
 const duplicate=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event,quizRules});
 assert.equal(duplicate.status,200);assert.equal(duplicate.body.duplicate,true);assert.equal(duplicate.body.balance,-5,'duplicate event must not double-apply points');
 const collision=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{...event,failCount:3},quizRules});
