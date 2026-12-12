@@ -62,6 +62,25 @@ async function callOutbox(apiRoot,route,token,payload={}){
   if(!response.ok||data.ok!==true)throw new Error(data.error||'Outbox API failed: HTTP '+response.status);
   return data;
 }
+export async function resetLedgerProjection(env){
+  const base=databaseRoot(env.FIREBASE_DATABASE_URL);
+  if(!env.FIREBASE_SERVICE_ACCOUNT_JSON)throw new Error('Firebase service account is not configured');
+  const account=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+  if(!account.client_email||!account.private_key)throw new Error('Firebase service account JSON is invalid');
+  const token=await serviceAccessToken(account);
+  const paths=['soppulse_v11/ledgerProjection','soppulse_v11/pointlog','soppulse_v11/audits'];
+  for(const path of paths){
+    const response=await firebaseRequest(base,path,token,{method:'DELETE'});
+    if(!response.ok)throw new Error('Firebase legacy scoring cleanup failed at '+path+': HTTP '+response.status);
+  }
+  return {status:'reset',paths,at:new Date().toISOString()};
+}
+async function secretMatches(provided,expected){
+  if(typeof provided!=='string'||typeof expected!=='string'||!expected)return false;
+  const a=new TextEncoder().encode(provided),b=new TextEncoder().encode(expected);
+  let diff=a.length^b.length;for(let i=0;i<Math.max(a.length,b.length);i++)diff|=(a[i]||0)^(b[i]||0);
+  return diff===0;
+}
 export async function runLedgerProjection(env){
   const base=databaseRoot(env.FIREBASE_DATABASE_URL);
   const apiRoot=String(env.LEDGER_OUTBOX_API_URL||'').trim();
@@ -91,6 +110,18 @@ export async function runLedgerProjection(env){
   return {status:'processed',processed,duplicates,acknowledged,pages,at:new Date().toISOString()};
 }
 export default {
+  async fetch(request,env){
+    const url=new URL(request.url);
+    if(url.pathname!=='/internal/ledger/reset')return new Response('Not found',{status:404});
+    if(request.method!=='POST')return new Response('Method not allowed',{status:405});
+    if(!await secretMatches(request.headers.get('x-ledger-projector-token')||'',String(env.LEDGER_PROJECTOR_TOKEN||'')))return new Response(JSON.stringify({ok:false,error:'Projector authorization required'}),{status:401,headers:{'content-type':'application/json','cache-control':'no-store'}});
+    try{
+      const result=await resetLedgerProjection(env);
+      return new Response(JSON.stringify({ok:true,...result}),{status:200,headers:{'content-type':'application/json','cache-control':'no-store'}});
+    }catch(error){
+      return new Response(JSON.stringify({ok:false,error:String(error?.message||error).slice(0,240)}),{status:503,headers:{'content-type':'application/json','cache-control':'no-store'}});
+    }
+  },
   async scheduled(controller,env,ctx){
     ctx.waitUntil(runLedgerProjection(env).then(result=>console.log('SOPPulse Ledger projection:',JSON.stringify(result))).catch(error=>console.error('SOPPulse Ledger projection failed:',error?.message||error)));
   }
