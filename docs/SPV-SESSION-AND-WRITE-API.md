@@ -16,10 +16,10 @@ Status: backend session-lease primitive and authenticated routes implemented on 
 
 - `workers/spv-auth.mjs` verifies Firebase ID-token RS256 signature, project audience/issuer, subject, issue/expiry times, anonymous-provider rejection, UID allowlists, disabled-account state, and revocation via Identity Toolkit `accounts:lookup` / `validSince`.
 - `GET /api/spv/auth-check` is read-only. The HTML app does not call this endpoint yet.
-- Authenticated `POST /api/spv/session/{claim,heartbeat,check,release}` routes are implemented and forward to a per-UID SQLite-backed Durable Object coordinator.
-- Lease claims are serialized in a Durable Object storage transaction; each replacement increments a fencing generation. Stale heartbeat/check requests are rejected, and a stale release cannot release a newer lease.
+- Authenticated `POST /api/spv/session/{claim,heartbeat,check,release}` routes now forward to one shared SQLite-backed `OperationalStore` Durable Object. Lease records remain keyed by verified Firebase UID inside that shared object, so session claims and future ledger commits can share one transaction boundary.
+- Lease claims are serialized in the shared Durable Object storage transaction; each replacement increments a per-UID fencing generation. A stale release cannot release a newer lease, and claiming a session for one UID does not revoke another UID. Stale heartbeat/check requests are rejected, and a stale release cannot release a newer lease.
 - Route-level tests cover CORS, bearer authentication, UID-bound coordinator selection, request tuple validation, and forwarding. CI passed for commit `1de98e0d727e49a53089a318d79794d51cc0dfbe`.
-- The Worker remains undeployed (`workers_dev = false`, no route), and the HTML app does not yet call the lease routes.
+- The Worker remains undeployed (`workers_dev = false`, no route), and the HTML app does not yet call the lease routes. The legacy per-UID `SpvSessionLease` class/migration remains in source history but is no longer bound by the updated Wrangler config.
 - `verifySpvPin()` currently unlocks the SPV UI after the PIN succeeds. Firebase email/password sign-in is optional; a PIN-only session can still enter the local SPV UI with synchronization unavailable.
 - Existing Firebase Rules authorize privileged writes through the Admin UID condition. They do not provide a server-enforced cross-device SPV session lease.
 - The latest validation run for the current branch head passed. Older failed runs belong to earlier commits and are not the current head result.
@@ -125,7 +125,8 @@ Initial operation boundaries:
 ## Immediate next implementation sequence
 
 1. Completed: add session-lease storage and atomic-claim tests in isolation.
-2. Completed: add authenticated session endpoints to the separate Worker module; the auth-check endpoint remains read-only.
-3. Pending: obtain an explicit dedicated test Worker URL/configuration and add client integration behind a disabled-by-default test configuration, retaining PIN-only local mode. Do not point the app at an unconfigured or production endpoint.
-4. Pending: implement server-side ledger transaction handlers and idempotency tests. Direct Firebase client writes must remain blocked from any claim of effective single-session protection until the write path validates the fencing tuple atomically at commit time.
-5. Run the full CI suite and review the complete PR diff before requesting deployment approval.
+2. Completed on beta branch: introduce shared `OperationalStore` Durable Object and route all authenticated SPV session operations through its single named instance; CI tests verify per-UID lease isolation and cross-request serialization.
+3. Completed: add authenticated session endpoints to the separate Worker module; the auth-check endpoint remains read-only.
+4. Pending: obtain an explicit dedicated test Worker URL/configuration and add client integration behind a disabled-by-default test configuration, retaining PIN-only local mode. Do not point the app at an unconfigured or production endpoint.
+5. Pending: add server-authoritative ledger handlers inside the same `OperationalStore` transaction, with server-derived scoring, idempotency and an outbox. No point mutation route exists yet. Direct Firebase client writes must remain blocked from any claim of effective single-session protection until the write path validates the fencing tuple atomically at commit time.
+6. Run the full CI suite and review the complete PR diff before requesting deployment approval.
