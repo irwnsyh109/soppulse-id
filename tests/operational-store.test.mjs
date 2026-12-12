@@ -67,7 +67,7 @@ assert.deepEqual(auditFirst.body.event.auditValues,{grooming:-10,uniform:-5});
 const auditDuplicate=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{eventId:'audit-event-00000001',employeeId:'EMP002',type:'individual_audit_session',previousValues:auditBaseline,values:{grooming:-10,uniform:-5},reasons:{grooming:'Rambut tidak rapi',uniform:'Name tag tidak dipakai'}}});
 assert.equal(auditDuplicate.status,200);
 assert.equal(auditDuplicate.body.duplicate,true,'Individual Audit retries must be idempotent');
-const auditImprovement=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{eventId:'audit-event-00000002',employeeId:'EMP002',type:'individual_audit_session',previousValues:{grooming:-10,uniform:-5,hygiene:0,posture:0},values:{grooming:0,uniform:-5},reasons:{grooming:'Perbaikan grooming'}}});
+const auditImprovement=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{eventId:'audit-event-00000002',employeeId:'EMP002',type:'individual_audit_session',previousValues:{grooming:-10,uniform:-5,hygiene:0,posture:0},values:{grooming:0},reasons:{grooming:'Perbaikan grooming'}}});
 assert.equal(auditImprovement.status,200);
 assert.equal(auditImprovement.body.event.delta,10,'improvement must return positive points per session');
 const auditStaleBaseline=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{eventId:'audit-event-00000003',employeeId:'EMP002',type:'individual_audit_session',previousValues:auditBaseline,values:{hygiene:-5},reasons:{hygiene:'Hygiene kurang'}}});
