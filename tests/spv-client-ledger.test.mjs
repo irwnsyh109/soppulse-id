@@ -43,7 +43,6 @@ assert.ok(html.includes("firebaseDb.ref(P_EMP+'/'+emp.id).update(patch)"),
   'Pop Quiz employee writes must preserve server-owned Ledger projections');
 assert.ok(html.includes("firebaseDb.ref(P_EMP+'/'+e.id).update(patch)"),
   'Individual Audit employee writes must preserve server-owned Ledger projections');
-assert.ok(!/firebaseDb\\.ref\\(P_EMP\\s*\\+\\s*['"]\\/['"]\\s*\\+\\s*[^;\\n]{0,100}\\)\\.set\\(pub\\)/.test(html),
-  'full employee set(pub) writes must be removed');
+assert.ok(!html.includes('.set(pub)'), 'full employee set(pub) writes must be removed');
 
 console.log('SPV client ledger integration checks passed.');
