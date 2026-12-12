@@ -1,0 +1,19 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const checks = [
+  ['Ledger endpoint', '/api/spv/ledger/commit'],
+  ['Ledger uses active session id', 'sessionId:spvLease.sessionId'],
+  ['Ledger uses fencing generation', 'generation:spvLease.generation'],
+  ['Ledger request uses Firebase ID token', "'Bearer ' + await user.getIdToken()"],
+  ['Pop Quiz negative delta', 'delta:-fail*5'],
+  ['Wrong answers event type', "type:'pop_quiz_wrong'"],
+  ['Stable quiz event id', 'eventId:quizSessionId'],
+  ['Pending ledger state retained', "quizEntry.ledgerStatus='pending'"],
+  ['Committed ledger state retained', "quizEntry.ledgerStatus='committed'"]
+];
+for (const [label, needle] of checks) {
+  assert.ok(html.includes(needle), 'Missing SPV ledger integration: ' + label);
+}
+console.log('SPV client ledger integration checks passed.');
