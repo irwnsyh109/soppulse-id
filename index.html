@@ -2028,7 +2028,7 @@ function renderPopQuizPanel(emp=getSelectedEmployee()) {
   if(submit){submit.classList.toggle('hidden',locked);submit.disabled=!allowed||!c.quizQuestion.trim()||c.quizDraftPassCount+c.quizDraftFailCount===0;}
   if(next)next.classList.toggle('hidden',!locked);
   const history=$('pop-quiz-history');if(history){const rows=c.quizSessions.slice().reverse().slice(0,8);
-    history.innerHTML=rows.length?'<p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Riwayat kuis</p>'+rows.map(x=>'<div class="rounded-lg border border-slate-200 bg-white p-2 text-[10px]"><div class="flex justify-between gap-2"><b>'+escapeHtml(x.question||'Kuis tanpa judul')+'</b><span class="text-slate-400">'+(x.ts?new Date(x.ts).toLocaleString('id-ID'):'')+'</span></div><p class="mt-1 text-slate-600">Tepat '+Number(x.passCount||0)+' • Gagal '+Number(x.failCount||0)+' • <b>'+(Number(x.points)>0?'+':'')+Number(x.points||0)+' poin</b></p></div>').join(''):'<p class="text-[10px] text-slate-400">Belum ada kuis yang disubmit.</p>';
+    history.innerHTML=rows.length?'<p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Riwayat kuis</p>'+rows.map(x=>'<div class="rounded-lg border border-slate-200 bg-white p-2 text-[10px]"><div class="flex justify-between gap-2"><b>'+escapeHtml(x.question||'Kuis tanpa judul')+'</b><span class="text-slate-400">'+(x.ts?new Date(x.ts).toLocaleString('id-ID'):'')+'</span></div><p class="mt-1 text-slate-600">Tepat '+Number(x.passCount||0)+' • Gagal '+Number(x.failCount||0)+' • <b>'+(Number(x.points)>0?'+':'')+Number(x.points||0)+' poin</b></p><div class="mt-1 flex items-center justify-between gap-2"><span class="text-[9px] '+(x.ledgerStatus==='committed'?'text-emerald-700':'text-amber-700')+'">'+(x.ledgerStatus==='committed'?'Ledger tersimpan':x.ledgerStatus==='pending'?'Ledger menunggu':'Status Ledger belum tersedia')+'</span>'+(x.ledgerStatus==='pending'?'<button type="button" class="rounded-md bg-amber-100 px-2 py-1 font-bold text-amber-800" onclick="retryPendingPopQuizLedger(\\''+escapeHtml(x.id)+'\\')">Coba ulang</button>':'')+'</div></div>').join(''):'<p class="text-[10px] text-slate-400">Belum ada kuis yang disubmit.</p>';
   }
 }
 async function submitPopQuiz() {
@@ -2064,6 +2064,27 @@ async function submitPopQuiz() {
     }
     pointMeta=null;renderApp();
   }catch(err){employees[emp.id]=before;lsSet(LS_EMP(emp.id),before);pointMeta=null;renderApp();showToast('Submit Pop Quiz gagal tersimpan di Firebase: '+fbErr(err),'warning');}
+}
+async function retryPendingPopQuizLedger(eventId) {
+  if(!canEditAuditInputs()||!canPush())return;
+  const emp=getSelectedEmployee();if(!emp)return;
+  emp.checks=defaultChecks(emp.checks);
+  const entry=emp.checks.quizSessions.find(x=>String(x.id)===String(eventId));
+  if(!entry||entry.ledgerStatus!=='pending'){showToast('Transaksi ini tidak berstatus pending.','info');return;}
+  try{
+    const result=await commitSpvLedgerEvent({eventId:String(entry.id),employeeId:String(emp.id),type:'pop_quiz_session',passCount:Number(entry.passCount),failCount:Number(entry.failCount),question:String(entry.question||'')});
+    entry.ledgerStatus='committed';
+    entry.ledgerTransactionId=String(result.event?.eventId||entry.id);
+    entry.ledgerDelta=Number.isSafeInteger(Number(result.event?.delta))?Number(result.event.delta):Number(entry.points||0);
+    entry.points=entry.ledgerDelta;
+    delete entry.ledgerError;
+    await withTimeout(firebaseDb.ref(P_EMP+'/'+emp.id+'/checks/quizSessions').set(emp.checks.quizSessions),10000);
+    renderApp();showToast('Transaksi Pop Quiz berhasil direkonsiliasi ke Ledger.','success');
+  }catch(error){
+    entry.ledgerError=String(error?.message||error).slice(0,180);
+    try{await withTimeout(firebaseDb.ref(P_EMP+'/'+emp.id+'/checks/quizSessions').set(emp.checks.quizSessions),10000);}catch(_){}
+    renderApp();showToast('Retry Ledger gagal: '+fbErr(error),'warning');
+  }
 }
 function startNextPopQuiz() {
   if(!canEditAuditInputs()||!canPush())return;const emp=getSelectedEmployee();if(!emp)return;emp.checks=defaultChecks(emp.checks);
@@ -4171,7 +4192,7 @@ Object.assign(window, {
   openEmployeeTabDemo, showRoleLanding, requestSpvAccess, closePinModal, verifySpvPin,
   openLoginModal, closeLoginModal, doLogin, openConfirm, closeConfirm,
   copyText, showToast, adjustDirtyCount, addAreaFinding, removeAreaFinding, addAreaImprovement, removeAreaImprovement, openIndividualAudit, adjustQuizPassCount,
-  adjustQuizFailCount, updateQuizQuestion, approveAppeal,
+  adjustQuizFailCount, updateQuizQuestion, retryPendingPopQuizLedger, approveAppeal,
   approveSignup, approveAllSignups, openEmployeeModal, closeEmployeeModal,
   changeLbPage, changeMonth, changeMonthlyPage, closeMonth, generateDemoMonthly,
   clearDemoMonthly,
