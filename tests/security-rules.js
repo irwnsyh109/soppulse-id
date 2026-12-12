@@ -50,8 +50,8 @@ assert(rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes("status'
   'only approved members may create QR attendance');
 
 
-const scoreFnMatch = html.match(/function scoreBreakdown\(emp\) \{[\s\S]*?return \{ base: 0, delta, raw, score: 0,/);
-assert(scoreFnMatch, 'legacy scoreBreakdown must be disabled and return zero');
+const scoreFnMatch = html.match(/function scoreBreakdown\(emp\) \{[\s\S]*?const base = 0;[\s\S]*?const delta=ledgerScoreDate===effectiveDate\?safeNumber\(emp\.ledgerDailyScore,0\):0;[\s\S]*?return \{base,delta,raw,score:raw,checks:c/);
+assert(scoreFnMatch, 'daily score display must use only the server Ledger daily balance with a zero legacy base');
 assert(html.includes('emp.baseScore = 0; emp.finalScore = 0; emp.liveScore = 0; emp.closingScore = 0;'),
   'employee compatibility score fields must reset to zero');
 assert(html.includes('emp.manualAdj = 0;') && html.includes('delete emp.pointlog;') && html.includes('delete emp.history;'),
