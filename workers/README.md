@@ -115,7 +115,7 @@ The migration:
 - Clears old employee point logs, old assessment histories/findings, old monthly score archives, legacy scoring log rows, and the old Firebase Ledger projection.
 - Resets each existing daily snapshot's \`netScore\` to zero **while retaining its date, attendance status, \`countedDay\`, schema version, and other attendance metadata**.
 - Preserves employee accounts/profiles, authentication identifiers, attendance records, requests, and non-scoring operational data.
-- Retains only uncommitted/pending Pop Quiz and Individual Audit retry rows so a new-rule transaction is not silently lost.
+- Deletes all pre-reset pending as well as committed Pop Quiz and Individual Audit history so no old assessment can be replayed after the zero reset.
 - Clears the Durable Object's old balances/events/outbox and fences old leases. New Ledger commits are locked while the migration is in progress. The Admin route finalizes the reset only after Firebase cleanup completes. A completed reset cannot be repeated against post-reset transactions.
 
 The reset spans the SPV auth Worker, the OperationalStore Durable Object, the Ledger projector Worker, and Firebase RTDB. **Do not run it until both Workers are deployed to a dedicated test environment and all variables/secrets below are configured.** The source-code change alone does not alter live Firebase data.
