@@ -1939,10 +1939,20 @@ const ZERO_SCORE_LOG_ACTIONS = new Set(['POP_QUIZ_SUBMIT','AUDIT_AREA','AUDIT_IN
 function zeroScoreEmployeeRecord(raw,id){
   const next={...(raw||{}),id:String(raw?.id||id)};
   next.baseScore=0;next.finalScore=0;next.liveScore=0;next.closingScore=0;next.manualAdj=0;
-  next.checks={individualAudit:{grooming:0,uniform:0,hygiene:0,posture:0}};
-  delete next.pointlog;delete next.history;delete next.dailySnapshots;
-  delete next.areaFindings;delete next.areaImprovements;delete next.individualAuditHistory;
-  delete next.quizSessions;delete next.quizPassCount;delete next.quizFailCount;
+  const oldChecks=raw?.checks&&typeof raw.checks==='object'?raw.checks:{};
+  const pendingQuiz=Array.isArray(oldChecks.quizSessions)?oldChecks.quizSessions.filter(row=>row?.ledgerStatus==='pending'):[];
+  const pendingAudit=Array.isArray(oldChecks.individualAuditHistory)?oldChecks.individualAuditHistory.filter(row=>row?.ledgerStatus==='pending'):[];
+  next.checks=defaultChecks({
+    individualAudit:{grooming:0,uniform:0,hygiene:0,posture:0},
+    individualAuditHistory:pendingAudit,quizSessions:pendingQuiz,
+    quizDraftPassCount:0,quizDraftFailCount:0,quizLocked:pendingQuiz.length>0,
+    areaFindings:[],areaImprovements:[],dirtyCount:0,remedialFixed:false,
+    quizPassCount:0,quizFailCount:0,quizQuestion:''
+  });
+  next.dailySnapshots=Object.fromEntries(Object.entries(raw?.dailySnapshots||{}).map(([day,snapshot])=>[
+    day,{...(snapshot&&typeof snapshot==='object'?snapshot:{}),netScore:0}
+  ]));
+  delete next.pointlog;delete next.history;
   next.updatedAt=Date.now();
   delete next.pwHash;delete next.firebaseEmail;
   return next;
