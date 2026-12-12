@@ -4,7 +4,7 @@ The SPV browser client requires this Worker URL in Admin Settings â†’ Firebase â
 
 ## Configure and deploy
 
-1. Edit `wrangler.spv-auth.toml` and replace `SET_FIREBASE_PROJECT_ID` with the exact Firebase Project ID.
+1. Edit `wrangler.spv-auth.toml` and replace `SET_FIREBASE_PROJECT_ID` with the exact Firebase Project ID. Keep `workers_dev = true` so Cloudflare provides a Worker HTTPS endpoint.
 2. Install/authenticate Wrangler in the deployment environment, then set the Firebase Web API key as a Worker secret:
 
    ```sh
