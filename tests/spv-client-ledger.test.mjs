@@ -7,8 +7,9 @@ const checks = [
   ['Ledger uses active session id', 'sessionId:spvLease.sessionId'],
   ['Ledger uses fencing generation', 'generation:spvLease.generation'],
   ['Ledger request uses Firebase ID token', "'Bearer ' + await user.getIdToken()"],
-  ['Pop Quiz negative delta', 'delta:-fail*5'],
-  ['Wrong answers event type', "type:'pop_quiz_wrong'"],
+  ['Pop Quiz session event type', "type:'pop_quiz_session'"],
+  ['Pop Quiz outcome counts sent to server', 'passCount:pass,failCount:fail'],
+  ['Server response delta retained', 'quizEntry.ledgerDelta'],
   ['Stable quiz event id', 'eventId:quizSessionId'],
   ['Pending ledger state retained', "quizEntry.ledgerStatus='pending'"],
   ['Committed ledger state retained', "quizEntry.ledgerStatus='committed'"]
