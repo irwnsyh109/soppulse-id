@@ -56,6 +56,10 @@ assert(html.includes('emp.baseScore = 0; emp.finalScore = 0; emp.liveScore = 0; 
   'employee compatibility score fields must reset to zero');
 assert(html.includes('emp.manualAdj = 0;') && html.includes('delete emp.pointlog;') && html.includes('delete emp.history;'),
   'legacy score adjustments and per-employee score history must be discarded');
+assert(html.includes('emp.ledgerDailyScore') && html.includes('emp.ledgerScoreDate===effectiveDate'),
+  'daily score display must read only the server-projected Ledger daily balance');
+assert(html.includes('emp.ledgerBalance = Math.max') && html.includes('emp.finalScore=todayLedgerScore'),
+  'compatibility score fields must mirror the new Ledger projection, not legacy assessment data');
 assert(html.includes('emp.checks.areaFindings = [];') && html.includes('emp.checks.areaImprovements = [];') &&
   html.includes('emp.checks.individualAudit = {grooming:0,uniform:0,hygiene:0,posture:0};') && html.includes('emp.checks.quizPassCount = 0;') &&
   html.includes('emp.checks.quizFailCount = 0;'),
