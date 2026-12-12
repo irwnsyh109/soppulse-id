@@ -52,8 +52,9 @@ assert(rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes("status'
 
 const scoreFnMatch = html.match(/function scoreBreakdown\(emp\) \{[\s\S]*?const base = 0;[\s\S]*?const delta=ledgerScoreDate===effectiveDate\?safeNumber\(emp\.ledgerDailyScore,0\):0;[\s\S]*?return \{base,delta,raw,score:raw,checks:c/);
 assert(scoreFnMatch, 'daily score display must use only the server Ledger daily balance with a zero legacy base');
-assert(html.includes('emp.baseScore = 0; emp.finalScore = 0; emp.liveScore = 0; emp.closingScore = 0;'),
-  'employee compatibility score fields must reset to zero');
+assert(html.includes('next.baseScore=0;next.finalScore=0;next.liveScore=0;next.closingScore=0;next.manualAdj=0;') &&
+  html.includes('emp.baseScore=0;emp.finalScore=todayLedgerScore;emp.liveScore=todayLedgerScore;emp.closingScore=todayLedgerScore;'),
+  'migration must reset the opening baseline and compatibility fields must mirror only new Ledger points');
 assert(html.includes('emp.manualAdj = 0;') && html.includes('delete emp.pointlog;') && html.includes('delete emp.history;'),
   'legacy score adjustments and per-employee score history must be discarded');
 assert(html.includes('emp.ledgerDailyScore') && html.includes('emp.ledgerScoreDate===effectiveDate'),
