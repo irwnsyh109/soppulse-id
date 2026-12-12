@@ -58,7 +58,7 @@ assert(workerSource.includes('getJson(base,EMP_PATH+\'/\'+id,token,true)'),
   'each employee must be read with an ETag before rollover writes');
 assert(workerSource.includes('putJson(base,EMP_PATH+\'/\'+id,token,next,current.etag'),
   'employee rollover writes must use ETag compare-and-set against concurrent Ledger projection');
-assert(workerSource.includes('buildRolloverEmployee preserves a snapshot already written'),
+assert(workerSource.includes('if (!alreadyRolled)'),
   'rollover must document and preserve partial-run retry safety');
 
 console.log('WIB clock and Ledger-based daily rollover tests passed.');
