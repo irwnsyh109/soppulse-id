@@ -23,4 +23,27 @@ const checks = [
 for (const [label, needle] of checks) {
   assert.ok(html.includes(needle), 'Missing SPV ledger integration: ' + label);
 }
+
+// Client employee writes must never replace server-owned Ledger projection fields.
+const patchStart = html.indexOf('function employeeOperationalPatch(emp) {');
+const patchEnd = html.indexOf('\n}', patchStart);
+assert.ok(patchStart >= 0 && patchEnd > patchStart, 'employee operational patch helper must exist');
+const patchCode = html.slice(patchStart, patchEnd);
+for (const field of ['ledgerBalance','ledgerDailyScore','ledgerScoreDate','ledgerVersion',
+  'baseScore','finalScore','liveScore','closingScore','manualAdj','dailySnapshots']) {
+  assert.ok(patchCode.includes("'" + field + "'"), 'client patch must exclude server-owned field ' + field);
+}
+assert.ok(patchCode.includes('delete patch.pwHash') && patchCode.includes('delete patch.firebaseEmail'),
+  'employee patch must continue stripping authentication secrets');
+assert.ok(patchCode.includes('patch.pointlog = null') && patchCode.includes('patch.history = null'),
+  'employee patch must retire legacy score history');
+assert.ok(html.includes("firebaseDb.ref(P_EMP + '/' + emp.id).update(patch)"),
+  'normal employee saves must merge operational fields without replacing Ledger projections');
+assert.ok(html.includes("firebaseDb.ref(P_EMP+'/'+emp.id).update(patch)"),
+  'Pop Quiz employee writes must preserve server-owned Ledger projections');
+assert.ok(html.includes("firebaseDb.ref(P_EMP+'/'+e.id).update(patch)"),
+  'Individual Audit employee writes must preserve server-owned Ledger projections');
+assert.ok(!/firebaseDb\\.ref\\(P_EMP\\s*\\+\\s*['"]\\/['"]\\s*\\+\\s*[^;\\n]{0,100}\\)\\.set\\(pub\\)/.test(html),
+  'full employee set(pub) writes must be removed');
+
 console.log('SPV client ledger integration checks passed.');
