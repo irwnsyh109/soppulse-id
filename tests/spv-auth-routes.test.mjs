@@ -27,14 +27,14 @@ globalThis.fetch=async url=>{
     return new Response(JSON.stringify({quizPass:7,quizFail:-4}),{status:200});
   return new Response(JSON.stringify({users:[{localId:'spv-user-12345678',disabled:false,validSince:String(now-60)}]}),{status:200});
 };
-let forwarded=null, namespaceUid=null;
+let forwarded=null, namespaceUid=null, forwardedCount=0;
 const env={
   FIREBASE_PROJECT_ID:projectId,FIREBASE_API_KEY:'test-api-key',FIREBASE_DATABASE_URL:'https://soppulse-beta-12345-default-rtdb.firebaseio.com',
   SPV_UID_ALLOWLIST:'spv-user-12345678',ADMIN_UID_ALLOWLIST:'',
   APP_ORIGIN:'https://irwnsyh109.github.io',
   OPERATIONAL_STORE:{
     idFromName(name){namespaceUid=name;return name;},
-    get(id){assert.equal(id,'soppulse-single-installation-v1');return {async fetch(_url,init){forwarded=JSON.parse(init.body);return new Response(JSON.stringify({ok:true,sessionId:'a'.repeat(32),generation:7,expiresAt:Date.now()+300000,active:true}),{status:200});}};}
+    get(id){assert.equal(id,'soppulse-single-installation-v1');return {async fetch(_url,init){forwarded=JSON.parse(init.body);forwardedCount++;return new Response(JSON.stringify({ok:true,sessionId:'a'.repeat(32),generation:7,expiresAt:Date.now()+300000,active:true}),{status:200});}};}
   }
 };
 try{
@@ -68,9 +68,10 @@ try{
   assert.equal(forwarded.event.eventId,ledgerEvent.eventId);
   assert.equal(forwarded.event.type,'pop_quiz_session');
   assert.deepEqual(forwarded.quizRules,{quizPass:7,quizFail:-4},'server must read the current rules from Firebase instead of accepting browser-supplied point values');
+  const forwardsBeforeMissingConfig=forwardedCount;
   const noDatabaseConfig=await worker.fetch(new Request('https://worker.example/api/spv/ledger/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:ledgerEvent})}),{...env,FIREBASE_DATABASE_URL:''});
   assert.equal(noDatabaseConfig.status,503,'Pop Quiz commits must fail closed when authoritative Firebase rules cannot be read');
-  assert.equal(forwarded.operation,'ledger-commit','missing rule configuration must not reach the Durable Object');
+  assert.equal(forwardedCount,forwardsBeforeMissingConfig,'missing rule configuration must not reach the Durable Object');
   const missingEvent=await worker.fetch(new Request('https://worker.example/api/spv/ledger/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7})}),env);
   assert.equal(missingEvent.status,400,'ledger route must require an event payload');
 
