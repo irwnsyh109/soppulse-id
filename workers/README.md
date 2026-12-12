@@ -28,7 +28,7 @@ The service account credential is highly privileged. Keep it only in Cloudflare'
 
 ## SPV authorization gate (separate Worker; not deployed)
 
-The separate `wrangler.spv-auth.toml` targets `workers/spv-auth.mjs`. It currently exposes only a read-only `GET /api/spv/auth-check` endpoint. It does **not** write employee records, attendance, scores, or point ledger entries, and the app does not call it yet.
+The separate `wrangler.spv-auth.toml` targets `workers/spv-auth.mjs`. It exposes a read-only `GET /api/spv/auth-check` endpoint plus authenticated session-lease routes (`claim`, `heartbeat`, `check`, `release`). It does **not** write employee records, attendance, scores, or point ledger entries, and the app does not call the session routes yet.
 
 Before a test deployment, provision dedicated Firebase Authentication accounts for each SPV. Do not use the shared PIN as a server identity. Keep the PIN as the existing local entry gate, then bind each SPV to their own Firebase UID.
 
@@ -40,7 +40,7 @@ Required Worker secrets/variables:
 
 Configure these only in a dedicated test Worker environment first. Do not copy the daily-rollover service-account key into this auth-only Worker. The auth gate verifies Firebase ID-token signature, issuer, audience, issue/expiry times, UID allowlist, and then calls Firebase Identity Toolkit `accounts:lookup` to reject disabled accounts and sessions older than `validSince` (revoked sessions). Set `FIREBASE_API_KEY` as a Worker variable; it is the Firebase project's web API key, not a service-account credential. Account-status lookup fails closed if the key is missing or Firebase cannot confirm the account. This endpoint remains read-only and is not an operational write API.
 
-The Worker config intentionally has `workers_dev = false` and no route. Do not add a production route or deploy it to production yet. First complete revocation checks, app integration, SPV account provisioning/rotation, and integration tests. The eventual operational write API must perform server-side validation and atomic ledger writes; this auth-check endpoint is not that API.
+The Worker config intentionally has `workers_dev = false` and no route. Do not add a production route or deploy it to production yet. Token/account revocation checks, session coordinator routes, and route-level automated tests are implemented on this branch. Remaining gates are a verified test Worker URL/configuration, SPV account provisioning/rotation, safe client integration, and an operational write API. The session lease coordinator alone does not protect Firebase direct writes; every privileged write must be server-validated at commit time before cross-device exclusion can be considered effective.
 
 
 ## SPV single-session lease coordinator (implemented on branch; not deployed)
