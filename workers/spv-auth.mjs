@@ -111,7 +111,8 @@ export async function authorizeSpvRequest(request, env, fetchImpl=fetch) {
 }
 
 import { OperationalStore } from './operational-store.mjs';
-export { OperationalStore };
+import { SpvSessionLease } from './spv-session-lease.mjs'; // retained for the historical v1 DO migration
+export { OperationalStore, SpvSessionLease };
 
 export default {
   async fetch(request, env) {
