@@ -10,6 +10,34 @@ export class OperationalStore {
     if(request.method!=='POST')return json({ok:false,error:'Method not allowed'},405);
     let input;try{const raw=await request.text();if(raw.length>2048)return json({ok:false,error:'Payload too large'},413);input=JSON.parse(raw||'{}');}catch(_){return json({ok:false,error:'Invalid JSON'},400);}
     const uid=String(input.uid||''),operation=String(input.operation||''),now=Date.now();
+    // Projector-only operations are reachable solely through the parent Worker
+    // after its dedicated secret check. Never expose the DO binding directly.
+    if(operation==='outbox-read'){
+      const rows=await this.ctx.storage.list({prefix:'ledger:outbox:',limit:100});
+      const items=[];
+      for(const [key,row] of rows){
+        if(row?.status!=='pending')continue;
+        const event=await this.ctx.storage.get('ledger:event:'+row.eventId);
+        if(event)items.push({outbox:row,event});
+      }
+      items.sort((a,b)=>Number(a.outbox.createdAt)-Number(b.outbox.createdAt));
+      return json({ok:true,items,hasMore:rows.size>=100,serverTime:now});
+    }
+    if(operation==='outbox-ack'){
+      const eventId=String(input.eventId||'');
+      if(!/^[A-Za-z0-9_-]{16,128}$/.test(eventId))return json({ok:false,error:'Invalid event id'},400);
+      const result=await this.ctx.storage.transaction(async txn=>{
+        const outboxKey='ledger:outbox:'+eventId, row=await txn.get(outboxKey);
+        if(!row)return {missing:true};
+        if(row.status==='acknowledged')return {duplicate:true,row};
+        if(row.status!=='pending')return {conflict:true};
+        const next={...row,status:'acknowledged',acknowledgedAt:now};
+        await txn.put(outboxKey,next);return {duplicate:false,row:next};
+      });
+      if(result.missing)return json({ok:false,error:'Outbox event not found'},404);
+      if(result.conflict)return json({ok:false,error:'Outbox event is not pending'},409);
+      return json({ok:true,...result,serverTime:now});
+    }
     if(!UID_RE.test(uid))return json({ok:false,error:'Invalid verified UID'},400);
     const key='lease:'+uid;
     if(operation==='claim'){
