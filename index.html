@@ -788,7 +788,8 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
     <input type="text" id="spv-name-input" maxlength="40" placeholder="Nama SPV" class="w-full px-3.5 py-3 text-sm rounded-xl border border-slate-300 outline-none" />
     <input type="password" id="spv-pin-input" maxlength="8" onkeydown="if(event.key==='Enter')verifySpvPin()" placeholder="PIN" class="w-full px-3.5 py-3 text-center tracking-widest font-mono text-base font-bold rounded-xl border border-slate-300 outline-none" />
     <div id="spv-fb-fields" class="hidden space-y-2 pt-1">
-      <p class="text-[11px] font-bold text-slate-500 text-center">Login Firebase SPV (wajib untuk sinkronisasi)</p>
+      <p class="text-[11px] font-bold text-slate-500 text-center">Login Firebase SPV (wajib)</p>
+      <input type="url" id="spv-session-api-url" placeholder="https://soppulse-spv-auth.workers.dev" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
       <input type="email" id="spv-fb-email" placeholder="Email SPV" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
       <input type="password" id="spv-fb-pass" placeholder="Password" onkeydown="if(event.key==='Enter')verifySpvPin()" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
     </div>
@@ -1531,6 +1532,7 @@ function requestSpvAccess(mode = 'spv') {
   if ($('spv-name-input')) $('spv-name-input').value = '';
   if ($('spv-pin-input')) $('spv-pin-input').value = '';
   $('spv-fb-fields')?.classList.toggle('hidden', !firebaseAuth);
+  if ($('spv-session-api-url')) $('spv-session-api-url').value = spvLeaseApiUrl();
   $('spv-pin-lock-msg')?.classList.add('hidden');
   modal?.classList.remove('hidden'); modal?.classList.add('flex');
   setTimeout(() => $('spv-name-input')?.focus(), 80);
@@ -1574,10 +1576,16 @@ async function verifySpvPin() {
     if (name.length < 2) { msg.textContent = 'Nama SPV wajib diisi (min 2 karakter).'; msg.classList.remove('hidden'); return; }
     const val = ($('spv-pin-input')?.value || '').trim();
     const fbEmail = ($('spv-fb-email')?.value || '').trim(), fbPass = $('spv-fb-pass')?.value || '';
-    if (!firebaseAuth || !firebaseDb || !spvLeaseApiUrl()) {
-      msg.textContent = 'Firebase Auth dan SPV Session API wajib dikonfigurasi sebelum SPV dapat masuk.';
+    const sessionApi = ($('spv-session-api-url')?.value || spvLeaseApiUrl()).trim().replace(/[/]$/, '');
+    try { const api = new URL(sessionApi); if (api.protocol !== 'https:') throw new Error(); }
+    catch(_) { msg.textContent = 'Masukkan URL HTTPS Worker Session API yang valid.'; msg.classList.remove('hidden'); return; }
+    if (!firebaseAuth || !firebaseDb) {
+      msg.textContent = 'Firebase Auth dan Realtime Database wajib dikonfigurasi sebelum SPV dapat masuk.';
       msg.classList.remove('hidden'); return;
     }
+    const savedConfig = lsGet(LS_FB_CONFIG, null) || {};
+    savedConfig.spvAuthApiUrl = sessionApi;
+    lsSet(LS_FB_CONFIG, savedConfig);
     if (!fbEmail || !fbPass) {
       msg.textContent = 'Email dan password Firebase SPV wajib diisi.';
       msg.classList.remove('hidden'); return;
@@ -3340,7 +3348,7 @@ function readFbConfigForm() {
     projectId: ($('fb-project-id')?.value || '').trim(),
     databaseURL: ($('fb-db-url')?.value || '').trim(),
     storageBucket: ($('fb-bucket')?.value || '').trim(),
-    spvAuthApiUrl: ($('fb-spv-auth-url')?.value || '').trim().replace(/\\/$/, '')
+    spvAuthApiUrl: ($('fb-spv-auth-url')?.value || '').trim().replace(/[/]$/, '')
   };
 }
 function fillFbConfigForm(cfg) {
@@ -3412,7 +3420,7 @@ function validateFbConfig(cfg) {
 }
 function sameFbConfig(a, b) {
   const g = (o, k) => String((o && o[k]) || '');
-  return ['apiKey', 'databaseURL', 'projectId', 'storageBucket', 'spvAuthApiUrl'].every(k => g(a, k) === g(b, k));
+  return ['apiKey', 'databaseURL', 'projectId', 'storageBucket'].every(k => g(a, k) === g(b, k));
 }
 function setFbBadge(text, kind) {
   const el = $('firebase-badge-status'); if (!el) return;
@@ -3558,7 +3566,7 @@ async function checkAdminRecord(u) {
 /* ===== SPV Session Lease: Firebase Auth + one active device per UID ===== */
 function spvLeaseApiUrl() {
   const cfg = lsGet(LS_FB_CONFIG, null);
-  return String(cfg?.spvAuthApiUrl || '').replace(/\\/$/, '');
+  return String(cfg?.spvAuthApiUrl || '').replace(/[/]$/, '');
 }
 function stopSpvLeaseHeartbeat() { clearInterval(spvLeaseTimer); spvLeaseTimer = null; }
 async function spvLeaseRequest(operation, tuple = null) {
