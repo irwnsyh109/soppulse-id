@@ -1315,7 +1315,7 @@ function syncEmp(emp) {
   // Compatibility fields mirror the server-projected daily Ledger value only.
   emp.ledgerBalance = Math.max(-Number.MAX_SAFE_INTEGER,Math.min(Number.MAX_SAFE_INTEGER,Math.trunc(safeNumber(emp.ledgerBalance,0))));
   emp.ledgerDailyScore = Math.max(-Number.MAX_SAFE_INTEGER,Math.min(Number.MAX_SAFE_INTEGER,Math.trunc(safeNumber(emp.ledgerDailyScore,0))));
-  emp.ledgerScoreDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(emp.ledgerScoreDate||''))?String(emp.ledgerScoreDate):'';
+  emp.ledgerScoreDate = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(emp.ledgerScoreDate||''))?String(emp.ledgerScoreDate):'';
   const todayLedgerScore=emp.ledgerScoreDate===todayKey()?emp.ledgerDailyScore:0;
   emp.baseScore=0;emp.finalScore=todayLedgerScore;emp.liveScore=todayLedgerScore;emp.closingScore=todayLedgerScore;
   emp.manualAdj=0;
