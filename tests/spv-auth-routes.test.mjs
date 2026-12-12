@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+import worker from '../workers/spv-auth.mjs';
+
+const projectId = 'soppulse-beta-12345';
+const now = Math.floor(Date.now()/1000);
+const pair = await webcrypto.subtle.generateKey(
+  {name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},
+  true,['sign','verify']
+);
+const jwk = await webcrypto.subtle.exportKey('jwk',pair.publicKey);
+Object.assign(jwk,{kid:'route-test-key',alg:'RS256',use:'sig'});
+const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+async function makeToken(sub='spv-user-12345678'){
+  const header=b64({alg:'RS256',typ:'JWT',kid:'route-test-key'});
+  const payload=b64({aud:projectId,iss:'https://securetoken.google.com/'+projectId,sub,iat:now,exp:now+3600,auth_time:now,firebase:{sign_in_provider:'password'}});
+  const data=new TextEncoder().encode(header+'.'+payload);
+  const sig=await webcrypto.subtle.sign('RSASSA-PKCS1-v1_5',pair.privateKey,data);
+  return header+'.'+payload+'.'+Buffer.from(sig).toString('base64url');
+}
+const token=await makeToken();
+const originalFetch=globalThis.fetch;
+globalThis.fetch=async url=>{
+  if(String(url).startsWith('https://www.googleapis.com/service_accounts/'))
+    return new Response(JSON.stringify({keys:[jwk]}),{status:200});
+  return new Response(JSON.stringify({users:[{localId:'spv-user-12345678',disabled:false,validSince:String(now-60)}]}),{status:200});
+};
+let forwarded=null, namespaceUid=null;
+const env={
+  FIREBASE_PROJECT_ID:projectId,FIREBASE_API_KEY:'test-api-key',
+  SPV_UID_ALLOWLIST:'spv-user-12345678',ADMIN_UID_ALLOWLIST:'',
+  APP_ORIGIN:'https://irwnsyh109.github.io',
+  SPV_SESSION_LEASES:{
+    idFromName(uid){namespaceUid=uid;return uid;},
+    get(id){assert.equal(id,'spv-user-12345678');return {async fetch(_url,init){forwarded=JSON.parse(init.body);return new Response(JSON.stringify({ok:true,sessionId:'a'.repeat(32),generation:7,expiresAt:Date.now()+300000,active:true}),{status:200});}};}
+  }
+};
+try{
+  const noAuth=await worker.fetch(new Request('https://worker.example/api/spv/session/claim',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}),env);
+  assert.equal(noAuth.status,401);
+  assert.equal(forwarded,null,'unauthenticated requests must not reach the lease coordinator');
+
+  const preflight=await worker.fetch(new Request('https://worker.example/api/spv/session/claim',{method:'OPTIONS',headers:{origin:env.APP_ORIGIN}}),env);
+  assert.equal(preflight.status,204);
+  assert.match(preflight.headers.get('access-control-allow-methods'),/POST/);
+
+  const claim=await worker.fetch(new Request('https://worker.example/api/spv/session/claim',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),env);
+  assert.equal(claim.status,200);
+  const claimBody=await claim.json();
+  assert.equal(claimBody.ok,true);
+  assert.equal(claimBody.role,'spv');
+  assert.equal(claimBody.sessionId,'a'.repeat(32));
+  assert.equal(namespaceUid,'spv-user-12345678');
+  assert.equal(forwarded.operation,'claim');
+
+  const heartbeat=await worker.fetch(new Request('https://worker.example/api/spv/session/heartbeat',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7})}),env);
+  assert.equal(heartbeat.status,200);
+  assert.equal(forwarded.operation,'heartbeat');
+  assert.equal(forwarded.generation,7);
+
+  const malformed=await worker.fetch(new Request('https://worker.example/api/spv/session/check',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'short',generation:0})}),env);
+  assert.equal(malformed.status,400);
+  assert.equal(forwarded.operation,'heartbeat','malformed tuples must not reach the coordinator');
+
+  const badOrigin=await worker.fetch(new Request('https://worker.example/api/spv/session/claim',{method:'POST',headers:{origin:'https://evil.example',authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),env);
+  assert.equal(badOrigin.status,403);
+  console.log('SPV auth route tests passed: CORS, authentication gate, UID binding, lease forwarding and tuple validation.');
+} finally {
+  globalThis.fetch=originalFetch;
+}
