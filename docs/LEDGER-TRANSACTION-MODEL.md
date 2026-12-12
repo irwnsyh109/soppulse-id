@@ -23,3 +23,10 @@ This model is intentionally not wired to production. Before adoption, the team m
 - Keep employee self-signup and employee-owned requests outside the SPV lease flow.
 
 No production RTDB writes, Firebase Rules, Worker routes, secrets, deployment, or existing employee data are changed by this reference model.
+
+
+## Server-authoritative Pop Quiz contract
+
+A Pop Quiz event is submitted as `type: pop_quiz_session` with stable `eventId`, `employeeId`, `passCount`, `failCount`, and question text. The browser must not send `delta` or point-rule values. The authenticated Worker reads `meta/rules/pts` from RTDB using the caller's Firebase ID token and forwards a normalized rule snapshot to the OperationalStore. The Durable Object validates counts (0–50), derives both components and their net delta, and persists the event atomically with lease fencing, idempotency, balance, and outbox. Zero-net sessions are retained as events without changing the balance.
+
+This contract protects the Ledger event calculation, but does not yet make the employee profile or leaderboard projection authoritative. The current legacy employee write still happens before the Ledger commit; that write path must be moved behind a server-controlled, recoverable projection before production use.
