@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
 import {runLedgerProjection} from '../workers/ledger-projector.mjs';
 
-globalThis.crypto=webcrypto;
 const pair=await webcrypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
 const der=new Uint8Array(await webcrypto.subtle.exportKey('pkcs8',pair.privateKey));
 const pem='-----BEGIN PRIVATE KEY-----\n'+Buffer.from(der).toString('base64').match(/.{1,64}/g).join('\n')+'\n-----END PRIVATE KEY-----';
