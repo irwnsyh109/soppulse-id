@@ -2,6 +2,26 @@ import {deriveQuizDelta,normalizeQuizRules} from './quiz-scoring.mjs';
 const LEASE_TTL_MS=5*60*1000;
 const UID_RE=/^[A-Za-z0-9_-]{8,128}$/;
 const SESSION_RE=/^[A-Za-z0-9_-]{20,128}$/;
+const AUDIT_KEYS=['grooming','uniform','hygiene','posture'];
+function normalizeIndividualAudit(rawPrevious,rawValues,rawReasons){
+  if(!rawPrevious||typeof rawPrevious!=='object'||Array.isArray(rawPrevious)||!rawValues||typeof rawValues!=='object'||Array.isArray(rawValues)||!rawReasons||typeof rawReasons!=='object'||Array.isArray(rawReasons))throw Object.assign(new Error('Individual Audit requires previous values, changed values and reasons'),{status:400});
+  const previous={};
+  for(const key of AUDIT_KEYS){const value=Number(rawPrevious[key]);if(!Number.isInteger(value)||![0,-5,-10,-15].includes(value))throw Object.assign(new Error('Invalid previous Individual Audit value: '+key),{status:400});previous[key]=value;}
+  if(Object.keys(rawPrevious).some(k=>!AUDIT_KEYS.includes(k)))throw Object.assign(new Error('Unknown previous Individual Audit aspect'),{status:400});
+  const values={},reasons={};
+  const changed=Object.keys(rawValues);
+  if(!changed.length||changed.some(k=>!AUDIT_KEYS.includes(k)))throw Object.assign(new Error('Invalid Individual Audit changed aspects'),{status:400});
+  for(const key of changed){
+    const value=Number(rawValues[key]),reason=String(rawReasons[key]||'').trim().slice(0,240);
+    if(!Number.isInteger(value)||![0,-5,-10,-15].includes(value))throw Object.assign(new Error('Invalid Individual Audit value: '+key),{status:400});
+    if(value===previous[key])throw Object.assign(new Error('Individual Audit event contains an unchanged aspect'),{status:400});
+    if(!reason)throw Object.assign(new Error('Individual Audit reason required: '+key),{status:400});
+    values[key]=value;reasons[key]=reason;
+  }
+  if(Object.keys(rawReasons).length!==changed.length||Object.keys(rawReasons).some(k=>!changed.includes(k)))throw Object.assign(new Error('Individual Audit reasons must match changed aspects'),{status:400});
+  const delta=changed.reduce((sum,key)=>sum+(values[key]-previous[key]),0);
+  return {previous,values,reasons,delta};
+}
 function json(body,status=200){return new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});}
 function validTuple(current,input,now){return !!current&&current.status==='active'&&current.sessionId===input.sessionId&&Number(current.generation)===Number(input.generation)&&Number(current.expiresAt)>now;}
 export class OperationalStore {
@@ -55,7 +75,7 @@ export class OperationalStore {
       const sessionId=String(input.sessionId||''),generation=Number(input.generation),raw=input.event||{};
       if(!SESSION_RE.test(sessionId)||!Number.isSafeInteger(generation)||generation<1)return json({ok:false,error:'Invalid session tuple'},400);
       const type=String(raw.type||'');
-      let delta=raw.delta,quizFields={};
+      let delta=raw.delta,quizFields={},auditFields={};
       if(type==='pop_quiz_session'){
         try{
           const derived=deriveQuizDelta(Number(raw.passCount),Number(raw.failCount),input.quizRules);
@@ -64,10 +84,14 @@ export class OperationalStore {
         }catch(error){return json({ok:false,error:error.message||'Invalid Pop Quiz session'},error.status||400);}
         if(!quizFields.question)return json({ok:false,error:'Pop Quiz question is required'},400);
       }
-      const event={eventId:String(raw.eventId||''),employeeId:String(raw.employeeId||''),delta,type,actorUid:uid,sessionId,generation,teamId:raw.teamId?String(raw.teamId):null,auditSessionId:raw.auditSessionId?String(raw.auditSessionId):null,reason:raw.reason?String(raw.reason).trim():null,evidenceRef:raw.evidenceRef?String(raw.evidenceRef).trim():null,...quizFields};
+      if(type==='individual_audit_session'){
+        try{auditFields=normalizeIndividualAudit(raw.previousValues,raw.values,raw.reasons);delta=auditFields.delta;}
+        catch(error){return json({ok:false,error:error.message||'Invalid Individual Audit session'},error.status||400);}
+      }
+      const event={eventId:String(raw.eventId||''),employeeId:String(raw.employeeId||''),delta,type,actorUid:uid,sessionId,generation,teamId:raw.teamId?String(raw.teamId):null,auditSessionId:raw.auditSessionId?String(raw.auditSessionId):null,reason:raw.reason?String(raw.reason).trim():null,evidenceRef:raw.evidenceRef?String(raw.evidenceRef).trim():null,...quizFields,...(type==='individual_audit_session'?{auditPreviousValues:auditFields.previous,auditValues:auditFields.values,auditReasons:auditFields.reasons}: {})};
       if(!/^[A-Za-z0-9_-]{16,128}$/.test(event.eventId)||!/^[A-Za-z0-9_-]{1,64}$/.test(event.employeeId))return json({ok:false,error:'Invalid event or employee id'},400);
       if(!Number.isSafeInteger(event.delta)||Math.abs(event.delta)>10000||(event.delta===0&&type!=='pop_quiz_session'))return json({ok:false,error:'Invalid point delta'},400);
-      if(!new Set(['pop_quiz_session','audit_area','individual_audit_reward','spv_appreciation','point_adjustment']).has(event.type))return json({ok:false,error:'Unsupported ledger event type'},400);
+      if(!new Set(['pop_quiz_session','individual_audit_session','audit_area','individual_audit_reward','spv_appreciation','point_adjustment']).has(event.type))return json({ok:false,error:'Unsupported ledger event type'},400);
       if(event.type==='audit_area'&&!event.teamId)return json({ok:false,error:'Audit Area events require team attribution'},400);
       if(event.type==='individual_audit_reward'&&(event.delta<=0||!event.auditSessionId))return json({ok:false,error:'Individual audit reward requires a positive per-session event'},400);
       if(event.type==='spv_appreciation'&&(event.delta<=0||!event.reason||!event.evidenceRef))return json({ok:false,error:'SPV appreciation requires positive points, reason and evidence'},400);
@@ -75,7 +99,15 @@ export class OperationalStore {
       const result=await this.ctx.storage.transaction(async txn=>{
         const lease=await txn.get(key);if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
         const eventKey='ledger:event:'+event.eventId,prior=await txn.get(eventKey);
-        if(prior){const same=prior.employeeId===event.employeeId&&prior.delta===event.delta&&prior.type===event.type&&prior.actorUid===uid&&(prior.teamId||null)===(event.teamId||null)&&(prior.auditSessionId||null)===(event.auditSessionId||null)&&(prior.reason||null)===(event.reason||null)&&(prior.evidenceRef||null)===(event.evidenceRef||null)&&prior.passCount===event.passCount&&prior.failCount===event.failCount&&(prior.question||null)===(event.question||null)&&prior.quizPassPoints===event.quizPassPoints&&prior.quizFailPoints===event.quizFailPoints;return same?{duplicate:true,event:prior,balance:await txn.get('ledger:balance:'+event.employeeId)||0}:{conflict:true,duplicateConflict:true};}
+        if(prior){const same=prior.employeeId===event.employeeId&&prior.delta===event.delta&&prior.type===event.type&&prior.actorUid===uid&&(prior.teamId||null)===(event.teamId||null)&&(prior.auditSessionId||null)===(event.auditSessionId||null)&&(prior.reason||null)===(event.reason||null)&&(prior.evidenceRef||null)===(event.evidenceRef||null)&&prior.passCount===event.passCount&&prior.failCount===event.failCount&&(prior.question||null)===(event.question||null)&&prior.quizPassPoints===event.quizPassPoints&&prior.quizFailPoints===event.quizFailPoints&&JSON.stringify(prior.auditPreviousValues||null)===JSON.stringify(event.auditPreviousValues||null)&&JSON.stringify(prior.auditValues||null)===JSON.stringify(event.auditValues||null)&&JSON.stringify(prior.auditReasons||null)===JSON.stringify(event.auditReasons||null);return same?{duplicate:true,event:prior,balance:await txn.get('ledger:balance:'+event.employeeId)||0}:{conflict:true,duplicateConflict:true};}
+        if(type==='individual_audit_session'){
+          const auditKey='ledger:individual-audit:'+event.employeeId;
+          const currentAudit=await txn.get(auditKey);
+          const baseline=currentAudit?.values||event.auditPreviousValues;
+          if(AUDIT_KEYS.some(key=>Number(baseline?.[key])!==Number(event.auditPreviousValues[key])))return {conflict:true,auditConflict:true};
+          const nextValues={...baseline,...event.auditValues};
+          await txn.put(auditKey,{values:nextValues,updatedAt:now,lastEventId:event.eventId});
+        }
         const balanceKey='ledger:balance:'+event.employeeId,previous=Number(await txn.get(balanceKey)||0);
         if(!Number.isSafeInteger(previous))throw new Error('Stored ledger balance is invalid');
         const balance=previous+event.delta;if(!Number.isSafeInteger(balance))throw new Error('Ledger balance overflow');
@@ -83,7 +115,7 @@ export class OperationalStore {
         await txn.put(eventKey,committed);await txn.put(balanceKey,balance);await txn.put('ledger:outbox:'+event.eventId,{eventId:event.eventId,status:'pending',createdAt:now});
         return {duplicate:false,event:committed,balance};
       });
-      if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Event id already used with a different payload':'SPV session is no longer active'},409);
+      if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Event id already used with a different payload':result.auditConflict?'Individual Audit baseline differs from the last committed session':'SPV session is no longer active'},409);
       return json({ok:true,...result,serverTime:now});
     }
     const sessionId=String(input.sessionId||''),generation=Number(input.generation);
