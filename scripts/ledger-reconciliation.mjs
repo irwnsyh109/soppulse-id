@@ -150,9 +150,11 @@ export function analyze(input) {
   return report;
 }
 
-const file=process.argv[2];
-if(!file){console.error('Usage: node scripts/ledger-reconciliation.mjs <firebase-rtdb-export.json>');process.exit(2);}
-let parsed;
-try{parsed=JSON.parse(fs.readFileSync(file,'utf8'));}catch(error){console.error('Cannot read/parse Firebase export:',error.message);process.exit(2);}
-const result=analyze(parsed);
-process.stdout.write(JSON.stringify(result,null,2)+'\n');
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const file=process.argv[2];
+  if(!file){console.error('Usage: node scripts/ledger-reconciliation.mjs <firebase-rtdb-export.json>');process.exit(2);}
+  let parsed;
+  try{parsed=JSON.parse(fs.readFileSync(file,'utf8'));}catch(error){console.error('Cannot read/parse Firebase export:',error.message);process.exit(2);}
+  const result=analyze(parsed);
+  process.stdout.write(JSON.stringify(result,null,2)+'\\n');
+}
