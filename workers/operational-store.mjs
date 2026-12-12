@@ -82,17 +82,30 @@ export class OperationalStore {
     }
     if(operation==='outbox-read'){
       const cursor=input.cursor?String(input.cursor):'';
-      if(cursor&&(!cursor.startsWith('ledger:outbox:')||cursor.length>160))return json({ok:false,error:'Invalid outbox cursor'},400);
-      const rows=await this.ctx.storage.list({prefix:'ledger:outbox:',startAfter:cursor||undefined,limit:100});
-      const items=[];
-      for(const [key,row] of rows){
-        if(row?.status!=='pending')continue;
-        const event=await this.ctx.storage.get('ledger:event:'+row.eventId);
-        if(event)items.push({outbox:row,event});
+      const cursorMatch=cursor.match(/^ledger:outbox:([A-Za-z0-9_-]{1,64}):(\\d{16}):([A-Za-z0-9_-]{16,128})$/);
+      if(cursor&&!cursorMatch)return json({ok:false,error:'Invalid outbox cursor'},400);
+      const after=cursorMatch?{employeeId:cursorMatch[1],version:Number(cursorMatch[2]),eventId:cursorMatch[3]}:null;
+      const pending=[];
+      let scanCursor='';
+      while(true){
+        const options={prefix:'ledger:outbox:',limit:1000};
+        if(scanCursor)options.startAfter=scanCursor;
+        const rows=await this.ctx.storage.list(options);
+        if(!rows.size)break;
+        for(const row of rows.values()){
+          if(row?.status!=='pending')continue;
+          const event=await this.ctx.storage.get('ledger:event:'+row.eventId);
+          if(event)pending.push({outbox:row,event});
+        }
+        const keys=[...rows.keys()];
+        scanCursor=keys[keys.length-1];
+        if(rows.size<1000)break;
       }
-      items.sort((a,b)=>Number(a.outbox.createdAt)-Number(b.outbox.createdAt)||String(a.event.employeeId).localeCompare(String(b.event.employeeId))||Number(a.event.ledgerVersion||0)-Number(b.event.ledgerVersion||0));
-      const keys=[...rows.keys()];
-      return json({ok:true,items,hasMore:rows.size>=100,nextCursor:rows.size>=100?keys[keys.length-1]:null,serverTime:now});
+      pending.sort((a,b)=>String(a.event.employeeId).localeCompare(String(b.event.employeeId))||Number(a.event.ledgerVersion||0)-Number(b.event.ledgerVersion||0)||String(a.event.eventId).localeCompare(String(b.event.eventId)));
+      const remaining=after?pending.filter(item=>String(item.event.employeeId)>after.employeeId||(String(item.event.employeeId)===after.employeeId&&(Number(item.event.ledgerVersion||0)>after.version||(Number(item.event.ledgerVersion||0)===after.version&&String(item.event.eventId)>after.eventId)))):pending;
+      const items=remaining.slice(0,100),hasMore=remaining.length>100,last=items[items.length-1];
+      const nextCursor=hasMore&&last?'ledger:outbox:'+last.event.employeeId+':'+String(last.event.ledgerVersion).padStart(16,'0')+':'+last.event.eventId:null;
+      return json({ok:true,items,hasMore,nextCursor,serverTime:now});
     }
     if(operation==='outbox-ack'){
       const eventId=String(input.eventId||'');
