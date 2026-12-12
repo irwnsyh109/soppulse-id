@@ -89,8 +89,14 @@ const badAuditReason=await call({operation:'ledger-commit',uid:uidA,sessionId:re
 assert.equal(badAuditReason.status,400,'every changed Individual Audit aspect must include a reason');
 const auditNoDelta=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{eventId:'audit-event-00000006',employeeId:'EMP002',type:'individual_audit_session',scoreDate:'2026-12-12',previousValues:{grooming:0,uniform:-5,hygiene:0,posture:0},values:{grooming:0},reasons:{grooming:'Tidak berubah'}}});
 assert.equal(auditNoDelta.status,400,'unchanged aspects must not be submitted as an audit change');
+const invalidQuiz=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{...event,eventId:'quiz-event-00000004',passCount:51,failCount:0},quizRules});
+assert.equal(invalidQuiz.status,400,'Pop Quiz counts must be bounded');
+const auditMissingTeam=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{...event,eventId:'audit-event-00000001',type:'audit_area',delta:-5}});
+assert.equal(auditMissingTeam.status,400,'Audit Area requires team attribution');
+assert.equal((await call({operation:'claim',uid:'bad'})).status,400);
+assert.equal((await object.fetch(new Request('https://operational-store.internal/session',{method:'GET'}))).status,405);
 // One-time zero-baseline reset clears all old Ledger state and fences active sessions.
-const reset=await call({operation:'ledger-reset',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation});
+const reset=await call({operation:'ledger-reset',uid:uidA});
 assert.equal(reset.status,200);
 assert.equal(reset.body.reset.baseline,0);
 assert.equal(reset.body.reset.status,'completed');
@@ -101,15 +107,9 @@ const afterResetLease=await call({operation:'claim',uid:uidA});
 const afterResetCommit=await call({operation:'ledger-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...event,eventId:'quiz-event-after-reset1',passCount:1,failCount:0},quizRules});
 assert.equal(afterResetCommit.status,200);
 assert.equal(afterResetCommit.body.balance,5,'first post-reset transaction must start from zero');
-const repeatedReset=await call({operation:'ledger-reset',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation});
+const repeatedReset=await call({operation:'ledger-reset',uid:uidA});
 assert.equal(repeatedReset.status,200);
 assert.equal(repeatedReset.body.alreadyReset,true,'reset is one-time and idempotent');
 assert.equal((await call({operation:'outbox-read'})).body.items.length,1,'repeated reset must preserve new transactions');
 
-const invalidQuiz=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{...event,eventId:'quiz-event-00000004',passCount:51,failCount:0},quizRules});
-assert.equal(invalidQuiz.status,400,'Pop Quiz counts must be bounded');
-const auditMissingTeam=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{...event,eventId:'audit-event-00000001',type:'audit_area',delta:-5}});
-assert.equal(auditMissingTeam.status,400,'Audit Area requires team attribution');
-assert.equal((await call({operation:'claim',uid:'bad'})).status,400);
-assert.equal((await object.fetch(new Request('https://operational-store.internal/session',{method:'GET'}))).status,405);
 console.log('OperationalStore Durable Object tests passed: shared coordinator, per-UID leases, simultaneous claims, stale fencing and release isolation.');
