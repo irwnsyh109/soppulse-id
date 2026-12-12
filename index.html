@@ -1282,14 +1282,12 @@ function scoreBreakdown(emp) {
   const excused = !checkedInToday;
   const inactive = !checkedInToday;
   const base = 0;
-  const c = defaultChecks(emp.checks), R = getRules();
-  const areaDelta = c.areaFindings.reduce((sum, f) => sum + (f.severity === 'berat' ? R.pts.dirtyHeavy : f.severity === 'sedang' ? R.pts.dirtyMedium : R.pts.dirtyLight), 0);
-  const improvementDelta = c.areaImprovements.length * R.pts.remedial;
-  const individualDelta = Object.values(c.individualAudit).reduce((sum,v)=>sum+v,0);
-  // Legacy assessment values are retired. All new points must come from the server Ledger.
-  const delta = 0;
-  const raw = 0;
-  return { base: 0, delta, raw, score: 0, checks: c, areaDelta: 0, improvementDelta: 0, individualDelta: 0, absent, excused, status, checkedInToday };
+  const c = defaultChecks(emp.checks);
+  // Daily score is projected only from a committed server Ledger event.
+  const ledgerScoreDate=String(emp.ledgerScoreDate||'');
+  const delta=ledgerScoreDate===effectiveDate?safeNumber(emp.ledgerDailyScore,0):0;
+  const raw=delta;
+  return {base,delta,raw,score:raw,checks:c,areaDelta:0,improvementDelta:0,individualDelta:0,absent,excused,status,checkedInToday};
 }
 
 function syncEmp(emp) {
@@ -1314,11 +1312,15 @@ function syncEmp(emp) {
   emp.checkIn = toMin(emp.checkIn) !== null ? String(emp.checkIn) : '';
   emp.scoreDate = /^\d{4}-\d{2}-\d{2}$/.test(String(emp.scoreDate || '')) ? String(emp.scoreDate) : '';
   delete emp.checkOut; delete emp.shift; delete emp.lateWaivedOn;
-  // Opening balance is zero. These compatibility fields are never a scoring source.
-  emp.baseScore = 0; emp.finalScore = 0; emp.liveScore = 0; emp.closingScore = 0;
-  emp.manualAdj = 0;
+  // Compatibility fields mirror the server-projected daily Ledger value only.
+  emp.ledgerBalance = Math.max(-Number.MAX_SAFE_INTEGER,Math.min(Number.MAX_SAFE_INTEGER,Math.trunc(safeNumber(emp.ledgerBalance,0))));
+  emp.ledgerDailyScore = Math.max(-Number.MAX_SAFE_INTEGER,Math.min(Number.MAX_SAFE_INTEGER,Math.trunc(safeNumber(emp.ledgerDailyScore,0))));
+  emp.ledgerScoreDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(emp.ledgerScoreDate||''))?String(emp.ledgerScoreDate):'';
+  const todayLedgerScore=emp.ledgerScoreDate===todayKey()?emp.ledgerDailyScore:0;
+  emp.baseScore=0;emp.finalScore=todayLedgerScore;emp.liveScore=todayLedgerScore;emp.closingScore=todayLedgerScore;
+  emp.manualAdj=0;
   emp.dailySnapshots = Object.fromEntries(Object.entries(emp.dailySnapshots || {}).map(([day, snapshot]) => [
-    day, {...snapshot, netScore:0}
+    day, {...snapshot, netScore:safeNumber(snapshot?.netScore,0)}
   ]));
   delete emp.pointlog;
   delete emp.history;
@@ -1939,6 +1941,7 @@ const ZERO_SCORE_LOG_ACTIONS = new Set(['POP_QUIZ_SUBMIT','AUDIT_AREA','AUDIT_IN
 function zeroScoreEmployeeRecord(raw,id){
   const next={...(raw||{}),id:String(raw?.id||id)};
   next.baseScore=0;next.finalScore=0;next.liveScore=0;next.closingScore=0;next.manualAdj=0;
+  next.ledgerBalance=0;next.ledgerDailyScore=0;next.ledgerScoreDate='';
   const oldChecks=raw?.checks&&typeof raw.checks==='object'?raw.checks:{};
   const pendingQuiz=Array.isArray(oldChecks.quizSessions)?oldChecks.quizSessions.filter(row=>row?.ledgerStatus==='pending'):[];
   const pendingAudit=Array.isArray(oldChecks.individualAuditHistory)?oldChecks.individualAuditHistory.filter(row=>row?.ledgerStatus==='pending'):[];
