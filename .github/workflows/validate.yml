@@ -43,6 +43,8 @@ jobs:
         run: |
           node --check workers/spv-auth.mjs
           node --check workers/operational-store.mjs
+          node --check workers/ledger-projector.mjs
+          node tests/ledger-projector.test.mjs
           node tests/operational-store.test.mjs
           node tests/spv-auth.test.mjs
           node tests/spv-auth-routes.test.mjs
