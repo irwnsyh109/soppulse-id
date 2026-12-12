@@ -5,6 +5,14 @@ const SESSION_ID_RE = /^[A-Za-z0-9_-]{20,128}$/;
 
 async function jsonBody(request,maxBytes=2048){const raw=await request.text();if(raw.length>maxBytes)throw Object.assign(new Error('Payload too large'),{status:413});try{return JSON.parse(raw||'{}');}catch(_){throw Object.assign(new Error('Invalid JSON'),{status:400});}}
 async function sessionRequest(env,uid,input){if(!env.OPERATIONAL_STORE)return {ok:false,status:503,error:'OperationalStore is not configured'};const id=env.OPERATIONAL_STORE.idFromName('soppulse-single-installation-v1'),stub=env.OPERATIONAL_STORE.get(id);const res=await stub.fetch('https://operational-store.internal/session',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...input,uid})});let data;try{data=await res.json();}catch(_){return {ok:false,status:503,error:'OperationalStore returned an invalid response'};}return {...data,status:res.status};}
+async function projectorSecretMatches(provided,expected){
+  if(typeof provided!=='string'||typeof expected!=='string'||!expected)return false;
+  const a=new TextEncoder().encode(provided),b=new TextEncoder().encode(expected);
+  let diff=a.length^b.length;const length=Math.max(a.length,b.length);
+  for(let i=0;i<length;i++)diff|=(a[i]||0)^(b[i]||0);
+  return diff===0;
+}
+
 async function readQuizRules(env,token){
   let databaseUrl;
   try{databaseUrl=new URL(String(env.FIREBASE_DATABASE_URL||''));}catch(_){throw Object.assign(new Error('Firebase Database URL is not configured'),{status:503});}
@@ -142,6 +150,23 @@ export default {
       }});
     }
     if (origin && origin !== allowedOrigin) return json({ok:false,error:'Origin not allowed'},403);
+    const projectorRoutes=new Map([
+      ['/internal/ledger/outbox/read','outbox-read'],
+      ['/internal/ledger/outbox/ack','outbox-ack']
+    ]);
+    if(projectorRoutes.has(url.pathname)){
+      if(request.method!=='POST')return json({ok:false,error:'Method not allowed'},405);
+      if(!env.LEDGER_PROJECTOR_TOKEN)return json({ok:false,error:'Ledger projector secret is not configured'},503);
+      if(!await projectorSecretMatches(request.headers.get('x-ledger-projector-token')||'',String(env.LEDGER_PROJECTOR_TOKEN)))return json({ok:false,error:'Projector authorization required'},401);
+      if(!env.OPERATIONAL_STORE)return json({ok:false,error:'OperationalStore is not configured'},503);
+      let payload;try{payload=await jsonBody(request,1024);}catch(error){return json({ok:false,error:error.message},error.status||400);}
+      const operation=projectorRoutes.get(url.pathname);
+      const id=env.OPERATIONAL_STORE.idFromName('soppulse-single-installation-v1');
+      const stub=env.OPERATIONAL_STORE.get(id);
+      const response=await stub.fetch('https://operational-store.internal/outbox',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({operation,eventId:payload.eventId})});
+      let data;try{data=await response.json();}catch(_){return json({ok:false,error:'OperationalStore returned an invalid response'},503);}
+      return json(data,response.status);
+    }
     if (url.pathname === '/api/spv/auth-check' && request.method === 'GET') {
       const result = await authorizeSpvRequest(request,env);
       if (!result.ok) return json({ok:false,error:result.reason},result.status,origin || allowedOrigin);
