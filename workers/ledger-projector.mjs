@@ -68,7 +68,7 @@ export async function resetLedgerProjection(env){
   const account=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
   if(!account.client_email||!account.private_key)throw new Error('Firebase service account JSON is invalid');
   const token=await serviceAccessToken(account);
-  const paths=['soppulse_v11/ledgerProjection','soppulse_v11/pointlog','soppulse_v11/audits'];
+  const paths=['soppulse_v11/ledgerProjection','soppulse_v11/pointlog'];
   for(const path of paths){
     const response=await firebaseRequest(base,path,token,{method:'DELETE'});
     if(!response.ok)throw new Error('Firebase legacy scoring cleanup failed at '+path+': HTTP '+response.status);
