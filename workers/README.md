@@ -66,3 +66,10 @@ The `/api/spv/ledger/commit` route accepts Pop Quiz outcome counts (`passCount`,
 Before any test Worker deployment, set `FIREBASE_DATABASE_URL` to the exact HTTPS Realtime Database root URL in the Worker environment. It must be a Firebase RTDB host (`*.firebaseio.com` or `*.firebasedatabase.app`). Do not use the placeholder in `wrangler.spv-auth.toml`. The authenticated SPV must have read access to `soppulse_v11/meta/rules/pts`; the current embedded Firebase Rules permit authenticated reads of `meta`.
 
 This is still not a complete ledger cutover: the browser currently writes the legacy employee score/profile before committing the ledger event. The RTDB employee projection is not yet driven by the outbox, so the event ledger is not yet the source of truth for leaderboard display. Keep the PR in draft and do not deploy until projection, retries, and reconciliation are complete.
+
+
+## Durable Ledger outbox handoff
+
+Ledger commits write `ledger:outbox:<eventId>` in the same Durable Object transaction as the event and employee balance. The internal Worker routes `POST /internal/ledger/outbox/read` and `POST /internal/ledger/outbox/ack` are protected by the `LEDGER_PROJECTOR_TOKEN` secret (header `x-ledger-projector-token`). The read operation returns up to 100 pending outbox rows with their committed events; acknowledgement is idempotent and changes a row to `acknowledged`.
+
+**Important:** acknowledgement means a downstream projector has durably applied the event, not merely read it. No RTDB projector or scheduled delivery is enabled yet. Do not acknowledge events until an idempotent Firebase projection and reconciliation process are implemented and tested. The endpoints are internal plumbing, not a completed leaderboard integration.
