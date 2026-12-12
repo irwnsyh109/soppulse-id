@@ -70,7 +70,7 @@ try{
 
   const malformed=await worker.fetch(new Request('https://worker.example/api/spv/session/check',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'short',generation:0})}),env);
   assert.equal(malformed.status,400);
-  assert.equal(forwarded.operation,'heartbeat','malformed tuples must not reach the coordinator');
+  assert.equal(forwarded.operation,'ledger-commit','malformed tuples must not reach the coordinator');
 
   const badOrigin=await worker.fetch(new Request('https://worker.example/api/spv/session/claim',{method:'POST',headers:{origin:'https://evil.example',authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),env);
   assert.equal(badOrigin.status,403);
