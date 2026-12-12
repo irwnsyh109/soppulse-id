@@ -5,6 +5,17 @@ const SESSION_ID_RE = /^[A-Za-z0-9_-]{20,128}$/;
 
 async function jsonBody(request,maxBytes=2048){const raw=await request.text();if(raw.length>maxBytes)throw Object.assign(new Error('Payload too large'),{status:413});try{return JSON.parse(raw||'{}');}catch(_){throw Object.assign(new Error('Invalid JSON'),{status:400});}}
 async function sessionRequest(env,uid,input){if(!env.OPERATIONAL_STORE)return {ok:false,status:503,error:'OperationalStore is not configured'};const id=env.OPERATIONAL_STORE.idFromName('soppulse-single-installation-v1'),stub=env.OPERATIONAL_STORE.get(id);const res=await stub.fetch('https://operational-store.internal/session',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...input,uid})});let data;try{data=await res.json();}catch(_){return {ok:false,status:503,error:'OperationalStore returned an invalid response'};}return {...data,status:res.status};}
+async function readQuizRules(env,token){
+  let databaseUrl;
+  try{databaseUrl=new URL(String(env.FIREBASE_DATABASE_URL||''));}catch(_){throw Object.assign(new Error('Firebase Database URL is not configured'),{status:503});}
+  if(databaseUrl.protocol!=='https:'||databaseUrl.username||databaseUrl.password||databaseUrl.search||databaseUrl.hash||databaseUrl.pathname!=='/'||!/(?:^|\\.)(?:firebaseio\\.com|firebasedatabase\\.app)$/i.test(databaseUrl.hostname)){
+    throw Object.assign(new Error('Firebase Database URL is invalid'),{status:503});
+  }
+  const url=databaseUrl.origin+'/soppulse_v11/meta/rules/pts.json?auth='+encodeURIComponent(token);
+  const response=await fetch(url,{headers:{accept:'application/json'}});
+  if(!response.ok)throw Object.assign(new Error('Unable to read authoritative Pop Quiz rules from Firebase'),{status:503});
+  return normalizeQuizRules(await response.json());
+}
 
 function json(body, status=200, origin=null) {
   const headers = { 'content-type':'application/json; charset=utf-8', 'cache-control':'no-store', 'x-content-type-options':'nosniff', 'vary':'Origin' };
@@ -110,6 +121,7 @@ export async function authorizeSpvRequest(request, env, fetchImpl=fetch) {
   }
 }
 
+import { normalizeQuizRules } from './quiz-scoring.mjs';
 import { OperationalStore } from './operational-store.mjs';
 import { SpvSessionLease } from './spv-session-lease.mjs'; // retained for the historical v1 DO migration
 export { OperationalStore, SpvSessionLease };
@@ -139,13 +151,19 @@ export default {
     if (!routes.has(url.pathname) || request.method !== 'POST') return json({ok:false,error:'Not found'},404);
     const auth = await authorizeSpvRequest(request,env);
     if (!auth.ok) return json({ok:false,error:auth.reason},auth.status,origin || allowedOrigin);
+    const bearerMatch=(request.headers.get('authorization')||'').match(/^Bearer ([^\\s]+)$/i);
+    const bearerToken=bearerMatch?.[1]||'';
     let input;
     try { input = await jsonBody(request); } catch(error) { return json({ok:false,error:error.message},error.status || 400,origin || allowedOrigin); }
     const operation = url.pathname === '/api/spv/ledger/commit' ? 'ledger-commit' : url.pathname.split('/').pop();
     if (operation !== 'claim' && (!SESSION_ID_RE.test(String(input.sessionId || '')) || !Number.isSafeInteger(Number(input.generation)) || Number(input.generation) < 1)) return json({ok:false,error:'Valid sessionId and generation required'},400,origin || allowedOrigin);
     if (operation === 'ledger-commit' && (!input.event || typeof input.event !== 'object' || Array.isArray(input.event))) return json({ok:false,error:'Ledger event object required'},400,origin || allowedOrigin);
-    const result = await sessionRequest(env,auth.uid,{operation,sessionId:input.sessionId,generation:input.generation,event:input.event});
+    let quizRules=null;
+    if(operation==='ledger-commit'&&input.event?.type==='pop_quiz_session'){
+      try{quizRules=await readQuizRules(env,bearerToken);}catch(error){return json({ok:false,error:error.message||'Pop Quiz rules unavailable'},error.status||503,origin||allowedOrigin);}
+    }
+    const result = await sessionRequest(env,auth.uid,{operation,sessionId:input.sessionId,generation:input.generation,event:input.event,quizRules});
     if (!result.ok) return json({ok:false,error:result.error || 'Session operation failed',active:result.active === true},result.status || 503,origin || allowedOrigin);
-    return json({ok:true,uid:auth.uid,role:auth.role,sessionId:result.sessionId,generation:result.generation,expiresAt:result.expiresAt,active:result.active,serverTime:result.serverTime},200,origin || allowedOrigin);
+    return json({ok:true,uid:auth.uid,role:auth.role,sessionId:result.sessionId,generation:result.generation,expiresAt:result.expiresAt,active:result.active,serverTime:result.serverTime,event:result.event||null,balance:result.balance,duplicate:result.duplicate===true},200,origin || allowedOrigin);
   }
 };
