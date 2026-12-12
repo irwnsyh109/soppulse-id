@@ -124,23 +124,29 @@ export async function runLedgerProjection(env){
   const account=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
   if(!account.client_email||!account.private_key)throw new Error('Firebase service account JSON is invalid');
   const firebaseToken=await serviceAccessToken(account);
-  let cursor='',processed=0,duplicates=0,acknowledged=0,pages=0;
-  while(pages<MAX_PAGES&&processed<MAX_EVENTS){
+  let cursor='',processed=0,duplicates=0,acknowledged=0,failed=0,pages=0;
+  const failures=[];
+  while(pages<MAX_PAGES&&processed+failed<MAX_EVENTS){
     const page=await callOutbox(apiUrl.toString(),'/internal/ledger/outbox/read',apiToken,cursor?{cursor}:{});
     pages++;
     for(const item of page.items||[]){
-      if(processed>=MAX_EVENTS)break;
+      if(processed+failed>=MAX_EVENTS)break;
       const event=item?.event;
-      if(!event||!ID_RE.test(String(event.eventId||'')))throw new Error('Outbox returned an invalid event');
-      const result=await projectEvent(base,firebaseToken,event);
-      if(result.status==='already-projected')duplicates++;
-      await callOutbox(apiUrl.toString(),'/internal/ledger/outbox/ack',apiToken,{eventId:event.eventId});
-      processed++;acknowledged++;
+      try{
+        if(!event||!ID_RE.test(String(event.eventId||'')))throw new Error('Outbox returned an invalid event');
+        const result=await projectEvent(base,firebaseToken,event);
+        if(result.status==='already-projected')duplicates++;
+        await callOutbox(apiUrl.toString(),'/internal/ledger/outbox/ack',apiToken,{eventId:event.eventId});
+        processed++;acknowledged++;
+      }catch(error){
+        failed++;
+        failures.push({eventId:String(event?.eventId||'unknown').slice(0,128),error:String(error?.message||error).slice(0,200)});
+      }
     }
     if(!page.hasMore||!page.nextCursor)break;
     cursor=String(page.nextCursor);
   }
-  return {status:'processed',processed,duplicates,acknowledged,pages,at:new Date().toISOString()};
+  return {status:failed?'processed_with_errors':'processed',processed,duplicates,acknowledged,failed,failures,pages,at:new Date().toISOString()};
 }
 export default {
   async fetch(request,env){
