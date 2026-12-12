@@ -172,13 +172,32 @@ export default {
       if (!result.ok) return json({ok:false,error:result.reason},result.status,origin || allowedOrigin);
       return json({ok:true,role:result.role,serverTime:new Date().toISOString(),uid:result.uid},200,origin || allowedOrigin);
     }
-    const routes = new Set(['/api/spv/session/claim','/api/spv/session/heartbeat','/api/spv/session/check','/api/spv/session/release','/api/spv/ledger/commit']);
+    const routes = new Set(['/api/spv/session/claim','/api/spv/session/heartbeat','/api/spv/session/check','/api/spv/session/release','/api/spv/ledger/commit','/api/spv/ledger/reset']);
     if (!routes.has(url.pathname) || request.method !== 'POST') return json({ok:false,error:'Not found'},404);
     const auth = await authorizeSpvRequest(request,env);
     if (!auth.ok) return json({ok:false,error:auth.reason},auth.status,origin || allowedOrigin);
     const bearerToken=(request.headers.get('authorization')||'').slice(7).trim();
     let input;
     try { input = await jsonBody(request); } catch(error) { return json({ok:false,error:error.message},error.status || 400,origin || allowedOrigin); }
+    const isLedgerReset=url.pathname==='/api/spv/ledger/reset';
+    if(isLedgerReset&&auth.role!=='admin')return json({ok:false,error:'Only an authorized Firebase admin may reset the Ledger'},403,origin||allowedOrigin);
+    if(isLedgerReset){
+      if(!SESSION_ID_RE.test(String(input.sessionId||''))||!Number.isSafeInteger(Number(input.generation))||Number(input.generation)<1)return json({ok:false,error:'Valid sessionId and generation required'},400,origin||allowedOrigin);
+      const projectorToken=String(env.LEDGER_PROJECTOR_TOKEN||'');
+      let projectorUrl;
+      try{projectorUrl=new URL(String(env.LEDGER_PROJECTOR_URL||''));}catch(_){return json({ok:false,error:'LEDGER_PROJECTOR_URL is not configured'},503,origin||allowedOrigin);}
+      if(projectorUrl.protocol!=='https:'||projectorUrl.username||projectorUrl.password||projectorUrl.search||projectorUrl.hash||projectorUrl.pathname!=='/'||!projectorToken)return json({ok:false,error:'Ledger projection reset is not configured securely'},503,origin||allowedOrigin);
+      const reset=await sessionRequest(env,auth.uid,{operation:'ledger-reset',sessionId:input.sessionId,generation:input.generation});
+      if(!reset.ok)return json({ok:false,error:reset.error||'Ledger reset failed',active:reset.active===true},reset.status||503,origin||allowedOrigin);
+      try{
+        const projectionResponse=await fetch(new URL('/internal/ledger/reset',projectorUrl.origin),{method:'POST',headers:{'content-type':'application/json','x-ledger-projector-token':projectorToken},body:'{}'});
+        let projectionBody={};try{projectionBody=await projectionResponse.json();}catch(_){}
+        if(!projectionResponse.ok||projectionBody.ok!==true)return json({ok:false,error:projectionBody.error||'Ledger projection reset failed; safely retry the reset after signing in again',ledgerStoreReset:true},503,origin||allowedOrigin);
+        return json({ok:true,ledgerStoreReset:true,projectionReset:true,alreadyReset:reset.alreadyReset===true,serverTime:reset.serverTime},200,origin||allowedOrigin);
+      }catch(error){
+        return json({ok:false,error:'Ledger store reset completed but projection cleanup failed: '+String(error?.message||error).slice(0,160),ledgerStoreReset:true},503,origin||allowedOrigin);
+      }
+    }
     const operation = url.pathname === '/api/spv/ledger/commit' ? 'ledger-commit' : url.pathname.split('/').pop();
     if (operation !== 'claim' && (!SESSION_ID_RE.test(String(input.sessionId || '')) || !Number.isSafeInteger(Number(input.generation)) || Number(input.generation) < 1)) return json({ok:false,error:'Valid sessionId and generation required'},400,origin || allowedOrigin);
     if (operation === 'ledger-commit' && (!input.event || typeof input.event !== 'object' || Array.isArray(input.event))) return json({ok:false,error:'Ledger event object required'},400,origin || allowedOrigin);
