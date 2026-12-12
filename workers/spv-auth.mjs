@@ -151,8 +151,7 @@ export default {
     if (!routes.has(url.pathname) || request.method !== 'POST') return json({ok:false,error:'Not found'},404);
     const auth = await authorizeSpvRequest(request,env);
     if (!auth.ok) return json({ok:false,error:auth.reason},auth.status,origin || allowedOrigin);
-    const bearerMatch=(request.headers.get('authorization')||'').match(/^Bearer ([^\\s]+)$/i);
-    const bearerToken=bearerMatch?.[1]||'';
+    const bearerToken=(request.headers.get('authorization')||'').slice(7).trim();
     let input;
     try { input = await jsonBody(request); } catch(error) { return json({ok:false,error:error.message},error.status || 400,origin || allowedOrigin); }
     const operation = url.pathname === '/api/spv/ledger/commit' ? 'ledger-commit' : url.pathname.split('/').pop();
