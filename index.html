@@ -1942,6 +1942,7 @@ async function runZeroScoreResetMigration(){
   const button=$('btn-zero-score-reset'),status=$('score-reset-status');
   const setStatus=value=>{if(status)status.textContent=value;};
   if(button)button.disabled=true;
+  let serverResetStarted=false;
   try{
     if(!window.confirm('Reset seluruh skor lama dan mulai semua karyawan dari 0 poin? Tindakan ini menghapus riwayat penilaian lama dan tidak dapat dibatalkan.'))return;
     if(window.prompt('Ketik RESET SKOR 0 untuk melanjutkan:')!=='RESET SKOR 0')return;
@@ -1988,6 +1989,7 @@ async function runZeroScoreResetMigration(){
       method:'POST',headers:{authorization:'Bearer '+await user.getIdToken(),'content-type':'application/json'},body:'{}'
     });
     let resetBody={};try{resetBody=await resetResponse.json();}catch(_){}
+    serverResetStarted=resetBody.ledgerStoreReset===true||resetBody.ok===true;
     if(!resetResponse.ok||resetBody.ok!==true)throw new Error(resetBody.error||'Reset Ledger server gagal.');
     if(Object.keys(updates).length){
       const rootUpdate={};
@@ -2025,6 +2027,10 @@ async function runZeroScoreResetMigration(){
     try{
       if(firebaseDb&&firebaseAuth?.currentUser)await firebaseDb.ref(P_META+'/scoreReset').set({version:ZERO_SCORE_RESET_VERSION,status:'failed',failedAt:Date.now(),actorUid:firebaseAuth.currentUser.uid,error:String(error?.message||error).slice(0,180)});
     }catch(_){}
+    if(serverResetStarted&&firebaseAuth?.currentUser){
+      stopSpvLeaseHeartbeat();spvLease=null;
+      try{await firebaseAuth.signOut();}catch(_){}
+    }
   }finally{
     applyZeroScoreResetAccess();
   }
