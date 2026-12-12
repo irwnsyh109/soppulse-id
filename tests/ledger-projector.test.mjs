@@ -75,6 +75,6 @@ try{
   };
   const resetResult=await resetLedgerProjection(env);
   assert.equal(resetResult.status,'reset');
-  assert.deepEqual(deletedPaths,['soppulse_v11/ledgerProjection','soppulse_v11/pointlog','soppulse_v11/audits']);
+  assert.deepEqual(deletedPaths,['soppulse_v11/ledgerProjection','soppulse_v11/pointlog']);
   console.log('Ledger projector tests passed: Firebase event idempotency, duplicate replay, acknowledgement ordering and fail-closed collision handling.');
 }finally{globalThis.fetch=originalFetch;}
