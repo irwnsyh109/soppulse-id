@@ -70,6 +70,6 @@ This is still not a complete ledger cutover: the browser currently writes the le
 
 ## Durable Ledger outbox handoff
 
-Ledger commits write `ledger:outbox:<eventId>` in the same Durable Object transaction as the event and employee balance. The internal Worker routes `POST /internal/ledger/outbox/read` and `POST /internal/ledger/outbox/ack` are protected by the `LEDGER_PROJECTOR_TOKEN` secret (header `x-ledger-projector-token`). The read operation returns up to 100 pending outbox rows with their committed events; acknowledgement is idempotent and changes a row to `acknowledged`.
+Ledger commits write `ledger:outbox:<eventId>` in the same Durable Object transaction as the event and employee balance. The internal Worker routes `POST /internal/ledger/outbox/read` and `POST /internal/ledger/outbox/ack` are protected by the `LEDGER_PROJECTOR_TOKEN` secret (header `x-ledger-projector-token`). The read operation returns a cursor-paginated page of up to 100 pending outbox rows with their committed events (continue with nextCursor while hasMore is true); acknowledgement is idempotent and changes a row to `acknowledged`.
 
 **Important:** acknowledgement means a downstream projector has durably applied the event, not merely read it. No RTDB projector or scheduled delivery is enabled yet. Do not acknowledge events until an idempotent Firebase projection and reconciliation process are implemented and tested. The endpoints are internal plumbing, not a completed leaderboard integration.
