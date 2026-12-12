@@ -62,8 +62,8 @@ assert.equal(firstOutboxPage.status,200);
 assert.equal(firstOutboxPage.body.items.length,0,'first page can contain already acknowledged rows');
 assert.equal(firstOutboxPage.body.hasMore,true);
 const nextOutboxPage=await call({operation:'outbox-read',cursor:firstOutboxPage.body.nextCursor});
-assert.equal(nextOutboxPage.body.items.length,1,'cursor pagination must reach pending rows after acknowledged history');
-assert.equal(nextOutboxPage.body.items[0].event.eventId,'quiz-event-00000003');
+assert.equal(nextOutboxPage.body.items.length,2,'cursor pagination must reach all pending rows after acknowledged history');
+assert.deepEqual(nextOutboxPage.body.items.map(x=>x.event.eventId).sort(),['quiz-event-00000003','quiz-event-nextday01'].sort());
 
 const auditBaseline={grooming:0,uniform:0,hygiene:0,posture:0};
 const auditFirst=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{eventId:'audit-event-00000001',employeeId:'EMP002',type:'individual_audit_session',scoreDate:'2026-12-12',previousValues:auditBaseline,values:{grooming:-10,uniform:-5},reasons:{grooming:'Rambut tidak rapi',uniform:'Name tag tidak dipakai'}}});
