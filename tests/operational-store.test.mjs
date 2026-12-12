@@ -26,7 +26,8 @@ assert.equal((await call({operation:'check',uid:uidB,sessionId:b.body.sessionId,
 const event={eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_session',scoreDate:'2026-12-12',passCount:1,failCount:2,question:'SOP kasir',delta:9999};
 const quizRules={quizPass:5,quizFail:-5};
 const commit=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event,quizRules});
-assert.equal(commit.status,200);assert.equal(commit.body.balance,-5);assert.equal(commit.body.event.delta,-5);assert.equal(commit.body.event.correctDelta,5);assert.equal(commit.body.event.wrongDelta,-10);assert.equal(commit.body.duplicate,false);
+assert.equal(commit.status,200);assert.equal(commit.body.balance,-5);assert.equal(commit.body.event.delta,-5);assert.equal(commit.body.event.correctDelta,5);assert.equal(commit.body.event.wrongDelta,-10);
+assert.equal(commit.body.event.dailyBalanceAfter,-5,'dated quiz points must update the daily balance');assert.equal(commit.body.duplicate,false);
 const outboxRead=await call({operation:'outbox-read'});
 assert.equal(outboxRead.status,200);
 assert.equal(outboxRead.body.items.length,1,'committed ledger event must appear in the durable outbox');
@@ -49,6 +50,12 @@ const replayAfterRenewal=await call({operation:'ledger-commit',uid:uidA,sessionI
 assert.equal(replayAfterRenewal.status,200);assert.equal(replayAfterRenewal.body.duplicate,true,'same actor and payload must be idempotent after session renewal');
 const zeroNet=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{...event,eventId:'quiz-event-00000003',passCount:1,failCount:1},quizRules});
 assert.equal(zeroNet.status,200);assert.equal(zeroNet.body.event.delta,0);assert.equal(zeroNet.body.balance,-5,'zero-net quiz session must be recorded without changing balance');
+assert.equal(zeroNet.body.event.dailyBalanceAfter,-5,'zero-net quiz must preserve the daily balance');
+const nextDayQuiz=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{...event,eventId:'quiz-event-nextday01',scoreDate:'2026-12-13',passCount:2,failCount:0},quizRules});
+assert.equal(nextDayQuiz.status,200);
+assert.equal(nextDayQuiz.body.event.dailyBalanceAfter,10,'next-day quiz points must start a fresh daily balance');
+const quizWithoutDate=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{...event,eventId:'quiz-event-nodate01',scoreDate:null},quizRules});
+assert.equal(quizWithoutDate.status,400,'dated point events must reject missing WIB dates');
 for(let i=0;i<100;i++)storage.data.set('ledger:outbox:000000000000'+String(i).padStart(4,'0'),{eventId:'archived-'+i,status:'acknowledged',createdAt:i});
 const firstOutboxPage=await call({operation:'outbox-read'});
 assert.equal(firstOutboxPage.status,200);
