@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import {runLedgerProjection} from '../workers/ledger-projector.mjs';
+
+globalThis.crypto=webcrypto;
+const pair=await webcrypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+const der=new Uint8Array(await webcrypto.subtle.exportKey('pkcs8',pair.privateKey));
+const pem='-----BEGIN PRIVATE KEY-----\n'+Buffer.from(der).toString('base64').match(/.{1,64}/g).join('\n')+'\n-----END PRIVATE KEY-----';
+const serviceAccount={client_email:'ledger-projector@soppulse-beta-12345.iam.gserviceaccount.com',private_key:pem};
+const env={FIREBASE_DATABASE_URL:'https://soppulse-beta-12345-default-rtdb.firebaseio.com',LEDGER_OUTBOX_API_URL:'https://worker.example',LEDGER_PROJECTOR_TOKEN:'projector-secret',FIREBASE_SERVICE_ACCOUNT_JSON:JSON.stringify(serviceAccount)};
+const events=[
+  {eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_session',delta:5,createdAt:1000,balanceAfter:5},
+  {eventId:'quiz-event-00000002',employeeId:'EMP001',type:'pop_quiz_session',delta:-5,createdAt:2000,balanceAfter:0}
+];
+const originalFetch=globalThis.fetch;
+let acked=[],writes=0,duplicateReads=0;
+globalThis.fetch=async(url,init={})=>{
+  const target=new URL(String(url));
+  if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
+  if(target.hostname==='worker.example'){
+    assert.equal(init.headers['x-ledger-projector-token'],'projector-secret');
+    const body=JSON.parse(init.body||'{}');
+    if(target.pathname.endsWith('/read'))return new Response(JSON.stringify({ok:true,items:events.map(event=>({outbox:{eventId:event.eventId,status:'pending'},event})),hasMore:false,nextCursor:null}),{status:200});
+    if(target.pathname.endsWith('/ack')){acked.push(body.eventId);return new Response(JSON.stringify({ok:true}),{status:200});}
+  }
+  if(target.hostname.endsWith('firebaseio.com')){
+    assert.equal(target.searchParams.get('access_token'),'firebase-oauth-token');
+    if(init.method==='PUT'){
+      writes++;
+      if(target.pathname.endsWith('/quiz-event-00000002.json'))return new Response('precondition failed',{status:412});
+      return new Response('null',{status:200});
+    }
+    if(!init.method&&target.pathname.endsWith('/quiz-event-00000002.json')){
+      duplicateReads++;
+      return new Response(JSON.stringify(events[1]),{status:200});
+    }
+  }
+  throw new Error('Unexpected fetch: '+url);
+};
+try{
+  const result=await runLedgerProjection(env);
+  assert.equal(result.processed,2);
+  assert.equal(result.duplicates,1);
+  assert.equal(result.acknowledged,2);
+  assert.deepEqual(acked,['quiz-event-00000001','quiz-event-00000002']);
+  assert.equal(writes,2);
+  assert.equal(duplicateReads,1);
+  await assert.rejects(()=>runLedgerProjection({...env,FIREBASE_DATABASE_URL:'http://insecure.example'}),/HTTPS Firebase RTDB root/);
+  const badEvent={...events[0],eventId:'quiz-event-00000003'};
+  acked=[];
+  globalThis.fetch=async(url,init={})=>{
+    const target=new URL(String(url));
+    if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
+    if(target.hostname==='worker.example'){
+      if(target.pathname.endsWith('/read'))return new Response(JSON.stringify({ok:true,items:[{event:badEvent}],hasMore:false}),{status:200});
+      if(target.pathname.endsWith('/ack')){acked.push(JSON.parse(init.body).eventId);return new Response(JSON.stringify({ok:true}),{status:200});}
+    }
+    if(target.hostname.endsWith('firebaseio.com')){
+      if(init.method==='PUT')return new Response('precondition failed',{status:412});
+      return new Response(JSON.stringify({...badEvent,delta:999}),{status:200});
+    }
+    throw new Error('Unexpected fetch: '+url);
+  };
+  await assert.rejects(()=>runLedgerProjection(env),/event ID collision/);
+  assert.deepEqual(acked,[],'a mismatched existing projection must never be acknowledged');
+  console.log('Ledger projector tests passed: Firebase event idempotency, duplicate replay, acknowledgement ordering and fail-closed collision handling.');
+}finally{globalThis.fetch=originalFetch;}
