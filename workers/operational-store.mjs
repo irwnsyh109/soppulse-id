@@ -88,9 +88,9 @@ export class OperationalStore {
         try{auditFields=normalizeIndividualAudit(raw.previousValues,raw.values,raw.reasons);delta=auditFields.delta;}
         catch(error){return json({ok:false,error:error.message||'Invalid Individual Audit session'},error.status||400);}
       }
-      const event={eventId:String(raw.eventId||''),employeeId:String(raw.employeeId||''),delta,type,actorUid:uid,sessionId,generation,scoreDate:type==='individual_audit_session'?String(raw.scoreDate||''):null,teamId:raw.teamId?String(raw.teamId):null,auditSessionId:raw.auditSessionId?String(raw.auditSessionId):null,reason:raw.reason?String(raw.reason).trim():null,evidenceRef:raw.evidenceRef?String(raw.evidenceRef).trim():null,...quizFields,...(type==='individual_audit_session'?{auditPreviousValues:auditFields.previous,auditValues:auditFields.values,auditReasons:auditFields.reasons}: {})};
+      const event={eventId:String(raw.eventId||''),employeeId:String(raw.employeeId||''),delta,type,actorUid:uid,sessionId,generation,scoreDate:raw.scoreDate?String(raw.scoreDate):null,teamId:raw.teamId?String(raw.teamId):null,auditSessionId:raw.auditSessionId?String(raw.auditSessionId):null,reason:raw.reason?String(raw.reason).trim():null,evidenceRef:raw.evidenceRef?String(raw.evidenceRef).trim():null,...quizFields,...(type==='individual_audit_session'?{auditPreviousValues:auditFields.previous,auditValues:auditFields.values,auditReasons:auditFields.reasons}: {})};
       if(!/^[A-Za-z0-9_-]{16,128}$/.test(event.eventId)||!/^[A-Za-z0-9_-]{1,64}$/.test(event.employeeId))return json({ok:false,error:'Invalid event or employee id'},400);
-      if(type==='individual_audit_session'&&!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(event.scoreDate))return json({ok:false,error:'Individual Audit requires a valid WIB scoreDate'},400);
+      if(['pop_quiz_session','individual_audit_session'].includes(type)&&!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(event.scoreDate||''))return json({ok:false,error:'Point event requires a valid WIB scoreDate'},400);
       if(!Number.isSafeInteger(event.delta)||Math.abs(event.delta)>10000||(event.delta===0&&!['pop_quiz_session','individual_audit_session'].includes(type)))return json({ok:false,error:'Invalid point delta'},400);
       if(!new Set(['pop_quiz_session','individual_audit_session','audit_area','individual_audit_reward','spv_appreciation','point_adjustment']).has(event.type))return json({ok:false,error:'Unsupported ledger event type'},400);
       if(event.type==='audit_area'&&!event.teamId)return json({ok:false,error:'Audit Area events require team attribution'},400);
@@ -112,9 +112,11 @@ export class OperationalStore {
         const balanceKey='ledger:balance:'+event.employeeId,previous=Number(await txn.get(balanceKey)||0);
         if(!Number.isSafeInteger(previous))throw new Error('Stored ledger balance is invalid');
         const balance=previous+event.delta;if(!Number.isSafeInteger(balance))throw new Error('Ledger balance overflow');
-        const committed={...event,createdAt:now,balanceAfter:balance};
+        let dailyBalanceAfter=null;
+        if(event.scoreDate){const dailyKey='ledger:daily-balance:'+event.employeeId+':'+event.scoreDate;const dailyPrevious=Number(await txn.get(dailyKey)||0);if(!Number.isSafeInteger(dailyPrevious))throw new Error('Stored daily Ledger balance is invalid');dailyBalanceAfter=dailyPrevious+event.delta;if(!Number.isSafeInteger(dailyBalanceAfter))throw new Error('Daily Ledger balance overflow');await txn.put(dailyKey,dailyBalanceAfter);}
+        const committed={...event,createdAt:now,balanceAfter:balance,dailyBalanceAfter};
         await txn.put(eventKey,committed);await txn.put(balanceKey,balance);await txn.put('ledger:outbox:'+event.eventId,{eventId:event.eventId,status:'pending',createdAt:now});
-        return {duplicate:false,event:committed,balance};
+        return {duplicate:false,event:committed,balance,dailyBalance:dailyBalanceAfter};
       });
       if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Event id already used with a different payload':result.auditConflict?'Individual Audit baseline differs from the last committed session':'SPV session is no longer active'},409);
       return json({ok:true,...result,serverTime:now});
