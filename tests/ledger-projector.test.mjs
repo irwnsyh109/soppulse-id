@@ -130,7 +130,10 @@ try{
       throw new Error('Unexpected recovery/concurrency fetch: '+url);
     };
     if(failFirstAck){
-      await assert.rejects(()=>runLedgerProjection(env),/simulated ack outage/);
+      const firstAttempt=await runLedgerProjection(env);
+      assert.equal(firstAttempt.status,'processed_with_errors');
+      assert.equal(firstAttempt.failed,1,'failed acknowledgement must remain pending and be reported');
+      assert.equal(firstAttempt.acknowledged,0);
       assert.equal(employee.ledgerVersion,1,'Firebase projection must have committed before the failed acknowledgement');
       assert.equal(employee.ledgerBalance,7);
       assert.equal(employeePatchCount,1);
