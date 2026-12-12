@@ -1297,7 +1297,13 @@ function syncEmp(emp) {
   // Remove legacy scoring inputs while retaining pending Ledger retry records.
   emp.checks.areaFindings = [];
   emp.checks.areaImprovements = [];
-  emp.checks.individualAudit = {};
+  emp.checks.individualAudit = {grooming:0,uniform:0,hygiene:0,posture:0};
+  emp.checks.individualAuditHistory = emp.checks.individualAuditHistory.filter(row =>
+    row?.ledgerStatus === 'pending' && row.id && row.scoreDate && row.previousValues && row.values && row.reasons
+  );
+  emp.checks.quizSessions = emp.checks.quizSessions.filter(row =>
+    row?.ledgerStatus === 'pending' && row.id && row.scoreDate && Number.isFinite(Number(row.passCount)) && Number.isFinite(Number(row.failCount))
+  );
   emp.checks.quizPassCount = 0;
   emp.checks.quizFailCount = 0;
   emp.checks.quizDraftPassCount = 0;
@@ -1311,6 +1317,9 @@ function syncEmp(emp) {
   // Opening balance is zero. These compatibility fields are never a scoring source.
   emp.baseScore = 0; emp.finalScore = 0; emp.liveScore = 0; emp.closingScore = 0;
   emp.manualAdj = 0;
+  emp.dailySnapshots = Object.fromEntries(Object.entries(emp.dailySnapshots || {}).map(([day, snapshot]) => [
+    day, {...snapshot, netScore:0}
+  ]));
   delete emp.pointlog;
   delete emp.history;
   return emp;
