@@ -68,7 +68,7 @@ try{
     if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
     if(target.hostname.endsWith('firebaseio.com')&&init.method==='DELETE'){
       assert.equal(target.searchParams.get('access_token'),'firebase-oauth-token');
-      deletedPaths.push(target.pathname.replace(/^\\//,'').replace(/\\.json$/,''));
+      deletedPaths.push(target.pathname.slice(1,-5));
       return new Response('null',{status:200});
     }
     throw new Error('Unexpected reset fetch: '+url);
