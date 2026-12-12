@@ -59,11 +59,10 @@ assert.equal(quizWithoutDate.status,400,'dated point events must reject missing 
 for(let i=0;i<100;i++)storage.data.set('ledger:outbox:000000000000'+String(i).padStart(4,'0'),{eventId:'archived-'+i,status:'acknowledged',createdAt:i});
 const firstOutboxPage=await call({operation:'outbox-read'});
 assert.equal(firstOutboxPage.status,200);
-assert.equal(firstOutboxPage.body.items.length,0,'first page can contain already acknowledged rows');
-assert.equal(firstOutboxPage.body.hasMore,true);
-const nextOutboxPage=await call({operation:'outbox-read',cursor:firstOutboxPage.body.nextCursor});
-assert.equal(nextOutboxPage.body.items.length,2,'cursor pagination must reach all pending rows after acknowledged history');
-assert.deepEqual(nextOutboxPage.body.items.map(x=>x.event.eventId).sort(),['quiz-event-00000003','quiz-event-nextday01'].sort());
+assert.equal(firstOutboxPage.body.items.length,2,'outbox scan must skip acknowledged history and return every pending event');
+assert.equal(firstOutboxPage.body.hasMore,false);
+assert.deepEqual(firstOutboxPage.body.items.map(x=>x.event.eventId),['quiz-event-00000003','quiz-event-nextday01'],'pending events must be globally ordered by employee and ledger version, not random event ID keys');
+assert.equal((await call({operation:'outbox-read',cursor:'ledger:outbox:bad'})).status,400,'outbox cursor must be a valid employee/version tuple');
 
 const auditBaseline={grooming:0,uniform:0,hygiene:0,posture:0};
 const auditFirst=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{eventId:'audit-event-00000001',employeeId:'EMP002',type:'individual_audit_session',scoreDate:'2026-12-12',previousValues:auditBaseline,values:{grooming:-10,uniform:-5},reasons:{grooming:'Rambut tidak rapi',uniform:'Name tag tidak dipakai'}}});
