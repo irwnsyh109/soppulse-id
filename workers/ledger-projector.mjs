@@ -13,7 +13,7 @@ function pemBytes(pem){
 function base64Url(value){
   const bytes=value instanceof Uint8Array?value:new TextEncoder().encode(String(value));
   let binary='';for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);
-  return btoa(binary).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');
+  return btoa(binary).replaceAll('+','-').replaceAll('/','_').replaceAll('=','');
 }
 async function serviceAccessToken(account){
   const now=Math.floor(Date.now()/1000);
