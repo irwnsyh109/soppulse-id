@@ -2044,7 +2044,7 @@ async function submitPopQuiz() {
   if(pass+fail<1){showToast('Isi jumlah jawaban tepat atau gagal terlebih dahulu.','warning');return;}
   const before=JSON.parse(JSON.stringify(emp)),oldScore=Number(emp.finalScore),ts=Date.now(),points=pass*getRules().pts.quizPass+fail*getRules().pts.quizFail;
   c.quizPassCount=Math.min(50,Number(c.quizPassCount||0)+pass);c.quizFailCount=Math.min(50,Number(c.quizFailCount||0)+fail);
-  const quizSessionId=uid('QUIZ');const quizEntry={id:quizSessionId,question,passCount:pass,failCount:fail,points,ts,by:currentUser?.email||spvName||'SPV',ledgerStatus:'pending'};c.quizSessions.push(quizEntry);
+  const quizSessionId=uid('QUIZ'),scoreDate=String(emp.scoreDate||todayKey());const quizEntry={id:quizSessionId,scoreDate,question,passCount:pass,failCount:fail,points,ts,by:currentUser?.email||spvName||'SPV',ledgerStatus:'pending'};c.quizSessions.push(quizEntry);
   c.quizSessions=c.quizSessions.slice(-100);c.quizDraftPassCount=0;c.quizDraftFailCount=0;c.quizQuestion='';c.quizLocked=true;
   const reason='Submit kuis: '+question+' • Tepat '+pass+' • Gagal '+fail;
   pointMeta = {category:'Pop-Quiz',reason,kind:'auto', txId: quizSessionId};syncEmp(emp);
@@ -2054,7 +2054,7 @@ async function submitPopQuiz() {
   try{await withTimeout(firebaseDb.ref(P_EMP+'/'+emp.id).set(pub),15000);
     addLog('POP_QUIZ_SUBMIT',emp.id,'Tepat '+pass+' • Gagal '+fail+' • '+question);
     try{
-      const ledgerResult=await commitSpvLedgerEvent({eventId:quizSessionId,employeeId:String(emp.id),type:'pop_quiz_session',passCount:pass,failCount:fail,question});
+      const ledgerResult=await commitSpvLedgerEvent({eventId:quizSessionId,employeeId:String(emp.id),type:'pop_quiz_session',scoreDate,passCount:pass,failCount:fail,question});
       quizEntry.ledgerStatus='committed';
       quizEntry.ledgerTransactionId=String(ledgerResult.event?.eventId||quizSessionId);
       quizEntry.ledgerDelta=Number.isSafeInteger(Number(ledgerResult.event?.delta))?Number(ledgerResult.event.delta):points;
@@ -2075,8 +2075,9 @@ async function retryPendingPopQuizLedger(eventId) {
   emp.checks=defaultChecks(emp.checks);
   const entry=emp.checks.quizSessions.find(x=>String(x.id)===String(eventId));
   if(!entry||entry.ledgerStatus!=='pending'){showToast('Transaksi ini tidak berstatus pending.','info');return;}
+  if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(entry.scoreDate||''))){showToast('Tanggal transaksi lama tidak tercatat. Perlu rekonsiliasi manual; retry otomatis ditahan agar poin tidak masuk ke hari yang salah.','warning');return;}
   try{
-    const result=await commitSpvLedgerEvent({eventId:String(entry.id),employeeId:String(emp.id),type:'pop_quiz_session',passCount:Number(entry.passCount),failCount:Number(entry.failCount),question:String(entry.question||'')});
+    const result=await commitSpvLedgerEvent({eventId:String(entry.id),employeeId:String(emp.id),type:'pop_quiz_session',scoreDate:String(entry.scoreDate),passCount:Number(entry.passCount),failCount:Number(entry.failCount),question:String(entry.question||'')});
     entry.ledgerStatus='committed';
     entry.ledgerTransactionId=String(result.event?.eventId||entry.id);
     entry.ledgerDelta=Number.isSafeInteger(Number(result.event?.delta))?Number(result.event.delta):Number(entry.points||0);
