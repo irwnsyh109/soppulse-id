@@ -110,11 +110,11 @@ export function analyze(input) {
     const archiveSource={...object(root.months),...object(root.monthlyArchives)};
     const legacyAverageMonths=Object.entries(archiveSource)
       .filter(([key,archive])=>{
-        const month=String(key).match(/(\\d{4}-\\d{2})$/)?.[1] || String(archive?.month||'');
+        const month=String(key).match(/([0-9]{4}-[0-9]{2})$/)?.[1] || String(archive?.month||'');
         const row=archive?.[employeeId] || archive?.employees?.[employeeId];
-        return /^\\d{4}-\\d{2}$/.test(month) && row && row.net==null && Number.isFinite(Number(row.avg));
+        return /^[0-9]{4}-[0-9]{2}$/.test(month) && row && row.net==null && Number.isFinite(Number(row.avg));
       })
-      .map(([key,archive])=>String(key).match(/(\\d{4}-\\d{2})$/)?.[1] || String(archive?.month||''));
+      .map(([key,archive])=>String(key).match(/([0-9]{4}-[0-9]{2})$/)?.[1] || String(archive?.month||''));
     const legacyScore={finalScore:num(emp.finalScore),liveScore:num(emp.liveScore),closingScore:num(emp.closingScore),scoreDate:emp.scoreDate||null};
     const row={
       employeeId, name:String(emp.name||emp.employeeName||''),
