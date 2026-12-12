@@ -23,6 +23,10 @@ const originalFetch=globalThis.fetch;
 globalThis.fetch=async (url,init={})=>{
   if(String(url).startsWith('https://www.googleapis.com/service_accounts/'))
     return new Response(JSON.stringify({keys:[jwk]}),{status:200});
+  if(String(url).startsWith('https://projector.example/')){
+    assert.equal(init.headers['x-ledger-projector-token'],'projector-test-secret');
+    return new Response(JSON.stringify({ok:true,status:'reset'}),{status:200});
+  }
   if(String(url).startsWith('https://soppulse-beta-12345-default-rtdb.firebaseio.com/')){
     assert.equal(init.headers.authorization,'Bearer '+token,'Firebase ID token must be sent in the Authorization header');
     return new Response(JSON.stringify({quizPass:7,quizFail:-4}),{status:200});
@@ -33,7 +37,7 @@ let forwarded=null, namespaceUid=null, forwardedCount=0;
 const env={
   FIREBASE_PROJECT_ID:projectId,FIREBASE_API_KEY:'test-api-key',LEDGER_PROJECTOR_TOKEN:'projector-test-secret',FIREBASE_DATABASE_URL:'https://soppulse-beta-12345-default-rtdb.firebaseio.com',
   SPV_UID_ALLOWLIST:'spv-user-12345678',ADMIN_UID_ALLOWLIST:'',
-  APP_ORIGIN:'https://irwnsyh109.github.io',
+  APP_ORIGIN:'https://irwnsyh109.github.io',LEDGER_PROJECTOR_URL:'https://projector.example',
   OPERATIONAL_STORE:{
     idFromName(name){namespaceUid=name;return name;},
     get(id){assert.equal(id,'soppulse-single-installation-v1');return {async fetch(_url,init){forwarded=JSON.parse(init.body);forwardedCount++;return new Response(JSON.stringify({ok:true,sessionId:'a'.repeat(32),generation:7,expiresAt:Date.now()+300000,active:true}),{status:200});}};}
@@ -89,6 +93,16 @@ try{
   assert.equal(forwardedCount,forwardsBeforeMissingConfig,'missing rule configuration must not reach the Durable Object');
   const missingEvent=await worker.fetch(new Request('https://worker.example/api/spv/ledger/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7})}),env);
   assert.equal(missingEvent.status,400,'ledger route must require an event payload');
+
+  const nonAdminReset=await worker.fetch(new Request('https://worker.example/api/spv/ledger/reset',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),env);
+  assert.equal(nonAdminReset.status,403,'SPV role cannot run a destructive score reset');
+  const adminEnv={...env,ADMIN_UID_ALLOWLIST:'spv-user-12345678'};
+  const reset=await worker.fetch(new Request('https://worker.example/api/spv/ledger/reset',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),adminEnv);
+  assert.equal(reset.status,200,JSON.stringify(await reset.clone().json()));
+  assert.equal(forwarded.operation,'ledger-reset','admin reset must reach the Durable Object');
+  const resetComplete=await worker.fetch(new Request('https://worker.example/api/spv/ledger/reset/complete',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),adminEnv);
+  assert.equal(resetComplete.status,200);
+  assert.equal(forwarded.operation,'ledger-reset-complete','only the admin route may finalize the reset');
 
   const malformed=await worker.fetch(new Request('https://worker.example/api/spv/session/check',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'short',generation:0})}),env);
   assert.equal(malformed.status,400);
