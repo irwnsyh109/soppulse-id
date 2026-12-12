@@ -4065,6 +4065,19 @@ function attachRealtimeListeners() {
       lsSet(LS_EMP(selfEmpId), emp);
       renderApp();
     });
+    const attendanceUid=firebaseAuth.currentUser.uid;
+    on(P_ATTENDANCE+'/'+attendanceUid,days=>{
+      const attendance=days&&days[todayKey()];
+      const emp=findEmp(selfEmpId);
+      if(attendance&&attendance.date===todayKey()&&attendance.status==='present'&&String(attendance.empId)===String(selfEmpId)){
+        todayAttendanceByEmp[selfEmpId]=true;
+        if(emp){emp.checkIn=String(attendance.checkIn||'');emp.attendanceStatus='present';emp.scoreDate=todayKey();}
+      }else{
+        delete todayAttendanceByEmp[selfEmpId];
+        if(emp){emp.checkIn='';emp.attendanceStatus='off';}
+      }
+      renderApp();
+    });
   }
   // logs/requests/appeals hanya boleh dibaca admin (ADMIN_COND) -> pasang hanya untuk sesi admin
   if (isAdminSession) {
