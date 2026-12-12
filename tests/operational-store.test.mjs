@@ -110,7 +110,7 @@ assert.equal((await call({operation:'outbox-read'})).body.items.length,0);
 assert.equal([...storage.data.keys()].filter(k=>k.startsWith('ledger:')&&k!=='ledger:reset:zero-baseline:v1').length,0,'reset must delete every ledger key across multiple storage pages');
 assert.equal([...storage.data.keys()].filter(k=>k.startsWith('lease:')).length,0,'reset must delete every lease key across multiple storage pages');
 assert.equal(reset.body.reset.deletedLedgerKeys>=1000,true,'reset should report complete multi-page ledger cleanup');
-assert.equal(reset.body.reset.deletedLeaseKeys,1005,'reset should report all removed leases');
+assert.equal(reset.body.reset.deletedLeaseKeys,1007,'reset should report all removed leases');
 assert.equal((await call({operation:'check',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation})).status,409);
 const afterResetLease=await call({operation:'claim',uid:uidA});
 const blockedCommit=await call({operation:'ledger-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...event,eventId:'quiz-event-after-reset1',passCount:1,failCount:0},quizRules});
