@@ -1341,6 +1341,20 @@ function saveMeta(broadcast = true) {
   if (broadcast && syncChannel) { try { syncChannel.postMessage({ type:'META', ts: meta.lastUpdated }); } catch(_) {} }
 }
 
+function employeeOperationalPatch(emp) {
+  const patch = { ...emp };
+  // Ledger owns balances, compatibility score fields, and daily score snapshots.
+  // Omit them from client writes so stale local copies cannot overwrite a newer projection.
+  for (const key of ['ledgerBalance','ledgerDailyScore','ledgerScoreDate','ledgerVersion',
+    'baseScore','finalScore','liveScore','closingScore','manualAdj','dailySnapshots']) delete patch[key];
+  delete patch.pwHash;
+  delete patch.firebaseEmail;
+  // Legacy score history is retired; null removes any pre-migration remnants.
+  patch.pointlog = null;
+  patch.history = null;
+  return patch;
+}
+
 function saveEmp(emp, broadcast = true) {
   if (!emp) return;
   pointMeta = null;
@@ -1349,10 +1363,8 @@ function saveEmp(emp, broadcast = true) {
   emp.updatedAt = Date.now();
   lsSet(LS_EMP(emp.id), emp);
   if (canPush()) {
-    const pub = { ...emp };
-    delete pub.pwHash;        // ALWAYS strip hash — never send to RTDB
-    delete pub.firebaseEmail;
-    trackWrite('karyawan ' + emp.id, firebaseDb.ref(P_EMP + '/' + emp.id).set(pub)).catch(() => {});
+    const patch = employeeOperationalPatch(emp);
+    trackWrite('karyawan ' + emp.id, firebaseDb.ref(P_EMP + '/' + emp.id).update(patch)).catch(() => {});
   }
   if (broadcast && syncChannel) { try { syncChannel.postMessage({ type:'EMP', id: emp.id }); } catch(_) {} }
 }
@@ -2211,8 +2223,8 @@ async function submitPopQuiz() {
   const reason='Submit kuis: '+question+' • Tepat '+pass+' • Gagal '+fail;
   pointMeta = {category:'Pop-Quiz',reason,kind:'auto', txId: quizSessionId};syncEmp(emp);
   emp.updatedAt=ts;lsSet(LS_EMP(emp.id),emp);
-  const pub={...emp};delete pub.pwHash;delete pub.firebaseEmail;
-  try{await withTimeout(firebaseDb.ref(P_EMP+'/'+emp.id).set(pub),15000);
+  const patch=employeeOperationalPatch(emp);
+  try{await withTimeout(firebaseDb.ref(P_EMP+'/'+emp.id).update(patch),15000);
     addLog('POP_QUIZ_SUBMIT',emp.id,'Tepat '+pass+' • Gagal '+fail+' • '+question);
     try{
       const ledgerResult=await commitSpvLedgerEvent({eventId:quizSessionId,employeeId:String(emp.id),type:'pop_quiz_session',scoreDate,passCount:pass,failCount:fail,question});
@@ -2388,8 +2400,8 @@ async function approveSignup(empId, ok) {
     if (ok) {
       const existing = findEmp(empId);
       const emp = syncEmp(existing || { id: empId, name: String(p.name || '').slice(0, 60), division: String(p.division || 'Kasir'), attendanceStatus: 'off', checks: {}, history: [], createdAt: Date.now() });
-      const pub = { ...emp }; delete pub.pwHash; delete pub.firebaseEmail;
-      await withTimeout(firebaseDb.ref(P_EMP + '/' + empId).set(pub), 12000);
+      const patch = employeeOperationalPatch(emp);
+      await withTimeout(firebaseDb.ref(P_EMP + '/' + empId).update(patch), 12000);
       await withTimeout(firebaseDb.ref(P_MEMBERS + '/' + p.uid).set({ status: 'approved', empId, ts: Date.now() }), 12000);
       employees[empId] = emp; lsSet(LS_EMP(empId), emp); persistEmployeeIds();
     } else {
@@ -2903,10 +2915,10 @@ async function saveIndividualAuditDraft(){
   pointMeta = {category:'Audit Individu',reason:detail,kind:'auto', txId: auditEventId};
   syncEmp(e);
   e.updatedAt=Date.now();lsSet(LS_EMP(e.id),e);
-  const pub={...e}; delete pub.pwHash; delete pub.firebaseEmail;
+  const patch=employeeOperationalPatch(e);
   individualAuditSaving=true;
   try {
-    await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id).set(pub),15000);
+    await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id).update(patch),15000);
     addLog('AUDIT_INDIVIDU',e.id,detail);
     try {
       const ledgerResult=await commitSpvLedgerEvent({eventId:auditEventId,employeeId:String(e.id),type:'individual_audit_session',scoreDate,previousValues,values,reasons});
