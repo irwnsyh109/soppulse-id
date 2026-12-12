@@ -2702,7 +2702,7 @@ function renderIndividualAuditBars(emp=getSelectedEmployee()){
        <div class="text-[10px] text-slate-500">Tersimpan: <b>${old}</b> • Perubahan: <b class="${v===old?'text-slate-500':'text-rose-700'}">${v-old}</b></div>
        <label class="block"><span class="block text-[10px] font-bold text-slate-600 mb-1">Catatan temuan ${v!==old?'<span class="text-rose-600">• wajib</span>':''}</span><input id="individual-reason-${k}" maxlength="240" oninput="setIndividualAuditReason('${k}',this.value)" placeholder="Catatan singkat..." value="${escapeHtml(individualAuditDraftReasons[k]||'')}" class="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs focus:border-violet-400 focus:ring-1 focus:ring-violet-100" /></label>
      </article>`;
-   }).join('');
+   }).join('') + (c.individualAuditHistory||[]).filter(row=>row.ledgerStatus==='pending'&&row.previousValues&&row.values&&row.reasons).map(row=>`<div class="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[10px] flex items-center justify-between gap-2"><span>Audit ${escapeHtml(row.id)} • Ledger pending</span><button type="button" onclick="retryPendingIndividualAuditLedger(&quot;${escapeHtml(row.id)}&quot;)" class="rounded-md bg-amber-600 px-2 py-1 font-bold text-white">Coba ulang</button></div>`).join('');
    if(keepId){const el=$(keepId);if(el){el.focus({preventScroll:true});try{el.setSelectionRange(caret[0],caret[1]);}catch(_){}}}
    const total=Object.values(individualAuditDraft).reduce((a,b)=>a+Number(b||0),0), totalEl=$('individual-audit-total');
    if(totalEl){totalEl.textContent=(total>0?'+':'')+total;totalEl.className='text-xl font-black '+(total<0?'text-rose-700':total>0?'text-emerald-700':'text-slate-800');}
@@ -2734,32 +2734,47 @@ async function saveIndividualAuditDraft(){
     values[k]=value;
     reasons[k]=String(individualAuditDraftReasons[k]).trim();
   });
-  const ts=Date.now();
-  const auditEventId=uid('IAUD');e.checks.individualAuditHistory.push({id:auditEventId,values,reasons,ts,by:currentUser?.email||spvName||'SPV'});
+  const ts=Date.now(),previousValues={...current};
+  const auditEventId=uid('IAUD');const auditRow={id:auditEventId,previousValues,values,reasons,ts,by:currentUser?.email||spvName||'SPV',ledgerStatus:'pending'};e.checks.individualAuditHistory.push(auditRow);
   e.checks.individualAuditHistory=e.checks.individualAuditHistory.slice(-100);
   const detail=changes.map(k=>`${labels[k]} ${values[k]} (${reasons[k]})`).join(' • ');
   pointMeta = {category:'Audit Individu',reason:detail,kind:'auto', txId: auditEventId};
   syncEmp(e);
   if(Number.isFinite(oldFinal) && Number(e.finalScore)!==oldFinal) logPoint(e,oldFinal,Number(e.finalScore),{category:'Audit Individu',reason:detail,kind:'auto',txId:auditEventId});
-  e.updatedAt=Date.now();
-  lsSet(LS_EMP(e.id),e);
+  e.updatedAt=Date.now();lsSet(LS_EMP(e.id),e);
   const pub={...e}; delete pub.pwHash; delete pub.firebaseEmail;
   individualAuditSaving=true;
   try {
     await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id).set(pub),15000);
     addLog('AUDIT_INDIVIDU',e.id,detail);
-    individualAuditDraft={...e.checks.individualAudit};
-    individualAuditDraftReasons={};
-    individualAuditDraftEmpId=e.id;
-    individualAuditDraftDirty=false;
+    try {
+      const ledgerResult=await commitSpvLedgerEvent({eventId:auditEventId,employeeId:String(e.id),type:'individual_audit_session',previousValues,values,reasons});
+      auditRow.ledgerStatus='committed';auditRow.ledgerDelta=Number(ledgerResult.event?.delta)||0;
+      await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id+'/checks/individualAuditHistory').set(e.checks.individualAuditHistory),10000);
+      showToast('Audit individu tersimpan; perubahan poin dihitung server per sesi.','success');
+    } catch(ledgerError) {
+      auditRow.ledgerStatus='pending';auditRow.ledgerError=String(ledgerError?.message||ledgerError).slice(0,180);
+      try{await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id+'/checks/individualAuditHistory').set(e.checks.individualAuditHistory),10000);}catch(_){}
+      showToast('Audit individu tersimpan, tetapi Ledger pending: '+fbErr(ledgerError)+'. Gunakan retry.','warning');
+    }
+    individualAuditDraft={...e.checks.individualAudit};individualAuditDraftReasons={};individualAuditDraftEmpId=e.id;individualAuditDraftDirty=false;
     renderApp();
-    showToast('Audit individu berhasil disimpan dan dikonfirmasi Firebase.','success');
   } catch(err) {
-    employees[e.id]=before;
-    lsSet(LS_EMP(e.id),before);
-    renderApp();
+    employees[e.id]=before;lsSet(LS_EMP(e.id),before);renderApp();
     showToast('Audit individu gagal tersimpan di Firebase: '+fbErr(err),'warning');
   } finally { pointMeta=null; individualAuditSaving=false; }
+}
+async function retryPendingIndividualAuditLedger(eventId){
+  if(!canEditAuditInputs()||!canPush())return;
+  const e=getSelectedEmployee();if(!e)return;e.checks=defaultChecks(e.checks);
+  const row=e.checks.individualAuditHistory.find(x=>String(x.id)===String(eventId));
+  if(!row||row.ledgerStatus!=='pending'||!row.previousValues||!row.values||!row.reasons){showToast('Audit ini tidak memiliki transaksi Ledger pending yang valid.','warning');return;}
+  try{
+    const result=await commitSpvLedgerEvent({eventId:String(row.id),employeeId:String(e.id),type:'individual_audit_session',previousValues:row.previousValues,values:row.values,reasons:row.reasons});
+    row.ledgerStatus='committed';row.ledgerDelta=Number(result.event?.delta)||0;delete row.ledgerError;
+    await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id+'/checks/individualAuditHistory').set(e.checks.individualAuditHistory),10000);
+    renderApp();showToast('Audit Individu berhasil direkonsiliasi ke Ledger.','success');
+  }catch(error){row.ledgerError=String(error?.message||error).slice(0,180);try{await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id+'/checks/individualAuditHistory').set(e.checks.individualAuditHistory),10000);}catch(_){}renderApp();showToast('Retry Audit Individu gagal: '+fbErr(error),'warning');}
 }
 function renderAreaImprovements(emp=getSelectedEmployee()){const root=$('area-improvements');if(!root||!emp)return;const rows=defaultChecks(emp.checks).areaImprovements,canEdit=canEditAuditInputs();root.innerHTML=rows.length?rows.slice().reverse().map(x=>`<div class="flex justify-between gap-2 p-2 rounded-lg bg-white border text-[10px]"><span><b>${escapeHtml(x.division)} • ${escapeHtml(x.brand)}</b><span class="block text-slate-500">${escapeHtml(x.note||'Perbaikan selesai')}</span></span><b class="text-emerald-700">+5</b>${canEdit?`<button onclick="removeAreaImprovement('${x.id}')" class="text-rose-600 px-2">✕</button>`:''}</div>`).join(''):'<p class="text-[10px] text-slate-400">Belum ada perbaikan tercatat.</p>';}
 function addAreaImprovement(){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;const division=($('improve-division')?.value||'').trim(),brand=($('improve-brand')?.value||'').trim(),note=($('improve-note')?.value||'').trim();if(!division||!brand){showToast('Isi divisi dan brand.','warning');return;}e.checks=defaultChecks(e.checks);e.checks.areaImprovements.push({id:uid('FIX'),division,brand,note,ts:Date.now()});pointMeta = {category:'Perbaikan Area',reason:division+' / '+brand+' selesai (+5)',kind:'auto', txId: uid('TX')};saveEmp(e);addLog('AREA_IMPROVEMENT',e.id,division+' / '+brand);renderApp();showToast('Perbaikan area dicatat: +5 poin.','success');}
@@ -4196,7 +4211,7 @@ Object.assign(window, {
   openEmployeeTabDemo, showRoleLanding, requestSpvAccess, closePinModal, verifySpvPin,
   openLoginModal, closeLoginModal, doLogin, openConfirm, closeConfirm,
   copyText, showToast, adjustDirtyCount, addAreaFinding, removeAreaFinding, addAreaImprovement, removeAreaImprovement, openIndividualAudit, adjustQuizPassCount,
-  adjustQuizFailCount, updateQuizQuestion, retryPendingPopQuizLedger, approveAppeal,
+  adjustQuizFailCount, updateQuizQuestion, retryPendingPopQuizLedger, retryPendingIndividualAuditLedger, approveAppeal,
   approveSignup, approveAllSignups, openEmployeeModal, closeEmployeeModal,
   changeLbPage, changeMonth, changeMonthlyPage, closeMonth, generateDemoMonthly,
   clearDemoMonthly,
