@@ -44,14 +44,14 @@ const sourceForRollover = {
   scoreDate:'2026-12-10',ledgerScoreDate:'2026-12-10',ledgerDailyScore:12,
   ledgerBalance:30,ledgerVersion:4,checks:{quizPassCount:99,areaFindings:[{severity:'berat'}]}
 };
-const rolled = buildRolloverEmployee(sourceForRollover,'EMP1','2026-12-10','2026-12-11',{},1234);
+const rolled = buildRolloverEmployee(sourceForRollover,'EMP1','2026-12-10','2026-12-11',{'2026-12-10':{date:'2026-12-10',status:'present'}},1234);
 assert.equal(rolled.dailySnapshots['2026-12-10'].netScore,12,
   'rollover must snapshot the Ledger daily balance');
 assert.equal(rolled.ledgerBalance,30,'rollover must preserve lifetime Ledger balance');
 assert.equal(rolled.ledgerVersion,4,'rollover must preserve Ledger sequence');
 assert.equal(rolled.finalScore,0,'new-day compatibility score must reset to zero');
 const retried = buildRolloverEmployee({...rolled,ledgerDailyScore:18,ledgerScoreDate:'2026-12-10'},
-  'EMP1','2026-12-10','2026-12-11',{},5678);
+  'EMP1','2026-12-10','2026-12-11',{'2026-12-10':{date:'2026-12-10',status:'present'}},5678);
 assert.equal(retried.dailySnapshots['2026-12-10'].netScore,12,
   'partial rollover retry must not replace an already-created prior-day snapshot');
 assert(workerSource.includes('getJson(base,EMP_PATH+\'/\'+id,token,true)'),
