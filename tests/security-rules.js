@@ -62,6 +62,20 @@ assert(html.includes('emp.checks.areaFindings = [];') && html.includes('emp.chec
   'legacy assessment aggregates must be cleared');
 assert(!html.includes('function logPoint(') && !html.includes('logPoint('),
   'legacy pointlog writer must be removed; new scoring is server Ledger-only');
+assert(html.includes('function zeroScoreEmployeeRecord(raw,id)'),
+  'one-time migration must have an explicit employee scoring reset transform');
+assert(html.includes('next.baseScore=0;next.finalScore=0;next.liveScore=0;next.closingScore=0;next.manualAdj=0;'),
+  'migration must set every legacy score field to zero');
+assert(html.includes('delete next.pointlog;delete next.history;delete next.dailySnapshots;'),
+  'migration must delete old point history and daily score snapshots');
+assert(html.includes("updates[P_MONTHS+'/'+month]=null;"),
+  'migration must delete old monthly leaderboard archives');
+assert(html.includes("/api/spv/ledger/reset/complete"),
+  'migration must finalize the server reset before enabling new Ledger transactions');
+assert(html.includes("window.prompt('Ketik RESET SKOR 0 untuk melanjutkan:')"),
+  'destructive reset must require explicit typed confirmation');
+assert(html.includes("meta.scoreReset?.status==='completed'"),
+  'migration must be guarded against repeat execution');
 const saveEmpStart = html.indexOf('function saveEmp(');
 const saveEmpEnd = html.indexOf('\n}', saveEmpStart);
 assert(saveEmpStart >= 0 && saveEmpEnd > saveEmpStart &&
