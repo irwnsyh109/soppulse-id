@@ -92,7 +92,11 @@ assert.equal(auditNoDelta.status,400,'unchanged aspects must not be submitted as
 const invalidQuiz=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{...event,eventId:'quiz-event-00000004',passCount:51,failCount:0},quizRules});
 assert.equal(invalidQuiz.status,400,'Pop Quiz counts must be bounded');
 const auditMissingTeam=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{...event,eventId:'audit-event-00000001',type:'audit_area',delta:-5}});
-assert.equal(auditMissingTeam.status,400,'Audit Area requires team attribution');
+assert.equal(auditMissingTeam.status,400,'Audit Area is not accepted as an employee Ledger transaction');
+const auditAreaWithTeam=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{...event,eventId:'audit-area-team-000001',type:'audit_area',teamId:'TEAM001',delta:-5}});
+assert.equal(auditAreaWithTeam.status,400,'team attribution alone must not route Audit Area points into an employee balance');
+const undatedReward=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{eventId:'audit-reward-000001',employeeId:'EMP004',type:'individual_audit_reward',delta:5,auditSessionId:'audit-session-000001'}});
+assert.equal(undatedReward.status,400,'every employee point event must carry a WIB score date so the projector cannot silently skip its balance');
 assert.equal((await call({operation:'claim',uid:'bad'})).status,400);
 assert.equal((await object.fetch(new Request('https://operational-store.internal/session',{method:'GET'}))).status,405);
 // One-time zero-baseline reset clears old state, blocks commits until completion,
