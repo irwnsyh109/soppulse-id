@@ -107,9 +107,14 @@ export function analyze(input) {
     const auditHistory=arr(emp.checks?.individualAuditHistory);
     const pendingQuiz=quizSessions.filter(x=>x?.ledgerStatus==='pending').length;
     const pendingAudit=auditHistory.filter(x=>x?.ledgerStatus==='pending').length;
-    const legacyAverageMonths=Object.entries(object(root.monthlyArchives))
-      .filter(([month,archive])=>/^\d{4}-\d{2}$/.test(month) && archive?.[employeeId] && archive[employeeId].net==null && Number.isFinite(Number(archive[employeeId].avg)))
-      .map(([month])=>month);
+    const archiveSource={...object(root.months),...object(root.monthlyArchives)};
+    const legacyAverageMonths=Object.entries(archiveSource)
+      .filter(([key,archive])=>{
+        const month=String(key).match(/(\\d{4}-\\d{2})$/)?.[1] || String(archive?.month||'');
+        const row=archive?.[employeeId] || archive?.employees?.[employeeId];
+        return /^\\d{4}-\\d{2}$/.test(month) && row && row.net==null && Number.isFinite(Number(row.avg));
+      })
+      .map(([key,archive])=>String(key).match(/(\\d{4}-\\d{2})$/)?.[1] || String(archive?.month||''));
     const legacyScore={finalScore:num(emp.finalScore),liveScore:num(emp.liveScore),closingScore:num(emp.closingScore),scoreDate:emp.scoreDate||null};
     const row={
       employeeId, name:String(emp.name||emp.employeeName||''),
