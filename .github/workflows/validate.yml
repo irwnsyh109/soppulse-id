@@ -44,6 +44,7 @@ jobs:
         run: |
           node --check workers/spv-auth.mjs
           node tests/spv-auth.test.mjs
+          node tests/spv-auth-routes.test.mjs
           node --check workers/spv-session-lease.mjs
           node tests/spv-session-lease.test.mjs
       - name: Check Firebase Rules security structure
