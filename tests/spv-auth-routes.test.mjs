@@ -62,7 +62,7 @@ try{
   assert.equal(forwarded.generation,7);
   const ledgerEvent={eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_session',passCount:2,failCount:1,question:'SOP kasir'};
   const ledger=await worker.fetch(new Request('https://worker.example/api/spv/ledger/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:ledgerEvent})}),env);
-  assert.equal(ledger.status,200);
+  assert.equal(ledger.status,200,JSON.stringify(await ledger.clone().json()));
   assert.equal(forwarded.operation,'ledger-commit');
   assert.equal(forwarded.uid,'spv-user-12345678');
   assert.equal(forwarded.event.eventId,ledgerEvent.eventId);
