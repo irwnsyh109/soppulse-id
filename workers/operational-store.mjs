@@ -74,7 +74,7 @@ export class OperationalStore {
         const event=await this.ctx.storage.get('ledger:event:'+row.eventId);
         if(event)items.push({outbox:row,event});
       }
-      items.sort((a,b)=>Number(a.outbox.createdAt)-Number(b.outbox.createdAt));
+      items.sort((a,b)=>Number(a.outbox.createdAt)-Number(b.outbox.createdAt)||String(a.event.employeeId).localeCompare(String(b.event.employeeId))||Number(a.event.ledgerVersion||0)-Number(b.event.ledgerVersion||0));
       const keys=[...rows.keys()];
       return json({ok:true,items,hasMore:rows.size>=100,nextCursor:rows.size>=100?keys[keys.length-1]:null,serverTime:now});
     }
