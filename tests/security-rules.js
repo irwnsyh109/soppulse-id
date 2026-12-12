@@ -74,8 +74,8 @@ assert(html.includes('next.baseScore=0;next.finalScore=0;next.liveScore=0;next.c
 assert(html.includes('delete next.pointlog;delete next.history;') &&
   html.includes("day,{...(snapshot&&typeof snapshot==='object'?snapshot:{}),netScore:0}"),
   'migration must delete old point history and zero daily score snapshots without deleting attendance metadata');
-assert(html.includes("row?.ledgerStatus==='pending'") && html.includes("quizLocked:pendingQuiz.length>0"),
-  'migration must preserve pending new-rule retry records and their quiz lock');
+assert(html.includes('individualAuditHistory:[],quizSessions:[]') && html.includes('quizLocked:false'),
+  'zero-baseline migration must discard all pre-reset pending and completed assessment retries');
 assert(html.includes("updates[P_MONTHS+'/'+month]=null;"),
   'migration must delete old monthly leaderboard archives');
 assert(html.includes("/api/spv/ledger/reset/complete"),
