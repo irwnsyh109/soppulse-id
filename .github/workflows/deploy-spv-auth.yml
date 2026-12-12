@@ -38,12 +38,6 @@ jobs:
           test -n "$SPV_UIDS" || { echo "SPV_UID_ALLOWLIST is empty"; exit 1; }
           test -n "$ADMIN_UIDS" || { echo "ADMIN_UID_ALLOWLIST is empty"; exit 1; }
 
-      - name: Configure Cloudflare account
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          printf '\\naccount_id = "%s"\\n' "$CLOUDFLARE_ACCOUNT_ID" >> wrangler.spv-auth.toml
-
       - name: Set Firebase API key secret
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
