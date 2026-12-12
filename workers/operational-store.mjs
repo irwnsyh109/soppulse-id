@@ -36,15 +36,31 @@ export class OperationalStore {
       const result=await this.ctx.storage.transaction(async txn=>{
         const markerKey='ledger:reset:zero-baseline:v1',marker=await txn.get(markerKey);
         if(marker?.status==='completed')return {alreadyReset:true,marker};
-        const ledgerRows=await txn.list({prefix:'ledger:',limit:1000});
-        let deletedLedgerKeys=0;
-        for(const ledgerKey of ledgerRows.keys()){
-          if(ledgerKey===markerKey)continue;
-          await txn.delete(ledgerKey);deletedLedgerKeys++;
+        let deletedLedgerKeys=0,ledgerCursor;
+        while(true){
+          const options={prefix:'ledger:',limit:1000};
+          if(ledgerCursor)options.startAfter=ledgerCursor;
+          const ledgerRows=await txn.list(options);
+          if(!ledgerRows.size)break;
+          const keys=[...ledgerRows.keys()];
+          for(const ledgerKey of keys){
+            if(ledgerKey!==markerKey){await txn.delete(ledgerKey);deletedLedgerKeys++;}
+          }
+          ledgerCursor=keys[keys.length-1];
+          if(ledgerRows.size<1000)break;
         }
-        const leaseRows=await txn.list({prefix:'lease:',limit:1000});
-        for(const leaseKey of leaseRows.keys())await txn.delete(leaseKey);
-        const resetMarker={version:1,status:'in_progress',baseline:0,startedAt:marker?.startedAt||now,lastAttemptAt:now,actorUid:uid,deletedLedgerKeys};
+        let deletedLeaseKeys=0,leaseCursor;
+        while(true){
+          const options={prefix:'lease:',limit:1000};
+          if(leaseCursor)options.startAfter=leaseCursor;
+          const leaseRows=await txn.list(options);
+          if(!leaseRows.size)break;
+          const keys=[...leaseRows.keys()];
+          for(const leaseKey of keys){await txn.delete(leaseKey);deletedLeaseKeys++;}
+          leaseCursor=keys[keys.length-1];
+          if(leaseRows.size<1000)break;
+        }
+        const resetMarker={version:1,status:'in_progress',baseline:0,startedAt:marker?.startedAt||now,lastAttemptAt:now,actorUid:uid,deletedLedgerKeys,deletedLeaseKeys};
         await txn.put(markerKey,resetMarker);
         return {alreadyReset:false,marker:resetMarker};
       });
