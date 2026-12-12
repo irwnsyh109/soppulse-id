@@ -50,51 +50,25 @@ assert(rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes("status'
   'only approved members may create QR attendance');
 
 
-const scoreFnMatch = html.match(/function scoreBreakdown\(emp\) \{[\s\S]*?return \{ base, delta, raw, score: ([^,]+), checks: c/);
-assert(scoreFnMatch, 'scoreBreakdown must expose the uncapped net score');
-assert.equal(scoreFnMatch[1].trim(), 'raw',
-  'net score must preserve negative values and must not cap positive totals');
-assert(!html.includes('Math.max(0, Math.min(500, raw))'),
-  'legacy 0–500 score clamp must be removed');
-assert(!html.includes('Math.max(0, Math.min(500, Number(emp.closingScore)))'),
-  'legacy closing-score clamp must be removed');
-assert(html.includes('emp.closingScore = b.score;'),
-  'closed score must be refreshed from the uncapped net score');
-
-
-const logPointMatch = html.match(/function logPoint\(emp, before, after, metaInfo\) \{([\s\S]*?)\n\}/);
-assert(logPointMatch, 'logPoint must exist');
-assert(logPointMatch[1].includes('metaInfo && metaInfo.txId'),
-  'ledger must reuse stable event transaction IDs');
-assert(logPointMatch[1].includes('if (ledger[txId])'),
-  'ledger must reject duplicate transaction IDs');
-assert(logPointMatch[1].includes('emp.pointlog = ledger'),
-  'ledger entry must be included in the employee record');
-
-assert(logPointMatch[1].includes('lsSet(LS_EMP(emp.id), emp)'),
-  'ledger changes must be persisted in the local employee record');
-assert(!logPointMatch[1].includes('firebaseDb.ref('),
-  'ledger must be included in the parent employee write to avoid racing separate writes');
-const quizStart = html.indexOf('async function submitPopQuiz()');
-const quizLedger = html.indexOf('logPoint(emp,oldScore', quizStart);
-const quizWrite = html.indexOf("firebaseDb.ref(P_EMP+'/'+emp.id).set(pub)", quizStart);
-assert(quizLedger > quizStart && quizWrite > quizLedger,
-  'Pop Quiz ledger entry must be prepared before the atomic employee write');
-const auditStart = html.indexOf('async function saveIndividualAudit');
-const auditLedger = html.indexOf('logPoint(e,oldFinal', auditStart);
-const auditWrite = html.indexOf("firebaseDb.ref(P_EMP+'/'+e.id).set(pub)", auditStart);
-assert(auditLedger > auditStart && auditWrite > auditLedger,
-  'Individual Audit ledger entry must be prepared before the atomic employee write');
-
-assert(!logPointMatch[1].includes('.catch(() => {})'),
-  'ledger write failures must not be silently swallowed');
-assert(/txId:\s*quizSessionId/.test(html),
-  'Pop Quiz ledger transaction must reuse its quiz session ID');
-assert(/txId:\s*auditEventId/.test(html),
-  'Individual Audit ledger transaction must reuse its audit event ID');
-
-
-
+const scoreFnMatch = html.match(/function scoreBreakdown\(emp\) \{[\s\S]*?return \{ base: 0, delta, raw, score: 0,/);
+assert(scoreFnMatch, 'legacy scoreBreakdown must be disabled and return zero');
+assert(html.includes('emp.baseScore = 0; emp.finalScore = 0; emp.liveScore = 0; emp.closingScore = 0;'),
+  'employee compatibility score fields must reset to zero');
+assert(html.includes('emp.manualAdj = 0;') && html.includes('delete emp.pointlog;') && html.includes('delete emp.history;'),
+  'legacy score adjustments and per-employee score history must be discarded');
+assert(html.includes('emp.checks.areaFindings = [];') && html.includes('emp.checks.areaImprovements = [];') &&
+  html.includes('emp.checks.individualAudit = {};') && html.includes('emp.checks.quizPassCount = 0;') &&
+  html.includes('emp.checks.quizFailCount = 0;'),
+  'legacy assessment aggregates must be cleared');
+assert(!html.includes('function logPoint(') && !html.includes('logPoint('),
+  'legacy pointlog writer must be removed; new scoring is server Ledger-only');
+const saveEmpStart = html.indexOf('function saveEmp(');
+const saveEmpEnd = html.indexOf('\n}', saveEmpStart);
+assert(saveEmpStart >= 0 && saveEmpEnd > saveEmpStart &&
+  !html.slice(saveEmpStart, saveEmpEnd).includes('pointlog'),
+  'employee saves must not recreate legacy pointlog data');
+assert(html.includes('ledgerStatus:\'pending\''),
+  'pending new Ledger transactions must remain retryable');
 const snapshotStart = html.indexOf('function upsertDailySnapshot');
 assert(snapshotStart >= 0, 'daily snapshot upsert must exist');
 const snapshotCode = html.slice(snapshotStart, html.indexOf('function monthAggregate', snapshotStart));
