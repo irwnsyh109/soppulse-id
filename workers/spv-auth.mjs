@@ -122,7 +122,7 @@ export default {
       if (origin && origin !== allowedOrigin) return json({ok:false,error:'Origin not allowed'},403);
       return new Response(null,{status:204,headers:{
         'access-control-allow-origin': allowedOrigin,
-        'access-control-allow-methods':'GET, OPTIONS',
+        'access-control-allow-methods':'GET, POST, OPTIONS',
         'access-control-allow-headers':'Authorization, Content-Type',
         'access-control-max-age':'600',
         'vary':'Origin'
