@@ -14,7 +14,7 @@ class MemoryStorage {
 }
 const storage=new MemoryStorage(), now=Date.now();
 const lease={status:'active',sessionId:'s'.repeat(32),generation:4,expiresAt:now+60000};
-await storage.transaction(tx=>tx.put('lease',lease));
+await storage.transaction(tx=>tx.put('lease:spv-user-12345678',lease));
 const base={eventId:'event_000000000001',employeeId:'EMP001',delta:5,type:'individual_audit_reward',actorUid:'spv-user-12345678',sessionId:lease.sessionId,generation:4,auditSessionId:'audit_session_001'};
 const apply=input=>storage.transaction(tx=>applyLedgerTransaction(tx,input,now));
 
@@ -35,6 +35,6 @@ assert.equal(storage.data.get('ledger:balance:EMP001'),-6,'net balance includes 
 await assert.rejects(()=>apply({...base,eventId:'event_000000000004',type:'spv_appreciation',delta:2,auditSessionId:null}),/reason and evidence/);
 await assert.rejects(()=>apply({...base,eventId:'event_000000000005',type:'audit_area',teamId:null}),/team attribution/);
 
-await storage.transaction(tx=>tx.put('lease',{...lease,generation:5,sessionId:'n'.repeat(32)}));
+await storage.transaction(tx=>tx.put('lease:spv-user-12345678',{...lease,generation:5,sessionId:'n'.repeat(32)}));
 await assert.rejects(()=>apply({...base,eventId:'event_000000000006'}),{status:409});
 console.log('Ledger transaction model tests passed: idempotency, payload conflict, concurrent net updates, negative balances, type constraints, outbox and stale-session fencing.');
