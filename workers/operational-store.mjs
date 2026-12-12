@@ -32,6 +32,30 @@ export class OperationalStore {
     const uid=String(input.uid||''),operation=String(input.operation||''),now=Date.now();
     // Projector-only operations are reachable solely through the parent Worker
     // after its dedicated secret check. Never expose the DO binding directly.
+    if(operation==='ledger-reset'){
+      const sessionId=String(input.sessionId||''),generation=Number(input.generation);
+      if(!SESSION_RE.test(sessionId)||!Number.isSafeInteger(generation)||generation<1)return json({ok:false,error:'Invalid session tuple'},400);
+      const result=await this.ctx.storage.transaction(async txn=>{
+        const lease=await txn.get(key);
+        if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
+        const markerKey='ledger:reset:zero-baseline:v1';
+        const marker=await txn.get(markerKey);
+        if(marker)return {alreadyReset:true,marker};
+        const ledgerRows=await txn.list({prefix:'ledger:'});
+        let deletedLedgerKeys=0;
+        for(const ledgerKey of ledgerRows.keys()){
+          if(ledgerKey===markerKey)continue;
+          await txn.delete(ledgerKey);deletedLedgerKeys++;
+        }
+        const leaseRows=await txn.list({prefix:'lease:'});
+        for(const leaseKey of leaseRows.keys())await txn.delete(leaseKey);
+        const resetMarker={version:1,status:'completed',baseline:0,completedAt:now,actorUid:uid,deletedLedgerKeys};
+        await txn.put(markerKey,resetMarker);
+        return {alreadyReset:false,marker:resetMarker};
+      });
+      if(result.conflict)return json({ok:false,error:'SPV session is no longer active'},409);
+      return json({ok:true,alreadyReset:result.alreadyReset===true,reset:result.marker,serverTime:now});
+    }
     if(operation==='outbox-read'){
       const cursor=input.cursor?String(input.cursor):'';
       if(cursor&&(!cursor.startsWith('ledger:outbox:')||cursor.length>160))return json({ok:false,error:'Invalid outbox cursor'},400);
