@@ -3436,6 +3436,7 @@ const recallAdminUid = () => { try { return localStorage.getItem(LS_ADMIN_UID) |
 const forgetAdminUid = () => { try { localStorage.removeItem(LS_ADMIN_UID); } catch(_) {} };
 
 function teardownFirebaseSession() {
+  stopSpvLeaseHeartbeat(); spvLease = null; spvLeaseBusy = false;
   try { if (authUnsub) authUnsub(); } catch(_) {}
   authUnsub = null;
   try { connRef?.off(); } catch(_) {}
