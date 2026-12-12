@@ -20,11 +20,13 @@ async function makeToken(sub='spv-user-12345678'){
 }
 const token=await makeToken();
 const originalFetch=globalThis.fetch;
-globalThis.fetch=async url=>{
+globalThis.fetch=async (url,init={})=>{
   if(String(url).startsWith('https://www.googleapis.com/service_accounts/'))
     return new Response(JSON.stringify({keys:[jwk]}),{status:200});
-  if(String(url).startsWith('https://soppulse-beta-12345-default-rtdb.firebaseio.com/'))
+  if(String(url).startsWith('https://soppulse-beta-12345-default-rtdb.firebaseio.com/')){
+    assert.equal(init.headers.authorization,'Bearer '+token,'Firebase ID token must be sent in the Authorization header');
     return new Response(JSON.stringify({quizPass:7,quizFail:-4}),{status:200});
+  }
   return new Response(JSON.stringify({users:[{localId:'spv-user-12345678',disabled:false,validSince:String(now-60)}]}),{status:200});
 };
 let forwarded=null, namespaceUid=null, forwardedCount=0;
