@@ -8,7 +8,7 @@ async function sessionRequest(env,uid,input){if(!env.OPERATIONAL_STORE)return {o
 async function readQuizRules(env,token){
   let databaseUrl;
   try{databaseUrl=new URL(String(env.FIREBASE_DATABASE_URL||''));}catch(_){throw Object.assign(new Error('Firebase Database URL is not configured'),{status:503});}
-  if(databaseUrl.protocol!=='https:'||databaseUrl.username||databaseUrl.password||databaseUrl.search||databaseUrl.hash||databaseUrl.pathname!=='/'||!/(?:^|\\.)(?:firebaseio\\.com|firebasedatabase\\.app)$/i.test(databaseUrl.hostname)){
+  if(databaseUrl.protocol!=='https:'||databaseUrl.username||databaseUrl.password||databaseUrl.search||databaseUrl.hash||databaseUrl.pathname!=='/'||!(databaseUrl.hostname.toLowerCase().endsWith('.firebaseio.com')||databaseUrl.hostname.toLowerCase().endsWith('.firebasedatabase.app'))){
     throw Object.assign(new Error('Firebase Database URL is invalid'),{status:503});
   }
   const url=databaseUrl.origin+'/soppulse_v11/meta/rules/pts.json?auth='+encodeURIComponent(token);
