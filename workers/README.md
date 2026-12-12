@@ -57,3 +57,12 @@ Routes (all require a valid, non-anonymous Firebase ID token from an allowlisted
 Lease TTL is five minutes. Clients should heartbeat more frequently while foregrounded and must re-check after reconnect. A network failure is not proof of ownership. A stale or expired tuple receives HTTP 409. Session IDs are opaque; generation is a fencing token.
 
 Important: this is the coordinator primitive, not yet a complete app integration. The HTML client does not yet claim/heartbeat/release leases, and no operational ledger write endpoint exists. Until every privileged write validates the current tuple at commit time, do not claim that cross-device session exclusion protects data writes. Configure only a dedicated test Worker first; no production deployment or route is authorized by this commit.
+
+
+## Server-authoritative Pop Quiz Ledger event (test gate)
+
+The `/api/spv/ledger/commit` route accepts Pop Quiz outcome counts (`passCount`, `failCount`) and the quiz session identity, not a browser-supplied point delta. The Worker reads `soppulse_v11/meta/rules/pts` from Realtime Database using the authenticated SPV's Firebase ID token, normalizes the current `quizPass` and `quizFail` values, and forwards this trusted snapshot to the store-scoped Durable Object. The Durable Object derives the net session delta inside the same transaction that validates the SPV lease, checks the idempotency key, and appends the event. The event retains separate correct-answer and wrong-answer deltas; a zero-net quiz is still recorded.
+
+Before any test Worker deployment, set `FIREBASE_DATABASE_URL` to the exact HTTPS Realtime Database root URL in the Worker environment. It must be a Firebase RTDB host (`*.firebaseio.com` or `*.firebasedatabase.app`). Do not use the placeholder in `wrangler.spv-auth.toml`. The authenticated SPV must have read access to `soppulse_v11/meta/rules/pts`; the current embedded Firebase Rules permit authenticated reads of `meta`.
+
+This is still not a complete ledger cutover: the browser currently writes the legacy employee score/profile before committing the ledger event. The RTDB employee projection is not yet driven by the outbox, so the event ledger is not yet the source of truth for leaderboard display. Keep the PR in draft and do not deploy until projection, retries, and reconciliation are complete.
