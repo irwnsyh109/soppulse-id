@@ -234,7 +234,7 @@ export async function runOperationalProjection(env){
         if(!target.ok)throw new Error('Assessment history projection failed: HTTP '+target.status);
       }else if(event.command==='append_operational_log'){
         const day=String(event.payload?.day||''),entry=event.payload?.entry;
-        if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)||!entry||typeof entry!=='object'||!/^[A-Za-z0-9_-]{8,128}$/.test(String(entry.id||'')))throw new Error('Invalid operational log projection identity');
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!entry||typeof entry!=='object'||!/^[A-Za-z0-9_-]{8,128}$/.test(String(entry.id||'')))throw new Error('Invalid operational log projection identity');
         const path='soppulse_v11/logs/'+day;
         let appended=false;
         for(let attempt=0;attempt<5;attempt++){
