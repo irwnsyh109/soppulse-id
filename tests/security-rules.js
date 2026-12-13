@@ -90,11 +90,8 @@ assert(html.includes("window.prompt('Ketik RESET SKOR 0 untuk melanjutkan:')"),
   'destructive reset must require explicit typed confirmation');
 assert(html.includes("meta.scoreReset?.status==='completed'"),
   'migration must be guarded against repeat execution');
-const saveEmpStart = html.indexOf('function saveEmp(');
-const saveEmpEnd = html.indexOf('\n}', saveEmpStart);
-assert(saveEmpStart >= 0 && saveEmpEnd > saveEmpStart &&
-  !html.slice(saveEmpStart, saveEmpEnd).includes('logPoint('),
-  'employee saves must not recreate legacy pointlog data');
+assert(!html.includes('function saveEmp(') && !html.includes('saveEmp('),
+  'generic browser employee profile writes must be retired; typed server mutations own privileged changes');
 assert(html.includes('ledgerStatus:\'pending\''),
   'pending new Ledger transactions must remain retryable');
 const snapshotStart = html.indexOf('function upsertDailySnapshot');
