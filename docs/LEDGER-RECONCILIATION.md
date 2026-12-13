@@ -25,6 +25,7 @@ node tests/ledger-reconciliation.test.mjs
 The report marks itself `READ_ONLY` and reports:
 
 - Ledger event counts, event-type counts, dated/undated deltas and per-WIB-day totals.
+- Per-employee event-version continuity, lifetime `balanceAfter` chain, per-day `dailyBalanceAfter` chain, and comparison with employee `ledgerVersion` / `ledgerBalance`.
 - Legacy pointlog totals and event-ID overlap with Ledger (to reveal likely duplicate representations).
 - Pending Pop Quiz and Individual Audit records that need retry/review.
 - Valid `qr_attendance_v2` daily snapshots, compared with the subset of Ledger events known for each day.
@@ -34,6 +35,7 @@ The report marks itself `READ_ONLY` and reports:
 
 - **Never sum** Ledger delta, pointlog delta, current employee score, and daily snapshot totals together. They overlap and represent different time scopes.
 - A daily snapshot minus the dated Ledger subtotal is an **unexplained remainder**, not automatically a defect: Audit Area, Area Improvement, manual adjustments and older events are not yet fully represented in Ledger.
+- A version/balance warning is actionable only when the export contains the complete projection history for that employee since the zero-point reset. A partial projection export can create apparent gaps; obtain a full RTDB export before treating it as corruption.
 - A matching event ID is strong evidence that a pointlog row and Ledger event are two records of the same transaction; do not count both.
 - Undated legacy events cannot be safely assigned to a historical day from the current schema.
 - A legacy average-only monthly archive is intentionally flagged as non-convertible. Do not manufacture monthly net totals from averages.
