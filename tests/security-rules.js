@@ -195,6 +195,9 @@ const monthlyEnd = html.indexOf('function renderMonthly', monthlyStart);
 const monthlyCode = html.slice(monthlyStart, monthlyEnd);
 assert(monthlyStart >= 0 && monthlyEnd > monthlyStart, 'monthly aggregate must exist');
 assert(monthlyCode.includes('sum + Number(s.netScore)'), 'monthly total must sum daily net snapshots');
+assert(monthlyCode.includes('ledgerEpochStartedAt') &&
+  monthlyCode.includes('Number(archivedMonth.closedAt)>scoreEpochStartedAt'),
+  'monthly archive must not revive totals from before an employee Ledger reset epoch');
 assert(monthlyCode.includes('s.schemaVersion >= 2') && monthlyCode.includes("s.source === 'qr_attendance_v2'"), 'monthly leaderboard must exclude pre-QR legacy snapshots');
 assert(monthlyCode.includes("userRole === 'guest' ? lsGet(LS_MONTH(mon), {}) : {}"), 'local demo monthly data must be isolated to guest mode');
 assert(!monthlyCode.includes('legacy_average'), 'legacy average archives must never enter monthly net-score rankings');
@@ -283,7 +286,7 @@ assert(restoreProjection.includes("zeroScoreProjectionEmployee(archive.employee,
 assert(restoreProjection.includes("event.payload?.ledgerReset") &&
   restoreProjection.includes("String(ledgerReset.employeeId||'')!==employeeId") &&
   restoreProjection.includes("ledgerBalance:0,ledgerVersion:Number(ledgerReset.ledgerVersion)") &&
-  restoreProjection.includes("ledgerScoreDate:String(ledgerReset.scoreDate),ledgerDailyScore:0"),
+  restoreProjection.includes("ledgerScoreDate:String(ledgerReset.scoreDate),ledgerDailyScore:0,ledgerEpochStartedAt:Number(event.createdAt)||Date.now(),ledgerEpochStartDate:String(ledgerReset.scoreDate)"),
   'employee restoration must bind the zeroed Firebase projection to the Durable Object Ledger reset version');
 assert(scoreResetProjector.includes("'employee_ledger_reset'"),
   'Ledger projector must accept the explicit employee reset boundary event');
