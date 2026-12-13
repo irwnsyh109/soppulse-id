@@ -3936,9 +3936,12 @@ async function handleAuthState(u, epoch) {
         try { await firebaseAuth.signOut(); } catch(_) {}
       }
     }
-    else if (res.status === 'unreachable' && recallAdminUid() === u.uid) {
-      authPhase = 'admin'; isAdminSession = true; adminProvisional = true;
-      authReason = 'Koneksi ke database terputus — status admin memakai verifikasi terakhir dan akan diverifikasi ulang saat tersambung.';
+    else if (res.status === 'unreachable') {
+      // A cached Admin UID is not proof of a live server-side lease.
+      // Fail closed: never restore SPV/Admin privileges while Firebase cannot verify access.
+      authPhase = 'error'; isAdminSession = false; adminProvisional = false;
+      authReason = 'Koneksi ke database terputus. Sesi SPV tidak dapat diverifikasi; sambungkan internet lalu login kembali.';
+      forgetAdminUid();
     }
     else if (res.status === 'not-admin') { authPhase = 'not-admin'; authReason = res.reason; forgetAdminUid(); }
     else { authPhase = 'error'; authReason = res.reason; }
