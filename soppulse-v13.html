@@ -4237,6 +4237,7 @@ function isVerifiedTodayAttendance(record, expectedEmpId = '') {
 }
 function applyEmployeeDirectorySnapshot(value) {
   // Firebase is authoritative: never merge absent cloud fields or deleted employees from local cache.
+  const previousIds = lsGet(LS_EMP_IDS, []);
   const cloudEmployees = {};
   Object.entries(value || {}).forEach(([rawId, record]) => {
     const id = String(rawId || '').toUpperCase();
@@ -4246,6 +4247,13 @@ function applyEmployeeDirectorySnapshot(value) {
     lsSet(LS_EMP(id), emp);
   });
   employees = cloudEmployees;
+  // Remove per-employee cache entries for profiles no longer present in the authoritative directory.
+  if (Array.isArray(previousIds)) previousIds.forEach(rawId => {
+    const id = String(rawId || '').toUpperCase();
+    if (EMP_ID_RE.test(id) && !Object.prototype.hasOwnProperty.call(cloudEmployees,id)) {
+      try { localStorage.removeItem(LS_EMP(id)); } catch (_) {}
+    }
+  });
   persistEmployeeIds();
   ensureDailyScoreDateForCheckedIn();
   if (meta.date !== todayKey()) maybeRolloverDay();
@@ -4438,13 +4446,15 @@ async function refreshData(what = 'all') {
       listenSig = ''; syncListenersToAuth(); // pulihkan listener yang pernah ditolak Rules
     }
     if (firebaseDb && isAdminSession) {
-      const [empSnap, logsSnap, appealSnap] = await Promise.all([
+      const [empSnap, logsSnap, appealSnap, attendanceSnap] = await Promise.all([
         firebaseDb.ref(P_EMP).get(),
         firebaseDb.ref(P_LOGS + '/' + todayKey()).get(),
-        firebaseDb.ref(P_APPEALS + '/' + todayKey()).get()
+        firebaseDb.ref(P_APPEALS + '/' + todayKey()).get(),
+        firebaseDb.ref(P_ATTENDANCE).get()
       ]);
-      // Apply the full server snapshot, including an empty directory; local-only records must not survive refresh.
+      // Apply complete authoritative snapshots; local-only employee and attendance state must not survive refresh.
       applyEmployeeDirectorySnapshot(empSnap.exists() ? empSnap.val() : {});
+      applyTodayAttendanceSnapshot(attendanceSnap.exists() ? attendanceSnap.val() : {});
       if (logsSnap.exists()) logs = toArr(logsSnap.val());
       if (appealSnap.exists()) serverLegacyAppeals = toArr(appealSnap.val()).filter(a => !a.uid);
       appeals = [...serverEmployeeRequests, ...serverLegacyAppeals].sort((a,b) => safeNumber(b.ts,0)-safeNumber(a.ts,0));
