@@ -25,6 +25,20 @@ const conflictingMissingProfileAudit=summarizeMembershipIntegrity({
   employees:{}
 });
 assert.equal(conflictingMissingProfileAudit.recovery.profileRecoveryHints[0].status,'manual_review','duplicate membership ownership must block replay recommendation');
+const pendingConflictRecoveryAudit=summarizeMembershipIntegrity({
+  members:{uidPendingConflict:{empId:'EMP016',status:'approved'}},
+  claims:{EMP016:{uid:'uidPendingConflict',empId:'EMP016',status:'approved'}},
+  employees:{},
+  pending:{EMP016:{uid:'uidPendingConflict',empId:'EMP016'}}
+});
+assert.equal(pendingConflictRecoveryAudit.recovery.profileRecoveryHints[0].status,'manual_review','stale pending signup must block recovery recommendation');
+const archiveConflictRecoveryAudit=summarizeMembershipIntegrity({
+  members:{uidArchiveConflict:{empId:'EMP017',status:'approved'}},
+  claims:{EMP017:{uid:'uidArchiveConflict',empId:'EMP017',status:'approved'}},
+  employees:{},
+  archives:{EMP017:{uid:'uidArchiveConflict',employee:{id:'EMP017'}}}
+});
+assert.equal(archiveConflictRecoveryAudit.recovery.profileRecoveryHints[0].status,'manual_review','recovery archive conflict must block recovery recommendation');
 assert.ok(!membershipAudit.issues.some(row=>row.code==='claim_status_mismatch'),'valid approved/rejected claim states must not be flagged');
 const missingClaimAudit=summarizeMembershipIntegrity({members:{uidNoClaim123:{empId:'EMP011',status:'approved'}},employees:{}});
 assert.deepEqual(missingClaimAudit.recovery.profileRecoveryHints,[{employeeId:'EMP011',uid:'uidNoClaim123',status:'manual_review',nextStep:'Resolve membership/claim conflicts before recovery.',automaticRepair:false}],'missing claim must block profile recovery recommendation');
