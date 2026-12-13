@@ -19,6 +19,31 @@ const verifiedMissingProfileAudit=summarizeMembershipIntegrity({
   employees:{}
 });
 assert.deepEqual(verifiedMissingProfileAudit.recovery.profileRecoveryHints,[{employeeId:'EMP014',uid:'uidVerified123',status:'identity_verified_source_check',nextStep:'Check the durable approval outbox before replay; if no event remains, recover only from an authoritative source.',automaticRepair:false}],'only matching approved membership and claim may be marked safe for outbox replay');
+const matchingApprovalRecoveryAudit=summarizeMembershipIntegrity({
+  members:{uidSource123:{empId:'EMP018',status:'approved'}},
+  claims:{EMP018:{uid:'uidSource123',empId:'EMP018',status:'approved'}},
+  employees:{},
+  approvalEvents:[{eventId:'approval-event-000018',command:'approve_signup',payload:{employeeId:'EMP018',employeeUid:'uidSource123',status:'approved',employee:{id:'EMP018',name:'Dina',division:'Fashion'}}}]
+});
+assert.equal(matchingApprovalRecoveryAudit.recovery.profileRecoveryHints[0].status,'approval_event_pending','only a unique durable matching approval event may be recommended for scheduled retry');
+assert.equal(matchingApprovalRecoveryAudit.recovery.profileRecoveryHints[0].eventId,'approval-event-000018');
+const mismatchedApprovalRecoveryAudit=summarizeMembershipIntegrity({
+  members:{uidSource124:{empId:'EMP019',status:'approved'}},
+  claims:{EMP019:{uid:'uidSource124',empId:'EMP019',status:'approved'}},
+  employees:{},
+  approvalEvents:[{eventId:'approval-event-000019',command:'approve_signup',payload:{employeeId:'EMP019',employeeUid:'uidOther124',status:'approved',employee:{id:'EMP019',name:'Dina',division:'Fashion'}}}]
+});
+assert.equal(mismatchedApprovalRecoveryAudit.recovery.profileRecoveryHints[0].status,'manual_review','approval event UID mismatch must block retry recommendation');
+const duplicateApprovalRecoveryAudit=summarizeMembershipIntegrity({
+  members:{uidSource125:{empId:'EMP020',status:'approved'}},
+  claims:{EMP020:{uid:'uidSource125',empId:'EMP020',status:'approved'}},
+  employees:{},
+  approvalEvents:[
+    {eventId:'approval-event-000020',command:'approve_signup',payload:{employeeId:'EMP020',employeeUid:'uidSource125',status:'approved',employee:{id:'EMP020',name:'Dina',division:'Fashion'}}},
+    {eventId:'approval-event-000021',command:'approve_signup',payload:{employeeId:'EMP020',employeeUid:'uidSource125',status:'approved',employee:{id:'EMP020',name:'Dina',division:'Fashion'}}}
+  ]
+});
+assert.equal(duplicateApprovalRecoveryAudit.recovery.profileRecoveryHints[0].status,'manual_review','multiple matching approval events must not be selected ambiguously');
 const conflictingMissingProfileAudit=summarizeMembershipIntegrity({
   members:{uidA123456:{empId:'EMP015',status:'approved'},uidB123456:{empId:'EMP015',status:'approved'}},
   claims:{EMP015:{uid:'uidA123456',empId:'EMP015',status:'approved'}},
