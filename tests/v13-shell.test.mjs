@@ -109,6 +109,8 @@ assert.match(html,/function membershipAuditGuidance\s*\(/,'membership audit find
 assert.match(html,/Prioritas tinggi/,'high-risk membership conflicts must be visually identified');
 assert.match(html,/Tidak ada perbaikan otomatis/,'membership audit guidance must not imply automatic repair');
 assert.match(html,/malformed_employee_profile/,'malformed employee profiles must have safe review guidance');
+assert.match(html,/profileRecoveryHints/,'Admin audit must render guarded profile recovery hints from the read-only report');
+assert.match(html,/Tidak ada profil yang dibuat atau ditimpa otomatis/,'Admin recovery guidance must explicitly confirm no automatic profile writes');
 assert.match(html,/function reopenRejectedSignupFromPanel\s*\(/,'Admin must have a controlled workflow to reopen a rejected signup');
 assert.match(html,/command:'reopen_rejected_signup'/,'rejected signup reopening must use the typed server command');
 assert.match(html,/admin-reopen-uid/,'reopening must require the original Firebase UID');
