@@ -3,7 +3,7 @@ const LEASE_TTL_MS=5*60*1000;
 const UID_RE=/^[A-Za-z0-9_-]{8,128}$/;
 const SESSION_RE=/^[A-Za-z0-9_-]{20,128}$/;
 const AUDIT_KEYS=['grooming','uniform','hygiene','posture'];
-function teamLedgerId(division,brand){const normalized=[division,brand].map(value=>String(value||'').trim().toLocaleLowerCase('id-ID'));const bytes=new TextEncoder().encode(JSON.stringify(normalized));return 'team-'+[...bytes].map(byte=>byte.toString(16).padStart(2,'0')).join('');}
+async function teamLedgerId(division,brand){const normalized=[division,brand].map(value=>String(value||'').trim().toLocaleLowerCase('id-ID'));const bytes=new TextEncoder().encode(JSON.stringify(normalized));const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));return 'team-'+[...digest].map(byte=>byte.toString(16).padStart(2,'0')).join('');}
 function currentWibScoreDate(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 function normalizeIndividualAudit(rawPrevious,rawValues,rawReasons){
   if(!rawPrevious||typeof rawPrevious!=='object'||Array.isArray(rawPrevious)||!rawValues||typeof rawValues!=='object'||Array.isArray(rawValues)||!rawReasons||typeof rawReasons!=='object'||Array.isArray(rawReasons))throw Object.assign(new Error('Individual Audit requires previous values, changed values and reasons'),{status:400});
@@ -461,7 +461,7 @@ export class OperationalStore {
           delta=Number(rules.remedial);
         }
         if(!Number.isSafeInteger(delta)||Math.abs(delta)>100|| (type==='audit_area'&&delta>0)||(type==='area_improvement'&&delta<0))return json({ok:false,error:'Configured area point rule is invalid'},400);
-        areaFields={...areaFields,attributionScope,division,brand,teamId:teamLedgerId(division,brand)};
+        areaFields={...areaFields,attributionScope,division,brand,teamId:await teamLedgerId(division,brand)};
       }
       if(type==='pop_quiz_session'){
         try{
@@ -491,7 +491,7 @@ export class OperationalStore {
         if(resetMarker?.status==='in_progress')return {resetPending:true};
         const lease=await txn.get(key);if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
         const eventKey='ledger:event:'+event.eventId,prior=await txn.get(eventKey);
-        if(prior){const same=prior.employeeId===event.employeeId&&prior.delta===event.delta&&prior.type===event.type&&prior.actorUid===uid&&(prior.scoreDate||null)===(event.scoreDate||null)&&(prior.teamId||null)===(event.teamId||null)&&(prior.auditSessionId||null)===(event.auditSessionId||null)&&(prior.reason||null)===(event.reason||null)&&(prior.evidenceRef||null)===(event.evidenceRef||null)&&prior.passCount===event.passCount&&prior.failCount===event.failCount&&(prior.question||null)===(event.question||null)&&prior.quizPassPoints===event.quizPassPoints&&prior.quizFailPoints===event.quizFailPoints&&JSON.stringify(prior.auditPreviousValues||null)===JSON.stringify(event.auditPreviousValues||null)&&JSON.stringify(prior.auditValues||null)===JSON.stringify(event.auditValues||null)&&JSON.stringify(prior.auditReasons||null)===JSON.stringify(event.auditReasons||null);return same?{duplicate:true,event:prior,balance:await txn.get('ledger:balance:'+event.employeeId)||0}:{conflict:true,duplicateConflict:true};}
+        if(prior){const same=prior.employeeId===event.employeeId&&prior.delta===event.delta&&prior.type===event.type&&prior.actorUid===uid&&(prior.attributionScope||'individual')===event.attributionScope&&(prior.teamId||null)===(event.teamId||null)&&(prior.division||null)===(event.division||null)&&(prior.brand||null)===(event.brand||null)&&(prior.severity||null)===(event.severity||null)&&(prior.scoreDate||null)===(event.scoreDate||null)&&(prior.teamId||null)===(event.teamId||null)&&(prior.auditSessionId||null)===(event.auditSessionId||null)&&(prior.reason||null)===(event.reason||null)&&(prior.evidenceRef||null)===(event.evidenceRef||null)&&prior.passCount===event.passCount&&prior.failCount===event.failCount&&(prior.question||null)===(event.question||null)&&prior.quizPassPoints===event.quizPassPoints&&prior.quizFailPoints===event.quizFailPoints&&JSON.stringify(prior.auditPreviousValues||null)===JSON.stringify(event.auditPreviousValues||null)&&JSON.stringify(prior.auditValues||null)===JSON.stringify(event.auditValues||null)&&JSON.stringify(prior.auditReasons||null)===JSON.stringify(event.auditReasons||null);return same?{duplicate:true,event:prior,balance:await txn.get('ledger:balance:'+event.employeeId)||0}:{conflict:true,duplicateConflict:true};}
         if(event.attributionScope!=='brand'&&await txn.get('ledger:employee-disabled:'+event.employeeId))return {employeeDisabled:true};
         const storeMeta=await txn.get('operation:store-meta');if(storeMeta?.closedMonth===event.scoreDate.slice(0,7))return {monthClosed:true};if(storeMeta?.isClosed===true&&storeMeta?.closeReason!=='month')return {storeClosed:true};
         if(type==='individual_audit_session'){
