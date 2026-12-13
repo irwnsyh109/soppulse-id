@@ -57,6 +57,10 @@ assert.equal(v13Rules.soppulse_v11.ledgerProjection['.write'], false,
   'v13 ledger projection must be server-owned and not client-writable');
 assert.equal(v13Rules.soppulse_disabled_employees_v1['.write'], false,
   'v13 disabled employee recovery archive must not be client-writable');
+assert(v13Rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes('!data.exists()'),
+  'v13 employees may create attendance once but cannot overwrite their check-in record');
+assert(v13Rules.soppulse_employee_requests_v11['$uid']['$rid']['.write'].includes("newData.child('status').val() === 'pending'"),
+  'v13 employee-created requests must enter as pending and cannot self-approve');
 assert.equal(v13Rules.soppulse_admins['$uid']['.write'], false,
   'v13 clients must not be able to grant themselves admin status');
 
