@@ -438,6 +438,28 @@ export async function runOperationalProjection(env){
   return {status:failed?'processed_with_errors':'processed',processed,failed,acknowledged,at:new Date().toISOString()};
 }
 
+
+export async function runScheduledProjection(env){
+  const apiRoot=String(env.LEDGER_OUTBOX_API_URL||'').trim();
+  const apiToken=String(env.LEDGER_PROJECTOR_TOKEN||'');
+  if(!apiRoot||!apiToken)throw new Error('Projector coordinator credentials are not configured');
+  const apiUrl=new URL(apiRoot);
+  if(apiUrl.protocol!=='https:'||apiUrl.username||apiUrl.password||apiUrl.search||apiUrl.hash)throw new Error('LEDGER_OUTBOX_API_URL must be a clean HTTPS Worker origin/base URL');
+  const lockId=crypto.randomUUID().replace(/-/g,'');
+  await callOutbox(apiUrl.toString(),'/internal/projector/lock/acquire',apiToken,{lockId,ttlMs:16*60*1000});
+  let ledger=null,operations=null,runError=null;
+  try{
+    ledger=await runLedgerProjection(env);
+    operations=await runOperationalProjection(env);
+  }catch(error){runError=error;}
+  finally{
+    try{await callOutbox(apiUrl.toString(),'/internal/projector/lock/release',apiToken,{lockId});}
+    catch(error){if(!runError)runError=new Error('Projector coordinator lock release failed: '+String(error?.message||error));}
+  }
+  if(runError)throw runError;
+  return {status:ledger?.failed||operations?.failed?'processed_with_errors':'processed',ledger,operations,lockReleased:true,at:new Date().toISOString()};
+}
+
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
@@ -452,6 +474,6 @@ export default {
     }
   },
   async scheduled(controller,env,ctx){
-    ctx.waitUntil(Promise.all([runLedgerProjection(env),runOperationalProjection(env)]).then(([ledger,operations])=>{console.log('SOPPulse Ledger projection:',JSON.stringify(ledger));console.log('SOPPulse operational projection:',JSON.stringify(operations));}).catch(error=>console.error('SOPPulse projection failed:',error?.message||error)));
+    ctx.waitUntil(runScheduledProjection(env).then(result=>console.log('SOPPulse coordinated projection:',JSON.stringify(result))).catch(error=>console.error('SOPPulse projection failed:',error?.message||error)));
   }
 };
