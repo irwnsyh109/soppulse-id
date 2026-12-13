@@ -262,15 +262,25 @@ export async function runOperationalProjection(env){
       }else if(event.command==='approve_signup'){
         const employeeId=String(event.payload?.employeeId||''),uid=String(event.payload?.employeeUid||''),status=String(event.payload?.status||'');
         if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!/^[A-Za-z0-9_-]{8,128}$/.test(uid)||!['approved','rejected'].includes(status))throw new Error('Invalid signup approval projection identity');
+        const pendingPath='soppulse_pending_v11/'+employeeId,memberPath='soppulse_members_v11/'+uid,employeePath='soppulse_v11/employees/'+employeeId;
+        const [pendingRead,memberRead,employeeRead]=await Promise.all([
+          firebaseRequest(base,pendingPath,token),firebaseRequest(base,memberPath,token),firebaseRequest(base,employeePath,token)
+        ]);
+        if(!pendingRead.ok||!memberRead.ok||!employeeRead.ok)throw new Error('Signup approval precondition read failed');
+        const [pending,member,existingEmployee]=await Promise.all([pendingRead.json(),memberRead.json(),employeeRead.json()]);
+        const employee=status==='approved'?event.payload?.employee:null;
+        if(status==='approved'&&(!employee||typeof employee!=='object'||employee.id!==employeeId||typeof employee.name!=='string'||typeof employee.division!=='string'))throw new Error('Invalid approved employee profile');
+        const memberAlreadyApplied=member?.status===status&&String(member?.empId||'')===employeeId&&!pending;
+        const employeeAlreadyApplied=status==='rejected'||(existingEmployee&&String(existingEmployee.id||'')===employeeId&&String(existingEmployee.name||'')===String(employee?.name||'')&&String(existingEmployee.division||'')===String(employee?.division||''));
+        if(memberAlreadyApplied&&employeeAlreadyApplied)continue;
+        if(!pending||String(pending.uid||'')!==uid||String(pending.empId||'')!==employeeId)throw new Error('Signup approval conflict: pending registration is missing or belongs to another account');
+        if(member&&(member.status!=='pending'||String(member.empId||'')!==employeeId))throw new Error('Signup approval conflict: membership is not pending for this employee ID');
+        if(existingEmployee)throw new Error('Signup approval conflict: employee ID already has a profile');
         const updates={
-          ['soppulse_members_v11/'+uid]:{status,empId:employeeId,ts:Number(event.createdAt)||Date.now()},
-          ['soppulse_pending_v11/'+employeeId]:null
+          [memberPath]:{status,empId:employeeId,ts:Number(event.createdAt)||Date.now()},
+          [pendingPath]:null
         };
-        if(status==='approved'){
-          const employee=event.payload?.employee;
-          if(!employee||typeof employee!=='object'||employee.id!==employeeId||typeof employee.name!=='string'||typeof employee.division!=='string')throw new Error('Invalid approved employee profile');
-          updates['soppulse_v11/employees/'+employeeId]=employee;
-        }
+        if(status==='approved')updates[employeePath]=employee;
         target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
         if(!target.ok)throw new Error('Employee signup approval projection failed: HTTP '+target.status);
       }else if(event.command==='save_assessment_history'){
