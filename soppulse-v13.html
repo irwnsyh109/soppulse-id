@@ -2237,7 +2237,7 @@ function applyPending(v) {
 function renderSignupQueue() {
   const list = $('signup-list'), count = $('signup-count');
   if (!list) return;
-  if (!isAdminSession) {
+  if (!isAdminSession || adminProvisional || userRole !== 'spv' || !isSpvUnlocked) {
     if (count) count.textContent = '';
     const u = firebaseAuth?.currentUser;
     list.innerHTML = !firebaseDb ? '<p class="text-[11px] text-emerald-800">Firebase belum tersambung.</p>'
