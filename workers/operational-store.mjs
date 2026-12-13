@@ -199,7 +199,7 @@ export class OperationalStore {
         if(kind==='pop_quiz'){
           if(!Number.isSafeInteger(Number(assessment.passCount))||Number(assessment.passCount)<0||Number(assessment.passCount)>50||!Number.isSafeInteger(Number(assessment.failCount))||Number(assessment.failCount)<0||Number(assessment.failCount)>50||typeof assessment.locked!=='boolean'||typeof assessment.question!=='string'||assessment.question.length>300)return json({ok:false,error:'Pop Quiz assessment state is invalid'},400);
           if(rows.some(row=>typeof row.question!=='string'||row.question.length>300||!Number.isSafeInteger(Number(row.passCount))||!Number.isSafeInteger(Number(row.failCount))||!Number.isSafeInteger(Number(row.points))))return json({ok:false,error:'Pop Quiz history row is invalid'},400);
-          normalizedPayload={employeeId,kind,assessment:{history:rows,passCount:Number(assessment.passCount),failCount:Number(assessment.failCount),locked:assessment.locked}};
+          normalizedPayload={employeeId,kind,assessment:{history:rows,passCount:Number(assessment.passCount),failCount:Number(assessment.failCount),locked:assessment.locked,question:assessment.question}};
         }else{
           const values=assessment.values;
           const keys=['grooming','uniform','hygiene','posture'];
@@ -207,6 +207,11 @@ export class OperationalStore {
           if(rows.some(row=>!row.previousValues||!row.values||!row.reasons||keys.some(key=>!Number.isSafeInteger(Number(row.values[key]))||Number(row.values[key])>0||Number(row.values[key])< -15||Number(row.values[key])%5!==0||typeof row.reasons[key]!=='string'||row.reasons[key].length>240)))return json({ok:false,error:'Individual Audit history row is invalid'},400);
           normalizedPayload={employeeId,kind,assessment:{history:rows,values:Object.fromEntries(keys.map(key=>[key,Number(values[key])]))}};
         }
+      }else if(command==='append_operational_log'){
+        const day=String(payload?.day||''),entry=payload?.entry;
+        if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)||!entry||typeof entry!=='object'||Array.isArray(entry)||!/^[A-Za-z0-9_-]{8,128}$/.test(String(entry.id||'')))return json({ok:false,error:'Invalid operational log identity'},400);
+        if(!Number.isFinite(Number(entry.ts))||typeof entry.time!=='string'||entry.time.length>16||typeof entry.actor!=='string'||!entry.actor.trim()||entry.actor.length>60||typeof entry.action!=='string'||!entry.action.trim()||entry.action.length>60||typeof entry.target!=='string'||entry.target.length>80||typeof entry.detail!=='string'||entry.detail.length>200)return json({ok:false,error:'Operational log entry is invalid'},400);
+        normalizedPayload={day,entry:{id:String(entry.id),ts:Number(entry.ts),time:entry.time,actor:entry.actor,action:entry.action,target:entry.target,detail:entry.detail}};
       }else return json({ok:false,error:'Unsupported operational mutation command'},400);
       const event={eventId,command,actorUid:uid,payload:normalizedPayload,createdAt:now,sessionId,generation};
       const result=await this.ctx.storage.transaction(async txn=>{
