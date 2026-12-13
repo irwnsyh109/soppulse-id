@@ -2949,6 +2949,8 @@ async function saveIndividualAuditDraft(){
   if(!canEditAuditInputs()||individualAuditSaving)return;
   if(!canPush())return;
   const e=getSelectedEmployee();if(!e)return;
+  const pendingAudit=(e.checks?.individualAuditHistory||[]).some(row=>row?.ledgerStatus==='pending'&&row.id&&row.scoreDate&&row.previousValues&&row.values&&row.reasons);
+  if(pendingAudit){showToast('Masih ada Audit Individu yang belum masuk Ledger. Selesaikan tombol Coba ulang sebelum membuat audit baru.','warning');return;}
   const keys=['grooming','uniform','hygiene','posture'];
   const labels={grooming:'Grooming',uniform:'Kelengkapan Uniform',hygiene:'Personal Hygiene',posture:'Postur & Stance'};
   const current=defaultChecks(e.checks).individualAudit;
