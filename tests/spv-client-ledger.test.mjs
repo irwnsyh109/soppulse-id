@@ -101,4 +101,16 @@ assert.ok(leaseCheckStart >= 0 && leaseCheckEnd > leaseCheckStart, 'lease valida
 assert.ok(html.slice(leaseCheckStart, leaseCheckEnd).includes('await expireSpvLease('),
   'lease check failures must fail closed instead of retaining privileged local state');
 
+
+const operationalHelperStart=html.indexOf('async function commitSpvOperationalMutation(event)');
+const operationalHelperEnd=html.indexOf('async function commitSpvLedgerEvent(event)',operationalHelperStart);
+assert.ok(operationalHelperStart>=0&&operationalHelperEnd>operationalHelperStart,'client must expose a dedicated server mutation helper');
+assert.ok(html.slice(operationalHelperStart,operationalHelperEnd).includes('/api/spv/operations/commit'),'operational writes must be sent to the lease-fenced Worker endpoint');
+const saveRulesStart=html.indexOf('async function saveRules() {');
+const saveRulesEnd=html.indexOf('\n}',saveRulesStart);
+assert.ok(saveRulesStart>=0&&saveRulesEnd>saveRulesStart,'point-rule save handler must exist');
+const saveRulesCode=html.slice(saveRulesStart,saveRulesEnd);
+assert.ok(saveRulesCode.includes('commitSpvOperationalMutation'),'point-rule changes must pass through the server mutation queue');
+assert.ok(!saveRulesCode.includes('saveMeta()'),'point-rule save must not bypass the lease through generic Firebase metadata writes');
+
 console.log('SPV client ledger integration checks passed.');
