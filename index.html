@@ -1370,8 +1370,15 @@ function saveEmp(emp, broadcast = true) {
 }
 
 function saveLogs() {
+  // Local cache only. Authoritative SPV log entries are appended through the lease-fenced Worker.
   lsSet(LS_LOGS(todayKey()), logs);
-  if (canPush(true)) trackWrite('audit', firebaseDb.ref(P_LOGS + '/' + todayKey()).set(logs)).catch(() => {});
+}
+async function queueOperationalLog(entry) {
+  if(!canPush(true))return;
+  await commitSpvOperationalMutation({
+    eventId:uid('OPR'),command:'append_operational_log',
+    payload:{day:todayKey(),entry}
+  });
 }
 function saveAppeals() {
   lsSet(LS_APPEALS(todayKey()), appeals);
@@ -1405,6 +1412,7 @@ function addLog(action, target = '', detail = '', actorOverride = null) {
   logs.unshift(entry);
   if (logs.length > 1000) logs = logs.slice(0, 1000);
   saveLogs();
+  if(canPush(true))trackWrite('audit',queueOperationalLog(entry)).catch(error=>console.warn('operational log queue',error));
   renderKPI();
   return entry;
 }
