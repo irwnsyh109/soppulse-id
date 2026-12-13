@@ -272,17 +272,20 @@ export async function runOperationalProjection(env){
         if(status==='approved'&&(!employee||typeof employee!=='object'||employee.id!==employeeId||typeof employee.name!=='string'||typeof employee.division!=='string'))throw new Error('Invalid approved employee profile');
         const memberAlreadyApplied=member?.status===status&&String(member?.empId||'')===employeeId&&!pending;
         const employeeAlreadyApplied=status==='rejected'||(existingEmployee&&String(existingEmployee.id||'')===employeeId&&String(existingEmployee.name||'')===String(employee?.name||'')&&String(existingEmployee.division||'')===String(employee?.division||''));
-        if(memberAlreadyApplied&&employeeAlreadyApplied)continue;
-        if(!pending||String(pending.uid||'')!==uid||String(pending.empId||'')!==employeeId)throw new Error('Signup approval conflict: pending registration is missing or belongs to another account');
-        if(member&&(member.status!=='pending'||String(member.empId||'')!==employeeId))throw new Error('Signup approval conflict: membership is not pending for this employee ID');
-        if(existingEmployee)throw new Error('Signup approval conflict: employee ID already has a profile');
-        const updates={
-          [memberPath]:{status,empId:employeeId,ts:Number(event.createdAt)||Date.now()},
-          [pendingPath]:null
-        };
-        if(status==='approved')updates[employeePath]=employee;
-        target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
-        if(!target.ok)throw new Error('Employee signup approval projection failed: HTTP '+target.status);
+        if(memberAlreadyApplied&&employeeAlreadyApplied){
+          target={ok:true};
+        }else{
+          if(!pending||String(pending.uid||'')!==uid||String(pending.empId||'')!==employeeId)throw new Error('Signup approval conflict: pending registration is missing or belongs to another account');
+          if(member&&(member.status!=='pending'||String(member.empId||'')!==employeeId))throw new Error('Signup approval conflict: membership is not pending for this employee ID');
+          if(existingEmployee)throw new Error('Signup approval conflict: employee ID already has a profile');
+          const updates={
+            [memberPath]:{status,empId:employeeId,ts:Number(event.createdAt)||Date.now()},
+            [pendingPath]:null
+          };
+          if(status==='approved')updates[employeePath]=employee;
+          target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
+          if(!target.ok)throw new Error('Employee signup approval projection failed: HTTP '+target.status);
+        }
       }else if(event.command==='save_assessment_history'){
         const employeeId=String(event.payload?.employeeId||''),kind=String(event.payload?.kind||''),assessment=event.payload?.assessment;
         if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!['pop_quiz','individual_audit'].includes(kind)||!assessment||typeof assessment!=='object')throw new Error('Invalid assessment history projection identity');
