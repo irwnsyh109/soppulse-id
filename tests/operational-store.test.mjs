@@ -220,3 +220,17 @@ assert.equal((await call({operation:'operations-outbox-ack',eventId:legacyAppeal
 assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,0,'acknowledged operational mutations must not be replayed');
 
 console.log('OperationalStore Durable Object tests passed: shared coordinator, per-UID leases, simultaneous claims, stale fencing and release isolation.');
+
+const auditStateMutation={eventId:'employee-audit-state-0001',command:'update_employee_audit_state',payload:{employeeId:'EMP001',expectedRevision:0,state:{dirtyCount:2,areaFindings:[{id:'AREA-finding-000001',division:'Fashion',brand:'Brand A',note:'Rak berantakan',severity:'sedang',ts:Date.now()}],areaImprovements:[{id:'FIX-improve-000001',division:'Fashion',brand:'Brand B',note:'Display dirapikan',ts:Date.now()}]}}};
+const auditStateQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:auditStateMutation});
+assert.equal(auditStateQueued.status,200,'active lease may enqueue a revisioned employee audit-state mutation');
+assert.equal(auditStateQueued.body.event.payload.revision,1,'server must assign the next audit-state revision');
+const staleAuditState=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...auditStateMutation,eventId:'employee-audit-state-0002',payload:{...auditStateMutation.payload,expectedRevision:0}}});
+assert.equal(staleAuditState.status,409,'stale employee audit-state revisions must be rejected');
+const badAuditState=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...auditStateMutation,eventId:'employee-audit-state-0003',payload:{...auditStateMutation.payload,state:{...auditStateMutation.payload.state,unexpectedField:true}}}});
+assert.equal(badAuditState.status,400,'employee audit-state command must reject unknown fields');
+const staleLeaseAuditState=await call({operation:'operational-commit',uid:uidA,sessionId:stale.sessionId,generation:stale.generation,event:{...auditStateMutation,eventId:'employee-audit-state-0004'}});
+assert.equal(staleLeaseAuditState.status,409,'stale SPV session must not enqueue employee audit-state mutations');
+assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,10,'accepted employee audit-state mutation must be durable alongside other operations');
+assert.equal((await call({operation:'operations-outbox-ack',eventId:auditStateMutation.eventId})).status,200);
+assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,0,'employee audit-state mutation must leave outbox after acknowledgement');
