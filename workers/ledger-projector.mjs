@@ -41,7 +41,7 @@ function projectionPath(event){
   if(!EMP_RE.test(String(event.employeeId||''))||!ID_RE.test(String(event.eventId||'')))throw new Error('Outbox event has an invalid employee or event ID');
   return 'soppulse_v11/ledgerProjection/'+encodeURIComponent(event.employeeId)+'/events/'+encodeURIComponent(event.eventId);
 }
-export function summarizeMembershipIntegrity({members={},claims={},employees={},pending={},archives={}}={}){
+export function summarizeMembershipIntegrity({members={},claims={},employees={},pending={},archives={},approvalEvents=null}={}){
   const issues=[],membershipByEmployee=new Map();
   const add=(code,employeeId,uid,detail)=>issues.push({code,employeeId:String(employeeId||''),uid:String(uid||''),detail});
   for(const [uid,row] of Object.entries(members||{})){
@@ -111,7 +111,18 @@ export function summarizeMembershipIntegrity({members={},claims={},employees={},
     const identityMatches=!!member&&member.status==='approved'&&String(member.empId||'')===issue.employeeId&&
       !!claim&&String(claim.uid||'')===issue.uid&&String(claim.empId||'')===issue.employeeId&&String(claim.status||'')==='approved'&&
       !duplicateEmployeeIds.has(issue.employeeId)&&!employees?.[issue.employeeId]&&!pending?.[issue.employeeId]&&!archives?.[issue.employeeId];
-    return {employeeId:issue.employeeId,uid:issue.uid,status:identityMatches?'identity_verified_source_check':'manual_review',nextStep:identityMatches?'Check the durable approval outbox before replay; if no event remains, recover only from an authoritative source.':'Resolve membership/claim conflicts before recovery.',automaticRepair:false};
+    const matchingApproval=(Array.isArray(approvalEvents)?approvalEvents:[]).filter(event=>{
+      const payload=event?.payload||{};
+      return event?.command==='approve_signup'&&payload.status==='approved'&&
+        String(payload.employeeId||'')===issue.employeeId&&String(payload.employeeUid||'')===issue.uid&&
+        payload.employee&&typeof payload.employee==='object'&&!Array.isArray(payload.employee)&&
+        String(payload.employee.id||'')===issue.employeeId&&typeof payload.employee.name==='string'&&
+        payload.employee.name.trim().length>=2&&typeof payload.employee.division==='string'&&
+        payload.employee.division.trim().length>=2;
+    });
+    const event=matchingApproval.length===1?matchingApproval[0]:null;
+    const sourceVerified=identityMatches&&event;
+    return {employeeId:issue.employeeId,uid:issue.uid,status:!identityMatches?'manual_review':event?'approval_event_pending':'manual_review',eventId:event?String(event.eventId||''):null,approvalEventCount:matchingApproval.length,nextStep:!identityMatches?'Resolve membership/claim conflicts before recovery.':event?'A matching durable approval event exists; let the scheduled projector retry it. Do not create a profile manually.':'No unique matching pending approval event was found; use manual review and an authoritative source.',automaticRepair:false};
   });
   return {ok:true,checked:{memberships:Object.keys(members||{}).length,claims:Object.keys(claims||{}).length,employees:Object.keys(employees||{}).length,pending:Object.keys(pending||{}).length,archives:Object.keys(archives||{}).length},issueCount:issues.length,counts,issues:issues.slice(0,200),truncated:issues.length>200,recovery:{profileRecoveryHints:recoveryHints,automaticWrites:0,readOnly:true},readOnly:true};
 }
@@ -125,7 +136,24 @@ export async function runMembershipIntegrityAudit(env){
   const responses=await Promise.all(paths.map(path=>firebaseRequest(base,path,token)));
   if(responses.some(response=>!response.ok))throw new Error('Membership integrity audit could not read all required Firebase paths');
   const [members,claims,employees,pending,archives]=await Promise.all(responses.map(response=>response.json()));
-  return {...summarizeMembershipIntegrity({members,claims,employees,pending,archives}),auditedAt:new Date().toISOString()};
+  let approvalEvents=null,approvalOutboxStatus='unavailable';
+  try{
+    const apiRoot=String(env.LEDGER_OUTBOX_API_URL||'').trim(),apiToken=String(env.LEDGER_PROJECTOR_TOKEN||'');
+    if(apiRoot&&apiToken){
+      const apiUrl=new URL(apiRoot);
+      if(apiUrl.protocol==='https:'&&!apiUrl.username&&!apiUrl.password&&!apiUrl.search&&!apiUrl.hash){
+        const page=await callOutbox(apiUrl.toString(),'/internal/operations/outbox/read',apiToken,{});
+        approvalEvents=(page.items||[]).map(item=>item?.event).filter(Boolean);
+        approvalOutboxStatus='read';
+      }
+    }
+  }catch(_){approvalEvents=null;approvalOutboxStatus='unavailable';}
+  const audit=summarizeMembershipIntegrity({members,claims,employees,pending,archives,approvalEvents});
+  if(approvalOutboxStatus!=='read'){
+    audit.recovery.approvalOutboxStatus=approvalOutboxStatus;
+    audit.recovery.profileRecoveryHints=audit.recovery.profileRecoveryHints.map(hint=>hint.status==='approval_event_pending'?{...hint,status:'source_check_unavailable',eventId:null,nextStep:'Approval outbox could not be checked; do not replay or create a profile. Retry the audit later or use manual review.'}:hint.status==='identity_verified_source_check'?{...hint,status:'source_check_unavailable',nextStep:'Approval outbox could not be checked; do not replay or create a profile. Retry the audit later or use manual review.'}:hint);
+  }else audit.recovery.approvalOutboxStatus='read';
+  return {...audit,auditedAt:new Date().toISOString()};
 }
 async function firebaseRequest(base,path,token,init={}){
   const normalized=String(path||'').replace(/^\/+|\/+$/g,'');
