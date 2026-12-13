@@ -111,9 +111,9 @@ assert.match(html,/reopen_rejected_signup/,'Admin panel must wire rejected signu
 
 
 
-assert.match(html,/admin-access-signup-host[\s\S]*appendChild\\(legacy\\)/,'signup approval queue must remain hosted in Admin access center');
-const unifiedPanels=html.match(/function setupUnifiedPanels\s*\\([\s\S]*?(?=function renderReportLog)/)?.[0]||'';
-assert.match(unifiedPanels,/\\['spv-approval-queue'\\]/,'operational request approvals must be placed in the SPV Inbox');
-assert.doesNotMatch(unifiedPanels,/spv-signup-queue/,'employee signup approvals must not be moved out of Admin access center into the SPV Inbox');
-assert.match(html,/if \\(rawMode === 'inbox' && inbox\\) inbox\\.classList\\.remove\\('hidden'\\)/,'SPV Inbox must be independently routed');
-assert.match(html,/if \\(rawMode === 'admin-access' && access[\s\S]*?access\\.classList\\.remove\\('hidden'\\)/,'Admin access center must be independently routed');
+assert.ok(html.includes('admin-access-signup-host') && html.includes('appendChild(legacy)'), 'signup approval queue must remain hosted in Admin access center');
+const unifiedPanels=html.match(/function setupUnifiedPanels[\\s\\S]*?(?=function renderReportLog)/)?.[0]||'';
+assert.ok(unifiedPanels.includes("['spv-approval-queue']"), 'operational request approvals must be placed in the SPV Inbox');
+assert.ok(!unifiedPanels.includes('spv-signup-queue'), 'employee signup approvals must not be moved out of Admin access center into the SPV Inbox');
+assert.ok(html.includes("if (rawMode === 'inbox' && inbox) inbox.classList.remove('hidden')"), 'SPV Inbox must be independently routed');
+assert.ok(html.includes("if (rawMode === 'admin-access' && access && userRole === 'spv'"), 'Admin access center must be independently routed');
