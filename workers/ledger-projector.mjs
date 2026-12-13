@@ -165,10 +165,7 @@ export async function runOperationalProjection(env){
   for(const item of page.items||[]){
     const event=item?.event;
     try{
-      if(!event||!ID_RE.test(String(event.eventId||''))||event.command!=='update_point_rules')throw new Error('Unsupported operational mutation event');
-      const pts=event.payload?.pts,keys=['dirtyLight','dirtyMedium','dirtyHeavy','remedial','quizPass','quizFail'];
-      if(!pts||typeof pts!=='object'||Array.isArray(pts)||Object.keys(pts).length!==keys.length||keys.some(key=>!Number.isSafeInteger(pts[key])||Math.abs(pts[key])>100))throw new Error('Invalid point-rules mutation payload');
-      if(pts.dirtyLight>0||pts.dirtyMedium>0||pts.dirtyHeavy>0||pts.remedial<0)throw new Error('Point-rules mutation violates deduction/reward bounds');
+      if(!event||!ID_RE.test(String(event.eventId||'')))throw new Error('Unsupported operational mutation event');
       const auditPath='soppulse_v11/operationalMutationLog/'+encodeURIComponent(event.eventId);
       const auditWrite=await firebaseRequest(base,auditPath,token,{method:'PUT',headers:{'content-type':'application/json','if-match':'null_etag'},body:JSON.stringify(event)});
       if(!auditWrite.ok){
@@ -177,8 +174,19 @@ export async function runOperationalProjection(env){
         if(!auditRead.ok)throw new Error('Operational mutation replay verification failed: HTTP '+auditRead.status);
         if(canonical(await auditRead.json())!==canonical(event))throw new Error('Operational mutation event ID collision');
       }
-      const target=await firebaseRequest(base,'soppulse_v11/meta/rules/pts',token,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(pts)});
-      if(!target.ok)throw new Error('Point-rules Firebase write failed: HTTP '+target.status);
+      let target;
+      if(event.command==='update_point_rules'){
+        const pts=event.payload?.pts,keys=['dirtyLight','dirtyMedium','dirtyHeavy','remedial','quizPass','quizFail'];
+        if(!pts||typeof pts!=='object'||Array.isArray(pts)||Object.keys(pts).length!==keys.length||keys.some(key=>!Number.isSafeInteger(pts[key])||Math.abs(pts[key])>100))throw new Error('Invalid point-rules mutation payload');
+        if(pts.dirtyLight>0||pts.dirtyMedium>0||pts.dirtyHeavy>0||pts.remedial<0)throw new Error('Point-rules mutation violates deduction/reward bounds');
+        target=await firebaseRequest(base,'soppulse_v11/meta/rules/pts',token,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(pts)});
+        if(!target.ok)throw new Error('Point-rules Firebase write failed: HTTP '+target.status);
+      }else if(event.command==='delete_employee'){
+        const employeeId=String(event.payload?.employeeId||'');
+        if(!/^[A-Za-z0-9_-]{1,64}$/.test(employeeId))throw new Error('Invalid employee deletion target');
+        target=await firebaseRequest(base,'soppulse_v11/employees/'+encodeURIComponent(employeeId),token,{method:'DELETE'});
+        if(!target.ok)throw new Error('Employee roster deletion failed: HTTP '+target.status);
+      }else throw new Error('Unsupported operational mutation command');
       await callOutbox(apiUrl.toString(),'/internal/operations/outbox/ack',apiToken,{eventId:event.eventId});
       processed++;acknowledged++;
     }catch(error){
