@@ -370,7 +370,6 @@ assert.equal((await call({operation:'operations-outbox-ack',eventId:closeMonthMu
 assert.equal((await call({operation:'operations-outbox-ack',eventId:reopenAfterMonthClose.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,0,'acknowledged operational mutations must not be replayed');
 
-assert.equal(missingAreaAttribution.status,400,'Area events must require explicit attribution choice');
 
 
 console.log('OperationalStore Durable Object tests passed: shared coordinator, per-UID leases, simultaneous claims, stale fencing and release isolation.');
@@ -435,3 +434,4 @@ assert.equal(individualAreaCommit.body.balance,0,'individual attribution must up
 assert.equal(individualAreaCommit.body.teamBalance,null,'individual attribution must not update team balance');
 assert.equal(await storage.get('ledger:team:balance:'+brandAreaCommit.body.event.teamId),-5,'individual attribution must leave team balance unchanged');
 const missingAreaAttribution=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{...areaBrandEvent,eventId:'area-audit-missing-0001',attributionScope:''}});
+assert.equal(missingAreaAttribution.status,400,'Area events must require explicit attribution choice');
