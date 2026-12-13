@@ -203,16 +203,24 @@ try{
   const operationalLogEvent={eventId:'operational-log-save-0001',command:'append_operational_log',actorUid:'spv-user-12345678',payload:{day:'2026-12-13',entry:{id:'LOG-entry-00000001',ts:10000,time:'18:30',actor:'SPV',action:'AUDIT_INDIVIDU',target:'EMP001',detail:'Pemeriksaan selesai'}},createdAt:10000,sessionId:'session-id-placeholder',generation:4};
   const storeMetaEvent={eventId:'store-meta-save-0001',command:'update_store_meta',actorUid:'spv-user-12345678',payload:{isClosed:true,lastUpdated:11000},createdAt:11000,sessionId:'session-id-placeholder',generation:4};
   const legacyAppealEvent={eventId:'legacy-appeal-save-0001',command:'decide_legacy_appeal',actorUid:'spv-user-12345678',payload:{day:'2026-12-13',request:{id:'APP-legacy-0001',empId:'EMP001',type:'izin',note:'Keperluan keluarga',status:'approved',ts:5000,reviewedAt:'2026-12-13T03:30:00.000Z',reviewedBy:'SPV'}},createdAt:12000,sessionId:'session-id-placeholder',generation:4};
+  const closeMonthEvent={eventId:'close-month-save-0001',command:'close_month',actorUid:'spv-user-12345678',payload:{month:'2026-11'},createdAt:13000,sessionId:'session-id-placeholder',generation:4};
+  let projectedArchive=null;
+  const archiveEmployees={EMP001:{id:'EMP001',name:'Ayu',division:'Display',dailySnapshots:{'2026-11-01':{date:'2026-11-01',netScore:7,countedDay:true,schemaVersion:2,source:'qr_attendance_v2'},'2026-11-02':{date:'2026-11-02',netScore:-2,countedDay:true,schemaVersion:2,source:'qr_attendance_v2'},'2026-10-31':{date:'2026-10-31',netScore:50,countedDay:true,schemaVersion:2,source:'qr_attendance_v2'},'2026-11-03':{date:'2026-11-03',netScore:100,countedDay:true,schemaVersion:1,source:'legacy'}}}};
   globalThis.fetch=async(url,init={})=>{
     const target=new URL(String(url));
     if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
     if(target.hostname==='worker.example'){
       assert.equal(init.headers['x-ledger-projector-token'],'projector-secret');
-      if(target.pathname.endsWith('/read'))return new Response(JSON.stringify({ok:true,items:[{outbox:{eventId:rulesEvent.eventId,status:'pending'},event:rulesEvent},{outbox:{eventId:deleteEvent.eventId,status:'pending'},event:deleteEvent},{outbox:{eventId:requestDecisionEvent.eventId,status:'pending'},event:requestDecisionEvent},{outbox:{eventId:signupEvent.eventId,status:'pending'},event:signupEvent},{outbox:{eventId:assessmentEvent.eventId,status:'pending'},event:assessmentEvent},{outbox:{eventId:operationalLogEvent.eventId,status:'pending'},event:operationalLogEvent},{outbox:{eventId:storeMetaEvent.eventId,status:'pending'},event:storeMetaEvent},{outbox:{eventId:legacyAppealEvent.eventId,status:'pending'},event:legacyAppealEvent}],hasMore:false,nextCursor:null}),{status:200});
+      if(target.pathname.endsWith('/read'))return new Response(JSON.stringify({ok:true,items:[{outbox:{eventId:rulesEvent.eventId,status:'pending'},event:rulesEvent},{outbox:{eventId:deleteEvent.eventId,status:'pending'},event:deleteEvent},{outbox:{eventId:requestDecisionEvent.eventId,status:'pending'},event:requestDecisionEvent},{outbox:{eventId:signupEvent.eventId,status:'pending'},event:signupEvent},{outbox:{eventId:assessmentEvent.eventId,status:'pending'},event:assessmentEvent},{outbox:{eventId:operationalLogEvent.eventId,status:'pending'},event:operationalLogEvent},{outbox:{eventId:storeMetaEvent.eventId,status:'pending'},event:storeMetaEvent},{outbox:{eventId:legacyAppealEvent.eventId,status:'pending'},event:legacyAppealEvent},{outbox:{eventId:closeMonthEvent.eventId,status:'pending'},event:closeMonthEvent}],hasMore:false,nextCursor:null}),{status:200});
       if(target.pathname.endsWith('/ack')){operationalAck.push(JSON.parse(init.body).eventId);return new Response(JSON.stringify({ok:true}),{status:200});}
     }
     if(target.hostname.endsWith('firebaseio.com')){
       assert.equal(target.searchParams.get('access_token'),'firebase-oauth-token');
+      if(target.pathname==='/soppulse_v11/employees.json'&&!init.method)return new Response(JSON.stringify(archiveEmployees),{status:200});
+      if(target.pathname==='/soppulse_v11/months/2026-11.json'&&init.method==='PUT'){
+        assert.equal(init.headers['if-match'],'null_etag','monthly archive must be immutable and created only when absent');
+        projectedArchive=JSON.parse(init.body);return new Response('null',{status:200});
+      }
       if(target.pathname==='/soppulse_v11/appeals/2026-12-13.json'&&!init.method)return new Response(JSON.stringify(projectedAppeals),{status:200,headers:{etag:'"appeal-v1"'}});
       if(target.pathname==='/soppulse_v11/appeals/2026-12-13.json'&&init.method==='PUT'){
         assert.equal(init.headers['if-match'],'"appeal-v1"','legacy appeal decisions must use Firebase ETag compare-and-set');
@@ -236,9 +244,14 @@ try{
     throw new Error('Unexpected operational projection fetch: '+url);
   };
   const operationalResult=await runOperationalProjection(env);
-  assert.equal(operationalResult.processed,8);
-  assert.equal(operationalResult.acknowledged,8);
-  assert.deepEqual(operationalAck,[rulesEvent.eventId,deleteEvent.eventId,requestDecisionEvent.eventId,signupEvent.eventId,assessmentEvent.eventId,operationalLogEvent.eventId,storeMetaEvent.eventId,legacyAppealEvent.eventId],'mutations are acknowledged only after Firebase projection succeeds');
+  assert.equal(operationalResult.processed,9);
+  assert.equal(operationalResult.acknowledged,9);
+  assert.deepEqual(operationalAck,[rulesEvent.eventId,deleteEvent.eventId,requestDecisionEvent.eventId,signupEvent.eventId,assessmentEvent.eventId,operationalLogEvent.eventId,storeMetaEvent.eventId,legacyAppealEvent.eventId,closeMonthEvent.eventId],'mutations are acknowledged only after Firebase projection succeeds');
+  assert.equal(projectedArchive.schemaVersion,2);
+  assert.equal(projectedArchive.source,'server_daily_snapshots');
+  assert.equal(projectedArchive.employees.EMP001.net,5,'monthly archive must total net Ledger snapshots, including negative points');
+  assert.equal(projectedArchive.employees.EMP001.days,2,'monthly archive counts only verified attendance snapshots');
+  assert.equal(projectedArchive.employees.EMP001.snapshotCount,2,'legacy/unverified snapshots must not enter monthly archive');
   assert.deepEqual(projectedRules,rulesEvent.payload.pts,'only the validated point-rules payload is written to its fixed RTDB path');
   assert.deepEqual(deletedEmployees,['EMP009'],'roster deletion projects only to the validated employee record path');
   assert.equal(requestDecisionUpdates['soppulse_employee_requests_v11/employee-user-123456/APP0001'].status,'approved');
