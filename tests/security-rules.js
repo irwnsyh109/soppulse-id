@@ -229,7 +229,7 @@ const approveSignupStart = signupQueueCode.indexOf('async function approveSignup
 const approveSignupCode = signupQueueCode.slice(approveSignupStart);
 assert(approveSignupStart >= 0 &&
   approveSignupCode.includes('await commitSpvOperationalMutation(event)') &&
-  approveSignupCode.includes('Firebase listeners are the authority'),
+  approveSignupCode.includes('authority and will update the directory/queue only after the trusted projector commits.'),
   'signup decisions must be committed through the trusted server mutation queue');
 assert(!approveSignupCode.includes('employees[id]=') &&
   !approveSignupCode.includes('delete pendingSignups[id]') &&
