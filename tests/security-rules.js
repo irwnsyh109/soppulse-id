@@ -184,6 +184,11 @@ assert(!html.includes('function saveEmp(') && !html.includes('saveEmp('),
   'generic browser employee profile writes must be retired; typed server mutations own privileged changes');
 assert(html.includes('ledgerStatus:\'pending\''),
   'pending new Ledger transactions must remain retryable');
+const employeePatchStart=v13Html.indexOf('function employeeOperationalPatch');
+const employeePatchEnd=v13Html.indexOf('async function commitEmployeeAuditState',employeePatchStart);
+const employeePatchCode=v13Html.slice(employeePatchStart,employeePatchEnd);
+assert(employeePatchCode.includes("'ledgerEpochStartedAt'") && employeePatchCode.includes("'ledgerEpochStartDate'"),
+  'generic employee profile writes must not overwrite server-owned Ledger epoch metadata');
 const snapshotStart = html.indexOf('function upsertDailySnapshot');
 assert(snapshotStart >= 0, 'daily snapshot upsert must exist');
 const snapshotCode = html.slice(snapshotStart, html.indexOf('function monthAggregate', snapshotStart));
