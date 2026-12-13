@@ -76,3 +76,9 @@ assert.match(html,/membership Firebase dinonaktifkan/,'Admin must be told employ
 assert.match(html,/function attachSelfMembershipListener\s*\(/,'Employee session must watch live membership state');
 assert.match(html,/member\.status !== 'approved'/,'Employee session must be revoked when membership is no longer approved');
 assert.match(html,/attachSelfMembershipListener\(firebaseAuth\.currentUser\.uid\)/,'Membership listener must attach after successful employee login');
+assert.match(html,/function refreshDisabledEmployeeArchives\s*\(/,'Admin must be able to load disabled employee recovery archives');
+assert.match(html,/function restoreArchivedEmployeeFromPanel\s*\(/,'Admin recovery panel must submit a typed restore command');
+assert.match(html,/command:'restore_employee'/,'profile recovery must use the server-projected Admin command');
+assert.match(html,/soppulse_disabled_employees_v1[\s\S]*?\.read[\s\S]*?ADMIN_COND/,'recovery archives must be readable only by Admin in the published rules template');
+assert.match(html,/Pulihkan profil/,'Admin recovery panel must provide an explicit profile restoration action');
+
