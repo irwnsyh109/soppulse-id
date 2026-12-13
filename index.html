@@ -3861,8 +3861,12 @@ async function heartbeatSpvLease() {
     const data = await spvLeaseRequest('heartbeat', {sessionId:spvLease.sessionId,generation:spvLease.generation});
     if (spvLease) spvLease.expiresAt = Number(data.expiresAt)||spvLease.expiresAt;
   } catch(error) {
-    if (error.status === 409 || error.status === 401 || error.status === 403) await expireSpvLease('Sesi SPV ini telah digantikan perangkat lain atau tidak lagi valid.');
-    else console.warn('SPV lease heartbeat', error);
+    // If the coordinator cannot confirm ownership, fail closed instead of
+    // leaving a locally authenticated SPV session active without a lease.
+    console.warn('SPV lease heartbeat could not confirm ownership', error);
+    await expireSpvLease(error.status === 409 || error.status === 401 || error.status === 403
+      ? 'Sesi SPV ini telah digantikan perangkat lain atau tidak lagi valid.'
+      : 'Koneksi ke server sesi terputus. Sesi SPV ditutup demi keamanan; login kembali setelah koneksi pulih.');
   } finally { spvLeaseBusy = false; }
 }
 async function validateSpvLease() {
@@ -3871,7 +3875,9 @@ async function validateSpvLease() {
     await spvLeaseRequest('check', {sessionId:spvLease.sessionId,generation:spvLease.generation});
     return true;
   } catch(error) {
-    if (error.status === 409 || error.status === 401 || error.status === 403) await expireSpvLease('Sesi SPV sudah tidak aktif. Silakan login kembali.');
+    await expireSpvLease(error.status === 409 || error.status === 401 || error.status === 403
+      ? 'Sesi SPV sudah tidak aktif. Silakan login kembali.'
+      : 'Server tidak dapat memverifikasi Session Lease. Sesi ditutup demi keamanan; login kembali setelah koneksi pulih.');
     return false;
   }
 }
