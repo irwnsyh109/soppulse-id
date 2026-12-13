@@ -89,6 +89,8 @@ textarea { min-height:88px; }
   white-space:nowrap;
 }
 #soppulse-role-nav button[aria-current="page"] { color:#fff; background:var(--sp-brand-dark); }
+#soppulse-role-nav [data-sp-nav="admin-access"] { white-space:normal; line-height:1.05; }
+#soppulse-role-nav [data-sp-nav="admin-access"] span:last-child { max-width:100%; overflow-wrap:anywhere; }
 #soppulse-role-nav button:focus-visible { outline:3px solid #a5b4fc; outline-offset:2px; }
 #soppulse-role-nav .sp-nav-icon { font-size:17px; line-height:1.1; }
 #spv-main-nav { display:none !important; }
@@ -1744,6 +1746,7 @@ function buildRoleNav() {
   if (!ready) { nav.style.display = 'none'; nav.innerHTML = ''; closeMoreMenu(); return; }
   nav.style.display = '';
   const isAdmin = userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional;
+  if (!isAdmin && String(spViewOverride).startsWith('admin-')) { spViewOverride=''; currentMode='leaderboard'; }
   const items = isEmployee ? [
     ['leaderboard','⌂','Beranda'],['employee','◷','Absensi'],['performance','↗','Skor'],['requests','▤','Pengajuan'],['profile','◎','Profil']
   ] : isAdmin ? [
