@@ -198,6 +198,20 @@ export async function runOperationalProjection(env){
         };
         target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
         if(!target.ok)throw new Error('Employee request decision projection failed: HTTP '+target.status);
+      }else if(event.command==='approve_signup'){
+        const employeeId=String(event.payload?.employeeId||''),uid=String(event.payload?.employeeUid||''),status=String(event.payload?.status||'');
+        if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!/^[A-Za-z0-9_-]{8,128}$/.test(uid)||!['approved','rejected'].includes(status))throw new Error('Invalid signup approval projection identity');
+        const updates={
+          ['soppulse_members_v11/'+uid]:{status,empId:employeeId,ts:Number(event.createdAt)||Date.now()},
+          ['soppulse_pending_v11/'+employeeId]:null
+        };
+        if(status==='approved'){
+          const employee=event.payload?.employee;
+          if(!employee||typeof employee!=='object'||employee.id!==employeeId||typeof employee.name!=='string'||typeof employee.division!=='string')throw new Error('Invalid approved employee profile');
+          updates['soppulse_v11/employees/'+employeeId]=employee;
+        }
+        target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
+        if(!target.ok)throw new Error('Employee signup approval projection failed: HTTP '+target.status);
       }else throw new Error('Unsupported operational mutation command');
       await callOutbox(apiUrl.toString(),'/internal/operations/outbox/ack',apiToken,{eventId:event.eventId});
       processed++;acknowledged++;
