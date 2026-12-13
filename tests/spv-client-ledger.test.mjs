@@ -102,6 +102,30 @@ assert.ok(html.slice(leaseCheckStart, leaseCheckEnd).includes('await expireSpvLe
   'lease check failures must fail closed instead of retaining privileged local state');
 
 
+
+const auditStateHelperStart=html.indexOf('async function commitEmployeeAuditState(emp, previousChecks)');
+const auditStateHelperEnd=html.indexOf('\\n}',auditStateHelperStart);
+assert.ok(auditStateHelperStart>=0&&auditStateHelperEnd>auditStateHelperStart,'employee Audit Area must use a typed state command');
+const auditStateHelper=html.slice(auditStateHelperStart,auditStateHelperEnd);
+assert.ok(auditStateHelper.includes("command: 'update_employee_audit_state'"),'Audit Area state must be lease-fenced by the server');
+assert.ok(auditStateHelper.includes('expectedRevision')&&auditStateHelper.includes('state'),'Audit Area command must send optimistic revision and complete state');
+assert.ok(auditStateHelper.includes('emp.checks = previousChecks'),'Audit Area UI must roll back local state when server rejects a mutation');
+const dirtyHandlerStart=html.indexOf('async function adjustDirtyCount(delta)');
+const dirtyHandlerEnd=html.indexOf('function adjustQuizPassCount',dirtyHandlerStart);
+assert.ok(dirtyHandlerStart>=0&&dirtyHandlerEnd>dirtyHandlerStart,'dirty count handler must exist');
+assert.ok(html.slice(dirtyHandlerStart,dirtyHandlerEnd).includes('commitEmployeeAuditState'),'dirty count must use the lease-fenced audit command');
+for(const handler of ['async function addAreaFinding()','async function addAreaImprovement()','async function removeAreaImprovement(id)','async function removeAreaFinding(id)']){
+  const at=html.indexOf(handler);
+  assert.ok(at>=0,handler+' must exist');
+  const end=html.indexOf('\\n',at);
+  assert.ok(html.slice(at,end<0?html.length:end).includes('commitEmployeeAuditState'),handler+' must use the lease-fenced audit command');
+}
+const operationalPatchStart=html.indexOf('function employeeOperationalPatch(emp)');
+const operationalPatchEnd=html.indexOf('\\n}',operationalPatchStart);
+assert.ok(operationalPatchStart>=0&&operationalPatchEnd>operationalPatchStart);
+assert.ok(html.slice(operationalPatchStart,operationalPatchEnd).includes('delete patch.checks'),'generic employee writes must not overwrite command-owned checks');
+assert.ok(html.includes('retain its server-projected records'),'syncEmp must preserve operational Audit Area state');
+
 const operationalHelperStart=html.indexOf('async function commitSpvOperationalMutation(event)');
 const operationalHelperEnd=html.indexOf('async function commitSpvLedgerEvent(event)',operationalHelperStart);
 assert.ok(operationalHelperStart>=0&&operationalHelperEnd>operationalHelperStart,'client must expose a dedicated server mutation helper');
