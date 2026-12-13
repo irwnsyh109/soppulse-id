@@ -205,6 +205,15 @@ assert.ok(!appealDecisionCode.includes('firebaseDb.ref('),'appeal decision handl
 
 
 
+// Store closing is server-enforced; it must not fan out stale employee profile writes.
+const storeCloseStart = html.indexOf('async function toggleStoreClosing() {');
+const storeCloseEnd = html.indexOf('\n/* ---------- refresh ---------- */', storeCloseStart);
+assert.ok(storeCloseStart >= 0 && storeCloseEnd > storeCloseStart, 'store close handler must exist');
+const storeCloseCode = html.slice(storeCloseStart, storeCloseEnd);
+assert.ok(storeCloseCode.includes('await saveMeta()'), 'store close state must use the typed store metadata command');
+assert.ok(!storeCloseCode.includes('saveEmp('), 'store close must not write employee profiles directly');
+assert.ok(!storeCloseCode.includes('upsertDailySnapshot('), 'store close must not pretend local snapshots are server persisted');
+
 // Manual point corrections are additive Ledger events, never employee profile writes.
 const correctionStart = html.indexOf('async function applyPointCorrection() {');
 const correctionEnd = html.indexOf('\nfunction openPointHistory()', correctionStart);
