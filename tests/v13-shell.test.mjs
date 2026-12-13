@@ -28,6 +28,9 @@ assert.match(signupFlow,/const signupUpdates = \{/,'employee signup must build o
 assert.match(signupFlow,/\[P_PENDING \+ '\/' \+ id\]/,'atomic signup update must include the pending registration node');
 assert.match(signupFlow,/\[P_MEMBERS \+ '\/' \+ u\.uid\]/,'atomic signup update must include the Firebase membership node');
 assert.match(signupFlow,/firebaseDb\.ref\(\)\.update\(signupUpdates\)/,'employee signup must commit pending and membership state atomically');
+const employeeLoginFlow=html.match(/async function submitEmployeeId\s*\([\s\S]*?(?=async function submitEmployeeSignup)/)?.[0]||'';
+assert.match(employeeLoginFlow,/catch \(readErr\)[\s\S]*?firebaseAuth\.signOut\(\)[\s\S]*?Sesi login ditutup/,'employee login must close Firebase Auth if the official profile cannot be loaded');
+assert.match(html,/if \(userRole !== 'spv' \|\| !isAdminSession \|\| adminProvisional \|\| !isSpvUnlocked \|\| !canPush\(\)\)/,'employee profile deletion UI must require a verified Admin session');
 assert.doesNotMatch(signupFlow,/ref\(P_PENDING[\s\S]*?\.set\([\s\S]*?ref\(P_MEMBERS/,'employee signup must not write registration nodes in separate requests');
 assert.match(html,/const ADMIN_NAV_TARGETS = \{'admin-dashboard':'analytics','admin-users':'admin-users','admin-access':'admin-access','admin-settings':'admin-settings','admin-security':'admin-security'\}/,'Admin navigation must route to dedicated Admin panels');
 assert.match(html,/function setupAdminAccessPanel\s*\(/,'Admin access center must be created');
