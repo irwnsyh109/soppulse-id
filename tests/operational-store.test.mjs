@@ -165,8 +165,15 @@ assert.equal(requestDecisionQueued.status,200,'active SPV lease may enqueue empl
 const badRequestDecision=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...requestDecision,eventId:'request-decision-0002',payload:{...requestDecision.payload,request:{...requestDecision.payload.request,uid:'../admins'}}}});
 assert.equal(badRequestDecision.status,400,'employee request decision must reject unsafe UID path components');
 
+
+const signupApproval={eventId:'signup-approval-0001',command:'approve_signup',payload:{employeeId:'EMP003',employeeUid:'employee-user-123456',status:'rejected'}};
+const signupQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:signupApproval});
+assert.equal(signupQueued.status,200,'authorized caller lease may queue validated signup approval command');
+const badSignup=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...signupApproval,eventId:'signup-approval-0002',payload:{...signupApproval.payload,employeeUid:'../admins'}}});
+assert.equal(badSignup.status,400,'signup approval must reject unsafe Firebase UID path components');
+
 const operationsAfterDelete=await call({operation:'operations-outbox-read'});
-assert.equal(operationsAfterDelete.body.items.length,3,'both accepted rules and roster commands must remain durable until projected');
+assert.equal(operationsAfterDelete.body.items.length,4,'both accepted rules and roster commands must remain durable until projected');
 
 const operationAck=await call({operation:'operations-outbox-ack',eventId:operationEvent.eventId});
 assert.equal(operationAck.status,200);
@@ -175,6 +182,8 @@ const deleteAck=await call({operation:'operations-outbox-ack',eventId:deleteMuta
 assert.equal(deleteAck.status,200);
 const requestDecisionAck=await call({operation:'operations-outbox-ack',eventId:requestDecision.eventId});
 assert.equal(requestDecisionAck.status,200);
+const signupAck=await call({operation:'operations-outbox-ack',eventId:signupApproval.eventId});
+assert.equal(signupAck.status,200);
 assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,0,'acknowledged operational mutations must not be replayed');
 
 console.log('OperationalStore Durable Object tests passed: shared coordinator, per-UID leases, simultaneous claims, stale fencing and release isolation.');
