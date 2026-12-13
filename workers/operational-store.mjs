@@ -35,6 +35,19 @@ export class OperationalStore {
     if(operation==='ledger-reset'){
       const result=await this.ctx.storage.transaction(async txn=>{
         const markerKey='ledger:reset:zero-baseline:v1',marker=await txn.get(markerKey);
+         const hasPendingOutbox=async prefix=>{
+           let cursor;
+           while(true){
+             const options={prefix,limit:1000};if(cursor)options.startAfter=cursor;
+             const rows=await txn.list(options);
+             for(const row of rows.values())if(row?.status==='pending')return true;
+             if(rows.size<1000)return false;
+             cursor=[...rows.keys()].at(-1);
+           }
+         };
+         const pendingLedger=await hasPendingOutbox('ledger:outbox:');
+         const pendingOperations=await hasPendingOutbox('operation:outbox:');
+         if(pendingLedger||pendingOperations)return {projectionPending:true,pendingLedger,pendingOperations};
         if(marker?.status==='completed')return {alreadyReset:true,marker};
         let deletedLedgerKeys=0,ledgerCursor;
         while(true){
@@ -64,6 +77,7 @@ export class OperationalStore {
         await txn.put(markerKey,resetMarker);
         return {alreadyReset:false,marker:resetMarker};
       });
+      if(result.projectionPending)return json({ok:false,error:'Pending server projections must finish before zero-score reset can start',pendingLedger:result.pendingLedger,pendingOperations:result.pendingOperations},423);
       return json({ok:true,alreadyReset:result.alreadyReset===true,reset:result.marker,serverTime:now});
     }
     if(operation==='ledger-reset-complete'){
