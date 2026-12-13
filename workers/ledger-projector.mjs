@@ -232,6 +232,31 @@ export async function runOperationalProjection(env){
         }
         target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
         if(!target.ok)throw new Error('Assessment history projection failed: HTTP '+target.status);
+      }else if(event.command==='decide_legacy_appeal'){
+        const day=String(event.payload?.day||''),request=event.payload?.request;
+        if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)||!request?.id||!['approved','rejected'].includes(String(request.status||'')))throw new Error('Invalid legacy appeal projection');
+        const path='soppulse_v11/appeals/'+day;
+        let saved=false;
+        for(let attempt=0;attempt<5;attempt++){
+          const read=await firebaseRequest(base,path,token,{headers:{'X-Firebase-ETag':'true'}});
+          if(!read.ok)throw new Error('Legacy appeal read failed: HTTP '+read.status);
+          const current=await read.json(),rows=Array.isArray(current)?current:[];
+          const index=rows.findIndex(row=>String(row?.id||'')===String(request.id));
+          if(index<0)throw new Error('Legacy appeal no longer exists');
+          if(rows[index].status===request.status){
+            if(canonical(rows[index])!==canonical(request))throw new Error('Legacy appeal decision collision');
+            saved=true;break;
+          }
+          if(rows[index].status!=='pending')throw new Error('Legacy appeal was already decided');
+          const next=rows.slice();next[index]=request;
+          const etag=read.headers.get('etag');
+          if(!etag)throw new Error('Legacy appeal compare-and-set token is missing');
+          const write=await firebaseRequest(base,path,token,{method:'PUT',headers:{'content-type':'application/json','if-match':etag},body:JSON.stringify(next)});
+          if(write.status===412)continue;
+          if(!write.ok)throw new Error('Legacy appeal decision projection failed: HTTP '+write.status);
+          saved=true;break;
+        }
+        if(!saved)throw new Error('Legacy appeal remained contended after five compare-and-set attempts');
       }else if(event.command==='update_store_meta'){
         const patch=event.payload||{};
         if(typeof patch.isClosed!=='boolean'||!Number.isSafeInteger(Number(patch.lastUpdated)))throw new Error('Invalid store metadata projection');
