@@ -239,7 +239,7 @@ export default {
     const operation = url.pathname === '/api/spv/ledger/commit' ? 'ledger-commit' : url.pathname === '/api/spv/operations/commit' ? 'operational-commit' : url.pathname.split('/').pop();
     if (operation !== 'claim' && (!SESSION_ID_RE.test(String(input.sessionId || '')) || !Number.isSafeInteger(Number(input.generation)) || Number(input.generation) < 1)) return json({ok:false,error:'Valid sessionId and generation required'},400,origin || allowedOrigin);
     if (['ledger-commit','operational-commit'].includes(operation) && (!input.event || typeof input.event !== 'object' || Array.isArray(input.event))) return json({ok:false,error:'Mutation event object required'},400,origin || allowedOrigin);
-    if(operation==='operational-commit'&&['approve_signup','delete_employee'].includes(String(input.event?.command||''))&&auth.role!=='admin')return json({ok:false,error:'Only an authorized Firebase admin may approve signups or delete employee profiles'},403,origin||allowedOrigin);
+    if(operation==='operational-commit'&&['approve_signup','delete_employee','restore_employee'].includes(String(input.event?.command||''))&&auth.role!=='admin')return json({ok:false,error:'Only an authorized Firebase admin may approve signups, delete employee profiles, or restore employees'},403,origin||allowedOrigin);
     let quizRules=null;
     if(operation==='ledger-commit'&&input.event?.type==='pop_quiz_session'){
       try{quizRules=await readQuizRules(env,bearerToken);}catch(error){return json({ok:false,error:error.message||'Pop Quiz rules unavailable'},error.status||503,origin||allowedOrigin);}
