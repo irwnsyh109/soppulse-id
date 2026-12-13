@@ -13,6 +13,13 @@ assert.equal(membershipAudit.issueCount,2,'audit must detect approved membership
 assert.ok(membershipAudit.issues.some(row=>row.code==='profile_without_membership'));
 assert.ok(membershipAudit.issues.some(row=>row.code==='orphan_pending_signup'));
 assert.ok(!membershipAudit.issues.some(row=>row.code==='claim_status_mismatch'),'valid approved/rejected claim states must not be flagged');
+const malformedAudit=summarizeMembershipIntegrity({
+  members:{badMembership:null,missingEmployeeId:{status:'pending'}},
+  claims:{EMP006:null},pending:{EMP007:[]},archives:{EMP008:'broken'}
+});
+assert.equal(malformedAudit.issueCount,5,'audit must report malformed membership, claim, pending, and archive records');
+for(const code of ['malformed_membership_record','malformed_employee_id_claim','malformed_pending_signup','malformed_recovery_archive'])
+  assert.ok(malformedAudit.issues.some(row=>row.code===code),code+' must be visible to Admin');
 const pair=await webcrypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
 const der=new Uint8Array(await webcrypto.subtle.exportKey('pkcs8',pair.privateKey));
 const pem='-----BEGIN PRIVATE KEY-----\n'+Buffer.from(der).toString('base64').match(/.{1,64}/g).join('\n')+'\n-----END PRIVATE KEY-----';
