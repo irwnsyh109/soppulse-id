@@ -278,22 +278,36 @@ export async function runOperationalProjection(env){
       }else if(event.command==='approve_signup'){
         const employeeId=String(event.payload?.employeeId||''),uid=String(event.payload?.employeeUid||''),status=String(event.payload?.status||'');
         if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!/^[A-Za-z0-9_-]{8,128}$/.test(uid)||!['approved','rejected'].includes(status))throw new Error('Invalid signup approval projection identity');
-        const pendingPath='soppulse_pending_v11/'+employeeId,memberPath='soppulse_members_v11/'+uid,employeePath='soppulse_v11/employees/'+employeeId;
-        const [pendingRead,memberRead,employeeRead]=await Promise.all([
-          firebaseRequest(base,pendingPath,token),firebaseRequest(base,memberPath,token),firebaseRequest(base,employeePath,token)
+        const pendingPath='soppulse_pending_v11/'+employeeId,memberPath='soppulse_members_v11/'+uid,employeePath='soppulse_v11/employees/'+employeeId,claimPath='soppulse_employee_id_claims/'+employeeId;
+        const [pendingRead,memberRead,employeeRead,membersRead,claimRead]=await Promise.all([
+          firebaseRequest(base,pendingPath,token),firebaseRequest(base,memberPath,token),firebaseRequest(base,employeePath,token),
+          firebaseRequest(base,'soppulse_members_v11',token),firebaseRequest(base,claimPath,token)
         ]);
-        if(!pendingRead.ok||!memberRead.ok||!employeeRead.ok)throw new Error('Signup approval precondition read failed');
-        const [pending,member,existingEmployee]=await Promise.all([pendingRead.json(),memberRead.json(),employeeRead.json()]);
+        if(!pendingRead.ok||!memberRead.ok||!employeeRead.ok||!membersRead.ok||!claimRead.ok)throw new Error('Signup approval precondition read failed');
+        const [pending,member,existingEmployee,members,claim]=await Promise.all([pendingRead.json(),memberRead.json(),employeeRead.json(),membersRead.json(),claimRead.json()]);
         const employee=status==='approved'?event.payload?.employee:null;
         if(status==='approved'&&(!employee||typeof employee!=='object'||employee.id!==employeeId||typeof employee.name!=='string'||typeof employee.division!=='string'))throw new Error('Invalid approved employee profile');
+        const duplicateMemberships=Object.entries(members||{}).filter(([memberUid,row])=>row&&String(row.empId||'')===employeeId&&memberUid!==uid);
+        if(duplicateMemberships.length)throw new Error('Signup approval conflict: another Firebase UID already owns this employee ID');
+        if(claim&&(String(claim.uid||'')!==uid||String(claim.empId||'')!==employeeId||String(claim.status||'')!==status))throw new Error('Signup approval conflict: employee ID is already claimed by another account or lifecycle state');
         const memberAlreadyApplied=member?.status===status&&String(member?.empId||'')===employeeId&&!pending;
         const employeeAlreadyApplied=status==='rejected'||(existingEmployee&&String(existingEmployee.id||'')===employeeId&&String(existingEmployee.name||'')===String(employee?.name||'')&&String(existingEmployee.division||'')===String(employee?.division||''));
-        if(memberAlreadyApplied&&employeeAlreadyApplied){
+        if(memberAlreadyApplied&&employeeAlreadyApplied&&claim){
           target={ok:true};
         }else{
           if(!pending||String(pending.uid||'')!==uid||String(pending.empId||'')!==employeeId)throw new Error('Signup approval conflict: pending registration is missing or belongs to another account');
           if(member&&(member.status!=='pending'||String(member.empId||'')!==employeeId))throw new Error('Signup approval conflict: membership is not pending for this employee ID');
           if(existingEmployee)throw new Error('Signup approval conflict: employee ID already has a profile');
+          if(!claim){
+            const reservation=await firebaseRequest(base,claimPath,token,{method:'PUT',headers:{'content-type':'application/json','if-match':'null_etag'},body:JSON.stringify({uid,empId:employeeId,status,createdAt:Number(event.createdAt)||Date.now()})});
+            if(!reservation.ok){
+              if(reservation.status!==412)throw new Error('Employee ID reservation failed: HTTP '+reservation.status);
+              const verify=await firebaseRequest(base,claimPath,token);
+              if(!verify.ok)throw new Error('Employee ID reservation could not be verified');
+              const currentClaim=await verify.json();
+              if(String(currentClaim?.uid||'')!==uid||String(currentClaim?.empId||'')!==employeeId||String(currentClaim?.status||'')!==status)throw new Error('Signup approval conflict: employee ID was reserved by another account');
+            }
+          }
           const updates={
             [memberPath]:{status,empId:employeeId,ts:Number(event.createdAt)||Date.now()},
             [pendingPath]:null
