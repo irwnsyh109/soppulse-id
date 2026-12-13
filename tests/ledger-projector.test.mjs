@@ -243,7 +243,7 @@ try{
       if(target.pathname==='/soppulse_pending_v11/EMP003.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-123456',empId:'EMP003',name:'Test User',division:'Kasir',ts:7000}),{status:200});
       if(target.pathname==='/soppulse_v11/employees/EMP009.json'&&!init.method)return new Response(JSON.stringify({id:'EMP009',name:'Deleted User',division:'Kasir'}),{status:200});
       if(target.pathname==='/soppulse_members_v11.json'&&!init.method)return new Response(JSON.stringify({'employee-user-009':{status:'approved',empId:'EMP009',ts:5000}}),{status:200});
-      if(target.pathname==='/soppulse_pending_v11/EMP009.json'&&!init.method)return new Response('null',{status:200});
+      if(target.pathname==='/soppulse_pending_v11/EMP009.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-other',empId:'EMP009',name:'Unrelated pending signup'}),{status:200});
       if(target.pathname==='/soppulse_members_v11/employee-user-123456.json'&&!init.method)return new Response('null',{status:200});
       if(target.pathname==='/soppulse_v11/employees/EMP003.json'&&!init.method)return new Response('null',{status:200});
       if(target.pathname.includes('/operationalMutationLog/')&&init.method==='PUT')return new Response('null',{status:200});
@@ -265,6 +265,7 @@ try{
   assert.equal(employeeDeactivationUpdates['soppulse_v11/employees/EMP009'],null,'employee profile removal must be atomic with membership deactivation');
   assert.equal(employeeDeactivationUpdates['soppulse_members_v11/employee-user-009'].status,'disabled','employee membership must be disabled when profile is removed');
   assert.equal(employeeDeactivationUpdates['soppulse_members_v11/employee-user-009'].empId,'EMP009','membership must retain the employee ID binding');
+  assert.equal(employeeDeactivationUpdates['soppulse_pending_v11/EMP009'],undefined,'profile removal must not delete a pending signup owned by another UID');
   assert.equal(requestDecisionUpdates['soppulse_employee_requests_v11/employee-user-123456/APP0001'].status,'approved');
   assert.equal(requestDecisionUpdates['soppulse_notifications_v1/employee-user-123456/NOTIF-000000000001'].read,false,'request decision and employee notification must project atomically');
   assert.equal(signupUpdates['soppulse_members_v11/employee-user-123456'].status,'rejected');
