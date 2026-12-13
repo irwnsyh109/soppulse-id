@@ -434,5 +434,41 @@ try{
   assert.equal(approvedReplayFailure,0,'profile edits must not turn a completed approval into a projection failure');
   assert.equal(approvedReplayWrites,0,'idempotent approval replay must not overwrite the newer Admin-edited profile');
 
+  // A fresh Admin approval must atomically publish the approved membership and employee profile.
+  const freshApprovalEvent={eventId:'signup-approved-live-0001',command:'approve_signup',actorUid:'admin-user-12345678',payload:{employeeId:'EMP016',employeeUid:'employee-user-abcdef',status:'approved',employee:{id:'EMP016',name:'Fresh Employee',division:'Kasir',ledgerBalance:0,ledgerVersion:0}},createdAt:17000,sessionId:'session-id-placeholder',generation:7};
+  let freshApprovalAck=0,freshApprovalFailure=0,freshApprovalClaim=null,freshApprovalPatch=null;
+  globalThis.fetch=async(url,init={})=>{
+    const target=new URL(String(url));
+    if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
+    if(target.hostname==='worker.example'){
+      if(target.pathname==='/internal/operations/outbox/read')return new Response(JSON.stringify({ok:true,items:[{outbox:{eventId:freshApprovalEvent.eventId,status:'pending'},event:freshApprovalEvent}],hasMore:false,nextCursor:null}),{status:200});
+      if(target.pathname==='/internal/operations/outbox/ack'){freshApprovalAck++;return new Response(JSON.stringify({ok:true}),{status:200});}
+      if(target.pathname==='/internal/operations/outbox/fail'){freshApprovalFailure++;return new Response(JSON.stringify({ok:true}),{status:200});}
+    }
+    if(target.hostname.endsWith('firebaseio.com')){
+      if(target.pathname==='/soppulse_v11/operationalMutationLog/signup-approved-live-0001.json'&&init.method==='PUT')return new Response('null',{status:200});
+      if(target.pathname==='/soppulse_pending_v11/EMP016.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-abcdef',empId:'EMP016',name:'Fresh Employee',division:'Kasir',ts:16000}),{status:200});
+      if(target.pathname==='/soppulse_members_v11/employee-user-abcdef.json'&&!init.method)return new Response(JSON.stringify({status:'pending',empId:'EMP016',ts:16000}),{status:200});
+      if(target.pathname==='/soppulse_v11/employees/EMP016.json'&&!init.method)return new Response('null',{status:200});
+      if(target.pathname==='/soppulse_members_v11.json'&&!init.method)return new Response(JSON.stringify({'employee-user-abcdef':{status:'pending',empId:'EMP016',ts:16000}}),{status:200});
+      if(target.pathname==='/soppulse_employee_id_claims/EMP016.json'&&!init.method)return new Response('null',{status:200});
+      if(target.pathname==='/soppulse_employee_id_claims/EMP016.json'&&init.method==='PUT'){
+        assert.equal(init.headers['if-match'],'null_etag','fresh approval must reserve an unused Employee ID claim');
+        freshApprovalClaim=JSON.parse(init.body);return new Response('null',{status:200});
+      }
+      if(target.pathname==='/.json'&&init.method==='PATCH'){freshApprovalPatch=JSON.parse(init.body);return new Response('null',{status:200});}
+    }
+    throw new Error('Unexpected fresh approval test fetch: '+url);
+  };
+  const freshApprovalResult=await runOperationalProjection(env);
+  assert.equal(freshApprovalResult.status,'processed','fresh Admin approval must project successfully');
+  assert.equal(freshApprovalResult.processed,1);
+  assert.equal(freshApprovalResult.acknowledged,1);
+  assert.equal(freshApprovalAck,1,'successful approval must be acknowledged only after Firebase projection');
+  assert.equal(freshApprovalFailure,0,'valid pending membership must not be reported as a projection failure');
+  assert.deepEqual(freshApprovalClaim,{uid:'employee-user-abcdef',empId:'EMP016',status:'approved',createdAt:17000});
+  assert.equal(freshApprovalPatch['soppulse_members_v11/employee-user-abcdef'].status,'approved');
+  assert.equal(freshApprovalPatch['soppulse_pending_v11/EMP016'],null);
+  assert.equal(freshApprovalPatch['soppulse_v11/employees/EMP016'].name,'Fresh Employee','approved employee profile must be published from the trusted projection');
   console.log('Ledger projector tests passed: Firebase event idempotency, duplicate replay, failed-ack recovery, concurrent projector CAS and fail-closed collision isolation.');
 }finally{globalThis.fetch=originalFetch;}
