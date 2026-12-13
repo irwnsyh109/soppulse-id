@@ -4200,14 +4200,30 @@ function ensureDailyScoreDateForCheckedIn() {
   if (!isAdminSession || meta.date !== todayKey()) return;
   Object.values(employees).forEach(syncEmp);
 }
+function isVerifiedTodayAttendance(record, expectedEmpId = '') {
+  if (!record || typeof record !== 'object') return false;
+  const empId = String(record.empId || '').toUpperCase();
+  const checkIn = String(record.checkIn || '');
+  return EMP_ID_RE.test(empId) &&
+    (!expectedEmpId || empId === String(expectedEmpId).toUpperCase()) &&
+    record.date === todayKey() &&
+    record.status === 'present' &&
+    /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(checkIn);
+}
 function applyTodayAttendanceSnapshot(value) {
   const nextAttendance = {};
+  // Clear yesterday's cached attendance before applying today's authoritative snapshot.
+  Object.values(employees).forEach(emp => {
+    emp.checkIn = '';
+    emp.attendanceStatus = 'off';
+  });
   Object.entries(value || {}).forEach(([uid,days]) => {
     const a = days && days[todayKey()];
-    if (!a || a.date !== todayKey() || a.status !== 'present' || !a.checkIn || !EMP_ID_RE.test(String(a.empId || ''))) return;
-    nextAttendance[a.empId] = true;
-    const emp = employees[a.empId];
-    if (emp) { emp.checkIn = a.checkIn; emp.attendanceStatus = 'present'; }
+    if (!isVerifiedTodayAttendance(a)) return;
+    const empId = String(a.empId).toUpperCase();
+    nextAttendance[empId] = true;
+    const emp = employees[empId];
+    if (emp) { emp.checkIn = String(a.checkIn); emp.attendanceStatus = 'present'; }
   });
   todayAttendanceByEmp = nextAttendance;
   ensureDailyScoreDateForCheckedIn();
@@ -4271,9 +4287,9 @@ function attachRealtimeListeners() {
     on(P_ATTENDANCE+'/'+attendanceUid,days=>{
       const attendance=days&&days[todayKey()];
       const emp=findEmp(selfEmpId);
-      if(attendance&&attendance.date===todayKey()&&attendance.status==='present'&&String(attendance.empId)===String(selfEmpId)){
+      if(isVerifiedTodayAttendance(attendance,selfEmpId)){
         todayAttendanceByEmp[selfEmpId]=true;
-        if(emp){emp.checkIn=String(attendance.checkIn||'');emp.attendanceStatus='present';emp.scoreDate=todayKey();}
+        if(emp){emp.checkIn=String(attendance.checkIn);emp.attendanceStatus='present';emp.scoreDate=todayKey();}
       }else{
         delete todayAttendanceByEmp[selfEmpId];
         if(emp){emp.checkIn='';emp.attendanceStatus='off';}
