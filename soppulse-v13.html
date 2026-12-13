@@ -1987,10 +1987,10 @@ async function refreshAdminProjectionStatus(){
     const response=await fetch(spvLeaseApiUrl()+'/api/admin/operations/status',{method:'POST',headers:{authorization:'Bearer '+await user.getIdToken(),'content-type':'application/json'},body:'{}'});
     let data={};try{data=await response.json();}catch(_){}
     if(!response.ok||data.ok!==true)throw new Error(data.error||'Status antrean tidak tersedia.');
-    const pending=Array.isArray(data.pending)?data.pending:[];
-    const approvals=pending.filter(item=>item.command==='approve_signup');
-    status.textContent=approvals.length?approvals.length+' persetujuan masih menunggu proyeksi Worker ke Firebase.':'Tidak ada persetujuan karyawan yang tertahan di antrean proyeksi saat pemeriksaan ini.';
-    list.innerHTML=approvals.length?approvals.map(item=>'<div class="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px]"><b>'+escapeHtml(item.employeeId||'ID tidak tersedia')+'</b><span class="ml-2 text-amber-800">Menunggu proyeksi server</span><p class="mt-1 text-[10px] text-slate-500">Event '+escapeHtml(item.eventId)+' • '+(item.createdAt?new Date(item.createdAt).toLocaleString('id-ID'):'waktu tidak tersedia')+'</p></div>').join(''):'';
+    const approvals=Array.isArray(data.pending)?data.pending:[];
+    const approvalCount=Number(data.pendingApprovalCount||0);
+    status.textContent=approvalCount?approvalCount+' persetujuan masih menunggu proyeksi Worker ke Firebase.':'Tidak ada persetujuan karyawan yang tertahan di antrean proyeksi saat pemeriksaan ini.';
+    list.innerHTML=approvals.length?approvals.map(item=>'<div class="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px]"><b>'+escapeHtml(item.employeeId||'ID tidak tersedia')+'</b><span class="ml-2 text-amber-800">Menunggu proyeksi server</span><p class="mt-1 text-[10px] text-slate-500">Event '+escapeHtml(item.eventId)+' • '+(item.createdAt?new Date(item.createdAt).toLocaleString('id-ID'):'waktu tidak tersedia')+'</p></div>').join('')+(approvalCount>approvals.length?'<p class="text-[10px] text-slate-500">Menampilkan '+approvals.length+' dari '+approvalCount+' antrean persetujuan.</p>':''):'';
   }catch(error){status.textContent='Tidak dapat memeriksa antrean: '+String(error?.message||error);list.innerHTML='';}
   finally{if(button)button.disabled=false;}
 }
