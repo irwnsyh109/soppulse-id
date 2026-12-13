@@ -400,7 +400,7 @@ export class OperationalStore {
           await txn.put(balanceKey,0);
           await txn.put('ledger:daily-balance:'+employeeId+':'+scoreDate,0);
           for(const row of (await txn.list({prefix:'ledger:individual-audit:'+employeeId+':',limit:1000})).keys())await txn.delete(row);
-          normalizedPayload.ledgerReset={eventId,scoreDate,ledgerVersion};
+          normalizedPayload.ledgerReset={eventId,employeeId,scoreDate,ledgerVersion};
         }
         if(command==='update_employee_profile'){
           const revisionKey='operation:employee-profile-revision:'+normalizedPayload.employeeId;
