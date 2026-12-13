@@ -366,7 +366,10 @@ export class OperationalStore {
         const lease=await txn.get(key);if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
         const eventKey='operation:event:'+eventId,prior=await txn.get(eventKey);
         if(prior){
-          const same=prior.command===event.command&&prior.actorUid===uid&&JSON.stringify(prior.payload)===JSON.stringify(event.payload);
+          const priorPayload={...(prior.payload||{})};
+          // Ledger reset metadata is server-derived; compare restore retries against the caller's original identity only.
+          if(command==='restore_employee')delete priorPayload.ledgerReset;
+          const same=prior.command===event.command&&prior.actorUid===uid&&JSON.stringify(priorPayload)===JSON.stringify(normalizedPayload);
           return same?{duplicate:true,event:prior}:{conflict:true,duplicateConflict:true};
         }
         if(command==='delete_employee'){
