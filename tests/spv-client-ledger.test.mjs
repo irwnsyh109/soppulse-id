@@ -39,10 +39,10 @@ assert.ok(patchCode.includes('patch.pointlog = null') && patchCode.includes('pat
   'employee patch must retire legacy score history');
 assert.ok(html.includes("firebaseDb.ref(P_EMP + '/' + emp.id).update(patch)"),
   'normal employee saves must merge operational fields without replacing Ledger projections');
-assert.ok(html.includes("firebaseDb.ref(P_EMP+'/'+emp.id).update(patch)"),
-  'Pop Quiz employee writes must preserve server-owned Ledger projections');
-assert.ok(html.includes("firebaseDb.ref(P_EMP+'/'+e.id).update(patch)"),
-  'Individual Audit employee writes must preserve server-owned Ledger projections');
+assert.ok(html.includes("queueAssessmentHistory(emp,'pop_quiz')"),
+  'Pop Quiz assessment history must use the lease-fenced mutation queue');
+assert.ok(html.includes("queueAssessmentHistory(e,'individual_audit')"),
+  'Individual Audit history must use the lease-fenced mutation queue');
 assert.ok(!html.includes('.set(pub)'), 'full employee set(pub) writes must be removed');
 
 
