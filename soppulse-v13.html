@@ -2002,7 +2002,8 @@ function membershipAuditGuidance(code){
     orphan_pending_signup:['Periksa UID dan Employee ID pada antrean serta membership sebelum menghapus atau membuka ulang.','Manual review'],
     malformed_recovery_archive:['Periksa struktur arsip dan kecocokan UID/Employee ID; jangan jalankan restore dari record rusak.','Periksa arsip'],
     malformed_employee_id_claim:['Periksa struktur claim dan pemilik UID sebelum perubahan.','Manual review'],
-    malformed_pending_signup:['Periksa struktur antrean pendaftaran dan cocokkan dengan membership.','Manual review']
+    malformed_pending_signup:['Periksa struktur antrean pendaftaran dan cocokkan dengan membership.','Manual review'],
+    malformed_employee_profile:['Periksa apakah profil terpotong atau rusak. Cocokkan UID, Employee ID, dan arsip sebelum pemulihan.','Periksa pemulihan']
   };
   return guidance[code]||['Tinjau record sumber secara manual. Tidak ada perbaikan otomatis.','Manual review'];
 }
