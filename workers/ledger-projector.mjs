@@ -188,6 +188,30 @@ async function projectEmployeeBalance(base,token,event){
   }
   throw new Error('Employee Ledger projection remained contended after five compare-and-set attempts');
 }
+async function projectTeamBalance(base,token,event){
+  const day=String(event.scoreDate||''),daily=Number(event.teamDailyBalanceAfter),lifetime=Number(event.teamBalanceAfter),version=Number(event.teamLedgerVersion),teamId=String(event.teamId||'');
+  if(!/^[A-Za-z0-9_-]{1,512}$/.test(teamId)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)||!Number.isSafeInteger(daily)||!Number.isSafeInteger(lifetime)||!Number.isSafeInteger(version)||version<1)throw new Error('Brand Ledger projection payload is invalid');
+  const path='soppulse_v11/teamLedgerProjection/'+encodeURIComponent(teamId);
+  for(let attempt=0;attempt<5;attempt++){
+    const read=await firebaseRequest(base,path,token,{headers:{'X-Firebase-ETag':'true'}});
+    if(!read.ok)throw new Error('Firebase team Ledger read failed: HTTP '+read.status);
+    const current=await read.json()||{};
+    const currentVersion=Number(current.ledgerVersion||0);
+    if(!Number.isSafeInteger(currentVersion)||currentVersion<0)throw new Error('Team Ledger projection version is invalid');
+    if(version<=currentVersion){
+      if(version===currentVersion&&(Number(current.ledgerBalance)!==lifetime||Number(current.dailyBalances?.[day])!==daily))throw new Error('Team Ledger projection version collision');
+      return {status:'already-current',teamId,ledgerVersion:currentVersion};
+    }
+    if(version!==currentVersion+1)throw new Error('Team Ledger projection sequence gap for '+teamId);
+    const etag=read.headers.get('etag');if(!etag)throw new Error('Team Ledger compare-and-set token is missing');
+    const next={...current,teamId,division:String(event.division||''),brand:String(event.brand||''),ledgerBalance:lifetime,ledgerVersion:version,dailyBalances:{...(current.dailyBalances||{}),[day]:daily},updatedAt:Number(event.createdAt)||Date.now()};
+    const write=await firebaseRequest(base,path,token,{method:'PUT',headers:{'content-type':'application/json','if-match':etag},body:JSON.stringify(next)});
+    if(write.status===412)continue;
+    if(!write.ok)throw new Error('Firebase team Ledger projection failed: HTTP '+write.status);
+    return {status:'updated',teamId,scoreDate:day,dailyBalance:daily,lifetimeBalance:lifetime,ledgerVersion:version};
+  }
+  throw new Error('Team Ledger projection remained contended after five compare-and-set attempts');
+}
 async function projectEvent(base,token,event){
   const path=projectionPath(event),headers={'content-type':'application/json'};
   const put=await firebaseRequest(base,path,token,{method:'PUT',headers:{...headers,'if-match':'null_etag'},body:JSON.stringify(event)});
@@ -200,8 +224,9 @@ async function projectEvent(base,token,event){
     if(canonical(existing)!==canonical(event))throw new Error('Projection event ID collision: existing Firebase event differs from Ledger payload');
     status='already-projected';
   }
-  const employeeProjection=await projectEmployeeBalance(base,token,event);
-  return {status,employeeProjection};
+  const employeeProjection=event.attributionScope==='brand'?{status:'skipped',reason:'brand_attribution'}:await projectEmployeeBalance(base,token,event);
+  const teamProjection=event.attributionScope==='brand'?await projectTeamBalance(base,token,event):{status:'skipped'};
+  return {status,employeeProjection,teamProjection};
 }
 async function callOutbox(apiRoot,route,token,payload={}){
   const url=new URL(route,apiRoot.endsWith('/')?apiRoot:apiRoot+'/');
