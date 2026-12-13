@@ -1223,7 +1223,7 @@ function employeeOperationalPatch(emp) {
   const patch = { ...emp };
   // Ledger owns balances, compatibility score fields, and daily score snapshots.
   // Omit them from client writes so stale local copies cannot overwrite a newer projection.
-  for (const key of ['ledgerBalance','ledgerDailyScore','ledgerScoreDate','ledgerVersion',
+  for (const key of ['ledgerBalance','ledgerDailyScore','ledgerScoreDate','ledgerVersion','ledgerEpochStartedAt','ledgerEpochStartDate',
     'baseScore','finalScore','liveScore','closingScore','manualAdj','dailySnapshots']) delete patch[key];
   delete patch.pwHash;
   delete patch.firebaseEmail;
