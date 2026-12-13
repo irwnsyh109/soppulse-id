@@ -2564,73 +2564,26 @@ function startDailyRolloverWatch() {
   setInterval(() => { if (isAdminSession && meta.date !== todayKey()) maybeRolloverDay(); }, 30000);
 }
 async function maybeRolloverDay() {
+  // The scheduled Worker is the sole rollover writer. The browser only observes
+  // the authoritative WIB date and refreshes its read model after the server commits.
   if (!isAdminSession || !firebaseDb || rolloverBusy) return;
-  const priorDate = String(meta.date || '');
   const nextDate = todayKey();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(priorDate) || priorDate >= nextDate) return;
+  const priorDate = String(meta.date || '');
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(priorDate) || priorDate >= nextDate) return;
   rolloverBusy = true;
-  const lockRef = firebaseDb.ref(P_META + '/rolloverLock');
-  const owner = firebaseAuth?.currentUser?.uid || 'admin-session';
-  let lockOwned = false;
   try {
-    const lockResult = await withTimeout(lockRef.transaction(current => {
-      if (current && current.date === priorDate && (Date.now() + firebaseServerOffset - Number(current.startedAt || 0)) < 120000) return;
-      return { date:priorDate, owner, startedAt:Date.now() + firebaseServerOffset };
-    }, undefined, false), 12000);
-    lockOwned = !!(lockResult?.committed && lockResult.snapshot?.val()?.owner === owner);
-    if (!lockOwned) return;
-    const [empSnap, attendanceSnap] = await Promise.all([
-      withTimeout(firebaseDb.ref(P_EMP).get(), 15000),
-      withTimeout(firebaseDb.ref(P_ATTENDANCE).get(), 15000)
-    ]);
-    const cloudEmployees = empSnap.val() || {};
-    const allAttendance = attendanceSnap.val() || {};
-    const attendanceByEmployee = {};
-    Object.entries(allAttendance).forEach(([uid, days]) => Object.entries(days || {}).forEach(([day, a]) => {
-      if (day < priorDate || day >= nextDate || !a || a.date !== day || a.status !== 'present' || !a.checkIn || !EMP_ID_RE.test(String(a.empId || ''))) return;
-      attendanceByEmployee[a.empId] ||= {};
-      attendanceByEmployee[a.empId][day] = a;
-    }));
-    snapshotDateOverride = priorDate;
-    todayAttendanceByEmp = {};
-    const nextEmployees = {};
-    const updates = {};
-    Object.entries(cloudEmployees).forEach(([id, remote]) => {
-      if (!EMP_ID_RE.test(id) || !remote || typeof remote !== 'object') return;
-      const emp = syncEmp({ ...remote, id });
-      const employeeAttendance = attendanceByEmployee[id] || {};
-      const attendance = employeeAttendance[priorDate];
-      if (attendance) { emp.checkIn = attendance.checkIn; emp.attendanceStatus = 'present'; todayAttendanceByEmp[id] = true; }
-      else { emp.checkIn = ''; emp.attendanceStatus = 'off'; }
-      upsertDailySnapshot(emp, priorDate);
-      Object.keys(employeeAttendance).forEach(day => {
-        if (day !== priorDate && !emp.dailySnapshots[day]) emp.dailySnapshots[day] = { date:day, netScore:0, attendanceStatus:'present', countedDay:true, snapshotAt:Date.now(), schemaVersion:2, source:'qr_attendance_v2' };
-      });
-      emp.checkIn = ''; emp.attendanceStatus = 'off'; emp.scoreDate = nextDate;
-      emp.manualAdj = 0; emp.isClosed = false;
-      emp.checks = defaultChecks({ individualAuditHistory: emp.checks?.individualAuditHistory, quizSessions: emp.checks?.quizSessions });
-      syncEmp(emp); emp.updatedAt = Date.now();
-      const pub = { ...emp }; delete pub.pwHash; delete pub.firebaseEmail;
-      updates[P_EMP + '/' + id] = pub;
-      nextEmployees[id] = emp;
-    });
-    const nextMeta = { ...meta, isClosed:false, date:nextDate, lastUpdated:Date.now(), rolloverLock:null };
-    updates[P_META] = nextMeta;
-    await withTimeout(firebaseDb.ref().update(updates), 20000);
-    lockOwned = false;
-    employees = nextEmployees; meta = nextMeta; todayAttendanceByEmp = {};
-    Object.values(employees).forEach(syncEmp);
-    logs = []; requests = []; appeals = []; serverLegacyAppeals = []; serverEmployeeRequests = [];
-    lsSet(LS_META, meta); persistEmployeeIds();
-    Object.values(employees).forEach(emp => lsSet(LS_EMP(emp.id), emp));
-    listenSig = ''; syncListenersToAuth();
-    renderApp();
-    showToast('Hari baru ' + nextDate + ' dimulai otomatis. Poin harian kembali ke 0; rekap kemarin tersimpan.', 'success');
-  } catch (e) {
-    showToast('Pergantian hari belum tersimpan. Data lama dipertahankan: ' + fbErr(e), 'warning');
+    const snapshot = await withTimeout(firebaseDb.ref(P_META).get(), 12000);
+    const remoteMeta = snapshot.val();
+    const serverDate = String(remoteMeta?.date || '');
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(serverDate) || serverDate < nextDate) return;
+    meta = { ...meta, ...remoteMeta };
+    lsSet(LS_META, meta);
+    await refreshData('all');
+    await refreshTodayAttendance();
+    showToast('Hari baru ' + serverDate + ' sudah diproses oleh server. Data diperbarui.', 'success');
+  } catch (error) {
+    console.warn('server rollover status check', fbErr(error));
   } finally {
-    if (lockOwned) { try { await withTimeout(lockRef.transaction(current => current?.owner === owner ? null : current, undefined, false), 8000); } catch(_) {} }
-    snapshotDateOverride = '';
     rolloverBusy = false;
   }
 }
