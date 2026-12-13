@@ -121,4 +121,12 @@ const deleteEmployeeCode=html.slice(deleteEmployeeStart,deleteEmployeeEnd);
 assert.ok(deleteEmployeeCode.includes("command:'delete_employee'"),'employee roster deletion must use the lease-fenced server command');
 assert.ok(!deleteEmployeeCode.includes("firebaseDb.ref(P_EMP + '/' + id).remove()"),'employee roster deletion must not directly remove the Firebase record from the browser');
 
+
+const decideAppealStart=html.indexOf('async function decideAppeal(id, ok) {');
+const decideAppealEnd=html.indexOf('\n/* ---------- signup queue',decideAppealStart);
+assert.ok(decideAppealStart>=0&&decideAppealEnd>decideAppealStart,'employee request decision handler must exist');
+const decideAppealCode=html.slice(decideAppealStart,decideAppealEnd);
+assert.ok(decideAppealCode.includes("command:'decide_employee_request'"),'UID-bound employee request decisions must use the lease-fenced command');
+assert.ok(!decideAppealCode.includes('firebaseDb.ref().update(updates)'),'UID-bound employee request decisions must not use the browser root update path');
+
 console.log('SPV client ledger integration checks passed.');
