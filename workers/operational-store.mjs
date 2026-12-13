@@ -346,7 +346,7 @@ export class OperationalStore {
           return rows.map(row=>{
             if(!row||typeof row!=='object'||Array.isArray(row)||!/^[A-Za-z0-9_-]{8,128}$/.test(String(row.id||''))||typeof row.division!=='string'||!row.division.trim()||row.division.length>80||typeof row.brand!=='string'||!row.brand.trim()||row.brand.length>80||typeof row.note!=='string'||row.note.length>240||!Number.isSafeInteger(Number(row.ts))||Number(row.ts)<0)throw Object.assign(new Error('Employee '+kind+' row is invalid'),{status:400});
             if(kind==='areaFindings'&&!['ringan','sedang','berat'].includes(String(row.severity||'')))throw Object.assign(new Error('Employee area finding severity is invalid'),{status:400});
-            return kind==='areaFindings'?{id:String(row.id),division:row.division.trim(),brand:row.brand.trim(),note:row.note,severity:row.severity,ts:Number(row.ts)}:{id:String(row.id),division:row.division.trim(),brand:row.brand.trim(),note:row.note,ts:Number(row.ts)};
+            const attributionScope=row.attributionScope==='brand'?'brand':'individual',ledgerStatus=row.ledgerStatus==='committed'?'committed':'pending',ledgerDelta=row.ledgerDelta==null?null:Number(row.ledgerDelta);if(ledgerDelta!==null&&!Number.isSafeInteger(ledgerDelta))throw Object.assign(new Error('Employee '+kind+' Ledger delta is invalid'),{status:400});return kind==='areaFindings'?{id:String(row.id),division:row.division.trim(),brand:row.brand.trim(),note:row.note,severity:row.severity,attributionScope,ledgerStatus,ledgerDelta,ts:Number(row.ts)}:{id:String(row.id),division:row.division.trim(),brand:row.brand.trim(),note:row.note,attributionScope,ledgerStatus,ledgerDelta,ts:Number(row.ts)};
           });
         };
         let areaFindings,areaImprovements;
