@@ -81,6 +81,18 @@ assert(attendanceProjectionCode.includes("emp.checkIn = '';") &&
   'Admin attendance projection must clear stale cached attendance before applying today’s snapshot');
 assert(v13Html.includes('isVerifiedTodayAttendance(attendance,selfEmpId)'),
   'employee attendance projection must validate the record against the signed-in employee ID');
+const directorySyncStart = v13Html.indexOf('function applyEmployeeDirectorySnapshot(');
+const directorySyncEnd = v13Html.indexOf('function isVerifiedTodayAttendance(', directorySyncStart);
+assert(directorySyncStart >= 0 && directorySyncEnd > directorySyncStart,
+  'v13 must centralize authoritative employee directory synchronization');
+const directorySyncCode = v13Html.slice(directorySyncStart, directorySyncEnd);
+assert(directorySyncCode.includes('employees = cloudEmployees;') &&
+  directorySyncCode.includes('persistEmployeeIds();'),
+  'employee directory snapshots must replace local employee state and its ID index');
+assert(v13Html.includes('applyEmployeeDirectorySnapshot(empSnap.exists() ? empSnap.val() : {})'),
+  'manual Admin refresh must clear stale local employees when Firebase directory is empty');
+assert(!v13Html.includes('syncEmp({ ...(employees[id] || {}), ...v[id], id })'),
+  'manual Admin refresh must not merge stale local profile fields into Firebase records');
 assert(v13Rules.soppulse_employee_requests_v11['$uid']['$rid']['.write'].includes("newData.child('status').val() === 'pending'"),
   'v13 employee-created requests must enter as pending and cannot self-approve');
 assert.equal(v13Rules.soppulse_admins['$uid']['.write'], false,
