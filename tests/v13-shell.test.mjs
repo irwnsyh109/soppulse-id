@@ -126,5 +126,11 @@ const unifiedEnd=html.indexOf('function renderReportLog()',unifiedStart);
 const unifiedPanels=unifiedStart>=0&&unifiedEnd>unifiedStart?html.slice(unifiedStart,unifiedEnd):'';
 assert.ok(unifiedPanels.includes("['spv-approval-queue']"), 'operational request approvals must be placed in the SPV Inbox');
 assert.ok(!unifiedPanels.includes('spv-signup-queue'), 'employee signup approvals must not be moved out of Admin access center into the SPV Inbox');
+assert.ok(unifiedPanels.includes('report-team-ledger'), 'Reports must include a separate Brand/Team Ledger panel');
+assert.ok(unifiedPanels.includes('exportTeamLedgerCsv'), 'Brand/Team Ledger report must provide a dedicated CSV export');
+assert.ok(html.includes("firebaseDb.ref('soppulse_v11/teamLedgerProjection').get()"), 'Brand/Team report must read the server-projected Firebase team balances');
+assert.ok(html.includes('function renderTeamLedgerReport()'), 'Brand/Team Ledger report must render its own balance table');
+assert.ok(html.includes('Saldo gabungan'), 'Brand/Team report must show an aggregate balance summary');
+
 assert.ok(html.includes("if (rawMode === 'inbox' && inbox) inbox.classList.remove('hidden')"), 'SPV Inbox must be independently routed');
 assert.ok(html.includes("if (rawMode === 'admin-access' && access && userRole === 'spv'"), 'Admin access center must be independently routed');
