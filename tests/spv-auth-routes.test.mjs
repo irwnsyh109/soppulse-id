@@ -118,6 +118,13 @@ try{
   assert.equal(opsOutboxRead.status,200);
   assert.equal(forwarded.operation,'operations-outbox-read','operational projector must use the protected outbox route');
 
+  const lockAcquire=await worker.fetch(new Request('https://worker.example/internal/projector/lock/acquire',{method:'POST',headers:{'content-type':'application/json','x-ledger-projector-token':'projector-test-secret'},body:JSON.stringify({lockId:'projector-route-lock-0001'})}),env);
+  assert.equal(lockAcquire.status,200);
+  assert.equal(forwarded.operation,'projector-lock-acquire');
+  assert.equal(forwarded.lockId,'projector-route-lock-0001');
+  const lockRelease=await worker.fetch(new Request('https://worker.example/internal/projector/lock/release',{method:'POST',headers:{'content-type':'application/json','x-ledger-projector-token':'projector-test-secret'},body:JSON.stringify({lockId:'projector-route-lock-0001'})}),env);
+  assert.equal(lockRelease.status,200);
+  assert.equal(forwarded.operation,'projector-lock-release');
   forwarded=null;
   const forwardsBeforeMalformed=forwardedCount;
   const malformed=await worker.fetch(new Request('https://worker.example/api/spv/session/check',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'short',generation:0})}),env);
