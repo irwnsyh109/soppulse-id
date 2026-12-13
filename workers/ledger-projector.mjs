@@ -41,20 +41,20 @@ function projectionPath(event){
   if(!EMP_RE.test(String(event.employeeId||''))||!ID_RE.test(String(event.eventId||'')))throw new Error('Outbox event has an invalid employee or event ID');
   return 'soppulse_v11/ledgerProjection/'+encodeURIComponent(event.employeeId)+'/events/'+encodeURIComponent(event.eventId);
 }
-export function summarizeMembershipIntegrity({members={},claims={},employees={},pending={}}={}){
-  const issues=[],membershipByEmployee=new Map(),uidSet=new Set();
+export function summarizeMembershipIntegrity({members={},claims={},employees={},pending={},archives={}}={}){
+  const issues=[],membershipByEmployee=new Map();
   const add=(code,employeeId,uid,detail)=>issues.push({code,employeeId:String(employeeId||''),uid:String(uid||''),detail});
   for(const [uid,row] of Object.entries(members||{})){
     if(!row||typeof row!=='object'||!row.empId)continue;
-    const employeeId=String(row.empId);uidSet.add(uid);
+    const employeeId=String(row.empId);
     const rows=membershipByEmployee.get(employeeId)||[];rows.push([uid,row]);membershipByEmployee.set(employeeId,rows);
     if(!['pending','approved','rejected','disabled'].includes(String(row.status||'')))add('unknown_membership_status',employeeId,uid,'Membership status is not recognized.');
     if(row.status==='approved'&&(!employees?.[employeeId]||String(employees[employeeId]?.id||'')!==employeeId))add('approved_without_profile',employeeId,uid,'Approved membership has no matching employee profile.');
     if(row.status==='pending'&&(!pending?.[employeeId]||String(pending[employeeId]?.uid||'')!==uid||String(pending[employeeId]?.empId||'')!==employeeId))add('pending_without_signup',employeeId,uid,'Pending membership has no matching pending signup.');
     if(row.status==='rejected'&&pending?.[employeeId]&&String(pending[employeeId]?.uid||'')===uid)add('rejected_with_pending_signup',employeeId,uid,'Rejected membership still has a pending signup row.');
     if(row.status==='disabled'&&row.disabledReason==='profile_removed'){
-      const archive=null;
-      void archive;
+      const archive=archives?.[employeeId];
+      if(!archive||String(archive.uid||'')!==uid||String(archive.employee?.id||'')!==employeeId)add('disabled_without_matching_archive',employeeId,uid,'Disabled membership has no recovery archive bound to the same UID and Employee ID.');
     }
   }
   for(const [employeeId,rows] of membershipByEmployee)if(rows.length>1)add('duplicate_membership_employee_id',employeeId,'','More than one Firebase UID has this Employee ID.');
@@ -64,6 +64,11 @@ export function summarizeMembershipIntegrity({members={},claims={},employees={},
     if(owners.length===0)add('profile_without_membership',employeeId,'','Employee profile has no membership record.');
     else if(!owners.some(([,row])=>row.status==='approved'&&String(row.empId||'')===employeeId))add('profile_membership_not_approved',employeeId,'','Employee profile exists but no matching membership is approved.');
     if(String(profile.id||'')!==employeeId)add('profile_id_mismatch',employeeId,'','Employee profile key and internal ID do not match.');
+  }
+  for(const [employeeId,archive] of Object.entries(archives||{})){
+    if(!archive||typeof archive!=='object')continue;
+    const member=members?.[String(archive.uid||'')];
+    if(!member||member.status!=='disabled'||member.disabledReason!=='profile_removed'||String(member.empId||'')!==employeeId||String(archive.employee?.id||'')!==employeeId)add('orphan_recovery_archive',employeeId,String(archive.uid||''),'Recovery archive is not bound to a matching disabled membership.');
   }
   for(const [employeeId,claim] of Object.entries(claims||{})){
     if(!claim||typeof claim!=='object')continue;
@@ -79,7 +84,7 @@ export function summarizeMembershipIntegrity({members={},claims={},employees={},
     if(String(row.empId||'')!==employeeId||!member||member.status!=='pending'||String(member.empId||'')!==employeeId)add('orphan_pending_signup',employeeId,uid,'Pending signup has no matching pending membership.');
   }
   const counts={};for(const issue of issues)counts[issue.code]=(counts[issue.code]||0)+1;
-  return {ok:true,checked:{memberships:Object.keys(members||{}).length,claims:Object.keys(claims||{}).length,employees:Object.keys(employees||{}).length,pending:Object.keys(pending||{}).length},issueCount:issues.length,counts,issues:issues.slice(0,200),truncated:issues.length>200,readOnly:true};
+  return {ok:true,checked:{memberships:Object.keys(members||{}).length,claims:Object.keys(claims||{}).length,employees:Object.keys(employees||{}).length,pending:Object.keys(pending||{}).length,archives:Object.keys(archives||{}).length},issueCount:issues.length,counts,issues:issues.slice(0,200),truncated:issues.length>200,readOnly:true};
 }
 export async function runMembershipIntegrityAudit(env){
   const base=databaseRoot(env.FIREBASE_DATABASE_URL);
@@ -87,11 +92,11 @@ export async function runMembershipIntegrityAudit(env){
   const account=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
   if(!account.client_email||!account.private_key)throw new Error('Firebase service account JSON is invalid');
   const token=await serviceAccessToken(account);
-  const paths=['soppulse_members_v11','soppulse_employee_id_claims','soppulse_v11/employees','soppulse_pending_v11'];
+  const paths=['soppulse_members_v11','soppulse_employee_id_claims','soppulse_v11/employees','soppulse_pending_v11','soppulse_disabled_employees_v1'];
   const responses=await Promise.all(paths.map(path=>firebaseRequest(base,path,token)));
   if(responses.some(response=>!response.ok))throw new Error('Membership integrity audit could not read all required Firebase paths');
-  const [members,claims,employees,pending]=await Promise.all(responses.map(response=>response.json()));
-  return {...summarizeMembershipIntegrity({members,claims,employees,pending}),auditedAt:new Date().toISOString()};
+  const [members,claims,employees,pending,archives]=await Promise.all(responses.map(response=>response.json()));
+  return {...summarizeMembershipIntegrity({members,claims,employees,pending,archives}),auditedAt:new Date().toISOString()};
 }
 async function firebaseRequest(base,path,token,init={}){
   const normalized=String(path||'').replace(/^\/+|\/+$/g,'');
