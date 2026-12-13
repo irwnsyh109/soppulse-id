@@ -18,7 +18,7 @@ const verifiedMissingProfileAudit=summarizeMembershipIntegrity({
   claims:{EMP014:{uid:'uidVerified123',empId:'EMP014',status:'approved'}},
   employees:{}
 });
-assert.deepEqual(verifiedMissingProfileAudit.recovery.profileRecoveryHints,[{employeeId:'EMP014',uid:'uidVerified123',status:'identity_verified_replay_outbox',nextStep:'Replay pending approval projection; if no durable event remains, recover profile from an authoritative source.',automaticRepair:false}],'only matching approved membership and claim may be marked safe for outbox replay');
+assert.deepEqual(verifiedMissingProfileAudit.recovery.profileRecoveryHints,[{employeeId:'EMP014',uid:'uidVerified123',status:'identity_verified_source_check',nextStep:'Check the durable approval outbox before replay; if no event remains, recover only from an authoritative source.',automaticRepair:false}],'only matching approved membership and claim may be marked safe for outbox replay');
 const conflictingMissingProfileAudit=summarizeMembershipIntegrity({
   members:{uidA123456:{empId:'EMP015',status:'approved'},uidB123456:{empId:'EMP015',status:'approved'}},
   claims:{EMP015:{uid:'uidA123456',empId:'EMP015',status:'approved'}},
