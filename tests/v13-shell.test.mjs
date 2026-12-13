@@ -23,7 +23,7 @@ const closeMonth=html.match(/async function closeMonth\s*\(\)[\s\S]*?(?=function
 assert.match(closeMonth,/command:'close_month'/,'monthly close must use the lease-fenced server archive command');
 assert.doesNotMatch(closeMonth,/saveMeta\s*\(/,'monthly close must not write metadata directly from the browser');
 assert.doesNotMatch(html,/function saveEmp\s*\(/,'generic employee writer must remain retired');
-assert.match(html,/const ADMIN_NAV_TARGETS = \{'admin-dashboard':'analytics','admin-users':'roster','admin-access':'admin-access','admin-settings':'admin-settings','admin-security':'admin-security'\}/,'Admin navigation must route to dedicated Admin panels');
+assert.match(html,/const ADMIN_NAV_TARGETS = \{'admin-dashboard':'analytics','admin-users':'admin-users','admin-access':'admin-access','admin-settings':'admin-settings','admin-security':'admin-security'\}/,'Admin navigation must route to dedicated Admin panels');
 assert.match(html,/function setupAdminAccessPanel\s*\(/,'Admin access center must be created');
 assert.match(html,/function renderAdminAccessPanel\s*\(/,'Admin access center must show the current verified identity');
 assert.match(html,/if \(!isAdminSession \|\| adminProvisional \|\| userRole !== 'spv' \|\| !isSpvUnlocked\)/,'signup queue must fail closed outside a verified Admin SPV session');
