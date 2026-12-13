@@ -413,6 +413,7 @@ assert.equal(pendingAuditItems.length,3,'all accepted employee audit-state revis
 assert.deepEqual(pendingAuditItems.map(item=>item.event.payload.revision),[1,2,3],'operational outbox must preserve accepted revision order for consecutive employee audit mutations');
 assert.ok(pendingAuditItems[0].outbox.sequence<pendingAuditItems[1].outbox.sequence,'operational outbox must expose monotonically increasing acceptance sequence');
 assert.equal((await call({operation:'operations-outbox-ack',eventId:auditStateMutation.eventId})).status,200);
+assert.equal((await call({operation:'operations-outbox-ack',eventId:'employee-audit-commit-0001'})).status,200);
 assert.equal((await call({operation:'operations-outbox-ack',eventId:auditStateMutation2.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,0,'employee audit-state mutation must leave outbox after acknowledgement');
 
