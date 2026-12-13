@@ -2403,25 +2403,27 @@ async function approveSignup(empId, ok) {
   if (!isAdminSession || adminProvisional || !firebaseDb) { showToast('Butuh sesi admin Firebase SPV yang sudah terverifikasi.', 'warning'); return false; }
   const p = pendingSignups[empId]; if (!p || !p.uid) return false;
   try {
-    if (ok) {
-      const existing = findEmp(empId);
-      const emp = syncEmp(existing || { id: empId, name: String(p.name || '').slice(0, 60), division: String(p.division || 'Kasir'), attendanceStatus: 'off', checks: {}, history: [], createdAt: Date.now() });
-      const patch = employeeOperationalPatch(emp);
-      await withTimeout(firebaseDb.ref(P_EMP + '/' + empId).update(patch), 12000);
-      await withTimeout(firebaseDb.ref(P_MEMBERS + '/' + p.uid).set({ status: 'approved', empId, ts: Date.now() }), 12000);
-      employees[empId] = emp; lsSet(LS_EMP(empId), emp); persistEmployeeIds();
-    } else {
-      await withTimeout(firebaseDb.ref(P_MEMBERS + '/' + p.uid).set({ status: 'rejected', empId, ts: Date.now() }), 12000);
+    const event={eventId:uid('OPR'),command:'approve_signup',payload:{
+      employeeId:String(empId),employeeUid:String(p.uid),status:ok?'approved':'rejected'
+    }};
+    if(ok){
+      const existing=findEmp(empId);
+      const emp=syncEmp(existing||{id:empId,name:String(p.name||'').slice(0,60),division:String(p.division||'Kasir'),attendanceStatus:'off',checks:{},history:[],createdAt:Date.now()});
+      event.payload.employee=employeeOperationalPatch(emp);
     }
-    await withTimeout(firebaseDb.ref(P_PENDING + '/' + empId).remove(), 12000);
+    await commitSpvOperationalMutation(event);
+    if(ok){
+      const emp=syncEmp(event.payload.employee);
+      employees[empId]=emp;lsSet(LS_EMP(empId),emp);persistEmployeeIds();
+    }
     delete pendingSignups[empId];
     renderSignupQueue();
-    addLog('APPROVE_SIGNUP', empId, ok ? 'approved' : 'rejected');
+    addLog('APPROVE_SIGNUP',empId,ok?'approved':'rejected');
     renderApp();
-    showToast('Pendaftaran ' + (ok ? 'disetujui' : 'ditolak') + ' dan tersimpan online.', ok ? 'success' : 'info');
+    showToast('Pendaftaran '+(ok?'disetujui':'ditolak')+' dan masuk antrean sinkronisasi aman.',ok?'success':'info');
     return true;
   } catch (e) {
-    showToast('Proses pendaftaran gagal diselesaikan di Firebase: ' + fbErr(e), 'warning');
+    showToast('Proses pendaftaran gagal masuk antrean aman: '+fbErr(e), 'warning');
     return false;
   }
 }
