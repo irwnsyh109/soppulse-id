@@ -205,6 +205,16 @@ assert.ok(!appealDecisionCode.includes('firebaseDb.ref('),'appeal decision handl
 
 
 
+// Daily rollover is owned by the scheduled Worker; browser code only observes meta.
+const rolloverStart = html.indexOf('async function maybeRolloverDay() {');
+const rolloverEnd = html.indexOf('\n/* ---------- monthly net snapshots ---------- */', rolloverStart);
+assert.ok(rolloverStart >= 0 && rolloverEnd > rolloverStart, 'daily rollover observer must exist');
+const rolloverCode = html.slice(rolloverStart, rolloverEnd);
+assert.ok(rolloverCode.includes('firebaseDb.ref(P_META).get()'), 'browser must read server rollover metadata');
+assert.ok(!rolloverCode.includes('.transaction('), 'browser must not acquire or mutate the rollover lock');
+assert.ok(!rolloverCode.includes('firebaseDb.ref().update('), 'browser must not write rollover employee or metadata batches');
+assert.ok(!rolloverCode.includes('saveEmp('), 'browser rollover observer must not write employee profiles');
+
 // Store closing is server-enforced; it must not fan out stale employee profile writes.
 const storeCloseStart = html.indexOf('async function toggleStoreClosing() {');
 const storeCloseEnd = html.indexOf('\n/* ---------- refresh ---------- */', storeCloseStart);
