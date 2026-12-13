@@ -32,10 +32,42 @@ export class OperationalStore {
     const uid=String(input.uid||''),operation=String(input.operation||''),now=Date.now();
     // Projector-only operations are reachable solely through the parent Worker
     // after its dedicated secret check. Never expose the DO binding directly.
+    if(operation==='projector-lock-acquire'){
+      const lockId=String(input.lockId||'');
+      if(!/^[A-Za-z0-9_-]{16,128}$/.test(lockId))return json({ok:false,error:'Invalid projector lock identity'},400);
+      const ttl=Math.min(20*60*1000,Math.max(60*1000,Number(input.ttlMs)||16*60*1000));
+      const result=await this.ctx.storage.transaction(async txn=>{
+        const reset=await txn.get('ledger:reset:zero-baseline:v1');
+        if(reset?.status==='in_progress')return {resetInProgress:true};
+        const current=await txn.get('projector:coordinator-lock');
+        if(current&&Number(current.expiresAt)>now)return {locked:true,expiresAt:current.expiresAt};
+        const lock={lockId,acquiredAt:now,expiresAt:now+ttl};
+        await txn.put('projector:coordinator-lock',lock);
+        return {acquired:true,lock};
+      });
+      if(result.resetInProgress)return json({ok:false,error:'Score reset is in progress; projector is paused'},423);
+      if(result.locked)return json({ok:false,error:'Another projector run owns the coordinator lock',lockExpiresAt:result.expiresAt},409);
+      return json({ok:true,lock:result.lock,serverTime:now});
+    }
+    if(operation==='projector-lock-release'){
+      const lockId=String(input.lockId||'');
+      if(!/^[A-Za-z0-9_-]{16,128}$/.test(lockId))return json({ok:false,error:'Invalid projector lock identity'},400);
+      const result=await this.ctx.storage.transaction(async txn=>{
+        const current=await txn.get('projector:coordinator-lock');
+        if(!current)return {released:true,alreadyReleased:true};
+        if(current.lockId!==lockId)return {conflict:true};
+        await txn.delete('projector:coordinator-lock');
+        return {released:true,alreadyReleased:false};
+      });
+      if(result.conflict)return json({ok:false,error:'Projector lock is owned by another run'},409);
+      return json({ok:true,...result,serverTime:now});
+    }
     if(operation==='ledger-reset'){
       const result=await this.ctx.storage.transaction(async txn=>{
         const markerKey='ledger:reset:zero-baseline:v1',marker=await txn.get(markerKey);
          if(marker?.status==='completed')return {alreadyReset:true,marker};
+         const projectorLock=await txn.get('projector:coordinator-lock');
+         if(projectorLock&&Number(projectorLock.expiresAt)>now)return {projectorRunning:true,lockExpiresAt:projectorLock.expiresAt};
          const hasPendingOutbox=async prefix=>{
            let cursor;
            while(true){
@@ -78,6 +110,7 @@ export class OperationalStore {
         await txn.put(markerKey,resetMarker);
         return {alreadyReset:false,marker:resetMarker};
       });
+      if(result.projectorRunning)return json({ok:false,error:'A scheduled projector run is active; retry the zero-score reset after it releases the coordinator lock',lockExpiresAt:result.lockExpiresAt},423);
       if(result.projectionPending)return json({ok:false,error:'Pending server projections must finish before zero-score reset can start',pendingLedger:result.pendingLedger,pendingOperations:result.pendingOperations},423);
       return json({ok:true,alreadyReset:result.alreadyReset===true,reset:result.marker,serverTime:now});
     }
