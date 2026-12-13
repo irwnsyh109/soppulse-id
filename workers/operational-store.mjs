@@ -183,6 +183,14 @@ export class OperationalStore {
         if(notification?.uid!==uidTarget||notification.read!==false||typeof notification.title!=='string'||typeof notification.body!=='string'||notification.title.length>100||notification.body.length>500)return json({ok:false,error:'Invalid employee notification'},400);
         if(typeof request.empId!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(request.empId)||typeof request.type!=='string'||request.type.length>80||typeof request.note!=='string'||request.note.length>500||!Number.isFinite(Number(request.ts))||typeof request.reviewedAt!=='string'||!Number.isFinite(Date.parse(request.reviewedAt))||typeof request.reviewedBy!=='string'||request.reviewedBy.length>60)return json({ok:false,error:'Employee request payload is invalid'},400);
         normalizedPayload={request:{...request,uid:uidTarget,id:requestId},notification:{...notification,id:notificationId,uid:uidTarget}};
+      }else if(command==='approve_signup'){
+        const employeeId=String(payload?.employeeId||''),employeeUid=String(payload?.employeeUid||''),status=String(payload?.status||'');
+        if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!UID_RE.test(employeeUid)||!['approved','rejected'].includes(status))return json({ok:false,error:'Invalid signup approval identity or status'},400);
+        if(status==='approved'){
+          const employee=payload?.employee;
+          if(!employee||typeof employee!=='object'||Array.isArray(employee)||String(employee.id||'')!==employeeId||typeof employee.name!=='string'||employee.name.length<2||employee.name.length>60||typeof employee.division!=='string'||employee.division.length>80)return json({ok:false,error:'Approved employee profile is invalid'},400);
+          normalizedPayload={employeeId,employeeUid,status,employee};
+        }else normalizedPayload={employeeId,employeeUid,status};
       }else return json({ok:false,error:'Unsupported operational mutation command'},400);
       const event={eventId,command,actorUid:uid,payload:normalizedPayload,createdAt:now,sessionId,generation};
       const result=await this.ctx.storage.transaction(async txn=>{
