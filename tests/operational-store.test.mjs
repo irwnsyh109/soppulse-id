@@ -423,7 +423,7 @@ assert.equal(brandAreaCommit.status,200,'brand-attributed Area Audit must be acc
 assert.equal(brandAreaCommit.body.event.delta,-5,'Area Audit deduction must be derived by the server, not the browser');
 assert.equal(brandAreaCommit.body.event.attributionScope,'brand');
 assert.match(brandAreaCommit.body.event.teamId,/^team-[a-f0-9]{64}$/);
-assert.equal(brandAreaCommit.body.event.balanceAfter,null,'brand attribution must not change employee lifetime balance');
+assert.equal(brandAreaCommit.body.event.balanceAfter,-5,'brand attribution must retain the employee balance unchanged');
 assert.equal(brandAreaCommit.body.teamBalance,-5,'brand attribution must update the independent team balance');
 assert.equal(await storage.get('ledger:balance:EMP001'),-5,'brand attribution must leave employee balance unchanged');
 assert.equal(await storage.get('ledger:team:balance:'+brandAreaCommit.body.event.teamId),-5);
