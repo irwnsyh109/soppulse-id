@@ -269,6 +269,9 @@ try{
   assert.equal(projectedArchive.employees.EMP001.snapshotCount,2,'legacy/unverified snapshots must not enter monthly archive');
   assert.deepEqual(projectedRules,rulesEvent.payload.pts,'only the validated point-rules payload is written to its fixed RTDB path');
   assert.equal(employeeDeactivationUpdates['soppulse_v11/employees/EMP009'],null,'employee profile removal must be atomic with membership deactivation');
+  assert.equal(employeeDeactivationUpdates['soppulse_disabled_employees_v1/EMP009'].uid,'employee-user-009','recovery archive must remain bound to the disabled membership UID');
+  assert.equal(employeeDeactivationUpdates['soppulse_disabled_employees_v1/EMP009'].employee.baseScore,0,'recovery archive must not preserve legacy score balance');
+  assert.equal(employeeDeactivationUpdates['soppulse_disabled_employees_v1/EMP009'].employee.id,'EMP009','recovery archive must preserve the employee profile identity');
   assert.equal(employeeDeactivationUpdates['soppulse_members_v11/employee-user-009'].status,'disabled','employee membership must be disabled when profile is removed');
   assert.equal(employeeDeactivationUpdates['soppulse_members_v11/employee-user-009'].empId,'EMP009','membership must retain the employee ID binding');
   assert.equal(employeeDeactivationUpdates['soppulse_pending_v11/EMP009'],undefined,'profile removal must not delete a pending signup owned by another UID');
