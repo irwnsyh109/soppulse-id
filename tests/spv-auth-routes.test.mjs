@@ -44,6 +44,8 @@ const env={
   }
 };
 try{
+  const missingOriginConfig=await worker.fetch(new Request('https://worker.example/api/spv/session/claim',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}),{...env,APP_ORIGIN:''});
+  assert.equal(missingOriginConfig.status,503,'SPV routes must fail closed when the exact app origin is not configured');
   const noProjectorSecret=await worker.fetch(new Request('https://worker.example/internal/ledger/outbox/read',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}),{...env,LEDGER_PROJECTOR_TOKEN:''});
   assert.equal(noProjectorSecret.status,503,'outbox endpoints must fail closed when projector secret is not configured');
   const badProjectorSecret=await worker.fetch(new Request('https://worker.example/internal/ledger/outbox/read',{method:'POST',headers:{'content-type':'application/json','x-ledger-projector-token':'wrong-secret'},body:'{}'}),env);
