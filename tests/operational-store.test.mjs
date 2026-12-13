@@ -216,6 +216,8 @@ assert.equal(deleteQueued.body.event.payload.employeeId,'EMP009');
 const blockedWhileDeleting=await call({operation:'ledger-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{eventId:'employee-disabled-0001',employeeId:'EMP009',type:'point_adjustment',delta:3,reason:'must be blocked',scoreDate:scoreDate}});
 assert.equal(blockedWhileDeleting.status,423,'employee Ledger must be fenced as soon as deactivation is queued');
 assert.equal((await call({operation:'operations-outbox-ack',eventId:deleteMutation.eventId})).status,200,'successful deactivation projection must finalize the disabled Ledger state');
+const duplicateDelete=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...deleteMutation,eventId:'employee-delete-00003'}});
+assert.equal(duplicateDelete.status,409,'a second deactivation must not reopen an already disabled employee transition');
 const restoreMutation={eventId:'employee-restore-0001',command:'restore_employee',payload:{employeeId:'EMP009',employeeUid:'employee-user-123456'}};
 const restoreQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:restoreMutation});
 assert.equal(restoreQueued.status,200,'a disabled employee may be restored with a new zero-baseline Ledger epoch');
@@ -224,6 +226,8 @@ const restoreReplay=await call({operation:'operational-commit',uid:uidA,sessionI
 assert.equal(restoreReplay.status,200);
 assert.equal(restoreReplay.body.duplicate,true,'restore retries must remain idempotent even though the server added reset metadata');
 assert.equal(restoreReplay.body.event.payload.ledgerReset.ledgerVersion,2,'restore replay must not create a second Ledger reset boundary');
+const overlappingRestore=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...restoreMutation,eventId:'employee-restore-0002'}});
+assert.equal(overlappingRestore.status,409,'a second restore event must be blocked while the first Firebase projection is pending');
 const resetOutbox=await call({operation:'outbox-read'});
 const resetEvent=resetOutbox.body.items.find(item=>item.event.eventId===restoreMutation.eventId)?.event;
 assert.equal(resetEvent?.type,'employee_ledger_reset');
