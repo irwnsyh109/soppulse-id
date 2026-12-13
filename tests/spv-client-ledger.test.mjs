@@ -131,4 +131,13 @@ const uidDecisionBranch=decideAppealCode.slice(decideAppealCode.indexOf('if (a.u
 assert.ok(uidDecisionBranch.includes('commitSpvOperationalMutation'),'UID-bound employee request decisions must not use the browser root update path');
 assert.ok(!uidDecisionBranch.includes('firebaseDb.ref().update(updates)'),'root RTDB updates may remain only for the legacy non-UID appeal branch');
 
+
+const approveSignupStart=html.indexOf('async function approveSignup(empId, ok) {');
+const approveSignupEnd=html.indexOf('\nasync function approveAllSignups',approveSignupStart);
+assert.ok(approveSignupStart>=0&&approveSignupEnd>approveSignupStart,'signup approval handler must exist');
+const approveSignupCode=html.slice(approveSignupStart,approveSignupEnd);
+assert.ok(approveSignupCode.includes("command:'approve_signup'"),'signup approval must use the typed server mutation');
+assert.ok(!approveSignupCode.includes('firebaseDb.ref(P_MEMBERS'),'signup approval must not directly write membership records from the browser');
+assert.ok(!approveSignupCode.includes('firebaseDb.ref(P_PENDING'),'signup approval must not directly delete pending registration from the browser');
+
 console.log('SPV client ledger integration checks passed.');
