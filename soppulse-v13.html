@@ -897,6 +897,10 @@ const FIREBASE_RULES = `{
         ".validate": "newData.hasChildren(['status','empId','ts'])"
       }
     },
+    "soppulse_disabled_employees_v1": {
+      ".read": "${ADMIN_COND}",
+      ".write": false
+    },
     "soppulse_attendance_v11": {
       ".read": "${ADMIN_COND}",
       "$uid": {
@@ -1968,10 +1972,12 @@ function setupAdminAccessPanel() {
   const panel=document.createElement('section');
   panel.id='panel-admin-access';
   panel.className='bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hidden';
-  panel.innerHTML='<div class="admin-settings-heading"><h2 class="font-extrabold text-base text-slate-900">Manajemen Akses</h2><p class="text-xs text-slate-500 mt-1">Persetujuan akun karyawan dan tata kelola akses operasional.</p></div><div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3"><article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-[10px] uppercase tracking-wide font-bold text-slate-500">Akun yang sedang masuk</p><p id="admin-access-email" class="mt-1 text-sm font-bold break-all">—</p><p id="admin-access-uid" class="mt-1 text-[10px] text-slate-500 break-all">UID: —</p><p id="admin-access-role" class="mt-2 text-xs font-bold text-emerald-700">Hak Admin belum diverifikasi</p></article><article class="rounded-xl border border-indigo-200 bg-indigo-50 p-3"><p class="text-[10px] uppercase tracking-wide font-bold text-indigo-700">Pengaturan hak SPV/Admin</p><p class="mt-1 text-xs text-indigo-950">Otorisasi server ditentukan oleh Worker environment allowlist <b>ADMIN_UID_ALLOWLIST</b> dan <b>SPV_UID_ALLOWLIST</b>. Perubahan hak akses harus dilakukan melalui konfigurasi Worker tepercaya, bukan menulis role dari browser.</p></article></div><div class="p-4 border-t border-slate-200"><h3 class="text-sm font-extrabold text-slate-900 mb-2">Pendaftaran karyawan</h3><div id="admin-access-signup-host"></div></div><div class="p-4 border-t border-slate-200 space-y-2"><div class="flex items-center justify-between gap-2"><div><h3 class="text-sm font-extrabold text-slate-900">Sinkronisasi persetujuan</h3><p class="text-[10px] text-slate-500">Status antrean proyeksi server, bukan status perubahan Firebase yang sudah selesai.</p></div><button id="admin-projection-refresh" type="button" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">↻ Periksa</button></div><p id="admin-projection-status" class="text-xs text-slate-600" aria-live="polite">Belum diperiksa.</p><div id="admin-projection-pending" class="space-y-2"></div></div>';
+  panel.innerHTML='<div class="admin-settings-heading"><h2 class="font-extrabold text-base text-slate-900">Manajemen Akses</h2><p class="text-xs text-slate-500 mt-1">Persetujuan akun karyawan dan tata kelola akses operasional.</p></div><div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3"><article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-[10px] uppercase tracking-wide font-bold text-slate-500">Akun yang sedang masuk</p><p id="admin-access-email" class="mt-1 text-sm font-bold break-all">—</p><p id="admin-access-uid" class="mt-1 text-[10px] text-slate-500 break-all">UID: —</p><p id="admin-access-role" class="mt-2 text-xs font-bold text-emerald-700">Hak Admin belum diverifikasi</p></article><article class="rounded-xl border border-indigo-200 bg-indigo-50 p-3"><p class="text-[10px] uppercase tracking-wide font-bold text-indigo-700">Pengaturan hak SPV/Admin</p><p class="mt-1 text-xs text-indigo-950">Otorisasi server ditentukan oleh Worker environment allowlist <b>ADMIN_UID_ALLOWLIST</b> dan <b>SPV_UID_ALLOWLIST</b>. Perubahan hak akses harus dilakukan melalui konfigurasi Worker tepercaya, bukan menulis role dari browser.</p></article></div><div class="p-4 border-t border-slate-200"><h3 class="text-sm font-extrabold text-slate-900 mb-2">Pendaftaran karyawan</h3><div id="admin-access-signup-host"></div></div><div class="p-4 border-t border-slate-200 space-y-2"><div class="flex items-center justify-between gap-2"><div><h3 class="text-sm font-extrabold text-slate-900">Sinkronisasi persetujuan</h3><p class="text-[10px] text-slate-500">Status antrean proyeksi server, bukan status perubahan Firebase yang sudah selesai.</p></div><button id="admin-projection-refresh" type="button" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">↻ Periksa</button></div><p id="admin-projection-status" class="text-xs text-slate-600" aria-live="polite">Belum diperiksa.</p><div id="admin-projection-pending" class="space-y-2"></div></div><div class="p-4 border-t border-slate-200 space-y-2"><div class="flex items-center justify-between gap-2"><div><h3 class="text-sm font-extrabold text-slate-900">Pemulihan profil karyawan</h3><p class="text-[10px] text-slate-500">Hanya arsip yang dibuat saat penghapusan profil setelah fitur arsip aktif.</p></div><button id="admin-disabled-refresh" type="button" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">↻ Muat arsip</button></div><p id="admin-disabled-status" class="text-xs text-slate-600" aria-live="polite">Belum dimuat.</p><div id="admin-disabled-list" class="space-y-2"></div></div>';
   $('workspace-grid')?.insertAdjacentElement('afterend',panel);
   const legacy=$('spv-signup-queue'),host=$('admin-access-signup-host');if(legacy&&host){legacy.classList.remove('hidden');host.appendChild(legacy);}
   $('admin-projection-refresh')?.addEventListener('click',refreshAdminProjectionStatus);
+  $('admin-disabled-refresh')?.addEventListener('click',refreshDisabledEmployeeArchives);
+  $('admin-disabled-list')?.addEventListener('click',restoreArchivedEmployeeFromPanel);
   refreshAdminProjectionStatus();
 }
 async function refreshAdminProjectionStatus(){
@@ -1993,6 +1999,38 @@ async function refreshAdminProjectionStatus(){
     list.innerHTML=approvals.length?approvals.map(item=>'<div class="rounded-lg border '+(item.failureCount?'border-rose-200 bg-rose-50':'border-amber-200 bg-amber-50')+' p-2 text-[11px]"><div class="flex flex-wrap items-center gap-2"><b>'+escapeHtml(item.employeeId||'ID tidak tersedia')+'</b><span class="'+(item.failureCount?'text-rose-800':'text-amber-800')+'">'+(item.failureCount?'Gagal '+Number(item.failureCount)+' kali':'Menunggu proyeksi server')+'</span></div><p class="mt-1 text-[10px] text-slate-500">Event '+escapeHtml(item.eventId)+' • '+(item.createdAt?new Date(item.createdAt).toLocaleString('id-ID'):'waktu tidak tersedia')+'</p>'+(item.lastError?'<p class="mt-1 text-[11px] text-rose-800">Alasan terakhir: '+escapeHtml(item.lastError)+'</p>':'')+(item.lastFailedAt?'<p class="text-[10px] text-slate-500">Percobaan gagal terakhir: '+new Date(item.lastFailedAt).toLocaleString('id-ID')+'</p>':'')+'</div>').join('')+(approvalCount>approvals.length?'<p class="text-[10px] text-slate-500">Menampilkan '+approvals.length+' dari '+approvalCount+' antrean persetujuan.</p>':''):'';
   }catch(error){status.textContent='Tidak dapat memeriksa antrean: '+String(error?.message||error);list.innerHTML='';}
   finally{if(button)button.disabled=false;}
+}
+async function refreshDisabledEmployeeArchives(){
+  const status=$('admin-disabled-status'),list=$('admin-disabled-list'),button=$('admin-disabled-refresh');
+  const allowed=userRole==='spv'&&isSpvUnlocked&&isAdminSession&&!adminProvisional;
+  if(!status||!list)return;
+  if(!allowed){status.textContent='Sesi Admin terverifikasi diperlukan.';list.innerHTML='';return;}
+  if(!firebaseDb){status.textContent='Firebase belum terhubung.';return;}
+  if(button)button.disabled=true;
+  status.textContent='Memuat arsip pemulihan…';
+  try{
+    const snapshot=await firebaseDb.ref('soppulse_disabled_employees_v1').once('value');
+    const archives=snapshot.val()||{};
+    const rows=Object.entries(archives).filter(([id,row])=>row&&row.employee&&row.uid&&String(row.employee.id||'')===id).sort((a,b)=>Number(b[1].archivedAt||0)-Number(a[1].archivedAt||0));
+    status.textContent=rows.length?rows.length+' profil tersedia untuk dipulihkan.':'Tidak ada arsip profil yang dapat dipulihkan.';
+    list.innerHTML=rows.map(([id,row])=>'<article class="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-wrap items-center justify-between gap-3"><div class="min-w-0"><b class="text-sm text-slate-900">'+escapeHtml(row.employee.name||id)+'</b><p class="text-[11px] text-slate-600">'+escapeHtml(id)+' • '+escapeHtml(row.employee.division||'Divisi tidak tersedia')+'</p><p class="text-[10px] text-slate-500">Diarsipkan '+(row.archivedAt?new Date(row.archivedAt).toLocaleString('id-ID'):'—')+' • UID terikat: '+escapeHtml(String(row.uid).slice(0,12))+'…</p></div><button type="button" data-restore-employee="'+escapeHtml(id)+'" data-restore-uid="'+escapeHtml(row.uid)+'" class="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold">Pulihkan profil</button></article>').join('');
+  }catch(error){status.textContent='Gagal memuat arsip: '+String(error?.message||error);list.innerHTML='';}
+  finally{if(button)button.disabled=false;}
+}
+async function restoreArchivedEmployeeFromPanel(ev){
+  const button=ev.target.closest('[data-restore-employee]');
+  if(!button)return;
+  if(userRole!=='spv'||!isSpvUnlocked||!isAdminSession||adminProvisional||!canPush())return showToast('Pemulihan hanya tersedia pada sesi Admin terverifikasi.','warning');
+  const employeeId=button.getAttribute('data-restore-employee'),employeeUid=button.getAttribute('data-restore-uid');
+  const confirmed=window.confirm('Pulihkan profil '+employeeId+'? Profil akan kembali dengan saldo poin 0. Akun Firebase Auth tetap menggunakan UID yang sama.');
+  if(!confirmed)return;
+  button.disabled=true;
+  try{
+    await commitSpvOperationalMutation({eventId:uid('OPR'),command:'restore_employee',payload:{employeeId,employeeUid}});
+    showToast('Perintah pemulihan diterima server. Tunggu proyeksi Firebase selesai sebelum karyawan login.','success');
+    await refreshDisabledEmployeeArchives();
+    await refreshData('all');
+  }catch(error){showToast('Pemulihan ditolak: '+String(error?.message||error),'error');button.disabled=false;}
 }
 function renderAdminAccessPanel() {
   const user=firebaseAuth?.currentUser;
