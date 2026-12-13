@@ -432,6 +432,7 @@ export class OperationalStore {
               const priorRows=Array.isArray(previousState[field])?previousState[field]:[],nextRows=normalizedPayload.state[field];
               const nextById=new Map(nextRows.map(row=>[row.id,row]));
               const priorById=new Map(priorRows.map(row=>[row.id,row]));
+              for(const prior of priorRows)if(!nextById.has(prior.id))return {conflict:true,auditHistoryConflict:true};
               for(const next of nextRows){
                 const prior=priorById.get(next.id);
                 if(!prior){
