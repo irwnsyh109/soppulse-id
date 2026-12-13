@@ -1335,7 +1335,7 @@ function activeScore(emp) {
 
 /* ---------- persistence ---------- */
 async function saveMeta(broadcast = true) {
-  const before={...meta};
+  const before=lsGet(LS_META,{...meta});
   meta.lastUpdated = Date.now();
   if (!canPush(true)) { meta=before; throw new Error('Session Lease SPV tidak aktif; metadata toko tidak disimpan.'); }
   try {
