@@ -217,8 +217,14 @@ const closeMonthQueued=await call({operation:'operational-commit',uid:uidA,sessi
 assert.equal(closeMonthQueued.status,200,'active lease may queue a validated monthly archive and close command');
 const badCloseMonth=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...closeMonthMutation,eventId:'close-month-save-0002',payload:{month:'2026-13'}}});
 assert.equal(badCloseMonth.status,400,'monthly archive command must reject invalid month keys');
-const blockedAfterMonthClose=await call({operation:'ledger-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{eventId:'closed-month-point-0001',employeeId:'EMP001',type:'point_adjustment',scoreDate:'2026-12-13',delta:1,reason:'Harus terkunci'}});
+const blockedAfterMonthClose=await call({operation:'ledger-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{eventId:'closed-month-point-0001',employeeId:'EMP001',type:'point_adjustment',scoreDate:'2026-11-13',delta:1,reason:'Harus terkunci'}});
 assert.equal(blockedAfterMonthClose.status,423,'monthly close command must atomically lock further point commits');
+const reopenAfterMonthClose={eventId:'reopen-month-store-0001',command:'update_store_meta',payload:{isClosed:false,lastUpdated:Date.now()}};
+assert.equal((await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:reopenAfterMonthClose})).status,200,'store may reopen without removing its immutable month-close marker');
+const stillClosedMonth=await call({operation:'ledger-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{eventId:'closed-month-point-0002',employeeId:'EMP001',type:'point_adjustment',scoreDate:'2026-11-14',delta:1,reason:'Arsip sudah final'}});
+assert.equal(stillClosedMonth.status,423,'reopening the daily store must not reopen an archived month');
+const nextMonthAllowed=await call({operation:'ledger-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{eventId:'next-month-point-0001',employeeId:'EMP001',type:'point_adjustment',scoreDate:'2026-12-01',delta:1,reason:'Bulan baru'}});
+assert.equal(nextMonthAllowed.status,200,'a closed prior month must not block the next month');
 
 assert.equal(badStoreMeta.status,400,'store metadata must reject non-boolean close state');
 
