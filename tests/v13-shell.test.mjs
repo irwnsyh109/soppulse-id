@@ -34,6 +34,14 @@ assert.equal((html.match(/id="signup-list"/g)||[]).length,1,'employee signup lis
 assert.match(html,/userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional/,'Admin menu must require a verified Firebase Admin session and unlocked SPV lease');
 assert.match(html,/\['admin-dashboard','⌂','Dashboard'\][\s\S]*?\['admin-security','🔒','Keamanan'\]/,'Admin navigation must expose Dashboard, Pengguna, Manajemen Akses, Pengaturan, and Keamanan');
 assert.match(html,/function setupAdminSecurityPanel\s*\(/,'Admin security status panel must be created');
+assert.match(html,/\['admin-users','♙','Pengguna'\]/,'Admin navigation must expose a dedicated employee directory');
+assert.match(html,/function setupAdminUsersPanel\s*\(/,'Admin employee directory panel must be created');
+assert.match(html,/function renderAdminUsersPanel\s*\(/,'Admin employee directory must render current employee data');
+assert.match(html,/admin-users-search[\s\S]*renderAdminUsersPanel/,'Admin employee directory must support live search');
+assert.match(html,/admin-users-division[\s\S]*renderAdminUsersPanel/,'Admin employee directory must support division filtering');
+assert.match(html,/data-open-employee/,'Admin employee directory rows must open the existing employee detail view');
+assert.match(html,/userRole==='spv'&&isSpvUnlocked&&isAdminSession&&!adminProvisional/,'Admin employee directory must require a verified Admin SPV session');
+assert.match(html,/const ADMIN_NAV_TARGETS = \{'admin-dashboard':'analytics','admin-users':'admin-users'/,'Pengguna navigation must route to its dedicated Admin panel');
 assert.match(html,/function renderAdminSecurityPanel\s*\(/,'Admin security status panel must render live auth and lease state');
 assert.match(html,/\['Session Lease',spvLease\?/,'security panel must display Session Lease state');
 assert.doesNotMatch(html,/\['history','🗂','Riwayat'\],\['admin-settings'/,'ordinary SPV extra menu must not expose Admin settings');
