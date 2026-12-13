@@ -129,19 +129,29 @@ export class OperationalStore {
       return json({ok:true,alreadyCompleted:result.alreadyCompleted===true,reset:result.marker,serverTime:now});
     }
     if(operation==='operations-outbox-status'){
-      const rows=await this.ctx.storage.list({prefix:'operation:outbox:',limit:1000});
       const pending=[];
-      let acknowledged=0;
-      for(const row of rows.values()){
-        if(row?.status==='acknowledged'){acknowledged++;continue;}
-        if(row?.status!=='pending')continue;
-        const event=await this.ctx.storage.get('operation:event:'+row.eventId);
-        if(!event)continue;
-        const payload=event.payload||{};
-        pending.push({eventId:String(event.eventId||row.eventId||''),command:String(event.command||'unknown'),createdAt:Number(event.createdAt||row.createdAt||0),sequence:Number(row.sequence||event.operationSequence||0),employeeId:String(payload.employeeId||''),requestedStatus:String(payload.status||'')});
+      let pendingCount=0,pendingApprovalCount=0,acknowledgedCount=0,cursor;
+      while(true){
+        const options={prefix:'operation:outbox:',limit:1000};
+        if(cursor)options.startAfter=cursor;
+        const rows=await this.ctx.storage.list(options);
+        for(const [key,row] of rows){
+          if(row?.status==='acknowledged'){acknowledgedCount++;continue;}
+          if(row?.status!=='pending')continue;
+          pendingCount++;
+          const event=await this.ctx.storage.get('operation:event:'+row.eventId);
+          if(!event||event.command!=='approve_signup')continue;
+          pendingApprovalCount++;
+          if(pending.length<100){
+            const payload=event.payload||{};
+            pending.push({eventId:String(event.eventId||row.eventId||''),command:'approve_signup',createdAt:Number(event.createdAt||row.createdAt||0),sequence:Number(row.sequence||event.operationSequence||0),employeeId:String(payload.employeeId||''),requestedStatus:String(payload.status||'')});
+          }
+        }
+        if(rows.size<1000)break;
+        cursor=[...rows.keys()].at(-1);
       }
       pending.sort((a,b)=>a.sequence-b.sequence||a.createdAt-b.createdAt||a.eventId.localeCompare(b.eventId));
-      return json({ok:true,pendingCount:pending.length,pending,acknowledgedVisibleCount:acknowledged,serverTime:now});
+      return json({ok:true,pendingCount,pendingApprovalCount,pending,acknowledgedCount,serverTime:now});
     }
     if(operation==='operations-outbox-read'){
       const rows=await this.ctx.storage.list({prefix:'operation:outbox:',limit:1000});
