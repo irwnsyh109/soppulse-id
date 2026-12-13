@@ -374,6 +374,7 @@ export class OperationalStore {
         }
         if(command==='delete_employee'){
           const employeeId=normalizedPayload.employeeId;
+          if(await txn.get('ledger:employee-disabled:'+employeeId))return {conflict:true,employeeTransitionPending:true};
           const pendingRows=await txn.list({prefix:'ledger:outbox:',limit:1000});
           for(const row of pendingRows.values()){
             if(row?.status!=='pending')continue;
@@ -384,7 +385,7 @@ export class OperationalStore {
         }
         if(command==='restore_employee'){
           const employeeId=normalizedPayload.employeeId,disabled=await txn.get('ledger:employee-disabled:'+employeeId);
-          if(!disabled)return {conflict:true,employeeNotDisabled:true};
+          if(!disabled||disabled.status!=='disabled')return {conflict:true,employeeTransitionPending:true};
           const pendingRows=await txn.list({prefix:'ledger:outbox:',limit:1000});
           for(const row of pendingRows.values()){
             if(row?.status!=='pending')continue;
@@ -404,6 +405,7 @@ export class OperationalStore {
           await txn.put('ledger:daily-balance:'+employeeId+':'+scoreDate,0);
           for(const row of (await txn.list({prefix:'ledger:individual-audit:'+employeeId+':',limit:1000})).keys())await txn.delete(row);
           normalizedPayload.ledgerReset={eventId,employeeId,scoreDate,ledgerVersion};
+          await txn.put('ledger:employee-disabled:'+employeeId,{status:'pending_restore',eventId,requestedAt:now,ledgerVersion});
         }
         if(command==='update_employee_profile'){
           const revisionKey='operation:employee-profile-revision:'+normalizedPayload.employeeId;
@@ -427,7 +429,7 @@ export class OperationalStore {
         return {duplicate:false,event:acceptedEvent};
       });
       if(result.resetPending)return json({ok:false,error:'Score reset migration is in progress; operational mutations are temporarily locked'},423);
-      if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Mutation event ID already used with a different payload':result.pendingEmployeeLedger?'Employee Ledger projections must finish before deactivation or restoration':result.employeeNotDisabled?'Employee must be deactivated before restoration':result.revisionConflict?'Employee audit state changed; refresh before retrying':result.profileRevisionConflict?'Employee profile changed; refresh before retrying':'SPV session is no longer active'},409);
+      if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Mutation event ID already used with a different payload':result.pendingEmployeeLedger?'Employee Ledger projections must finish before deactivation or restoration':result.employeeTransitionPending?'Employee deactivation or restoration is already pending; wait for its Firebase projection':result.employeeNotDisabled?'Employee must be deactivated before restoration':result.revisionConflict?'Employee audit state changed; refresh before retrying':result.profileRevisionConflict?'Employee profile changed; refresh before retrying':'SPV session is no longer active'},409);
       return json({ok:true,...result,serverTime:now});
     }
     if(operation==='ledger-commit'){
