@@ -41,6 +41,7 @@ assert.match(signupFlow,/Akun Auth dipertahankan agar tidak menghapus identitas 
 const employeeLoginFlow=html.match(/async function submitEmployeeId\s*\([\s\S]*?(?=async function submitEmployeeSignup)/)?.[0]||'';
 assert.match(employeeLoginFlow,/catch \(readErr\)[\s\S]*?firebaseAuth\.signOut\(\)[\s\S]*?Sesi login ditutup/,'employee login must close Firebase Auth if the official profile cannot be loaded');
 assert.match(employeeLoginFlow,/member\?\.status === 'rejected'[\s\S]*?Pendaftaran ditolak[\s\S]*?Hubungi Admin/,'rejected employee membership must receive an explicit recovery message');
+assert.match(employeeLoginFlow,/!member[\s\S]*?Data keanggotaan akun belum ditemukan/,'missing employee membership must be distinguished from an ID mismatch');
 assert.match(employeeLoginFlow,/member\?\.status === 'disabled'[\s\S]*?Akses akun dinonaktifkan/,'disabled employee membership must receive an explicit access message');
 assert.match(employeeLoginFlow,/member\?\.status === 'pending'[\s\S]*?menunggu persetujuan Admin/,'pending employee membership must retain a clear waiting message');
 assert.match(html,/if \(userRole !== 'spv' \|\| !isAdminSession \|\| adminProvisional \|\| !isSpvUnlocked \|\| !canPush\(\)\)/,'employee profile deletion UI must require a verified Admin session');
