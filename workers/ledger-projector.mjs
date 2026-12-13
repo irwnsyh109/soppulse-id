@@ -126,7 +126,7 @@ function todayWib(){
 async function projectEmployeeBalance(base,token,event){
   const day=String(event.scoreDate||''),daily=Number(event.dailyBalanceAfter),lifetime=Number(event.balanceAfter),version=Number(event.ledgerVersion);
   if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day)||!Number.isSafeInteger(daily)||!Number.isSafeInteger(lifetime)||!Number.isSafeInteger(version)||version<1)return {status:'skipped'};
-  if(!['pop_quiz_session','individual_audit_session','individual_audit_reward','spv_appreciation','point_adjustment'].includes(String(event.type)))return {status:'skipped'};
+  if(!['pop_quiz_session','individual_audit_session','individual_audit_reward','spv_appreciation','point_adjustment','employee_ledger_reset'].includes(String(event.type)))return {status:'skipped'};
   const path='soppulse_v11/employees/'+encodeURIComponent(String(event.employeeId));
   for(let attempt=0;attempt<5;attempt++){
     const read=await firebaseRequest(base,path,token,{headers:{'X-Firebase-ETag':'true'}});
@@ -396,10 +396,14 @@ export async function runOperationalProjection(env){
           if(!member||member.status!=='disabled'||String(member.empId||'')!==employeeId||member.disabledReason!=='profile_removed')throw new Error('Only a previously removed employee membership can be restored');
           if(!claim||String(claim.uid||'')!==uid||String(claim.empId||'')!==employeeId||claim.status!=='approved')throw new Error('Employee ID claim does not authorize restoration');
           if(existingEmployee)throw new Error('Employee restoration conflict: active employee profile already exists');
+          const ledgerReset=event.payload?.ledgerReset;
+          if(!ledgerReset||String(ledgerReset.eventId||'')!==String(event.eventId)||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(ledgerReset.scoreDate||''))||!Number.isSafeInteger(Number(ledgerReset.ledgerVersion))||Number(ledgerReset.ledgerVersion)<1)throw new Error('Employee restoration is missing its authoritative Ledger reset marker');
           const restoredMember={...member,status:'approved'};
           delete restoredMember.disabledAt;delete restoredMember.disabledReason;
+          const restoredEmployee=zeroScoreProjectionEmployee(archive.employee,employeeId);
+          Object.assign(restoredEmployee,{ledgerBalance:0,ledgerVersion:Number(ledgerReset.ledgerVersion),ledgerScoreDate:String(ledgerReset.scoreDate),ledgerDailyScore:0});
           target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({
-            [employeePath]:zeroScoreProjectionEmployee(archive.employee,employeeId),[memberPath]:restoredMember,[archivePath]:null
+            [employeePath]:restoredEmployee,[memberPath]:restoredMember,[archivePath]:null
           })});
           if(!target.ok)throw new Error('Employee profile restoration failed: HTTP '+target.status);
         }
