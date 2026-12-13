@@ -137,7 +137,16 @@ export { OperationalStore, SpvSessionLease };
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const allowedOrigin = env.APP_ORIGIN || 'https://irwnsyh109.github.io';
+    const configuredOrigin = String(env.APP_ORIGIN || '').trim();
+    let allowedOrigin = '';
+    try {
+      const parsedOrigin = new URL(configuredOrigin);
+      if (parsedOrigin.protocol === 'https:' && parsedOrigin.origin === configuredOrigin &&
+          !parsedOrigin.username && !parsedOrigin.password && !parsedOrigin.search && !parsedOrigin.hash) {
+        allowedOrigin = parsedOrigin.origin;
+      }
+    } catch (_) {}
+    if (!allowedOrigin) return json({ok:false,error:'APP_ORIGIN must be configured as an exact HTTPS origin'},503);
     const origin = request.headers.get('origin');
     if (request.method === 'OPTIONS') {
       if (origin && origin !== allowedOrigin) return json({ok:false,error:'Origin not allowed'},403);
