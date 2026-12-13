@@ -280,5 +280,11 @@ assert(restoreProjection.includes("String(archive.uid||'')!==uid") &&
   'employee restoration must remain bound to its original UID and reject duplicate Employee ID memberships');
 assert(restoreProjection.includes("zeroScoreProjectionEmployee(archive.employee,employeeId)"),
   'employee restoration must sanitize the recovery archive again so stale or legacy score/history fields cannot be revived');
+assert(restoreProjection.includes("event.payload?.ledgerReset") &&
+  restoreProjection.includes("ledgerBalance:0,ledgerVersion:Number(ledgerReset.ledgerVersion)") &&
+  restoreProjection.includes("ledgerScoreDate:String(ledgerReset.scoreDate),ledgerDailyScore:0"),
+  'employee restoration must bind the zeroed Firebase projection to the Durable Object Ledger reset version');
+assert(scoreResetProjector.includes("'employee_ledger_reset'"),
+  'Ledger projector must accept the explicit employee reset boundary event');
 
 console.log('Firebase Rules, QR attendance, net-score, point-ledger and daily rollover checks passed.');
