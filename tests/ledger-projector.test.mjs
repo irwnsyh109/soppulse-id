@@ -276,6 +276,7 @@ try{
       if(target.pathname==='/soppulse_v11/employees/EMP009.json'&&!init.method)return new Response(JSON.stringify({id:'EMP009',name:'Deleted User',division:'Kasir'}),{status:200});
       if(target.pathname==='/soppulse_members_v11.json'&&!init.method)return new Response(JSON.stringify({'employee-user-009':{status:'approved',empId:'EMP009',ts:5000}}),{status:200});
       if(target.pathname==='/soppulse_pending_v11/EMP009.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-other',empId:'EMP009',name:'Unrelated pending signup'}),{status:200});
+      if(target.pathname==='/soppulse_employee_id_claims/EMP009.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-009',empId:'EMP009',status:'approved'}),{status:200});
       if(target.pathname==='/soppulse_disabled_employees_v1/EMP009.json'&&!init.method)return new Response('null',{status:200});
       if(target.pathname==='/soppulse_members_v11/employee-user-123456.json'&&!init.method)return new Response('null',{status:200});
       if(target.pathname==='/soppulse_employee_id_claims/EMP003.json'&&!init.method)return new Response('null',{status:200});
@@ -311,6 +312,8 @@ try{
   assert.equal(employeeDeactivationUpdates['soppulse_disabled_employees_v1/EMP009'].uid,'employee-user-009','recovery archive must remain bound to the disabled membership UID');
   assert.equal(employeeDeactivationUpdates['soppulse_disabled_employees_v1/EMP009'].employee.baseScore,0,'recovery archive must not preserve legacy score balance');
   assert.equal(employeeDeactivationUpdates['soppulse_disabled_employees_v1/EMP009'].employee.id,'EMP009','recovery archive must preserve the employee profile identity');
+  assert.equal(employeeDeactivationUpdates['soppulse_members_v11/employee-user-009'].status,'disabled','deactivation must disable the exact approved membership');
+  assert.equal(employeeDeactivationUpdates['soppulse_pending_v11/EMP009'],undefined,'an unrelated pending signup must not be removed while deactivating a different account');
   assert.equal(employeeDeactivationUpdates['soppulse_members_v11/employee-user-009'].status,'disabled','employee membership must be disabled when profile is removed');
   assert.equal(employeeDeactivationUpdates['soppulse_members_v11/employee-user-009'].empId,'EMP009','membership must retain the employee ID binding');
   assert.equal(employeeDeactivationUpdates['soppulse_pending_v11/EMP009'],undefined,'profile removal must not delete a pending signup owned by another UID');
