@@ -186,6 +186,22 @@ export default {
       if (!result.ok) return json({ok:false,error:result.reason},result.status,origin || allowedOrigin);
       return json({ok:true,role:result.role,serverTime:new Date().toISOString(),uid:result.uid},200,origin || allowedOrigin);
     }
+    if(url.pathname==='/api/admin/membership/audit'){
+      if(request.method!=='POST')return json({ok:false,error:'Method not allowed'},405,origin||allowedOrigin);
+      const auth=await authorizeSpvRequest(request,env);
+      if(!auth.ok)return json({ok:false,error:auth.reason},auth.status,origin||allowedOrigin);
+      if(auth.role!=='admin')return json({ok:false,error:'Only an authorized Firebase admin may inspect membership integrity'},403,origin||allowedOrigin);
+      let projectorUrl;
+      try{projectorUrl=new URL(String(env.LEDGER_PROJECTOR_URL||''));}catch(_){return json({ok:false,error:'LEDGER_PROJECTOR_URL is not configured'},503,origin||allowedOrigin);}
+      const projectorToken=String(env.LEDGER_PROJECTOR_TOKEN||'');
+      if(projectorUrl.protocol!=='https:'||projectorUrl.username||projectorUrl.password||projectorUrl.search||projectorUrl.hash||projectorUrl.pathname!=='/'||!projectorToken)return json({ok:false,error:'Membership audit service is not configured securely'},503,origin||allowedOrigin);
+      try{
+        const response=await fetch(new URL('/internal/membership/audit',projectorUrl.origin),{method:'POST',headers:{'content-type':'application/json','x-ledger-projector-token':projectorToken},body:'{}'});
+        let data={};try{data=await response.json();}catch(_){}
+        if(!response.ok||data.ok!==true)return json({ok:false,error:data.error||'Membership audit unavailable'},503,origin||allowedOrigin);
+        return json(data,200,origin||allowedOrigin);
+      }catch(error){return json({ok:false,error:'Membership audit failed: '+String(error?.message||error).slice(0,160)},503,origin||allowedOrigin);}
+    }
     if(url.pathname==='/api/admin/operations/status'){
       if(request.method!=='POST')return json({ok:false,error:'Method not allowed'},405,origin||allowedOrigin);
       const auth=await authorizeSpvRequest(request,env);
