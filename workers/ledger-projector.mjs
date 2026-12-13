@@ -186,6 +186,16 @@ export async function runOperationalProjection(env){
         if(!/^[A-Za-z0-9_-]{1,64}$/.test(employeeId))throw new Error('Invalid employee deletion target');
         target=await firebaseRequest(base,'soppulse_v11/employees/'+encodeURIComponent(employeeId),token,{method:'DELETE'});
         if(!target.ok)throw new Error('Employee roster deletion failed: HTTP '+target.status);
+      }else if(event.command==='decide_employee_request'){
+        const request=event.payload?.request,notification=event.payload?.notification;
+        const uid=String(request?.uid||''),requestId=String(request?.id||''),notificationId=String(notification?.id||'');
+        if(!/^[A-Za-z0-9_-]{8,128}$/.test(uid)||!/^[A-Za-z0-9_-]{1,64}$/.test(requestId)||!/^[A-Za-z0-9_-]{16,128}$/.test(notificationId)||notification?.uid!==uid||requestId!==String(event.payload?.requestId||''))throw new Error('Invalid employee request projection identity');
+        const updates={
+          ['soppulse_employee_requests_v11/'+uid+'/'+requestId]:request,
+          ['soppulse_notifications_v1/'+uid+'/'+notificationId]:notification
+        };
+        target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
+        if(!target.ok)throw new Error('Employee request decision projection failed: HTTP '+target.status);
       }else throw new Error('Unsupported operational mutation command');
       await callOutbox(apiUrl.toString(),'/internal/operations/outbox/ack',apiToken,{eventId:event.eventId});
       processed++;acknowledged++;
