@@ -56,4 +56,19 @@ assert.ok(report.warnings.some(x=>x.message.includes('Do not add Ledger delta'))
 const archiveOnly=analyze({employees:{EMP002:{}}});
 assert.equal(archiveOnly.summary.ledgerProjectionIncluded,false);
 assert.ok(archiveOnly.warnings.some(x=>x.message.includes('ledgerProjection is absent')));
+const resetBoundaryReport=analyze({soppulse_v11:{
+  employees:{EMP003:{id:'EMP003',ledgerBalance:4,ledgerVersion:4}},
+  ledgerProjection:{EMP003:{events:{
+    'PRE_RESET_EVENT_0001':{eventId:'PRE_RESET_EVENT_0001',employeeId:'EMP003',type:'point_adjustment',scoreDate:'2026-12-13',delta:12,balanceAfter:12,dailyBalanceAfter:12,ledgerVersion:1},
+    'PRE_RESET_EVENT_0002':{eventId:'PRE_RESET_EVENT_0002',employeeId:'EMP003',type:'point_adjustment',scoreDate:'2026-12-13',delta:-2,balanceAfter:10,dailyBalanceAfter:10,ledgerVersion:2},
+    'EMPLOYEE_RESET_0001':{eventId:'EMPLOYEE_RESET_0001',employeeId:'EMP003',type:'employee_ledger_reset',scoreDate:'2026-12-13',delta:0,balanceAfter:0,dailyBalanceAfter:0,ledgerVersion:3},
+    'POST_RESET_EVENT_01':{eventId:'POST_RESET_EVENT_01',employeeId:'EMP003',type:'point_adjustment',scoreDate:'2026-12-13',delta:4,balanceAfter:4,dailyBalanceAfter:4,ledgerVersion:4}
+  }}}
+}});
+const resetEmployee=resetBoundaryReport.employees[0];
+assert.equal(resetEmployee.ledger.projectedMaxVersion,4);
+assert.equal(resetEmployee.ledger.employeeLedgerBalance,4);
+assert.equal(resetEmployee.ledger.latestProjectedBalance,4);
+assert.ok(!resetEmployee.warnings.some(x=>x.includes('does not reconcile')),
+  'reconciliation must recognize an explicit employee reset as a new zero-balance Ledger epoch');
 console.log('Ledger reconciliation tests passed');
