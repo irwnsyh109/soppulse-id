@@ -70,3 +70,5 @@ assert.match(html,/\['Session Lease',spvLease\?/,'security panel must display Se
 assert.doesNotMatch(html,/\['history','🗂','Riwayat'\],\['admin-settings'/,'ordinary SPV extra menu must not expose Admin settings');
 
 console.log('SOPPulse v13 shell tests passed: build marker, consolidated responsive navigation, and core workflow wiring.');
+
+assert.match(html,/membership Firebase dinonaktifkan/,'Admin must be told employee membership is disabled during profile removal');
