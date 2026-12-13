@@ -1389,10 +1389,7 @@ async function queueOperationalLog(entry) {
     payload:{day:todayKey(),entry}
   });
 }
-function saveAppeals() {
-  lsSet(LS_APPEALS(todayKey()), appeals);
-  if (canPush()) trackWrite('pengajuan', firebaseDb.ref(P_APPEALS + '/' + todayKey()).set(appeals)).catch(() => {});
-}
+function saveAppeals() { lsSet(LS_APPEALS(todayKey()), appeals); }
 function persistEmployeeIds() { lsSet(LS_EMP_IDS, Object.keys(employees)); }
 
 function loadAll() {
@@ -2362,16 +2359,17 @@ async function decideAppeal(id, ok) {
         payload:{requestId:String(a.id),request:nextRequest,notification}
       });
     } else {
-      const updates = {};
-      updates[P_APPEALS + '/' + todayKey()] = appeals.map(x => x.id === id ? { ...x, status:nextStatus, reviewedAt, reviewedBy } : x);
-      await withTimeout(firebaseDb.ref().update(updates), 15000);
+      await commitSpvOperationalMutation({
+        eventId:uid('OPR'),command:'decide_legacy_appeal',
+        payload:{day:todayKey(),request:{...a,status:nextStatus,reviewedAt,reviewedBy}}
+      });
     }
   } catch (e) {
     showToast('Pengajuan belum masuk antrean server yang aman. Keputusan belum dianggap berhasil: ' + fbErr(e), 'warning');
     return;
   }
   a.status = nextStatus; a.reviewedAt = reviewedAt; a.reviewedBy = reviewedBy;
-  if (!a.uid) saveAppeals();
+  if (!a.uid) { lsSet(LS_APPEALS(todayKey()),appeals); }
   addLog('APPROVE_APPEAL', a.empId, a.type + ' → ' + nextStatus);
   renderApp();
   showToast('Keputusan pengajuan diterima server dan masuk antrean sinkronisasi.', ok ? 'success' : 'info');
