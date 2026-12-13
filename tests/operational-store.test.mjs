@@ -387,9 +387,16 @@ assert.equal(forgedCommittedTransition.status,409,'client must not mark an audit
 const forgedInitialCommit=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...auditStateMutation,eventId:'employee-audit-forge-0002',payload:{employeeId:'EMP002',expectedRevision:0,state:{dirtyCount:0,areaFindings:[{id:'AREA-forged-000001',division:'Fashion',brand:'Brand A',note:'Forged',severity:'sedang',ledgerStatus:'committed',ledgerDelta:-10,ts:Date.now()}],areaImprovements:[]}}}});
 assert.equal(forgedInitialCommit.status,409,'new audit rows must start pending and cannot be inserted as already committed');
 
-const removedAuditHistory=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...auditStateMutation,eventId:'employee-audit-state-0003',payload:{...auditStateMutation.payload,expectedRevision:1,state:{...auditStateMutation.payload.state,areaFindings:[]}}}});
+const actualAreaLedger=await call({operation:'ledger-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{eventId:'AREA-finding-000001',employeeId:'EMP001',type:'audit_area',scoreDate:'2026-12-14',division:'Fashion',brand:'Brand A',severity:'sedang',attributionScope:'individual'}});
+assert.equal(actualAreaLedger.status,200,'real server-owned Audit Area transaction must be accepted');
+assert.equal(actualAreaLedger.body.event.delta,-10);
+const committedAuditState=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...auditStateMutation,eventId:'employee-audit-commit-0001',payload:{...auditStateMutation.payload,expectedRevision:1,state:{...auditStateMutation.payload.state,areaFindings:[{...auditStateMutation.payload.state.areaFindings[0],ledgerStatus:'committed',ledgerDelta:-10}]}}}});
+assert.equal(committedAuditState.status,200,'pending Audit Area row may be reconciled only after its exact Ledger event exists');
+assert.equal(committedAuditState.body.event.payload.revision,2);
+
+const removedAuditHistory=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...auditStateMutation,eventId:'employee-audit-state-0003',payload:{...auditStateMutation.payload,expectedRevision:2,state:{...auditStateMutation.payload.state,areaFindings:[]}}}});
 assert.equal(removedAuditHistory.status,409,'server must reject deletion of an existing Audit Area record');
-const editedAuditHistory=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...auditStateMutation,eventId:'employee-audit-state-0004',payload:{...auditStateMutation.payload,expectedRevision:1,state:{...auditStateMutation.payload.state,areaFindings:[{...auditStateMutation.payload.state.areaFindings[0],note:'edited'}]}}}});
+const editedAuditHistory=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...auditStateMutation,eventId:'employee-audit-state-0004',payload:{...auditStateMutation.payload,expectedRevision:2,state:{...auditStateMutation.payload.state,areaFindings:[{...auditStateMutation.payload.state.areaFindings[0],note:'edited'}]}}}});
 assert.equal(editedAuditHistory.status,409,'server must reject edits to an existing Audit Area record');
 
 const staleAuditState=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...auditStateMutation,eventId:'employee-audit-state-0002',payload:{...auditStateMutation.payload,expectedRevision:0}}});
@@ -398,12 +405,12 @@ const badAuditState=await call({operation:'operational-commit',uid:uidA,sessionI
 assert.equal(badAuditState.status,400,'employee audit-state command must reject unknown fields');
 const staleLeaseAuditState=await call({operation:'operational-commit',uid:uidA,sessionId:stale.sessionId,generation:stale.generation,event:{...auditStateMutation,eventId:'employee-audit-state-0004'}});
 assert.equal(staleLeaseAuditState.status,409,'stale SPV session must not enqueue employee audit-state mutations');
-const auditStateMutation2={...auditStateMutation,eventId:'employee-audit-state-0005',payload:{...auditStateMutation.payload,expectedRevision:1,state:{...auditStateMutation.payload.state,dirtyCount:3}}};
+const auditStateMutation2={...auditStateMutation,eventId:'employee-audit-state-0005',payload:{...auditStateMutation.payload,expectedRevision:2,state:{...auditStateMutation.payload.state,dirtyCount:3}}};
 const auditStateQueued2=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:auditStateMutation2});
 assert.equal(auditStateQueued2.status,200,'next audit-state revision may queue before the previous projection is acknowledged');
 const pendingAuditItems=(await call({operation:'operations-outbox-read'})).body.items;
-assert.equal(pendingAuditItems.length,2,'both accepted employee audit-state revisions must remain durable until projected');
-assert.deepEqual(pendingAuditItems.map(item=>item.event.payload.revision),[1,2],'operational outbox must preserve accepted revision order for consecutive employee audit mutations');
+assert.equal(pendingAuditItems.length,3,'all accepted employee audit-state revisions must remain durable until projected');
+assert.deepEqual(pendingAuditItems.map(item=>item.event.payload.revision),[1,2,3],'operational outbox must preserve accepted revision order for consecutive employee audit mutations');
 assert.ok(pendingAuditItems[0].outbox.sequence<pendingAuditItems[1].outbox.sequence,'operational outbox must expose monotonically increasing acceptance sequence');
 assert.equal((await call({operation:'operations-outbox-ack',eventId:auditStateMutation.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-ack',eventId:auditStateMutation2.eventId})).status,200);
