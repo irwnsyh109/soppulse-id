@@ -4210,6 +4210,23 @@ function isVerifiedTodayAttendance(record, expectedEmpId = '') {
     record.status === 'present' &&
     /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(checkIn);
 }
+function applyEmployeeDirectorySnapshot(value) {
+  // Firebase is authoritative: never merge absent cloud fields or deleted employees from local cache.
+  const cloudEmployees = {};
+  Object.entries(value || {}).forEach(([rawId, record]) => {
+    const id = String(rawId || '').toUpperCase();
+    if (!EMP_ID_RE.test(id) || !record || typeof record !== 'object' || Array.isArray(record)) return;
+    const emp = syncEmp({ ...record, id });
+    cloudEmployees[id] = emp;
+    lsSet(LS_EMP(id), emp);
+  });
+  employees = cloudEmployees;
+  persistEmployeeIds();
+  ensureDailyScoreDateForCheckedIn();
+  if (meta.date !== todayKey()) maybeRolloverDay();
+  if (!selectedEmpId || !employees[selectedEmpId]) selectedEmpId = Object.keys(employees)[0] || '';
+  renderApp();
+}
 function applyTodayAttendanceSnapshot(value) {
   const nextAttendance = {};
   // Clear yesterday's cached attendance before applying today's authoritative snapshot.
@@ -4261,19 +4278,8 @@ function attachRealtimeListeners() {
   if (isAdminSession) {
     on(P_MONTHS, v => { monthlyArchives = v && typeof v === 'object' && !Array.isArray(v) ? v : {}; renderMonthly(); });
     on(P_EMP, v => {
-      // Admin membaca direktori; employee tidak pernah subscribe ke seluruh direktori.
-      const cloudEmployees = {};
-      Object.keys(v || {}).forEach(id => {
-        if (!EMP_ID_RE.test(id) || !v[id] || typeof v[id] !== 'object') return;
-        const merged = syncEmp({ ...v[id], id });
-        cloudEmployees[id] = merged; lsSet(LS_EMP(id), merged);
-      });
-      employees = cloudEmployees;
-      persistEmployeeIds();
-      ensureDailyScoreDateForCheckedIn();
-      if (meta.date !== todayKey()) maybeRolloverDay();
-      if (!selectedEmpId || !employees[selectedEmpId]) selectedEmpId = Object.keys(employees)[0] || '';
-      renderApp();
+      // Admin reads the authoritative directory; employee never subscribes to all employees.
+      applyEmployeeDirectorySnapshot(v);
     });
   } else if (isEmpUser(firebaseAuth?.currentUser) && selfEmpId) {
     on(P_EMP + '/' + selfEmpId, v => {
@@ -4409,15 +4415,8 @@ async function refreshData(what = 'all') {
         firebaseDb.ref(P_LOGS + '/' + todayKey()).get(),
         firebaseDb.ref(P_APPEALS + '/' + todayKey()).get()
       ]);
-      if (empSnap.exists()) {
-        const v = empSnap.val();
-        Object.keys(v).forEach(id => {
-          if (!EMP_ID_RE.test(id)) return;
-          const merged = syncEmp({ ...(employees[id] || {}), ...v[id], id });
-          employees[id] = merged; lsSet(LS_EMP(id), merged);
-        });
-        persistEmployeeIds();
-      }
+      // Apply the full server snapshot, including an empty directory; local-only records must not survive refresh.
+      applyEmployeeDirectorySnapshot(empSnap.exists() ? empSnap.val() : {});
       if (logsSnap.exists()) logs = toArr(logsSnap.val());
       if (appealSnap.exists()) serverLegacyAppeals = toArr(appealSnap.val()).filter(a => !a.uid);
       appeals = [...serverEmployeeRequests, ...serverLegacyAppeals].sort((a,b) => safeNumber(b.ts,0)-safeNumber(a.ts,0));
