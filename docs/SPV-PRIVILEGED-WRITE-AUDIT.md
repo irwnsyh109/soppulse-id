@@ -60,3 +60,16 @@ The source also contains read-only Firebase operations and listener subscription
 ## Completion criterion
 
 Single-session exclusion is complete only when every privileged mutation is accepted through a server-side lease-fenced command and Firebase Rules prevent bypass writes. The current branch does not yet meet that criterion.
+
+
+## First server-mutation vertical slice implemented
+
+The `update_point_rules` command is now wired end-to-end:
+- Browser `saveRules()` sends a typed command to `/api/spv/operations/commit`; it no longer calls the generic `saveMeta()` Firebase write path.
+- The SPV Auth Worker verifies the Firebase identity/role and forwards the session tuple to the OperationalStore.
+- The Durable Object validates the active lease and allowlisted point-rule payload in the same transaction that records an idempotent operational event and durable outbox row.
+- Projector-only read/ack routes use the existing `LEDGER_PROJECTOR_TOKEN` and Durable Object storage.
+- The scheduled projector writes the mutation audit record and the fixed RTDB target `soppulse_v11/meta/rules/pts`; it acknowledges only after the Firebase write succeeds. Retries are safe because the target write is an idempotent replacement of the validated rules object.
+- Regression tests cover active lease acceptance, stale-session rejection, invalid rule rejection, event replay/collision, durable outbox acknowledgement, projector output, and the browser write boundary.
+
+This is deliberately one command, not a blanket migration. All other privileged write families listed above remain in their current state until their own typed command, tests, and client migration are complete. Firebase Rules have not been tightened and no Worker has been deployed.
