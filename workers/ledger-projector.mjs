@@ -189,8 +189,9 @@ async function projectEmployeeBalance(base,token,event){
   throw new Error('Employee Ledger projection remained contended after five compare-and-set attempts');
 }
 async function projectTeamBalance(base,token,event){
-  const day=String(event.scoreDate||''),daily=Number(event.teamDailyBalanceAfter),lifetime=Number(event.teamBalanceAfter),version=Number(event.teamLedgerVersion),teamId=String(event.teamId||'');
-  if(!/^[A-Za-z0-9_-]{1,128}$/.test(teamId)||!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day+'T00:00:00Z'))||new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day||!Number.isSafeInteger(daily)||!Number.isSafeInteger(lifetime)||!Number.isSafeInteger(version)||version<1)throw new Error('Brand Ledger projection payload is invalid');
+  const day=String(event.scoreDate||''),daily=Number(event.teamDailyBalanceAfter),lifetime=Number(event.teamBalanceAfter),version=Number(event.teamLedgerVersion),teamId=String(event.teamId||''),type=String(event.type||''),delta=Number(event.delta),severity=String(event.severity||''),division=String(event.division||'').trim(),brand=String(event.brand||'').trim();
+  const validAreaType=type==='audit_area'?delta<0&&['ringan','sedang','berat'].includes(severity):type==='area_improvement'?delta>0:true;
+  if(event.attributionScope!=='brand'||!['audit_area','area_improvement'].includes(type)||!validAreaType||!division||!brand||!Number.isSafeInteger(delta)||!ID_RE.test(String(event.eventId||''))||!EMP_RE.test(String(event.employeeId||''))||! /^[A-Za-z0-9_-]{1,128}$/.test(teamId)||!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day+'T00:00:00Z'))||new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day||!Number.isSafeInteger(daily)||!Number.isSafeInteger(lifetime)||!Number.isSafeInteger(version)||version<1)throw new Error('Brand Ledger projection payload is invalid');
   const path='soppulse_v11/teamLedgerProjection/'+encodeURIComponent(teamId);
   for(let attempt=0;attempt<5;attempt++){
     const read=await firebaseRequest(base,path,token,{headers:{'X-Firebase-ETag':'true'}});
