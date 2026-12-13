@@ -52,6 +52,9 @@ export function summarizeMembershipIntegrity({members={},claims={},employees={},
     const employeeId=String(row.empId);
     const rows=membershipByEmployee.get(employeeId)||[];rows.push([uid,row]);membershipByEmployee.set(employeeId,rows);
     if(!['pending','approved','rejected','disabled'].includes(String(row.status||'')))add('unknown_membership_status',employeeId,uid,'Membership status is not recognized.');
+    const claim=claims?.[employeeId];
+    if(!claim)add('membership_without_employee_id_claim',employeeId,uid,'Membership has no Employee ID claim; the identity reservation cannot be verified.');
+    else if(String(claim.uid||'')!==uid||String(claim.empId||'')!==employeeId)add('membership_employee_id_claim_owner_mismatch',employeeId,uid,'Employee ID claim is not owned by this membership UID.');
     if(row.status==='approved'&&(!employees?.[employeeId]||String(employees[employeeId]?.id||'')!==employeeId))add('approved_without_profile',employeeId,uid,'Approved membership has no matching employee profile.');
     if(row.status==='pending'&&(!pending?.[employeeId]||String(pending[employeeId]?.uid||'')!==uid||String(pending[employeeId]?.empId||'')!==employeeId))add('pending_without_signup',employeeId,uid,'Pending membership has no matching pending signup.');
     if(row.status==='rejected'&&pending?.[employeeId]&&String(pending[employeeId]?.uid||'')===uid)add('rejected_with_pending_signup',employeeId,uid,'Rejected membership still has a pending signup row.');
