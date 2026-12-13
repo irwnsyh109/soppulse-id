@@ -356,5 +356,36 @@ try{
   assert.equal(isolatedFailure.errors[0].projector,'ledger');
   assert.deepEqual(coordinatorCalls,['acquire','ledger-read','operations-read','release'],'operational queue still runs and lock releases after Ledger outbox outage');
 
+
+  // A rejected signup replay is not complete if an employee profile exists.
+  // Do not acknowledge the event: surface the inconsistency for Admin repair.
+  const rejectedConflictEvent={eventId:'signup-rejected-conflict-0001',command:'approve_signup',actorUid:'admin-user-12345678',payload:{employeeId:'EMP014',employeeUid:'employee-user-123456',status:'rejected'},createdAt:15000,sessionId:'session-id-placeholder',generation:5};
+  let rejectedConflictAck=0,rejectedConflictFailure=0;
+  globalThis.fetch=async(url,init={})=>{
+    const target=new URL(String(url));
+    if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
+    if(target.hostname==='worker.example'){
+      if(target.pathname==='/internal/operations/outbox/read')return new Response(JSON.stringify({ok:true,items:[{outbox:{eventId:rejectedConflictEvent.eventId,status:'pending'},event:rejectedConflictEvent}],hasMore:false,nextCursor:null}),{status:200});
+      if(target.pathname==='/internal/operations/outbox/ack'){rejectedConflictAck++;return new Response(JSON.stringify({ok:true}),{status:200});}
+      if(target.pathname==='/internal/operations/outbox/fail'){rejectedConflictFailure++;return new Response(JSON.stringify({ok:true}),{status:200});}
+    }
+    if(target.hostname.endsWith('firebaseio.com')){
+      if(target.pathname==='/soppulse_v11/operationalMutationLog/signup-rejected-conflict-0001.json'&&init.method==='PUT')return new Response('null',{status:200});
+      if(target.pathname==='/soppulse_pending_v11/EMP014.json')return new Response('null',{status:200});
+      if(target.pathname==='/soppulse_members_v11/employee-user-123456.json')return new Response(JSON.stringify({status:'rejected',empId:'EMP014'}),{status:200});
+      if(target.pathname==='/soppulse_v11/employees/EMP014.json')return new Response(JSON.stringify({id:'EMP014',name:'Conflict User',division:'Kasir'}),{status:200});
+      if(target.pathname==='/soppulse_members_v11.json')return new Response(JSON.stringify({'employee-user-123456':{status:'rejected',empId:'EMP014'}}),{status:200});
+      if(target.pathname==='/soppulse_employee_id_claims/EMP014.json')return new Response(JSON.stringify({uid:'employee-user-123456',empId:'EMP014',status:'rejected'}),{status:200});
+    }
+    throw new Error('Unexpected rejected-signup replay test fetch: '+url);
+  };
+  const rejectedConflictResult=await runOperationalProjection(env);
+  assert.equal(rejectedConflictResult.status,'processed_with_errors','rejected signup with an employee profile must be treated as inconsistent');
+  assert.equal(rejectedConflictResult.processed,0);
+  assert.equal(rejectedConflictResult.failed,1);
+  assert.equal(rejectedConflictResult.acknowledged,0,'inconsistent rejected signup must remain unacknowledged');
+  assert.equal(rejectedConflictAck,0,'inconsistent rejected signup must not be acknowledged');
+  assert.equal(rejectedConflictFailure,1,'inconsistent rejected signup must be recorded for retry and Admin diagnostics');
+
   console.log('Ledger projector tests passed: Firebase event idempotency, duplicate replay, failed-ack recovery, concurrent projector CAS and fail-closed collision isolation.');
 }finally{globalThis.fetch=originalFetch;}
