@@ -356,7 +356,7 @@ export async function runOperationalProjection(env){
           if(typeof current!=='object'||Array.isArray(current))throw new Error('Store metadata record is malformed');
           const etag=read.headers.get('etag');
           if(!etag)throw new Error('Store metadata compare-and-set token is missing');
-          const next={...current,isClosed:patch.isClosed,lastUpdated:Number(patch.lastUpdated)};
+          const next={...current,isClosed:patch.isClosed,lastUpdated:Number(patch.lastUpdated),closeReason:patch.isClosed?'store':'open'};
           const write=await firebaseRequest(base,'soppulse_v11/meta',token,{method:'PUT',headers:{'content-type':'application/json','if-match':etag},body:JSON.stringify(next)});
           if(write.status===412)continue;
           if(!write.ok)throw new Error('Store metadata projection failed: HTTP '+write.status);
@@ -391,6 +391,21 @@ export async function runOperationalProjection(env){
           if(!archiveRead.ok)throw new Error('Monthly archive replay read failed: HTTP '+archiveRead.status);
           if(canonical(await archiveRead.json())!==canonical(archive))throw new Error('Monthly archive already exists with different content; immutable archive collision');
         }
+        let metaSaved=false;
+        for(let attempt=0;attempt<5;attempt++){
+          const metaRead=await firebaseRequest(base,'soppulse_v11/meta',token,{headers:{'X-Firebase-ETag':'true'}});
+          if(!metaRead.ok)throw new Error('Monthly close metadata read failed: HTTP '+metaRead.status);
+          const currentMeta=await metaRead.json()||{};
+          if(typeof currentMeta!=='object'||Array.isArray(currentMeta))throw new Error('Monthly close metadata is malformed');
+          const etag=metaRead.headers.get('etag');
+          if(!etag)throw new Error('Monthly close metadata compare-and-set token is missing');
+          const nextMeta={...currentMeta,isClosed:true,lastUpdated:Number(event.createdAt)||Date.now(),closedMonth:month,closeReason:'month'};
+          const metaWrite=await firebaseRequest(base,'soppulse_v11/meta',token,{method:'PUT',headers:{'content-type':'application/json','if-match':etag},body:JSON.stringify(nextMeta)});
+          if(metaWrite.status===412)continue;
+          if(!metaWrite.ok)throw new Error('Monthly close metadata projection failed: HTTP '+metaWrite.status);
+          metaSaved=true;break;
+        }
+        if(!metaSaved)throw new Error('Monthly close metadata remained contended after five compare-and-set attempts');
       }else if(event.command==='append_operational_log'){
         const day=String(event.payload?.day||''),entry=event.payload?.entry;
         if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!entry||typeof entry!=='object'||!/^[A-Za-z0-9_-]{8,128}$/.test(String(entry.id||'')))throw new Error('Invalid operational log projection identity');
