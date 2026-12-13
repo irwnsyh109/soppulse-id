@@ -63,6 +63,10 @@ assert(v13Rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes("$day
   'v13 attendance path date must match the date stored in the record');
 assert(v13Rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes("newData.child('status').val() === 'present'"),
   'v13 employees may only self-create a present check-in, not self-assign leave or absence');
+assert(v13Rules.soppulse_attendance_v11['$uid']['$day']['.validate'].includes("newData.child('checkIn').val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)"),
+  'v13 attendance check-in time must use a valid 24-hour HH:mm value');
+assert(v13Rules.soppulse_attendance_v11['$uid']['$day']['.validate'].includes("newData.child('updatedAt').isNumber()"),
+  'v13 attendance updatedAt must be numeric');
 assert(v13Rules.soppulse_employee_requests_v11['$uid']['$rid']['.write'].includes("newData.child('status').val() === 'pending'"),
   'v13 employee-created requests must enter as pending and cannot self-approve');
 assert.equal(v13Rules.soppulse_admins['$uid']['.write'], false,
