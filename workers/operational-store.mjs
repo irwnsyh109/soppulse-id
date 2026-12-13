@@ -431,12 +431,20 @@ export class OperationalStore {
             for(const field of ['areaFindings','areaImprovements']){
               const priorRows=Array.isArray(previousState[field])?previousState[field]:[],nextRows=normalizedPayload.state[field];
               const nextById=new Map(nextRows.map(row=>[row.id,row]));
-              for(const prior of priorRows){
-                const next=nextById.get(prior.id);
-                if(!next)return {conflict:true,auditHistoryConflict:true};
+              const priorById=new Map(priorRows.map(row=>[row.id,row]));
+              for(const next of nextRows){
+                const prior=priorById.get(next.id);
+                if(!prior){
+                  if(next.ledgerStatus!=='pending'||next.ledgerDelta!==null)return {conflict:true,auditHistoryConflict:true};
+                  continue;
+                }
                 for(const immutableField of ['id','division','brand','note','severity','attributionScope','ts'])if((prior[immutableField]??null)!==(next[immutableField]??null))return {conflict:true,auditHistoryConflict:true};
                 if(prior.ledgerStatus==='committed'&&(next.ledgerStatus!=='committed'||next.ledgerDelta!==prior.ledgerDelta))return {conflict:true,auditHistoryConflict:true};
-                if(prior.ledgerStatus==='pending'&&next.ledgerStatus==='committed'&&!Number.isSafeInteger(next.ledgerDelta))return {conflict:true,auditHistoryConflict:true};
+                if(prior.ledgerStatus==='pending'&&next.ledgerStatus==='committed'){
+                  const ledgerEvent=await txn.get('ledger:event:'+prior.id);
+                  const expectedType=field==='areaFindings'?'audit_area':'area_improvement';
+                  if(!Number.isSafeInteger(next.ledgerDelta)||!ledgerEvent||ledgerEvent.employeeId!==normalizedPayload.employeeId||ledgerEvent.type!==expectedType||ledgerEvent.delta!==next.ledgerDelta||ledgerEvent.attributionScope!==prior.attributionScope||ledgerEvent.division!==prior.division||ledgerEvent.brand!==prior.brand||(expectedType==='audit_area'&&ledgerEvent.severity!==prior.severity))return {conflict:true,auditHistoryConflict:true};
+                }
                 if(prior.ledgerStatus==='pending'&&next.ledgerStatus==='pending'&&next.ledgerDelta!==prior.ledgerDelta)return {conflict:true,auditHistoryConflict:true};
               }
             }
