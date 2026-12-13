@@ -133,6 +133,11 @@ try{
   assert.equal(adminReopen.status,200,'verified Admin may queue rejected signup reopening');
   assert.equal(forwarded.event.command,'reopen_rejected_signup');
 
+  const nonAdminAudit=await worker.fetch(new Request('https://worker.example/api/admin/membership/audit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),env);
+  assert.equal(nonAdminAudit.status,403,'ordinary SPV must not inspect membership integrity');
+  const adminAudit=await worker.fetch(new Request('https://worker.example/api/admin/membership/audit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),{...env,ADMIN_UID_ALLOWLIST:'spv-user-12345678'});
+  assert.equal(adminAudit.status,200,'verified Admin may request the read-only membership audit');
+  assert.equal(adminAudit.headers.get('cache-control'),'no-store');
   const nonAdminStatus=await worker.fetch(new Request('https://worker.example/api/admin/operations/status',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),env);
   assert.equal(nonAdminStatus.status,403,'ordinary SPV must not inspect Admin operational projection status');
   const adminStatus=await worker.fetch(new Request('https://worker.example/api/admin/operations/status',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),{...env,ADMIN_UID_ALLOWLIST:'spv-user-12345678'});
