@@ -44,10 +44,10 @@ assert.equal(rules.soppulse_admins['$uid']['.write'], false,
 assert.equal(rules.soppulse_employee_qr['.read'], true,
   'public QR token read is intentional for the employee QR entry flow');
 
-const v13AdminMatch = v13Html.match(/const ADMIN_COND = ("(?:\\\\.|[^"])*");/);
+const v13AdminMatch = v13Html.match(/const ADMIN_COND = ("(?:\\.|[^"])*");/);
 assert(v13AdminMatch, 'v13 ADMIN_COND must exist');
 const v13AdminCondition = JSON.parse(v13AdminMatch[1]);
-const v13RulesMatch = v13Html.match(/const FIREBASE_RULES = \`([\\s\\S]*?)\`;/);
+const v13RulesMatch = v13Html.match(/const FIREBASE_RULES = \`([\s\S]*?)\`;/);
 assert(v13RulesMatch, 'v13 FIREBASE_RULES template must exist');
 const v13Config = JSON.parse(v13RulesMatch[1].replaceAll('${ADMIN_COND}', v13AdminCondition));
 const v13Rules = v13Config.rules;
