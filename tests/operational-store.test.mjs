@@ -235,7 +235,7 @@ const badLegacyAppeal=await call({operation:'operational-commit',uid:uidA,sessio
 assert.equal(badLegacyAppeal.status,400,'legacy appeal command must reject non-final decision statuses');
 
 const operationsAfterDelete=await call({operation:'operations-outbox-read'});
-assert.equal(operationsAfterDelete.body.items.length,11,'all accepted operational commands must remain durable until projected');
+assert.equal(operationsAfterDelete.body.items.length,12,'all accepted operational commands must remain durable until projected');
 
 const operationAck=await call({operation:'operations-outbox-ack',eventId:operationEvent.eventId});
 assert.equal(operationAck.status,200);
@@ -253,6 +253,7 @@ assert.equal((await call({operation:'operations-outbox-ack',eventId:storeMetaMut
 assert.equal((await call({operation:'operations-outbox-ack',eventId:legacyAppealMutation.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-ack',eventId:reopenMutation.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-ack',eventId:closeMonthMutation.eventId})).status,200);
+assert.equal((await call({operation:'operations-outbox-ack',eventId:reopenAfterMonthClose.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,0,'acknowledged operational mutations must not be replayed');
 
 console.log('OperationalStore Durable Object tests passed: shared coordinator, per-UID leases, simultaneous claims, stale fencing and release isolation.');
