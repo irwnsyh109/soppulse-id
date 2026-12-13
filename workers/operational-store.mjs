@@ -427,6 +427,7 @@ export class OperationalStore {
           await txn.put(revisionKey,normalizedPayload.revision);
         }
         if(command==='update_store_meta'){const previousStoreMeta=await txn.get('operation:store-meta')||{};await txn.put('operation:store-meta',{isClosed:normalizedPayload.isClosed,lastUpdated:normalizedPayload.lastUpdated,updatedAt:now,closedMonth:previousStoreMeta.closedMonth||null,closeReason:normalizedPayload.isClosed?'store':'open'});}
+        if(command==='update_point_rules')await txn.put('operation:point-rules',normalizedPayload.pts);
         if(command==='close_month')await txn.put('operation:store-meta',{isClosed:true,lastUpdated:now,updatedAt:now,closedMonth:normalizedPayload.month,closeReason:'month'});
         const sequence=Number(await txn.get('operation:sequence')||0)+1;
         await txn.put('operation:sequence',sequence);
@@ -446,7 +447,9 @@ export class OperationalStore {
       let delta=raw.delta,quizFields={},auditFields={};
       if(type==='pop_quiz_session'){
         try{
-          const derived=deriveQuizDelta(Number(raw.passCount),Number(raw.failCount),input.quizRules);
+          // Point rules are server-owned Durable Object state. Never trust quizRules from the browser.
+          const serverQuizRules=await this.ctx.storage.get('operation:point-rules')||{quizPass:5,quizFail:-5};
+          const derived=deriveQuizDelta(Number(raw.passCount),Number(raw.failCount),serverQuizRules);
           delta=derived.delta;
           quizFields={passCount:Number(raw.passCount),failCount:Number(raw.failCount),question:String(raw.question||'').trim().slice(0,200),quizPassPoints:derived.rules.quizPass,quizFailPoints:derived.rules.quizFail,correctDelta:derived.correctDelta,wrongDelta:derived.wrongDelta};
         }catch(error){return json({ok:false,error:error.message||'Invalid Pop Quiz session'},error.status||400);}
