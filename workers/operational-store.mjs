@@ -163,14 +163,20 @@ export class OperationalStore {
       if(!SESSION_RE.test(sessionId)||!Number.isSafeInteger(generation)||generation<1)return json({ok:false,error:'Invalid session tuple'},400);
       const eventId=String(raw.eventId||''),command=String(raw.command||''),payload=raw.payload;
       if(!/^[A-Za-z0-9_-]{16,128}$/.test(eventId))return json({ok:false,error:'Invalid mutation event id'},400);
-      if(command!=='update_point_rules')return json({ok:false,error:'Unsupported operational mutation command'},400);
-      const pts=payload?.pts;
-      const keys=['dirtyLight','dirtyMedium','dirtyHeavy','remedial','quizPass','quizFail'];
-      if(!pts||typeof pts!=='object'||Array.isArray(pts)||Object.keys(pts).length!==keys.length||keys.some(k=>!Object.hasOwn(pts,k)))return json({ok:false,error:'Point rules payload is incomplete'},400);
-      const normalized={};
-      for(const key of keys){const value=Number(pts[key]);if(!Number.isSafeInteger(value)||Math.abs(value)>100)return json({ok:false,error:'Invalid point rule: '+key},400);normalized[key]=value;}
-      if(normalized.dirtyLight>0||normalized.dirtyMedium>0||normalized.dirtyHeavy>0||normalized.remedial<0)return json({ok:false,error:'Area deductions must be non-positive and remedial must be non-negative'},400);
-      const event={eventId,command,actorUid:uid,payload:{pts:normalized},createdAt:now,sessionId,generation};
+      let normalizedPayload=null;
+      if(command==='update_point_rules'){
+        const pts=payload?.pts,keys=['dirtyLight','dirtyMedium','dirtyHeavy','remedial','quizPass','quizFail'];
+        if(!pts||typeof pts!=='object'||Array.isArray(pts)||Object.keys(pts).length!==keys.length||keys.some(k=>!Object.hasOwn(pts,k)))return json({ok:false,error:'Point rules payload is incomplete'},400);
+        const normalized={};
+        for(const field of keys){const value=Number(pts[field]);if(!Number.isSafeInteger(value)||Math.abs(value)>100)return json({ok:false,error:'Invalid point rule: '+field},400);normalized[field]=value;}
+        if(normalized.dirtyLight>0||normalized.dirtyMedium>0||normalized.dirtyHeavy>0||normalized.remedial<0)return json({ok:false,error:'Area deductions must be non-positive and remedial must be non-negative'},400);
+        normalizedPayload={pts:normalized};
+      }else if(command==='delete_employee'){
+        const employeeId=String(payload?.employeeId||'');
+        if(!/^[A-Za-z0-9_-]{1,64}$/.test(employeeId))return json({ok:false,error:'Invalid employee ID'},400);
+        normalizedPayload={employeeId};
+      }else return json({ok:false,error:'Unsupported operational mutation command'},400);
+      const event={eventId,command,actorUid:uid,payload:normalizedPayload,createdAt:now,sessionId,generation};
       const result=await this.ctx.storage.transaction(async txn=>{
         const resetMarker=await txn.get('ledger:reset:zero-baseline:v1');
         if(resetMarker?.status==='in_progress')return {resetPending:true};
