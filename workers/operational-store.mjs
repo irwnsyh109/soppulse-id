@@ -281,6 +281,14 @@ export class OperationalStore {
         const employeeId=String(payload?.employeeId||''),employeeUid=String(payload?.employeeUid||''),name=String(payload?.name||'').trim(),division=String(payload?.division||'').trim();
         if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!UID_RE.test(employeeUid)||name.length<2||name.length>60||division.length<2||division.length>80)return json({ok:false,error:'Invalid rejected signup reopening details'},400);
         normalizedPayload={employeeId,employeeUid,name,division};
+      }else if(command==='update_employee_profile'){
+        const employeeId=String(payload?.employeeId||''),expectedRevision=Number(payload?.expectedRevision),profile=payload?.profile;
+        if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<0||!profile||typeof profile!=='object'||Array.isArray(profile))return json({ok:false,error:'Invalid employee profile identity or revision'},400);
+        const allowed=['name','division'];
+        if(Object.keys(profile).length!==allowed.length||allowed.some(key=>!Object.hasOwn(profile,key)))return json({ok:false,error:'Employee profile must include only name and division'},400);
+        const name=String(profile.name||'').trim(),division=String(profile.division||'').trim();
+        if(name.length<2||name.length>60||division.length<2||division.length>80)return json({ok:false,error:'Employee name or division is invalid'},400);
+        normalizedPayload={employeeId,expectedRevision,revision:expectedRevision+1,profile:{name,division}};
       }else if(command==='approve_signup'){
         const employeeId=String(payload?.employeeId||''),employeeUid=String(payload?.employeeUid||''),status=String(payload?.status||'');
         if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!UID_RE.test(employeeUid)||!['approved','rejected'].includes(status))return json({ok:false,error:'Invalid signup approval identity or status'},400);
@@ -352,6 +360,12 @@ export class OperationalStore {
           const same=prior.command===event.command&&prior.actorUid===uid&&JSON.stringify(prior.payload)===JSON.stringify(event.payload);
           return same?{duplicate:true,event:prior}:{conflict:true,duplicateConflict:true};
         }
+        if(command==='update_employee_profile'){
+          const revisionKey='operation:employee-profile-revision:'+normalizedPayload.employeeId;
+          const currentRevision=Number(await txn.get(revisionKey)||0);
+          if(currentRevision!==normalizedPayload.expectedRevision)return {conflict:true,profileRevisionConflict:true,currentRevision};
+          await txn.put(revisionKey,normalizedPayload.revision);
+        }
         if(command==='update_employee_audit_state'){
           const revisionKey='operation:employee-audit-revision:'+normalizedPayload.employeeId;
           const currentRevision=Number(await txn.get(revisionKey)||0);
@@ -368,7 +382,7 @@ export class OperationalStore {
         return {duplicate:false,event:acceptedEvent};
       });
       if(result.resetPending)return json({ok:false,error:'Score reset migration is in progress; operational mutations are temporarily locked'},423);
-      if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Mutation event ID already used with a different payload':result.revisionConflict?'Employee audit state changed; refresh before retrying':'SPV session is no longer active'},409);
+      if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Mutation event ID already used with a different payload':result.revisionConflict?'Employee audit state changed; refresh before retrying':result.profileRevisionConflict?'Employee profile changed; refresh before retrying':'SPV session is no longer active'},409);
       return json({ok:true,...result,serverTime:now});
     }
     if(operation==='ledger-commit'){
