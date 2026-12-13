@@ -20,6 +20,9 @@ const malformedAudit=summarizeMembershipIntegrity({
 assert.equal(malformedAudit.issueCount,5,'audit must report malformed membership, claim, pending, and archive records');
 for(const code of ['malformed_membership_record','malformed_employee_id_claim','malformed_pending_signup','malformed_recovery_archive'])
   assert.ok(malformedAudit.issues.some(row=>row.code===code),code+' must be visible to Admin');
+const malformedProfileAudit=summarizeMembershipIntegrity({employees:{EMP009:null,EMP010:[]}});
+assert.equal(malformedProfileAudit.issueCount,2,'audit must not silently skip malformed employee profiles');
+assert.ok(malformedProfileAudit.issues.every(row=>row.code==='malformed_employee_profile'));
 const pair=await webcrypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
 const der=new Uint8Array(await webcrypto.subtle.exportKey('pkcs8',pair.privateKey));
 const pem='-----BEGIN PRIVATE KEY-----\n'+Buffer.from(der).toString('base64').match(/.{1,64}/g).join('\n')+'\n-----END PRIVATE KEY-----';
