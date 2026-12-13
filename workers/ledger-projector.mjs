@@ -232,6 +232,28 @@ export async function runOperationalProjection(env){
         }
         target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
         if(!target.ok)throw new Error('Assessment history projection failed: HTTP '+target.status);
+      }else if(event.command==='append_operational_log'){
+        const day=String(event.payload?.day||''),entry=event.payload?.entry;
+        if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)||!entry||typeof entry!=='object'||!/^[A-Za-z0-9_-]{8,128}$/.test(String(entry.id||'')))throw new Error('Invalid operational log projection identity');
+        const path='soppulse_v11/logs/'+day;
+        let appended=false;
+        for(let attempt=0;attempt<5;attempt++){
+          const read=await firebaseRequest(base,path,token,{headers:{'X-Firebase-ETag':'true'}});
+          if(!read.ok)throw new Error('Operational log read failed: HTTP '+read.status);
+          const current=await read.json(),rows=Array.isArray(current)?current:[];
+          const prior=rows.find(row=>row?.id===entry.id);
+          if(prior){
+            if(canonical(prior)!==canonical(entry))throw new Error('Operational log ID collision');
+            appended=true;break;
+          }
+          const next=[entry,...rows].slice(0,1000),etag=read.headers.get('etag');
+          if(!etag)throw new Error('Operational log compare-and-set token is missing');
+          const write=await firebaseRequest(base,path,token,{method:'PUT',headers:{'content-type':'application/json','if-match':etag},body:JSON.stringify(next)});
+          if(write.status===412)continue;
+          if(!write.ok)throw new Error('Operational log append failed: HTTP '+write.status);
+          appended=true;break;
+        }
+        if(!appended)throw new Error('Operational log remained contended after five compare-and-set attempts');
       }else throw new Error('Unsupported operational mutation command');
       await callOutbox(apiUrl.toString(),'/internal/operations/outbox/ack',apiToken,{eventId:event.eventId});
       processed++;acknowledged++;
