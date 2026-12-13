@@ -12,6 +12,20 @@ assert.equal(membershipAudit.readOnly,true);
 assert.equal(membershipAudit.issueCount,2,'audit must detect approved membership without profile and orphan pending signup');
 assert.ok(membershipAudit.issues.some(row=>row.code==='profile_without_membership'));
 assert.ok(membershipAudit.issues.some(row=>row.code==='orphan_pending_signup'));
+assert.equal(membershipAudit.recovery.automaticWrites,0,'membership audit must never mutate Firebase');
+assert.deepEqual(membershipAudit.recovery.profileRecoveryHints,[{employeeId:'EMP004',uid:'',status:'manual_review',nextStep:'Resolve membership/claim conflicts before recovery.',automaticRepair:false}],'profile without a membership must remain manual review');
+const verifiedMissingProfileAudit=summarizeMembershipIntegrity({
+  members:{uidVerified123:{empId:'EMP014',status:'approved'}},
+  claims:{EMP014:{uid:'uidVerified123',empId:'EMP014',status:'approved'}},
+  employees:{}
+});
+assert.deepEqual(verifiedMissingProfileAudit.recovery.profileRecoveryHints,[{employeeId:'EMP014',uid:'uidVerified123',status:'identity_verified_replay_outbox',nextStep:'Replay pending approval projection; if no durable event remains, recover profile from an authoritative source.',automaticRepair:false}],'only matching approved membership and claim may be marked safe for outbox replay');
+const conflictingMissingProfileAudit=summarizeMembershipIntegrity({
+  members:{uidA123456:{empId:'EMP015',status:'approved'},uidB123456:{empId:'EMP015',status:'approved'}},
+  claims:{EMP015:{uid:'uidA123456',empId:'EMP015',status:'approved'}},
+  employees:{}
+});
+assert.equal(conflictingMissingProfileAudit.recovery.profileRecoveryHints[0].status,'manual_review','duplicate membership ownership must block replay recommendation');
 assert.ok(!membershipAudit.issues.some(row=>row.code==='claim_status_mismatch'),'valid approved/rejected claim states must not be flagged');
 const missingClaimAudit=summarizeMembershipIntegrity({members:{uidNoClaim123:{empId:'EMP011',status:'approved'}},employees:{EMP011:{id:'EMP011',name:'Dina'}}});
 assert.ok(missingClaimAudit.issues.some(row=>row.code==='membership_without_employee_id_claim'),'membership without an ID claim must be visible to Admin');
