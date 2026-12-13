@@ -274,8 +274,21 @@ try{
   assert.equal(projectedAppeals[0].status,'approved','legacy appeal decision must update only the matching pending request');
   assert.equal(projectedAppeals[0].reviewedBy,'SPV');
 
+  coordinatorCalls=[];
+  globalThis.fetch=async(url,init={})=>{
+    const target=new URL(String(url));
+    if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
+    if(target.hostname==='worker.example'){
+      const body=JSON.parse(init.body||'{}');
+      if(target.pathname.endsWith('/lock/acquire')){coordinatorCalls.push('acquire');return new Response(JSON.stringify({ok:true}),{status:200});}
+      if(target.pathname==='/internal/ledger/outbox/read'){coordinatorCalls.push('ledger-read');return new Response(JSON.stringify({ok:true,items:[],hasMore:false,nextCursor:null}),{status:200});}
+      if(target.pathname==='/internal/operations/outbox/read'){coordinatorCalls.push('operations-read');return new Response(JSON.stringify({ok:true,items:[],hasMore:false,nextCursor:null}),{status:200});}
+      if(target.pathname.endsWith('/lock/release')){coordinatorCalls.push('release');return new Response(JSON.stringify({ok:true}),{status:200});}
+    }
+    throw new Error('Unexpected coordinator test fetch: '+url);
+  };
   const scheduledResult=await runScheduledProjection(env);
   assert.equal(scheduledResult.lockReleased,true,'scheduled projector releases coordinator after both queues finish');
-  assert.deepEqual(coordinatorCalls,['acquire','operations-read','release'],'one coordinator lock serializes both scheduled projectors');
+  assert.deepEqual(coordinatorCalls,['acquire','ledger-read','operations-read','release'],'one coordinator lock serializes both scheduled projectors');
   console.log('Ledger projector tests passed: Firebase event idempotency, duplicate replay, failed-ack recovery, concurrent projector CAS and fail-closed collision isolation.');
 }finally{globalThis.fetch=originalFetch;}
