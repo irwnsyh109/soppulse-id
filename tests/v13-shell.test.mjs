@@ -26,6 +26,7 @@ assert.doesNotMatch(html,/function saveEmp\s*\(/,'generic employee writer must r
 assert.match(html,/const ADMIN_NAV_TARGETS = \{'admin-dashboard':'analytics','admin-users':'roster','admin-access':'admin-access','admin-settings':'admin-settings','admin-security':'admin-security'\}/,'Admin navigation must route to dedicated Admin panels');
 assert.match(html,/function setupAdminAccessPanel\s*\(/,'Admin access center must be created');
 assert.match(html,/function renderAdminAccessPanel\s*\(/,'Admin access center must show the current verified identity');
+assert.match(html,/if \(!isAdminSession \|\| adminProvisional \|\| userRole !== 'spv' \|\| !isSpvUnlocked\)/,'signup queue must fail closed outside a verified Admin SPV session');
 assert.match(html,/ADMIN_UID_ALLOWLIST[\s\S]*SPV_UID_ALLOWLIST/,'Admin UI must disclose that privileged roles are governed by server environment allowlists');
 assert.match(html,/admin-access-signup-host[\s\S]*appendChild\(legacy\)/,'existing employee signup approval queue must be moved into Admin access center, not duplicated');
 assert.match(html,/onclick="openEmployeeModal\(&quot;'/,'employee directory rows must open the existing employee detail view');
