@@ -215,6 +215,15 @@ assert.ok(!rolloverCode.includes('.transaction('), 'browser must not acquire or 
 assert.ok(!rolloverCode.includes('firebaseDb.ref().update('), 'browser must not write rollover employee or metadata batches');
 assert.ok(!rolloverCode.includes('saveEmp('), 'browser rollover observer must not write employee profiles');
 
+// Month close uses the typed global store metadata command, not per-employee legacy writes.
+const monthCloseStart = html.indexOf('async function closeMonth() {');
+const monthCloseEnd = html.indexOf('\nfunction generateDemoMonthly()', monthCloseStart);
+assert.ok(monthCloseStart >= 0 && monthCloseEnd > monthCloseStart, 'month close handler must exist');
+const monthCloseCode = html.slice(monthCloseStart, monthCloseEnd);
+assert.ok(monthCloseCode.includes('await saveMeta()'), 'month close must use the typed store metadata command');
+assert.ok(!monthCloseCode.includes('saveEmp('), 'month close must not write employee profiles directly');
+assert.ok(!monthCloseCode.includes('upsertDailySnapshot('), 'month close must not pretend local snapshots are server persisted');
+
 // Store closing is server-enforced; it must not fan out stale employee profile writes.
 const storeCloseStart = html.indexOf('async function toggleStoreClosing() {');
 const storeCloseEnd = html.indexOf('\n/* ---------- refresh ---------- */', storeCloseStart);
