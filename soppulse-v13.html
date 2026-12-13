@@ -1608,7 +1608,7 @@ async function doLogout() {
   }
 }
 
-const ADMIN_NAV_TARGETS = {'admin-dashboard':'analytics','admin-users':'roster','admin-access':'inbox','admin-settings':'admin-settings','admin-security':'leaderboard'};
+const ADMIN_NAV_TARGETS = {'admin-dashboard':'analytics','admin-users':'roster','admin-access':'admin-access','admin-settings':'admin-settings','admin-security':'admin-security'};
 function setMode(mode) {
   if (mode === 'split') mode = 'spv';
   const employeeModes = ['leaderboard','employee','monthly','performance','requests','profile'];
@@ -1658,9 +1658,9 @@ function applyRoleUI() {
 }
 
 function applyLayoutMode() {
-  const grid = $('workspace-grid'), lb = $('panel-leaderboard'), spv = $('panel-spv'), ana = $('panel-analytics'), mon = $('panel-monthly'), ros = $('panel-roster'), emp = $('panel-employee-att'), perf = $('panel-performance'), admin = $('panel-admin-settings'), security = $('panel-admin-security'), inbox = $('panel-inbox');
+  const grid = $('workspace-grid'), lb = $('panel-leaderboard'), spv = $('panel-spv'), ana = $('panel-analytics'), mon = $('panel-monthly'), ros = $('panel-roster'), emp = $('panel-employee-att'), perf = $('panel-performance'), admin = $('panel-admin-settings'), security = $('panel-admin-security'), access = $('panel-admin-access'), inbox = $('panel-inbox');
   if (!grid || !lb || !spv || !ana || !mon || !ros || !emp || !perf) return;
-  if (!userRole) { [lb, spv, ana, mon, ros, emp, perf, admin, security, inbox].filter(Boolean).forEach(p => p.classList.add('hidden')); return; }
+  if (!userRole) { [lb, spv, ana, mon, ros, emp, perf, admin, security, access, inbox].filter(Boolean).forEach(p => p.classList.add('hidden')); return; }
   const SELF_MODES = ['employee','leaderboard','monthly','performance','requests','profile'];
   const isSelf = (userRole === 'employee' || userRole === 'guest');
   const rawMode = spViewOverride === 'admin-security' ? 'admin-security' : (currentMode || 'leaderboard');
@@ -1686,6 +1686,7 @@ function applyLayoutMode() {
   mon.classList.add('hidden'); ros.classList.add('hidden'); emp.classList.add('hidden'); perf.classList.add('hidden');
   if (admin) admin.classList.add('hidden');
   if (security) security.classList.add('hidden');
+  if (access) access.classList.add('hidden');
   if (mode === 'leaderboard') lb.classList.remove('hidden');
   if (mode === 'spv') spv.classList.remove('hidden');
   if (mode === 'analytics') { ana.classList.remove('hidden'); renderReportLog(); }
@@ -1696,6 +1697,7 @@ function applyLayoutMode() {
   if (mode === 'performance') perf.classList.remove('hidden');
   if (rawMode === 'admin-settings' && admin && userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional) admin.classList.remove('hidden');
   if (rawMode === 'admin-security' && security && userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional) security.classList.remove('hidden');
+  if (rawMode === 'admin-access' && access && userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional) access.classList.remove('hidden');
 
   grid.className = 'grid grid-cols-1 gap-4 sm:gap-5 items-start';
   spv.className = (mode === 'spv' ? '' : 'hidden') + ' bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden';
@@ -1917,6 +1919,22 @@ function applyZeroScoreResetAccess(){
   const status=$('score-reset-status');
   if(status&&completed)status.textContent='Reset skor versi '+ZERO_SCORE_RESET_VERSION+' sudah selesai. Semua saldo dimulai dari 0.';
 }
+function setupAdminAccessPanel() {
+  if ($('panel-admin-access')) return;
+  const panel=document.createElement('section');
+  panel.id='panel-admin-access';
+  panel.className='bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hidden';
+  panel.innerHTML='<div class="admin-settings-heading"><h2 class="font-extrabold text-base text-slate-900">Manajemen Akses</h2><p class="text-xs text-slate-500 mt-1">Persetujuan akun karyawan dan tata kelola akses operasional.</p></div><div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3"><article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-[10px] uppercase tracking-wide font-bold text-slate-500">Akun yang sedang masuk</p><p id="admin-access-email" class="mt-1 text-sm font-bold break-all">—</p><p id="admin-access-uid" class="mt-1 text-[10px] text-slate-500 break-all">UID: —</p><p id="admin-access-role" class="mt-2 text-xs font-bold text-emerald-700">Hak Admin belum diverifikasi</p></article><article class="rounded-xl border border-indigo-200 bg-indigo-50 p-3"><p class="text-[10px] uppercase tracking-wide font-bold text-indigo-700">Pengaturan hak SPV/Admin</p><p class="mt-1 text-xs text-indigo-950">Otorisasi server ditentukan oleh Worker environment allowlist <b>ADMIN_UID_ALLOWLIST</b> dan <b>SPV_UID_ALLOWLIST</b>. Perubahan hak akses harus dilakukan melalui konfigurasi Worker tepercaya, bukan menulis role dari browser.</p></article></div><div class="p-4 border-t border-slate-200"><div class="flex items-center justify-between gap-2 mb-2"><h3 class="text-sm font-extrabold text-slate-900">Pendaftaran karyawan</h3><span id="signup-count" class="text-[11px] font-bold text-emerald-700"></span></div><div class="flex gap-2 mb-3"><input id="signup-search" type="search" oninput="renderSignupQueue()" placeholder="Cari nama, ID, divisi" class="min-w-0 flex-1 px-3 py-2 text-xs rounded-xl border border-slate-300"/><button type="button" onclick="refreshData(&quot;signups&quot;)" class="px-3 py-2 rounded-xl border text-xs font-bold">Muat ulang</button><button type="button" onclick="approveAllSignups()" class="px-3 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Setujui semua</button></div><div id="signup-list" class="space-y-2"></div></div>';
+  $('workspace-grid')?.insertAdjacentElement('afterend',panel);
+  const legacy=$('spv-signup-queue');if(legacy)legacy.classList.add('hidden');
+}
+function renderAdminAccessPanel() {
+  const user=firebaseAuth?.currentUser;
+  const email=$('admin-access-email'),uidEl=$('admin-access-uid'),role=$('admin-access-role');
+  if(email)email.textContent=user?.email||'Tidak ada akun Firebase aktif';
+  if(uidEl)uidEl.textContent='UID: '+(user?.uid||'—');
+  if(role)role.textContent=isAdminSession&&!adminProvisional?'Hak Admin terverifikasi oleh server':'Hak Admin tidak aktif';
+}
 function setupAdminSecurityPanel() {
   if ($('panel-admin-security')) return;
   const panel=document.createElement('section');
@@ -1938,6 +1956,7 @@ function renderAdminSecurityPanel() {
 }
 function setupV13UI() {
   setupAdminSettingsPanel();
+  setupAdminAccessPanel();
   setupAdminSecurityPanel();
   setupUnifiedPanels();
   buildRoleNav();
@@ -4152,6 +4171,7 @@ function renderApp() {
   setupV13UI();
   applyZeroScoreResetAccess();
   renderAdminSecurityPanel();
+  renderAdminAccessPanel();
   renderAuthButton();
   applyRoleUI();
   applyLayoutMode();
