@@ -261,4 +261,22 @@ assert(approveSignupCode.includes('signupDecisionQueued.delete(id)') &&
   approveSignupCode.includes('renderSignupQueue()'),
   'failed signup decision enqueue must release its UI guard and restore retry controls');
 
+const reopenProjectionStart = scoreResetProjector.indexOf("event.command==='reopen_rejected_signup'");
+const restoreProjectionStart = scoreResetProjector.indexOf("event.command==='restore_employee'");
+assert(reopenProjectionStart >= 0 && restoreProjectionStart > reopenProjectionStart,
+  'rejected signup reopening and employee restoration projectors must exist');
+const reopenProjection = scoreResetProjector.slice(reopenProjectionStart, restoreProjectionStart);
+assert(reopenProjection.includes("String(row.empId||'').toUpperCase()===employeeId.toUpperCase()") &&
+  reopenProjection.includes("if(duplicates.length)throw new Error") &&
+  reopenProjection.includes("if(existingEmployee!==null&&existingEmployee!==undefined)throw new Error"),
+  'reopening a rejected signup must reject duplicate UID ownership and any existing employee profile, including replay');
+assert(reopenProjection.includes("claim.status==='pending'") &&
+  reopenProjection.includes("claim.status!=='rejected'"),
+  'rejected signup reopening must preserve the exact UID claim lifecycle');
+const restoreProjection = scoreResetProjector.slice(restoreProjectionStart);
+assert(restoreProjection.includes("String(archive.uid||'')!==uid") &&
+  restoreProjection.includes("String(claim.uid||'')!==uid") &&
+  restoreProjection.includes("duplicateMemberships.length"),
+  'employee restoration must remain bound to its original UID and reject duplicate Employee ID memberships');
+
 console.log('Firebase Rules, QR attendance, net-score, point-ledger and daily rollover checks passed.');
