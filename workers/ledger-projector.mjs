@@ -232,6 +232,33 @@ export async function runOperationalProjection(env){
         }
         target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
         if(!target.ok)throw new Error('Assessment history projection failed: HTTP '+target.status);
+      }else if(event.command==='update_employee_audit_state'){
+        const payload=event.payload||{},employeeId=String(payload.employeeId||''),expectedRevision=Number(payload.expectedRevision),revision=Number(payload.revision),state=payload.state;
+        if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!Number.isSafeInteger(expectedRevision)||!Number.isSafeInteger(revision)||revision!==expectedRevision+1||!state||typeof state!=='object')throw new Error('Invalid employee audit-state projection payload');
+        const path='soppulse_v11/employees/'+encodeURIComponent(employeeId);
+        let saved=false;
+        for(let attempt=0;attempt<5;attempt++){
+          const read=await firebaseRequest(base,path,token,{headers:{'X-Firebase-ETag':'true'}});
+          if(!read.ok)throw new Error('Employee audit-state read failed: HTTP '+read.status);
+          const current=await read.json();
+          if(!current||typeof current!=='object'||Array.isArray(current))throw new Error('Employee audit-state target is missing or malformed');
+          const currentRevision=Number(current.operationalAuditRevision||0);
+          const currentChecks=current.checks&&typeof current.checks==='object'&&!Array.isArray(current.checks)?current.checks:{};
+          if(currentRevision===revision){
+            const matches=Number(currentChecks.dirtyCount)===Number(state.dirtyCount)&&canonical(currentChecks.areaFindings||[])===canonical(state.areaFindings)&&canonical(currentChecks.areaImprovements||[])===canonical(state.areaImprovements);
+            if(!matches)throw new Error('Employee audit-state revision collision');
+            saved=true;break;
+          }
+          if(currentRevision!==expectedRevision)throw new Error('Employee audit-state revision gap; prior mutation must project first');
+          const etag=read.headers.get('etag');
+          if(!etag)throw new Error('Employee audit-state compare-and-set token is missing');
+          const next={...current,checks:{...currentChecks,dirtyCount:state.dirtyCount,areaFindings:state.areaFindings,areaImprovements:state.areaImprovements},operationalAuditRevision:revision};
+          const write=await firebaseRequest(base,path,token,{method:'PUT',headers:{'content-type':'application/json','if-match':etag},body:JSON.stringify(next)});
+          if(write.status===412)continue;
+          if(!write.ok)throw new Error('Employee audit-state projection failed: HTTP '+write.status);
+          saved=true;break;
+        }
+        if(!saved)throw new Error('Employee audit-state remained contended after five compare-and-set attempts');
       }else if(event.command==='decide_legacy_appeal'){
         const day=String(event.payload?.day||''),request=event.payload?.request;
         if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!request?.id||!['approved','rejected'].includes(String(request.status||'')))throw new Error('Invalid legacy appeal projection');
