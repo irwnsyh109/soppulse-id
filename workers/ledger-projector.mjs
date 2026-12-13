@@ -447,17 +447,14 @@ export async function runScheduledProjection(env){
   if(apiUrl.protocol!=='https:'||apiUrl.username||apiUrl.password||apiUrl.search||apiUrl.hash)throw new Error('LEDGER_OUTBOX_API_URL must be a clean HTTPS Worker origin/base URL');
   const lockId=crypto.randomUUID().replace(/-/g,'');
   await callOutbox(apiUrl.toString(),'/internal/projector/lock/acquire',apiToken,{lockId,ttlMs:16*60*1000});
-  let ledger=null,operations=null,runError=null;
-  try{
-    ledger=await runLedgerProjection(env);
-    operations=await runOperationalProjection(env);
-  }catch(error){runError=error;}
-  finally{
-    try{await callOutbox(apiUrl.toString(),'/internal/projector/lock/release',apiToken,{lockId});}
-    catch(error){if(!runError)runError=new Error('Projector coordinator lock release failed: '+String(error?.message||error));}
-  }
-  if(runError)throw runError;
-  return {status:ledger?.failed||operations?.failed?'processed_with_errors':'processed',ledger,operations,lockReleased:true,at:new Date().toISOString()};
+  let ledger=null,operations=null;
+  const errors=[];
+  try{ledger=await runLedgerProjection(env);}catch(error){errors.push({projector:'ledger',error:String(error?.message||error).slice(0,200)});}
+  try{operations=await runOperationalProjection(env);}catch(error){errors.push({projector:'operations',error:String(error?.message||error).slice(0,200)});}
+  let lockReleased=false;
+  try{await callOutbox(apiUrl.toString(),'/internal/projector/lock/release',apiToken,{lockId});lockReleased=true;}
+  catch(error){errors.push({projector:'coordinator',error:String(error?.message||error).slice(0,200)});}
+  return {status:errors.length||ledger?.failed||operations?.failed?'processed_with_errors':'processed',ledger,operations,errors,lockReleased,at:new Date().toISOString()};
 }
 
 export default {
