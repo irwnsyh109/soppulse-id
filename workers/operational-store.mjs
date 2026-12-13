@@ -207,6 +207,10 @@ export class OperationalStore {
           if(rows.some(row=>!row.previousValues||!row.values||!row.reasons||keys.some(key=>!Number.isSafeInteger(Number(row.values[key]))||Number(row.values[key])>0||Number(row.values[key])< -15||Number(row.values[key])%5!==0||typeof row.reasons[key]!=='string'||row.reasons[key].length>240)))return json({ok:false,error:'Individual Audit history row is invalid'},400);
           normalizedPayload={employeeId,kind,assessment:{history:rows,values:Object.fromEntries(keys.map(key=>[key,Number(values[key])]))}};
         }
+      }else if(command==='decide_legacy_appeal'){
+        const day=String(payload?.day||''),request=payload?.request||{};
+        if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)||!/^[A-Za-z0-9_-]{8,128}$/.test(String(request.id||''))||!/^[A-Za-z0-9_-]{1,64}$/.test(String(request.empId||''))||typeof request.type!=='string'||!request.type.trim()||request.type.length>80||typeof request.note!=='string'||request.note.length>500||!['approved','rejected'].includes(String(request.status||''))||!Number.isFinite(Number(request.ts))||typeof request.reviewedAt!=='string'||!Number.isFinite(Date.parse(request.reviewedAt))||typeof request.reviewedBy!=='string'||!request.reviewedBy.trim()||request.reviewedBy.length>60)return json({ok:false,error:'Legacy appeal decision payload is invalid'},400);
+        normalizedPayload={day,request:{id:String(request.id),empId:String(request.empId),type:request.type,note:request.note,status:request.status,ts:Number(request.ts),reviewedAt:request.reviewedAt,reviewedBy:request.reviewedBy}};
       }else if(command==='update_store_meta'){
         const isClosed=payload?.isClosed,lastUpdated=Number(payload?.lastUpdated);
         if(typeof isClosed!=='boolean'||!Number.isSafeInteger(lastUpdated)||lastUpdated<0)return json({ok:false,error:'Store metadata payload is invalid'},400);
