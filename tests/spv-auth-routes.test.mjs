@@ -114,6 +114,12 @@ try{
   assert.equal(adminSignup.status,200);
   assert.equal(forwarded.operation,'operational-commit');
   assert.equal(forwarded.event.command,'approve_signup');
+  const deleteEvent={eventId:'delete-profile-0001',command:'delete_employee',payload:{employeeId:'EMP003'}};
+  const nonAdminDelete=await worker.fetch(new Request('https://worker.example/api/spv/operations/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:deleteEvent})}),env);
+  assert.equal(nonAdminDelete.status,403,'ordinary SPV must not delete employee profiles');
+  const adminDelete=await worker.fetch(new Request('https://worker.example/api/spv/operations/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:deleteEvent})}),{...env,ADMIN_UID_ALLOWLIST:'spv-user-12345678'});
+  assert.equal(adminDelete.status,200,'verified Admin may queue employee profile deletion');
+  assert.equal(forwarded.event.command,'delete_employee');
   const opsOutboxRead=await worker.fetch(new Request('https://worker.example/internal/operations/outbox/read',{method:'POST',headers:{'content-type':'application/json','x-ledger-projector-token':'projector-test-secret'},body:'{}'}),env);
   assert.equal(opsOutboxRead.status,200);
   assert.equal(forwarded.operation,'operations-outbox-read','operational projector must use the protected outbox route');
