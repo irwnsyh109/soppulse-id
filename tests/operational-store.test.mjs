@@ -25,7 +25,7 @@ assert.equal(JSON.stringify(adminStatus.body).includes('private-uid-must-not-lea
 const failureReported=await call({operation:'operations-outbox-fail',eventId:'signup-event-000001',error:'Firebase signup projection HTTP 503'});
 assert.equal(failureReported.status,200);
 assert.equal(failureReported.body.row.failureCount,1);
-assert.equal(failureReported.body.row.nextAttemptAt,Date.now()+60_000,'first failure schedules a one-minute retry');
+assert.equal(failureReported.body.row.nextAttemptAt,failureReported.body.row.lastFailedAt+60_000,'first failure schedules a one-minute retry');
 assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,0,'a failed mutation is not retried before its backoff expires');
 const originalNow=Date.now;
 Date.now=()=>failureReported.body.row.nextAttemptAt;
