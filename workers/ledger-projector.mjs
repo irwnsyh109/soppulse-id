@@ -102,7 +102,18 @@ export function summarizeMembershipIntegrity({members={},claims={},employees={},
     if(String(row.empId||'')!==employeeId||!member||member.status!=='pending'||String(member.empId||'')!==employeeId)add('orphan_pending_signup',employeeId,uid,'Pending signup has no matching pending membership.');
   }
   const counts={};for(const issue of issues)counts[issue.code]=(counts[issue.code]||0)+1;
-  return {ok:true,checked:{memberships:Object.keys(members||{}).length,claims:Object.keys(claims||{}).length,employees:Object.keys(employees||{}).length,pending:Object.keys(pending||{}).length,archives:Object.keys(archives||{}).length},issueCount:issues.length,counts,issues:issues.slice(0,200),truncated:issues.length>200,readOnly:true};
+  // Missing profiles are only safe to retry through the durable approval outbox when
+  // membership, claim ownership and Employee ID are all unambiguous. This audit never
+  // creates or overwrites profiles; it only identifies records eligible for replay.
+  const duplicateEmployeeIds=new Set([...membershipByEmployee].filter(([,rows])=>rows.length>1).map(([employeeId])=>employeeId));
+  const recoveryHints=issues.filter(issue=>issue.code==='approved_without_profile').map(issue=>{
+    const member=members?.[issue.uid],claim=claims?.[issue.employeeId];
+    const identityMatches=!!member&&member.status==='approved'&&String(member.empId||'')===issue.employeeId&&
+      !!claim&&String(claim.uid||'')===issue.uid&&String(claim.empId||'')===issue.employeeId&&String(claim.status||'')==='approved'&&
+      !duplicateEmployeeIds.has(issue.employeeId)&&!employees?.[issue.employeeId];
+    return {employeeId:issue.employeeId,uid:issue.uid,status:identityMatches?'identity_verified_replay_outbox':'manual_review',nextStep:identityMatches?'Replay pending approval projection; if no durable event remains, recover profile from an authoritative source.':'Resolve membership/claim conflicts before recovery.',automaticRepair:false};
+  });
+  return {ok:true,checked:{memberships:Object.keys(members||{}).length,claims:Object.keys(claims||{}).length,employees:Object.keys(employees||{}).length,pending:Object.keys(pending||{}).length,archives:Object.keys(archives||{}).length},issueCount:issues.length,counts,issues:issues.slice(0,200),truncated:issues.length>200,recovery:{profileRecoveryHints:recoveryHints,automaticWrites:0,readOnly:true},readOnly:true};
 }
 export async function runMembershipIntegrityAudit(env){
   const base=databaseRoot(env.FIREBASE_DATABASE_URL);
