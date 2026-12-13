@@ -2189,10 +2189,10 @@ function renderQuizQuestion() {
   input.disabled=!canEditAuditInputs()||c.quizLocked;
 }
 function updateQuizQuestion() {
-  if(!canEditAuditInputs()||!canPush())return;
+  if(!canEditAuditInputs())return;
   const emp=getSelectedEmployee(),input=$('pop-quiz-question');if(!emp||!input)return;
   emp.checks=defaultChecks(emp.checks);if(emp.checks.quizLocked)return;
-  emp.checks.quizQuestion=input.value.slice(0,300);saveEmp(emp,false);
+  emp.checks.quizQuestion=input.value.slice(0,300);lsSet(LS_EMP(emp.id),emp);
 }
 function renderPopQuizPanel(emp=getSelectedEmployee()) {
   if(!emp)return;const c=defaultChecks(emp.checks),locked=!!c.quizLocked,allowed=canEditAuditInputs();
@@ -2213,7 +2213,7 @@ async function queueAssessmentHistory(emp,kind){
   if(!emp?.id||!['pop_quiz','individual_audit'].includes(kind))throw new Error('Jenis riwayat penilaian tidak valid.');
   const checks=defaultChecks(emp.checks);
   const assessment=kind==='pop_quiz'
-    ?{history:checks.quizSessions,passCount:Number(checks.quizPassCount||0),failCount:Number(checks.quizFailCount||0),locked:!!checks.quizLocked}
+    ?{history:checks.quizSessions,passCount:Number(checks.quizPassCount||0),failCount:Number(checks.quizFailCount||0),locked:!!checks.quizLocked,question:String(checks.quizQuestion||'')}
     :{history:checks.individualAuditHistory,values:{...checks.individualAudit}};
   return commitSpvOperationalMutation({eventId:uid('OPR'),command:'save_assessment_history',payload:{employeeId:String(emp.id),kind,assessment}});
 }
@@ -2270,10 +2270,11 @@ async function retryPendingPopQuizLedger(eventId) {
     renderApp();showToast('Retry Ledger/riwayat gagal: '+fbErr(error),'warning');
   }
 }
-function startNextPopQuiz() {
+async function startNextPopQuiz() {
   if(!canEditAuditInputs()||!canPush())return;const emp=getSelectedEmployee();if(!emp)return;emp.checks=defaultChecks(emp.checks);
-  if(!emp.checks.quizLocked)return;emp.checks.quizLocked=false;emp.checks.quizQuestion='';emp.checks.quizDraftPassCount=0;emp.checks.quizDraftFailCount=0;
-  saveEmp(emp,false);renderApp();showToast('Sesi Pop Quiz baru siap dinilai.','success');
+  if(!emp.checks.quizLocked)return;const before=JSON.parse(JSON.stringify(emp));emp.checks.quizLocked=false;emp.checks.quizQuestion='';emp.checks.quizDraftPassCount=0;emp.checks.quizDraftFailCount=0;
+  try{await queueAssessmentHistory(emp,'pop_quiz');lsSet(LS_EMP(emp.id),emp);renderApp();showToast('Sesi Pop Quiz baru siap dinilai.','success');}
+  catch(error){employees[emp.id]=before;lsSet(LS_EMP(emp.id),before);renderApp();showToast('Sesi baru gagal disimpan: '+fbErr(error),'warning');}
 }
 
 /* ---------- checklist toggles ---------- */
@@ -2290,12 +2291,12 @@ function adjustDirtyCount(delta) {
 function adjustQuizPassCount(delta) {
   if(!canEditAuditInputs()||!canPush())return;const emp=getSelectedEmployee();if(!emp)return;emp.checks=defaultChecks(emp.checks);
   if(emp.checks.quizLocked)return;emp.checks.quizDraftPassCount=Math.max(0,Math.min(50,emp.checks.quizDraftPassCount+Math.trunc(Number(delta)||0)));
-  saveEmp(emp,false);renderApp();
+  lsSet(LS_EMP(emp.id),emp);renderApp();
 }
 function adjustQuizFailCount(delta) {
   if(!canEditAuditInputs()||!canPush())return;const emp=getSelectedEmployee();if(!emp)return;emp.checks=defaultChecks(emp.checks);
   if(emp.checks.quizLocked)return;emp.checks.quizDraftFailCount=Math.max(0,Math.min(50,emp.checks.quizDraftFailCount+Math.trunc(Number(delta)||0)));
-  saveEmp(emp,false);renderApp();
+  lsSet(LS_EMP(emp.id),emp);renderApp();
 }
 /* ---------- approval queue ---------- */
 function renderApprovalQueue() {
