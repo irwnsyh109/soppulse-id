@@ -166,7 +166,7 @@ export class OperationalStore {
       return json({ok:true,items,hasMore:false,nextCursor:null,serverTime:now});
     }
     if(operation==='operations-outbox-fail'){
-      const eventId=String(input.eventId||''),error=String(input.error||'').replace(/[\\r\\n\\t]+/g,' ').slice(0,200);
+      const eventId=String(input.eventId||''),error=String(input.error||'').replace(/\s+/g,' ').slice(0,200);
       if(!/^[A-Za-z0-9_-]{16,128}$/.test(eventId)||!error)return json({ok:false,error:'Invalid mutation failure details'},400);
       const result=await this.ctx.storage.transaction(async txn=>{
         const key='operation:outbox:'+eventId,row=await txn.get(key);
