@@ -3260,7 +3260,7 @@ async function submitEmployeeId() {
     const attendancePayload = { empId:id, date:attendanceDate, checkIn:checkInAt, status:'present', updatedAt:Date.now(), source:'spv_qr_login' };
     const attendanceResult = await withTimeout(attendanceRef.transaction(current => current || attendancePayload, undefined, false), 12000);
     const attendanceRecord = attendanceResult?.snapshot?.val();
-    if (!attendanceRecord || attendanceRecord.empId !== id || attendanceRecord.date !== attendanceDate || attendanceRecord.status !== 'present' || !attendanceRecord.checkIn) {
+    if (!isVerifiedTodayAttendance(attendanceRecord, id)) {
       await firebaseAuth.signOut(); await settleAuthFor(null);
       throw new Error('Check-in otomatis tidak berhasil diverifikasi. Pindai ulang QR SPV dan coba lagi.');
     }
