@@ -133,6 +133,14 @@ try{
   assert.equal(adminReopen.status,200,'verified Admin may queue rejected signup reopening');
   assert.equal(forwarded.event.command,'reopen_rejected_signup');
 
+  const profileEvent={eventId:'employee-profile-update-0001',command:'update_employee_profile',payload:{employeeId:'EMP003',expectedRevision:0,profile:{name:'Updated User',division:'Display'}}};
+  const nonAdminProfile=await worker.fetch(new Request('https://worker.example/api/spv/operations/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:profileEvent})}),env);
+  assert.equal(nonAdminProfile.status,403,'ordinary SPV must not edit employee profile data');
+  const adminProfile=await worker.fetch(new Request('https://worker.example/api/spv/operations/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:profileEvent})}),{...env,ADMIN_UID_ALLOWLIST:'spv-user-12345678'});
+  assert.equal(adminProfile.status,200,'verified Admin may queue employee profile edits');
+  assert.equal(forwarded.event.command,'update_employee_profile');
+
+
   const nonAdminAudit=await worker.fetch(new Request('https://worker.example/api/admin/membership/audit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),env);
   assert.equal(nonAdminAudit.status,403,'ordinary SPV must not inspect membership integrity');
   const adminAudit=await worker.fetch(new Request('https://worker.example/api/admin/membership/audit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),{...env,ADMIN_UID_ALLOWLIST:'spv-user-12345678'});
