@@ -1812,7 +1812,8 @@ function setupUnifiedPanels() {
     grid.insertBefore(inbox, grid.firstChild);
   }
   const queues = $('inbox-queues');
-  ['spv-approval-queue','spv-signup-queue'].forEach(id => {
+  // Signup approval queue belongs to the Admin Access Center; do not re-parent it into Inbox.
+  ['spv-approval-queue'].forEach(id => {
     const node = $(id);
     if (node && queues && node.parentElement !== queues) {
       node.classList.remove('hidden');
