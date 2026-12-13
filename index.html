@@ -3046,19 +3046,27 @@ function openPointCorrection() {
   </div>`;
   $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
 }
-function applyPointCorrection() {
+async function applyPointCorrection() {
   if (!canPush() || !isSpvUnlocked) return;
   const e = getSelectedEmployee(); if (!e) return;
   if (!scoreBreakdown(e).checkedInToday) { showToast('Check-in belum tersinkron dengan tanggal poin WIB hari ini. Penilaian dikunci.', 'warning'); return; }
-  const adj = Math.round(safeNumber($('pc-adj')?.value, 0));
-  const reason = ($('pc-reason')?.value || 'Koreksi manual').slice(0, 200);
-  e.manualAdj = adj;
-  pointMeta = { category: 'Koreksi Poin', reason, kind: 'manual' , txId: uid('TX')};
-  saveEmp(e);
-  addLog('POINT_CORRECTION', e.id, reason + ' → ' + adj);
-  closeEmployeeModal();
-  renderApp();
-  showToast('Koreksi poin disimpan.', 'success');
+  const delta = Math.round(safeNumber($('pc-adj')?.value, 0));
+  const reason = ($('pc-reason')?.value || '').trim().slice(0, 200);
+  if (!Number.isSafeInteger(delta) || Math.abs(delta) > 10000) { showToast('Koreksi harus berupa bilangan bulat antara -10.000 sampai 10.000.', 'warning'); return; }
+  if (!reason) { showToast('Alasan koreksi wajib diisi.', 'warning'); return; }
+  if (delta === 0) { showToast('Isi koreksi selain 0 poin.', 'warning'); return; }
+  try {
+    const result = await commitSpvLedgerEvent({
+      eventId: uid('TX'), employeeId: e.id, type: 'point_adjustment',
+      delta, scoreDate: todayKey(), reason
+    });
+    addLog('POINT_CORRECTION', e.id, reason + ' → ' + delta + ' poin (Ledger ' + (result.event?.ledgerVersion || 'diterima') + ')');
+    closeEmployeeModal();
+    renderApp();
+    showToast('Koreksi diterima Ledger. Saldo diperbarui setelah proyeksi server.', 'success');
+  } catch (error) {
+    showToast('Koreksi poin gagal disimpan: ' + error.message, 'error');
+  }
 }
 function openPointHistory() {
   const e = getSelectedEmployee(); if (!e) return;
