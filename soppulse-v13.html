@@ -1982,6 +1982,30 @@ function setupAdminAccessPanel() {
   $('admin-membership-audit')?.addEventListener('click',refreshAdminMembershipAudit);
   refreshAdminProjectionStatus();
 }
+function membershipAuditGuidance(code){
+  const guidance={
+    malformed_membership_record:['Periksa record membership di Firebase; jangan hapus sebelum UID dan Employee ID diverifikasi.','Manual review'],
+    unknown_membership_status:['Cocokkan status dengan alur pendaftaran resmi; jangan menebak status pengganti.','Manual review'],
+    approved_without_profile:['Verifikasi arsip dan identitas akun. Pulihkan hanya melalui alur pemulihan Admin yang tervalidasi.','Periksa pemulihan'],
+    pending_without_signup:['Cocokkan UID dan Employee ID dengan antrean pendaftaran sebelum memutuskan tindakan.','Manual review'],
+    rejected_with_pending_signup:['Periksa apakah pendaftaran lama tertinggal; gunakan alur buka ulang hanya setelah UID asli diverifikasi.','Periksa pendaftaran'],
+    duplicate_membership_employee_id:['Konflik identitas: hentikan perubahan otomatis dan tentukan pemilik Employee ID melalui verifikasi Admin.','Prioritas tinggi'],
+    profile_without_membership:['Bisa merupakan profil legacy. Verifikasi riwayat dan pemilik akun sebelum mengubah membership.','Manual review'],
+    profile_membership_not_approved:['Pastikan status membership dan profil berasal dari UID yang benar; jangan aktifkan akses berdasarkan profil saja.','Prioritas tinggi'],
+    profile_id_mismatch:['Bandingkan key profil dengan ID internal; jangan rename sebelum seluruh referensi diperiksa.','Manual review'],
+    disabled_without_matching_archive:['Periksa alasan penonaktifan dan arsip; jangan aktifkan ulang tanpa bukti kepemilikan.','Periksa arsip'],
+    orphan_recovery_archive:['Pastikan arsip tidak terikat pada membership aktif atau UID lain sebelum tindakan apa pun.','Manual review'],
+    claim_employee_id_mismatch:['Periksa key claim, UID, dan Employee ID; jangan menimpa claim yang sudah ada.','Prioritas tinggi'],
+    claim_without_membership:['Telusuri pemilik claim dan riwayat membership sebelum melepas atau mengubah reservasi ID.','Manual review'],
+    claim_status_mismatch:['Cocokkan status claim dengan transisi membership yang sah.','Manual review'],
+    claim_owner_conflict:['Ada konflik pemilik Employee ID; perlu verifikasi identitas Admin sebelum resolusi.','Prioritas tinggi'],
+    orphan_pending_signup:['Periksa UID dan Employee ID pada antrean serta membership sebelum menghapus atau membuka ulang.','Manual review'],
+    malformed_recovery_archive:['Periksa struktur arsip dan kecocokan UID/Employee ID; jangan jalankan restore dari record rusak.','Periksa arsip'],
+    malformed_employee_id_claim:['Periksa struktur claim dan pemilik UID sebelum perubahan.','Manual review'],
+    malformed_pending_signup:['Periksa struktur antrean pendaftaran dan cocokkan dengan membership.','Manual review']
+  };
+  return guidance[code]||['Tinjau record sumber secara manual. Tidak ada perbaikan otomatis.','Manual review'];
+}
 async function refreshAdminMembershipAudit(){
   const status=$('admin-membership-audit-status'),results=$('admin-membership-audit-results'),button=$('admin-membership-audit');
   const allowed=userRole==='spv'&&isSpvUnlocked&&isAdminSession&&!adminProvisional;
@@ -1994,9 +2018,13 @@ async function refreshAdminMembershipAudit(){
     let data={};try{data=await response.json();}catch(_){}
     if(!response.ok||data.ok!==true)throw new Error(data.error||'Audit konsistensi tidak tersedia.');
     const checked=data.checked||{},counts=data.counts||{},issues=Array.isArray(data.issues)?data.issues:[];
-    status.textContent='Diperiksa '+(data.auditedAt?new Date(data.auditedAt).toLocaleString('id-ID'):'sekarang')+' • '+Number(data.issueCount||0)+' temuan • '+(data.truncated?'daftar temuan dibatasi 200':'hasil lengkap')+'. Data tidak diubah.';
+    status.textContent='Diperiksa '+(data.auditedAt?new Date(data.auditedAt).toLocaleString('id-ID'):'sekarang')+' • '+Number(data.issueCount||0)+' temuan • '+(data.truncated?'daftar temuan dibatasi 200':'hasil lengkap')+'. Data tidak diubah. Semua tindakan tetap memerlukan verifikasi Admin.';
     const summary='<div class="rounded-lg border border-slate-200 p-3 text-[11px]"><b>Data diperiksa</b><p class="mt-1">Membership '+Number(checked.memberships||0)+' • Klaim '+Number(checked.claims||0)+' • Profil '+Number(checked.employees||0)+' • Pendaftaran pending '+Number(checked.pending||0)+'</p></div>';
-    const rows=issues.map(item=>'<div class="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px]"><b>'+escapeHtml(item.code||'Temuan')+'</b><p>'+escapeHtml(item.detail||'Perlu ditinjau')+'</p><p class="text-[10px] text-slate-500">Employee ID: '+escapeHtml(item.employeeId||'—')+(item.uid?' • UID: '+escapeHtml(String(item.uid).slice(0,8))+'…':'')+'</p></div>').join('');
+    const rows=issues.map(item=>{
+      const [action,priority]=membershipAuditGuidance(String(item.code||''));
+      const urgent=priority==='Prioritas tinggi';
+      return '<article class="rounded-lg border '+(urgent?'border-rose-200 bg-rose-50':'border-amber-200 bg-amber-50')+' p-3 text-[11px]"><div class="flex flex-wrap items-center gap-2"><b>'+escapeHtml(item.code||'Temuan')+'</b><span class="rounded-full px-2 py-0.5 text-[9px] font-bold '+(urgent?'bg-rose-100 text-rose-800':'bg-slate-100 text-slate-700')+'">'+escapeHtml(priority)+'</span></div><p class="mt-1">'+escapeHtml(item.detail||'Perlu ditinjau')+'</p><p class="mt-2 font-semibold">Tindak lanjut: '+escapeHtml(action)+'</p><p class="mt-1 text-[10px] text-slate-500">Employee ID: '+escapeHtml(item.employeeId||'—')+(item.uid?' • UID: '+escapeHtml(String(item.uid).slice(0,8))+'…':'')+'</p></article>';
+    }).join('');
     results.innerHTML=summary+(issues.length?rows:'<div class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs">Tidak ditemukan ketidaksesuaian pada kategori yang diperiksa.</div>');
   }catch(error){status.textContent='Audit gagal: '+String(error?.message||error);results.innerHTML='';}
   finally{if(button)button.disabled=false;}
