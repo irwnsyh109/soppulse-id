@@ -387,5 +387,36 @@ try{
   assert.equal(rejectedConflictAck,0,'inconsistent rejected signup must not be acknowledged');
   assert.equal(rejectedConflictFailure,1,'inconsistent rejected signup must be recorded for retry and Admin diagnostics');
 
+
+  // Replaying an already-applied approval must remain idempotent after an Admin profile edit.
+  const approvedReplayEvent={eventId:'signup-approved-replay-0001',command:'approve_signup',actorUid:'admin-user-12345678',payload:{employeeId:'EMP015',employeeUid:'employee-user-654321',status:'approved',employee:{id:'EMP015',name:'Original Name',division:'Kasir'}},createdAt:16000,sessionId:'session-id-placeholder',generation:6};
+  let approvedReplayAck=0,approvedReplayFailure=0,approvedReplayWrites=0;
+  globalThis.fetch=async(url,init={})=>{
+    const target=new URL(String(url));
+    if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
+    if(target.hostname==='worker.example'){
+      if(target.pathname==='/internal/operations/outbox/read')return new Response(JSON.stringify({ok:true,items:[{outbox:{eventId:approvedReplayEvent.eventId,status:'pending'},event:approvedReplayEvent}],hasMore:false,nextCursor:null}),{status:200});
+      if(target.pathname==='/internal/operations/outbox/ack'){approvedReplayAck++;return new Response(JSON.stringify({ok:true}),{status:200});}
+      if(target.pathname==='/internal/operations/outbox/fail'){approvedReplayFailure++;return new Response(JSON.stringify({ok:true}),{status:200});}
+    }
+    if(target.hostname.endsWith('firebaseio.com')){
+      if(target.pathname==='/soppulse_v11/operationalMutationLog/signup-approved-replay-0001.json'&&init.method==='PUT')return new Response('null',{status:200});
+      if(target.pathname==='/soppulse_pending_v11/EMP015.json')return new Response('null',{status:200});
+      if(target.pathname==='/soppulse_members_v11/employee-user-654321.json')return new Response(JSON.stringify({status:'approved',empId:'EMP015',ts:16000}),{status:200});
+      if(target.pathname==='/soppulse_v11/employees/EMP015.json')return new Response(JSON.stringify({id:'EMP015',name:'Admin Edited Name',division:'Display'}),{status:200});
+      if(target.pathname==='/soppulse_members_v11.json')return new Response(JSON.stringify({'employee-user-654321':{status:'approved',empId:'EMP015',ts:16000}}),{status:200});
+      if(target.pathname==='/soppulse_employee_id_claims/EMP015.json')return new Response(JSON.stringify({uid:'employee-user-654321',empId:'EMP015',status:'approved',createdAt:16000}),{status:200});
+      if(init.method==='PATCH')approvedReplayWrites++;
+    }
+    throw new Error('Unexpected approved-signup replay test fetch: '+url);
+  };
+  const approvedReplayResult=await runOperationalProjection(env);
+  assert.equal(approvedReplayResult.status,'processed','an already-applied approval must remain successful after profile edits');
+  assert.equal(approvedReplayResult.processed,1);
+  assert.equal(approvedReplayResult.acknowledged,1);
+  assert.equal(approvedReplayAck,1,'completed approval replay must be acknowledged');
+  assert.equal(approvedReplayFailure,0,'profile edits must not turn a completed approval into a projection failure');
+  assert.equal(approvedReplayWrites,0,'idempotent approval replay must not overwrite the newer Admin-edited profile');
+
   console.log('Ledger projector tests passed: Firebase event idempotency, duplicate replay, failed-ack recovery, concurrent projector CAS and fail-closed collision isolation.');
 }finally{globalThis.fetch=originalFetch;}
