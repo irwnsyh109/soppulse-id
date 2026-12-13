@@ -263,6 +263,8 @@ try{
   assert.equal(assessmentUpdates['soppulse_v11/employees/EMP001/checks/quizQuestion'],'SOP greeting');
   assert.equal(projectedLogs[0].id,'LOG-entry-00000001','operational logs append to the existing daily array using ETag protection');
   assert.equal(projectedMeta.isClosed,true,'store close state must project through the lease-fenced metadata command');
+  assert.equal(projectedMeta.closedMonth,'2026-11','monthly archive projection must persist an immutable closed-month marker');
+  assert.equal(projectedMeta.closeReason,'month','monthly archive projection must distinguish month closure from daily store closure');
   assert.equal(projectedMeta.date,'2026-12-13','metadata projection must preserve the active WIB date');
   assert.deepEqual(projectedMeta.scoreReset,{version:1,status:'completed'},'metadata projection must preserve reset markers');
   assert.equal(projectedAppeals[0].status,'approved','legacy appeal decision must update only the matching pending request');
