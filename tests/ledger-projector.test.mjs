@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
-import {runLedgerProjection,resetLedgerProjection,completeScoreResetProjection,runOperationalProjection,runScheduledProjection,summarizeMembershipIntegrity} from '../workers/ledger-projector.mjs';
+import {runLedgerProjection,resetLedgerProjection,completeScoreResetProjection,runOperationalProjection,runScheduledProjection,summarizeMembershipIntegrity,projectTeamBalance} from '../workers/ledger-projector.mjs';
 
 const membershipAudit=summarizeMembershipIntegrity({
   members:{uidApproved123:{empId:'EMP001',status:'approved'},uidPending123:{empId:'EMP002',status:'pending'},uidRejected123:{empId:'EMP003',status:'rejected'}},
@@ -584,6 +584,39 @@ try{
   assert.equal(retryApprovalMember.status,'approved');
   assert.equal(retryApprovalPending,null);
   assert.equal(retryApprovalProfile.name,'Retry Employee');
+
+
+  // Brand monthly rollups: positive/negative events, month boundary and replay idempotency.
+  {
+    const original=globalThis.fetch;
+    let stored={teamId:'team-fashion',ledgerBalance:10,ledgerVersion:1,dailyBalances:{'2026-12-01':10},monthlyBalances:{'2026-12':10},recentEvents:[]};
+    let writes=0;
+    globalThis.fetch=async(url,init={})=>{
+      const target=new URL(String(url));
+      assert.ok(target.pathname.endsWith('/soppulse_v11/teamLedgerProjection/team-fashion.json'));
+      if(!init.method)return new Response(JSON.stringify(stored),{status:200,headers:{etag:'"team-etag-'+stored.ledgerVersion}});
+      assert.equal(init.method,'PUT');
+      assert.equal(init.headers['if-match'],'"team-etag-'+stored.ledgerVersion);
+      stored=JSON.parse(init.body);writes++;
+      return new Response('null',{status:200});
+    };
+    try{
+      const event=(eventId,day,delta,version,balance,daily)=>({eventId,employeeId:'EMP001',type:delta<0?'audit_area':'area_improvement',delta,scoreDate:day,createdAt:Date.parse(day+'T12:00:00Z'),teamId:'team-fashion',teamLedgerVersion:version,teamBalanceAfter:balance,teamDailyBalanceAfter:daily,brand:'Fashion',division:'Retail'});
+      let result=await projectTeamBalance('https://soppulse-beta-12345-default-rtdb.firebaseio.com','firebase-oauth-token',event('team-event-dec-000002','2026-12-02',-4,2,6,6));
+      assert.equal(result.status,'updated');
+      assert.equal(stored.monthlyBalances['2026-12'],6,'negative area audit must reduce the current month');
+      result=await projectTeamBalance('https://soppulse-beta-12345-default-rtdb.firebaseio.com','firebase-oauth-token',event('team-event-jan-000003','2027-01-01',7,3,13,7));
+      assert.equal(result.status,'updated');
+      assert.equal(stored.monthlyBalances['2026-12'],6,'month boundary must preserve the previous month');
+      assert.equal(stored.monthlyBalances['2027-01'],7,'positive improvement must start a new monthly total');
+      const beforeReplay=writes;
+      result=await projectTeamBalance('https://soppulse-beta-12345-default-rtdb.firebaseio.com','firebase-oauth-token',event('team-event-jan-000003','2027-01-01',7,3,13,7));
+      assert.equal(result.status,'already-current');
+      assert.equal(stored.monthlyBalances['2027-01'],7,'replayed event must not be counted twice');
+      assert.equal(writes,beforeReplay,'replay must not write a second time');
+      await assert.rejects(()=>projectTeamBalance('https://x.firebaseio.com','firebase-oauth-token',{...event('team-event-jan-000004','2027-01-02',1,4,14,8),scoreDate:'2027-13-02'}),/payload is invalid/);
+    }finally{globalThis.fetch=original;}
+  }
 
   console.log('Ledger projector tests passed: Firebase event idempotency, duplicate replay, failed-ack recovery, concurrent projector CAS and fail-closed collision isolation.');
 }finally{globalThis.fetch=originalFetch;}
