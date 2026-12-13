@@ -190,9 +190,9 @@ const snapshotCode = html.slice(snapshotStart, html.indexOf('function monthAggre
 assert(snapshotCode.includes('snapshots[date] = snapshot'), 'daily snapshot must use a stable employee/date key');
 assert(snapshotCode.includes('netScore: checkedIn && breakdown.checkedInToday'), 'daily snapshot must capture net score only for a verified attendance day');
 assert(snapshotCode.includes('schemaVersion: 2') && snapshotCode.includes("source: 'qr_attendance_v2'"), 'new snapshots must be tagged as QR attendance v2');
-const monthlyStart = html.indexOf('function monthAggregate');
-const monthlyEnd = html.indexOf('function renderMonthly', monthlyStart);
-const monthlyCode = html.slice(monthlyStart, monthlyEnd);
+const monthlyStart = v13Html.indexOf('function monthAggregate');
+const monthlyEnd = v13Html.indexOf('function renderMonthly', monthlyStart);
+const monthlyCode = v13Html.slice(monthlyStart, monthlyEnd);
 assert(monthlyStart >= 0 && monthlyEnd > monthlyStart, 'monthly aggregate must exist');
 assert(monthlyCode.includes('sum + Number(s.netScore)'), 'monthly total must sum daily net snapshots');
 assert(monthlyCode.includes('ledgerEpochStartedAt') &&
