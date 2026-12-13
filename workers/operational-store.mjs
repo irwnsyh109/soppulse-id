@@ -260,8 +260,8 @@ export class OperationalStore {
           if(currentRevision!==normalizedPayload.expectedRevision)return {conflict:true,revisionConflict:true,currentRevision};
           await txn.put(revisionKey,normalizedPayload.revision);
         }
-        if(command==='update_store_meta')await txn.put('operation:store-meta',{isClosed:normalizedPayload.isClosed,lastUpdated:normalizedPayload.lastUpdated,updatedAt:now});
-        if(command==='close_month')await txn.put('operation:store-meta',{isClosed:true,lastUpdated:now,updatedAt:now});
+        if(command==='update_store_meta'){const previousStoreMeta=await txn.get('operation:store-meta')||{};await txn.put('operation:store-meta',{isClosed:normalizedPayload.isClosed,lastUpdated:normalizedPayload.lastUpdated,updatedAt:now,closedMonth:previousStoreMeta.closedMonth||null,closeReason:normalizedPayload.isClosed?'store':'open'});}
+        if(command==='close_month')await txn.put('operation:store-meta',{isClosed:true,lastUpdated:now,updatedAt:now,closedMonth:normalizedPayload.month,closeReason:'month'});
         const sequence=Number(await txn.get('operation:sequence')||0)+1;
         await txn.put('operation:sequence',sequence);
         const acceptedEvent={...event,operationSequence:sequence};
@@ -306,7 +306,7 @@ export class OperationalStore {
         const lease=await txn.get(key);if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
         const eventKey='ledger:event:'+event.eventId,prior=await txn.get(eventKey);
         if(prior){const same=prior.employeeId===event.employeeId&&prior.delta===event.delta&&prior.type===event.type&&prior.actorUid===uid&&(prior.scoreDate||null)===(event.scoreDate||null)&&(prior.teamId||null)===(event.teamId||null)&&(prior.auditSessionId||null)===(event.auditSessionId||null)&&(prior.reason||null)===(event.reason||null)&&(prior.evidenceRef||null)===(event.evidenceRef||null)&&prior.passCount===event.passCount&&prior.failCount===event.failCount&&(prior.question||null)===(event.question||null)&&prior.quizPassPoints===event.quizPassPoints&&prior.quizFailPoints===event.quizFailPoints&&JSON.stringify(prior.auditPreviousValues||null)===JSON.stringify(event.auditPreviousValues||null)&&JSON.stringify(prior.auditValues||null)===JSON.stringify(event.auditValues||null)&&JSON.stringify(prior.auditReasons||null)===JSON.stringify(event.auditReasons||null);return same?{duplicate:true,event:prior,balance:await txn.get('ledger:balance:'+event.employeeId)||0}:{conflict:true,duplicateConflict:true};}
-        const storeMeta=await txn.get('operation:store-meta');if(storeMeta?.isClosed===true)return {storeClosed:true};
+        const storeMeta=await txn.get('operation:store-meta');if(storeMeta?.closedMonth===event.scoreDate.slice(0,7))return {monthClosed:true};if(storeMeta?.isClosed===true&&storeMeta?.closeReason!=='month')return {storeClosed:true};
         if(type==='individual_audit_session'){
           const auditKey='ledger:individual-audit:'+event.employeeId+':'+event.scoreDate;
           const currentAudit=await txn.get(auditKey);
@@ -329,6 +329,7 @@ export class OperationalStore {
         return {duplicate:false,event:committed,balance,dailyBalance:dailyBalanceAfter};
       });
       if(result.resetPending)return json({ok:false,error:'Score reset migration is in progress; new point transactions are temporarily locked'},423);
+      if(result.monthClosed)return json({ok:false,error:'This month has been archived and is permanently closed to new point transactions'},423);
       if(result.storeClosed)return json({ok:false,error:'Store is closed; new point transactions are locked'},423);
       if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Event id already used with a different payload':result.auditConflict?'Individual Audit baseline differs from the last committed session':'SPV session is no longer active'},409);
       return json({ok:true,...result,serverTime:now});
