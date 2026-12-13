@@ -2945,8 +2945,11 @@ async function saveRules() {
 
 /* ---------- destructive ---------- *//* ---------- destructive ---------- */
 async function deleteEmployee(id) {
-  if (userRole !== 'spv' || !canPush()) return;
-  const yes = await openConfirm('Hapus karyawan?', id + ' akan dihapus dari roster online. Akun Firebase Authentication tidak ikut dihapus.');
+  if (userRole !== 'spv' || !isAdminSession || adminProvisional || !isSpvUnlocked || !canPush()) {
+    showToast('Penghapusan profil hanya dapat dilakukan Admin dengan sesi terverifikasi.', 'warning');
+    return;
+  }
+  const yes = await openConfirm('Hapus profil karyawan?', id + ' akan dihapus dari roster online. Akun Firebase Authentication dan membership tidak ikut dihapus; karyawan tidak dapat login tanpa profil aktif.');
   if (!yes) return;
   try {
     await commitSpvOperationalMutation({eventId:uid('OPR'),command:'delete_employee',payload:{employeeId:String(id)}});
@@ -3071,7 +3074,10 @@ async function submitEmployeeId() {
           persistEmployeeIds();
         }
       } catch (readErr) {
-        showToast('Login berhasil, tetapi data karyawan gagal dimuat: ' + fbErr(readErr), 'warning');
+        // Gagal memuat profil berarti sesi belum boleh diaktifkan; tutup Auth agar tidak tertinggal.
+        try { await withTimeout(firebaseAuth.signOut(), 10000); await settleAuthFor(null); } catch (_) {}
+        selfEmpId = null;
+        showToast('Data karyawan gagal dimuat. Sesi login ditutup; coba lagi setelah koneksi pulih: ' + fbErr(readErr), 'warning');
         return;
       }
     }
