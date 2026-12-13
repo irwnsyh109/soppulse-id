@@ -3059,7 +3059,16 @@ async function submitEmployeeId() {
     const member = memberSnap.val();
     if (!member || member.status !== 'approved' || String(member.empId || '').toUpperCase() !== id) {
       await firebaseAuth.signOut(); await settleAuthFor(null);
-      showToast(member?.status === 'pending' ? 'Pendaftaran masih menunggu approval SPV.' : 'Keanggotaan belum disetujui atau ID tidak cocok.', 'warning'); return;
+      const membershipMessage = String(member?.empId || '').toUpperCase() !== id
+        ? 'ID akun tidak cocok dengan data keanggotaan. Hubungi Admin.'
+        : member?.status === 'pending'
+          ? 'Pendaftaran masih menunggu persetujuan Admin.'
+          : member?.status === 'rejected'
+            ? 'Pendaftaran ditolak. Hubungi Admin untuk pemeriksaan dan tindak lanjut; akun tidak perlu dibuat ulang.'
+            : member?.status === 'disabled'
+              ? 'Akses akun dinonaktifkan. Hubungi Admin.'
+              : 'Keanggotaan belum disetujui. Hubungi Admin jika status ini tidak sesuai.';
+      showToast(membershipMessage, 'warning'); return;
     }
     // Profil resmi selalu dimuat dari Firebase, bukan cache lokal perangkat.
     let emp = null;
