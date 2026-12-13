@@ -271,6 +271,27 @@ export async function runOperationalProjection(env){
           target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
           if(!target.ok)throw new Error('Employee profile archive and membership deactivation failed: HTTP '+target.status);
         }
+      }else if(event.command==='reopen_rejected_signup'){
+        const employeeId=String(event.payload?.employeeId||''),uid=String(event.payload?.employeeUid||''),name=String(event.payload?.name||'').trim(),division=String(event.payload?.division||'').trim();
+        if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!/^[A-Za-z0-9_-]{8,128}$/.test(uid)||name.length<2||name.length>60||division.length<2||division.length>80)throw new Error('Invalid rejected signup reopening identity');
+        const pendingPath='soppulse_pending_v11/'+encodeURIComponent(employeeId),memberPath='soppulse_members_v11/'+encodeURIComponent(uid),employeePath='soppulse_v11/employees/'+encodeURIComponent(employeeId),claimPath='soppulse_employee_id_claims/'+encodeURIComponent(employeeId);
+        const [pendingRead,memberRead,employeeRead,membersRead,claimRead]=await Promise.all([firebaseRequest(base,pendingPath,token),firebaseRequest(base,memberPath,token),firebaseRequest(base,employeePath,token),firebaseRequest(base,'soppulse_members_v11',token),firebaseRequest(base,claimPath,token)]);
+        if(!pendingRead.ok||!memberRead.ok||!employeeRead.ok||!membersRead.ok||!claimRead.ok)throw new Error('Rejected signup reopening precondition read failed');
+        const [pending,member,existingEmployee,members,claim]=await Promise.all([pendingRead.json(),memberRead.json(),employeeRead.json(),membersRead.json(),claimRead.json()]);
+        if(!member||member.status!=='rejected'||String(member.empId||'')!==employeeId)throw new Error('Only the matching rejected membership can be reopened');
+        if(!claim||String(claim.uid||'')!==uid||String(claim.empId||'')!==employeeId||claim.status!=='rejected')throw new Error('Rejected Employee ID claim does not authorize reopening');
+        if(pending)throw new Error('A pending signup already exists for this Employee ID');
+        if(existingEmployee)throw new Error('An active employee profile already exists for this Employee ID');
+        const duplicates=Object.entries(members||{}).filter(([memberUid,row])=>row&&String(row.empId||'')===employeeId&&memberUid!==uid);
+        if(duplicates.length)throw new Error('Another Firebase UID already uses this Employee ID');
+        const now=Number(event.createdAt)||Date.now();
+        const updates={
+          [memberPath]:{...member,status:'pending',ts:now},
+          [pendingPath]:{uid,empId:employeeId,name,division,ts:now},
+          [claimPath]:{...claim,status:'pending',name,division,reopenedAt:now}
+        };
+        target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
+        if(!target.ok)throw new Error('Rejected signup reopening projection failed: HTTP '+target.status);
       }else if(event.command==='restore_employee'){
         const employeeId=String(event.payload?.employeeId||''),uid=String(event.payload?.employeeUid||'');
         if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!/^[A-Za-z0-9_-]{8,128}$/.test(uid))throw new Error('Invalid employee restoration identity');
