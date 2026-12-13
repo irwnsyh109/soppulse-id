@@ -127,6 +127,8 @@ const decideAppealEnd=html.indexOf('\n/* ---------- signup queue',decideAppealSt
 assert.ok(decideAppealStart>=0&&decideAppealEnd>decideAppealStart,'employee request decision handler must exist');
 const decideAppealCode=html.slice(decideAppealStart,decideAppealEnd);
 assert.ok(decideAppealCode.includes("command:'decide_employee_request'"),'UID-bound employee request decisions must use the lease-fenced command');
-assert.ok(!decideAppealCode.includes('firebaseDb.ref().update(updates)'),'UID-bound employee request decisions must not use the browser root update path');
+const uidDecisionBranch=decideAppealCode.slice(decideAppealCode.indexOf('if (a.uid)'),decideAppealCode.indexOf('} else {'));
+assert.ok(uidDecisionBranch.includes('commitSpvOperationalMutation'),'UID-bound employee request decisions must not use the browser root update path');
+assert.ok(!uidDecisionBranch.includes('firebaseDb.ref().update(updates)'),'root RTDB updates may remain only for the legacy non-UID appeal branch');
 
 console.log('SPV client ledger integration checks passed.');
