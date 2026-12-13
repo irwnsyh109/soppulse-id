@@ -4298,7 +4298,7 @@ async function toggleStoreClosing() {
     showToast('Toko ditutup. Skor dikunci.', 'success');
   } else {
     meta.isClosed = false;
-    empList().forEach(e => { e.isClosed = false; saveEmp(e, false); });
+
     try { await saveMeta(); } catch(error) { showToast('Pembukaan toko gagal disimpan: '+fbErr(error),'warning'); return; }
     addLog('OPEN_STORE', '—', 'Toko dibuka');
     showToast('Toko dibuka kembali.', 'info');
