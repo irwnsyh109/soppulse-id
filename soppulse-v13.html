@@ -519,7 +519,7 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
             <h2 class="text-base sm:text-lg font-extrabold text-slate-900">🗓️ Leaderboard Bulanan</h2>
             <span id="monthly-status-pill" class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-800">Berjalan</span>
           </div>
-          <p class="text-[11px] text-slate-500 mt-0.5">Rata-rata skor harian bulan ini.</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Total poin bersih dari snapshot harian terverifikasi.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <select id="monthly-select" onchange="changeMonth()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white font-semibold outline-none"></select>
@@ -4097,7 +4097,7 @@ function renderPerformanceTimeline() {
   const attendance=emp.history||emp.attendanceHistory||[];
   if(Array.isArray(attendance)) attendance.forEach(h=>{const ts=Number(h.ts||h.timestamp||h.dateTs)||0;const status=h.status||h.attendanceStatus||'Riwayat';list.push(performanceEvent('attendance','Riwayat kehadiran',`${attLabel(normStatus(status))} • Masuk ${h.checkIn||h.in||'—'}`,ts)); if(h.score!=null)list.push(performanceEvent('score','Skor harian',`Skor tercatat: ${h.score}`,ts));});
   if(todayAttendanceByEmp[emp.id]) list.push(performanceEvent('attendance','Check-in QR SPV',`Masuk ${emp.checkIn||'—'}`,Date.now()));
-  // Snapshot rata-rata bulanan diambil dari arsip agregat yang memang dipakai leaderboard bulanan.
+  // Rekap bulanan memakai snapshot harian terverifikasi dan arsip server; tidak menghitung rata-rata per sesi.
   for(let i=0;i<12;i++){const p=wibParts();const d=new Date(Date.UTC(Number(p.year),Number(p.month)-1-i,1));const mon=d.toISOString().slice(0,7);const snap=monthAggregate(mon)?.[emp.id];if(snap)list.push(performanceEvent('score','Skor bulanan '+mon,`Total bersih ${Number(snap.net||0)} poin • ${Number(snap.days||0)} hari tercatat`,new Date(mon+'-28T12:00:00Z').getTime()));}
   const pointRows=emp.pointlog||emp.pointLog||[];
   (Array.isArray(pointRows)?pointRows:Object.values(pointRows||{})).forEach(x=>list.push(performanceEvent('score',`Perubahan poin ${Number(x.delta)>=0?'+':''}${x.delta??''}`,`${x.category||'Penyesuaian'} • ${x.reason||'Alasan tidak dicantumkan'}${x.by?' • oleh '+x.by:''}${x.before!=null&&x.after!=null?' • '+x.before+' → '+x.after:''}`,x.ts||x.timestamp)));
