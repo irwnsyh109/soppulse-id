@@ -234,6 +234,10 @@ export class OperationalStore {
         const isClosed=payload?.isClosed,lastUpdated=Number(payload?.lastUpdated);
         if(typeof isClosed!=='boolean'||!Number.isSafeInteger(lastUpdated)||lastUpdated<0)return json({ok:false,error:'Store metadata payload is invalid'},400);
         normalizedPayload={isClosed,lastUpdated};
+      }else if(command==='close_month'){
+        const month=String(payload?.month||'');
+        if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))return json({ok:false,error:'Month archive key is invalid'},400);
+        normalizedPayload={month};
       }else if(command==='append_operational_log'){
         const day=String(payload?.day||''),entry=payload?.entry;
         if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!entry||typeof entry!=='object'||Array.isArray(entry)||!/^[A-Za-z0-9_-]{8,128}$/.test(String(entry.id||'')))return json({ok:false,error:'Invalid operational log identity'},400);
@@ -257,6 +261,7 @@ export class OperationalStore {
           await txn.put(revisionKey,normalizedPayload.revision);
         }
         if(command==='update_store_meta')await txn.put('operation:store-meta',{isClosed:normalizedPayload.isClosed,lastUpdated:normalizedPayload.lastUpdated,updatedAt:now});
+        if(command==='close_month')await txn.put('operation:store-meta',{isClosed:true,lastUpdated:now,updatedAt:now});
         const sequence=Number(await txn.get('operation:sequence')||0)+1;
         await txn.put('operation:sequence',sequence);
         const acceptedEvent={...event,operationSequence:sequence};
