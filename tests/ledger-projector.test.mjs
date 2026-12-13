@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
-import {runLedgerProjection,resetLedgerProjection,completeScoreResetProjection,runOperationalProjection} from '../workers/ledger-projector.mjs';
+import {runLedgerProjection,resetLedgerProjection,completeScoreResetProjection,runOperationalProjection,runScheduledProjection} from '../workers/ledger-projector.mjs';
 
 const pair=await webcrypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
 const der=new Uint8Array(await webcrypto.subtle.exportKey('pkcs8',pair.privateKey));
@@ -13,7 +13,7 @@ const events=[
   {eventId:'quiz-event-00000002',employeeId:'EMP001',type:'pop_quiz_session',delta:-5,scoreDate,dailyBalanceAfter:0,createdAt:2000,balanceAfter:0,ledgerVersion:2}
 ];
 const originalFetch=globalThis.fetch;
-let acked=[],writes=0,duplicateReads=0,employeePatches=[];
+let acked=[],writes=0,duplicateReads=0,employeePatches=[],coordinatorCalls=[];
 let employeeRecord={id:'EMP001',name:'Test Employee',division:'Kasir',ledgerVersion:0,dailySnapshots:{[scoreDate]:{date:scoreDate,netScore:0,countedDay:true,attendanceStatus:'present',schemaVersion:2,source:'qr_attendance_v2'}}};
 globalThis.fetch=async(url,init={})=>{
   const target=new URL(String(url));
@@ -21,7 +21,11 @@ globalThis.fetch=async(url,init={})=>{
   if(target.hostname==='worker.example'){
     assert.equal(init.headers['x-ledger-projector-token'],'projector-secret');
     const body=JSON.parse(init.body||'{}');
-    if(target.pathname.endsWith('/read'))return new Response(JSON.stringify({ok:true,items:events.map(event=>({outbox:{eventId:event.eventId,status:'pending'},event})),hasMore:false,nextCursor:null}),{status:200});
+    if(target.pathname.endsWith('/lock/acquire')){coordinatorCalls.push('acquire');return new Response(JSON.stringify({ok:true}),{status:200});}
+    if(target.pathname.endsWith('/lock/release')){coordinatorCalls.push('release');return new Response(JSON.stringify({ok:true}),{status:200});}
+    if(target.pathname==='/internal/operations/outbox/read'){coordinatorCalls.push('operations-read');return new Response(JSON.stringify({ok:true,items:[],hasMore:false,nextCursor:null}),{status:200});}
+
+    if(target.pathname==='/internal/ledger/outbox/read')return new Response(JSON.stringify({ok:true,items:events.map(event=>({outbox:{eventId:event.eventId,status:'pending'},event})),hasMore:false,nextCursor:null}),{status:200});
     if(target.pathname.endsWith('/ack')){acked.push(body.eventId);return new Response(JSON.stringify({ok:true}),{status:200});}
   }
   if(target.hostname.endsWith('firebaseio.com')){
@@ -270,5 +274,8 @@ try{
   assert.equal(projectedAppeals[0].status,'approved','legacy appeal decision must update only the matching pending request');
   assert.equal(projectedAppeals[0].reviewedBy,'SPV');
 
+  const scheduledResult=await runScheduledProjection(env);
+  assert.equal(scheduledResult.lockReleased,true,'scheduled projector releases coordinator after both queues finish');
+  assert.deepEqual(coordinatorCalls,['acquire','operations-read','release'],'one coordinator lock serializes both scheduled projectors');
   console.log('Ledger projector tests passed: Firebase event idempotency, duplicate replay, failed-ack recovery, concurrent projector CAS and fail-closed collision isolation.');
 }finally{globalThis.fetch=originalFetch;}
