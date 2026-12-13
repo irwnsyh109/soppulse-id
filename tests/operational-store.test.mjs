@@ -370,24 +370,6 @@ assert.equal((await call({operation:'operations-outbox-ack',eventId:closeMonthMu
 assert.equal((await call({operation:'operations-outbox-ack',eventId:reopenAfterMonthClose.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,0,'acknowledged operational mutations must not be replayed');
 
-const areaBrandEvent={eventId:'area-audit-brand-0001',employeeId:'EMP001',type:'audit_area',scoreDate,division:'Fashion',brand:'Brand A',severity:'ringan',attributionScope:'brand',delta:999};
-const brandAreaCommit=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:areaBrandEvent});
-assert.equal(brandAreaCommit.status,200,'brand-attributed Area Audit must be accepted');
-assert.equal(brandAreaCommit.body.event.delta,-5,'Area Audit deduction must be derived by the server, not the browser');
-assert.equal(brandAreaCommit.body.event.attributionScope,'brand');
-assert.match(brandAreaCommit.body.event.teamId,/^team-[a-f0-9]{64}$/);
-assert.equal(brandAreaCommit.body.event.balanceAfter,null,'brand attribution must not change employee lifetime balance');
-assert.equal(brandAreaCommit.body.teamBalance,-5,'brand attribution must update the independent team balance');
-assert.equal(await storage.get('ledger:balance:EMP001'),-5,'brand attribution must leave employee balance unchanged');
-assert.equal(await storage.get('ledger:team:balance:'+brandAreaCommit.body.event.teamId),-5);
-const areaIndividualReward={eventId:'area-improve-indiv-0001',employeeId:'EMP001',type:'area_improvement',scoreDate,division:'Fashion',brand:'Brand A',attributionScope:'individual',delta:-999};
-const individualAreaCommit=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:areaIndividualReward});
-assert.equal(individualAreaCommit.status,200,'individual-attributed Area Improvement must be accepted');
-assert.equal(individualAreaCommit.body.event.delta,5,'Area Improvement reward must be derived by the server');
-assert.equal(individualAreaCommit.body.balance,0,'individual attribution must update only employee balance');
-assert.equal(individualAreaCommit.body.teamBalance,null,'individual attribution must not update team balance');
-assert.equal(await storage.get('ledger:team:balance:'+brandAreaCommit.body.event.teamId),-5,'individual attribution must leave team balance unchanged');
-const missingAreaAttribution=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{...areaBrandEvent,eventId:'area-audit-missing-0001',attributionScope:''}});
 assert.equal(missingAreaAttribution.status,400,'Area events must require explicit attribution choice');
 
 
@@ -435,3 +417,21 @@ const pendingProfileItems=(await call({operation:'operations-outbox-read'})).bod
 assert.equal(pendingProfileItems.length,1,'only accepted employee profile event may remain in the outbox');
 assert.equal(pendingProfileItems[0].event.payload.revision,1);
 
+const areaBrandEvent={eventId:'area-audit-brand-0001',employeeId:'EMP001',type:'audit_area',scoreDate,division:'Fashion',brand:'Brand A',severity:'ringan',attributionScope:'brand',delta:999};
+const brandAreaCommit=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:areaBrandEvent});
+assert.equal(brandAreaCommit.status,200,'brand-attributed Area Audit must be accepted');
+assert.equal(brandAreaCommit.body.event.delta,-5,'Area Audit deduction must be derived by the server, not the browser');
+assert.equal(brandAreaCommit.body.event.attributionScope,'brand');
+assert.match(brandAreaCommit.body.event.teamId,/^team-[a-f0-9]{64}$/);
+assert.equal(brandAreaCommit.body.event.balanceAfter,null,'brand attribution must not change employee lifetime balance');
+assert.equal(brandAreaCommit.body.teamBalance,-5,'brand attribution must update the independent team balance');
+assert.equal(await storage.get('ledger:balance:EMP001'),-5,'brand attribution must leave employee balance unchanged');
+assert.equal(await storage.get('ledger:team:balance:'+brandAreaCommit.body.event.teamId),-5);
+const areaIndividualReward={eventId:'area-improve-indiv-0001',employeeId:'EMP001',type:'area_improvement',scoreDate,division:'Fashion',brand:'Brand A',attributionScope:'individual',delta:-999};
+const individualAreaCommit=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:areaIndividualReward});
+assert.equal(individualAreaCommit.status,200,'individual-attributed Area Improvement must be accepted');
+assert.equal(individualAreaCommit.body.event.delta,5,'Area Improvement reward must be derived by the server');
+assert.equal(individualAreaCommit.body.balance,0,'individual attribution must update only employee balance');
+assert.equal(individualAreaCommit.body.teamBalance,null,'individual attribution must not update team balance');
+assert.equal(await storage.get('ledger:team:balance:'+brandAreaCommit.body.event.teamId),-5,'individual attribution must leave team balance unchanged');
+const missingAreaAttribution=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{...areaBrandEvent,eventId:'area-audit-missing-0001',attributionScope:''}});
