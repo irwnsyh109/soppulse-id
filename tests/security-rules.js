@@ -196,8 +196,9 @@ const monthlyCode = html.slice(monthlyStart, monthlyEnd);
 assert(monthlyStart >= 0 && monthlyEnd > monthlyStart, 'monthly aggregate must exist');
 assert(monthlyCode.includes('sum + Number(s.netScore)'), 'monthly total must sum daily net snapshots');
 assert(monthlyCode.includes('ledgerEpochStartedAt') &&
+  monthlyCode.includes('Number.isFinite(scoreEpochStartedAt)') &&
   monthlyCode.includes('Number(archivedMonth.closedAt)>scoreEpochStartedAt'),
-  'monthly archive must not revive totals from before an employee Ledger reset epoch');
+  'monthly archive must not revive totals from before an employee Ledger reset epoch and malformed epoch markers must fail closed');
 assert(monthlyCode.includes('s.schemaVersion >= 2') && monthlyCode.includes("s.source === 'qr_attendance_v2'"), 'monthly leaderboard must exclude pre-QR legacy snapshots');
 assert(monthlyCode.includes("userRole === 'guest' ? lsGet(LS_MONTH(mon), {}) : {}"), 'local demo monthly data must be isolated to guest mode');
 assert(!monthlyCode.includes('legacy_average'), 'legacy average archives must never enter monthly net-score rankings');
