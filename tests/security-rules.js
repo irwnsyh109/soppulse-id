@@ -82,7 +82,7 @@ assert(attendanceProjectionCode.includes("emp.checkIn = '';") &&
 assert(v13Html.includes('isVerifiedTodayAttendance(attendance,selfEmpId)'),
   'employee attendance projection must validate the record against the signed-in employee ID');
 const directorySyncStart = v13Html.indexOf('function applyEmployeeDirectorySnapshot(');
-const directorySyncEnd = v13Html.indexOf('function isVerifiedTodayAttendance(', directorySyncStart);
+const directorySyncEnd = v13Html.indexOf('function applyTodayAttendanceSnapshot(', directorySyncStart);
 assert(directorySyncStart >= 0 && directorySyncEnd > directorySyncStart,
   'v13 must centralize authoritative employee directory synchronization');
 const directorySyncCode = v13Html.slice(directorySyncStart, directorySyncEnd);
