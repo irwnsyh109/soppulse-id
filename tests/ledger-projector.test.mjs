@@ -244,6 +244,7 @@ try{
       if(target.pathname==='/soppulse_v11/employees/EMP009.json'&&!init.method)return new Response(JSON.stringify({id:'EMP009',name:'Deleted User',division:'Kasir'}),{status:200});
       if(target.pathname==='/soppulse_members_v11.json'&&!init.method)return new Response(JSON.stringify({'employee-user-009':{status:'approved',empId:'EMP009',ts:5000}}),{status:200});
       if(target.pathname==='/soppulse_pending_v11/EMP009.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-other',empId:'EMP009',name:'Unrelated pending signup'}),{status:200});
+      if(target.pathname==='/soppulse_disabled_employees_v1/EMP009.json'&&!init.method)return new Response('null',{status:200});
       if(target.pathname==='/soppulse_members_v11/employee-user-123456.json'&&!init.method)return new Response('null',{status:200});
       if(target.pathname==='/soppulse_employee_id_claims/EMP003.json'&&!init.method)return new Response('null',{status:200});
       if(target.pathname==='/soppulse_employee_id_claims/EMP003.json'&&init.method==='PUT'){
