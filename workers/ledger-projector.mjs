@@ -278,6 +278,9 @@ export async function runOperationalProjection(env){
         const [pendingRead,memberRead,employeeRead,membersRead,claimRead]=await Promise.all([firebaseRequest(base,pendingPath,token),firebaseRequest(base,memberPath,token),firebaseRequest(base,employeePath,token),firebaseRequest(base,'soppulse_members_v11',token),firebaseRequest(base,claimPath,token)]);
         if(!pendingRead.ok||!memberRead.ok||!employeeRead.ok||!membersRead.ok||!claimRead.ok)throw new Error('Rejected signup reopening precondition read failed');
         const [pending,member,existingEmployee,members,claim]=await Promise.all([pendingRead.json(),memberRead.json(),employeeRead.json(),membersRead.json(),claimRead.json()]);
+        const alreadyReopened=!!member&&member.status==='pending'&&String(member.empId||'')===employeeId&&!!pending&&String(pending.uid||'')===uid&&String(pending.empId||'')===employeeId&&String(pending.name||'')===name&&String(pending.division||'')===division&&!!claim&&String(claim.uid||'')===uid&&String(claim.empId||'')===employeeId&&claim.status==='pending';
+        if(alreadyReopened){target={ok:true};}
+        else{
         if(!member||member.status!=='rejected'||String(member.empId||'')!==employeeId)throw new Error('Only the matching rejected membership can be reopened');
         if(!claim||String(claim.uid||'')!==uid||String(claim.empId||'')!==employeeId||claim.status!=='rejected')throw new Error('Rejected Employee ID claim does not authorize reopening');
         if(pending)throw new Error('A pending signup already exists for this Employee ID');
@@ -292,6 +295,7 @@ export async function runOperationalProjection(env){
         };
         target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
         if(!target.ok)throw new Error('Rejected signup reopening projection failed: HTTP '+target.status);
+        }
       }else if(event.command==='restore_employee'){
         const employeeId=String(event.payload?.employeeId||''),uid=String(event.payload?.employeeUid||'');
         if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!/^[A-Za-z0-9_-]{8,128}$/.test(uid))throw new Error('Invalid employee restoration identity');
