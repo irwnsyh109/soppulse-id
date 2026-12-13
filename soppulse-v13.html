@@ -3141,7 +3141,30 @@ async function submitEmployeeSignup() {
       [P_PENDING + '/' + id]: { uid: u.uid, empId: id, name, division, ts: signupTs },
       [P_MEMBERS + '/' + u.uid]: { status: 'pending', empId: id, ts: signupTs }
     };
-    await withTimeout(firebaseDb.ref().update(signupUpdates), 12000);
+    try {
+      await withTimeout(firebaseDb.ref().update(signupUpdates), 12000);
+    } catch (writeErr) {
+      // Timeout jaringan bersifat ambigu: ulangi payload identik (idempotent), lalu verifikasi kedua node.
+      try {
+        await withTimeout(firebaseDb.ref().update(signupUpdates), 12000);
+      } catch (retryErr) {
+        let pendingNow = null, memberNow = null, reconcileError = null;
+        try {
+          const [pendingSnap, memberSnap] = await Promise.all([
+            withTimeout(firebaseDb.ref(P_PENDING + '/' + id).get(), 10000),
+            withTimeout(firebaseDb.ref(P_MEMBERS + '/' + u.uid).get(), 10000)
+          ]);
+          pendingNow = pendingSnap.val();
+          memberNow = memberSnap.val();
+        } catch (readErr) { reconcileError = readErr; }
+        const pendingMatches = pendingNow && pendingNow.uid === u.uid && String(pendingNow.empId || '').toUpperCase() === id;
+        const memberMatches = memberNow && memberNow.status === 'pending' && String(memberNow.empId || '').toUpperCase() === id;
+        if (!(pendingMatches && memberMatches)) {
+          const detail = reconcileError ? 'Status server belum dapat diverifikasi: ' + fbErr(reconcileError) : 'Data pendaftaran belum lengkap di server.';
+          throw new Error(detail + ' Akun Auth dipertahankan agar tidak menghapus identitas saat hasil write masih ambigu. Hubungi Admin untuk pemulihan ID ini. (' + fbErr(retryErr || writeErr) + ')');
+        }
+      }
+    }
     await withTimeout(firebaseAuth.signOut(), 10000);
     await settleAuthFor(null);
     if ($('su-pw')) $('su-pw').value = '';
