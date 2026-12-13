@@ -203,8 +203,8 @@ assert(monthlyCode.includes('s.schemaVersion >= 2') && monthlyCode.includes("s.s
 assert(monthlyCode.includes("userRole === 'guest' ? lsGet(LS_MONTH(mon), {}) : {}"), 'local demo monthly data must be isolated to guest mode');
 assert(!monthlyCode.includes('legacy_average'), 'legacy average archives must never enter monthly net-score rankings');
 assert(!monthlyCode.includes('avg -'), 'monthly rank must not use legacy averages');
-const monthlyUiEnd = html.indexOf('function onLbFilter', monthlyEnd);
-const monthlyUiCode = html.slice(monthlyEnd, monthlyUiEnd);
+const monthlyUiEnd = v13Html.indexOf('function onLbFilter', monthlyEnd);
+const monthlyUiCode = v13Html.slice(monthlyEnd, monthlyUiEnd);
 assert(monthlyUiCode.includes('if (aRankable !== bRankable)'), 'employees without snapshots must not outrank employees with negative net totals');
 assert(monthlyUiCode.includes('a.days > 0') && monthlyUiCode.includes('r.days > 0'), 'employees with no verified check-in days must not receive monthly ranks');
 assert(monthlyUiCode.includes("r.rank || '—'"), 'only employees with a monthly snapshot may receive a rank number');
