@@ -75,6 +75,9 @@ assert.match(html,/membership Firebase dinonaktifkan/,'Admin must be told employ
 
 assert.match(html,/function attachSelfMembershipListener\s*\(/,'Employee session must watch live membership state');
 assert.match(html,/member\.status !== 'approved'/,'Employee session must be revoked when membership is no longer approved');
+assert.match(html,/memberSnap\.val\(\)[\s\S]{0,180}member\.status !== 'approved'/,'employee login must verify approved membership before activating a session');
+assert.match(html,/member\?\.status === 'rejected'[\s\S]{0,220}member\?\.status === 'disabled'/,'rejected and disabled memberships must receive distinct access-denied guidance');
+
 assert.match(html,/attachSelfMembershipListener\(firebaseAuth\.currentUser\.uid\)/,'Membership listener must attach after successful employee login');
 assert.match(html,/function refreshDisabledEmployeeArchives\s*\(/,'Admin must be able to load disabled employee recovery archives');
 assert.match(html,/function restoreArchivedEmployeeFromPanel\s*\(/,'Admin recovery panel must submit a typed restore command');
