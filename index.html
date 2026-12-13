@@ -2324,27 +2324,33 @@ async function decideAppeal(id, ok) {
   const nextStatus = ok ? 'approved' : 'rejected';
   const reviewedAt = new Date().toISOString(), reviewedBy = spvName;
   try {
-    const updates = {};
-    if (a.uid) updates[P_EMP_REQUESTS + '/' + a.uid + '/' + a.id] = { ...a, status:nextStatus, reviewedAt, reviewedBy };
-    else updates[P_APPEALS + '/' + todayKey()] = appeals.map(x => x.id === id ? { ...x, status:nextStatus, reviewedAt, reviewedBy } : x);
     if (a.uid) {
-      const notificationId = uid('NOTIF');
-      updates['soppulse_notifications_v1/' + a.uid + '/' + notificationId] = {
-        id:notificationId, title:'Pengajuan ' + (nextStatus === 'approved' ? 'disetujui' : 'ditolak'),
-        body:'Pengajuan ' + a.type + ' Anda untuk karyawan ' + a.empId + ' telah ' + (nextStatus === 'approved' ? 'disetujui' : 'ditolak') + '.',
-        ts:Date.now(), read:false
+      const notificationId=uid('NOTIF');
+      const nextRequest={...a,status:nextStatus,reviewedAt,reviewedBy};
+      const notification={
+        id:notificationId,uid:a.uid,
+        title:'Pengajuan '+(nextStatus==='approved'?'disetujui':'ditolak'),
+        body:'Pengajuan '+a.type+' Anda untuk karyawan '+a.empId+' telah '+(nextStatus==='approved'?'disetujui':'ditolak')+'.',
+        ts:Date.now(),read:false
       };
+      await commitSpvOperationalMutation({
+        eventId:uid('OPR'),command:'decide_employee_request',
+        payload:{requestId:String(a.id),request:nextRequest,notification}
+      });
+    } else {
+      const updates = {};
+      updates[P_APPEALS + '/' + todayKey()] = appeals.map(x => x.id === id ? { ...x, status:nextStatus, reviewedAt, reviewedBy } : x);
+      await withTimeout(firebaseDb.ref().update(updates), 15000);
     }
-    await withTimeout(firebaseDb.ref().update(updates), 15000);
   } catch (e) {
-    showToast('Pengajuan belum selesai tersimpan. Keputusan belum dianggap berhasil: ' + fbErr(e), 'warning');
+    showToast('Pengajuan belum masuk antrean server yang aman. Keputusan belum dianggap berhasil: ' + fbErr(e), 'warning');
     return;
   }
   a.status = nextStatus; a.reviewedAt = reviewedAt; a.reviewedBy = reviewedBy;
   if (!a.uid) saveAppeals();
   addLog('APPROVE_APPEAL', a.empId, a.type + ' → ' + nextStatus);
   renderApp();
-  showToast('Pengajuan ' + (ok ? 'disetujui' : 'ditolak') + ' dan tersimpan online.', ok ? 'success' : 'info');
+  showToast('Keputusan pengajuan diterima server dan masuk antrean sinkronisasi.', ok ? 'success' : 'info');
 }
 
 /* ---------- signup queue ---------- *//* ---------- signup queue ---------- */
