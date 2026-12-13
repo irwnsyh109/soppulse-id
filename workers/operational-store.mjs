@@ -3,6 +3,7 @@ const LEASE_TTL_MS=5*60*1000;
 const UID_RE=/^[A-Za-z0-9_-]{8,128}$/;
 const SESSION_RE=/^[A-Za-z0-9_-]{20,128}$/;
 const AUDIT_KEYS=['grooming','uniform','hygiene','posture'];
+function currentWibScoreDate(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 function normalizeIndividualAudit(rawPrevious,rawValues,rawReasons){
   if(!rawPrevious||typeof rawPrevious!=='object'||Array.isArray(rawPrevious)||!rawValues||typeof rawValues!=='object'||Array.isArray(rawValues)||!rawReasons||typeof rawReasons!=='object'||Array.isArray(rawReasons))throw Object.assign(new Error('Individual Audit requires previous values, changed values and reasons'),{status:400});
   const previous={};
@@ -189,6 +190,11 @@ export class OperationalStore {
         if(!row)return {missing:true};
         if(row.status==='acknowledged')return {duplicate:true,row};
         if(row.status!=='pending')return {conflict:true};
+        const event=await txn.get('operation:event:'+eventId);
+        if(event?.command==='restore_employee'){
+          const employeeId=String(event.payload?.employeeId||'');
+          if(employeeId)await txn.delete('ledger:employee-disabled:'+employeeId);
+        }
         const next={...row,status:'acknowledged',acknowledgedAt:now};
         await txn.put(key,next);return {duplicate:false,row:next};
       });
@@ -360,6 +366,39 @@ export class OperationalStore {
           const same=prior.command===event.command&&prior.actorUid===uid&&JSON.stringify(prior.payload)===JSON.stringify(event.payload);
           return same?{duplicate:true,event:prior}:{conflict:true,duplicateConflict:true};
         }
+        if(command==='delete_employee'){
+          const employeeId=normalizedPayload.employeeId;
+          const pendingRows=await txn.list({prefix:'ledger:outbox:',limit:1000});
+          for(const row of pendingRows.values()){
+            if(row?.status!=='pending')continue;
+            const pendingEvent=await txn.get('ledger:event:'+row.eventId);
+            if(pendingEvent?.employeeId===employeeId)return {conflict:true,pendingEmployeeLedger:true};
+          }
+          await txn.put('ledger:employee-disabled:'+employeeId,{disabledAt:now,eventId});
+        }
+        if(command==='restore_employee'){
+          const employeeId=normalizedPayload.employeeId,disabled=await txn.get('ledger:employee-disabled:'+employeeId);
+          if(!disabled)return {conflict:true,employeeNotDisabled:true};
+          const pendingRows=await txn.list({prefix:'ledger:outbox:',limit:1000});
+          for(const row of pendingRows.values()){
+            if(row?.status!=='pending')continue;
+            const pendingEvent=await txn.get('ledger:event:'+row.eventId);
+            if(pendingEvent?.employeeId===employeeId)return {conflict:true,pendingEmployeeLedger:true};
+          }
+          const sequenceKey='ledger:sequence:'+employeeId,previousSequence=Number(await txn.get(sequenceKey)||0);
+          const balanceKey='ledger:balance:'+employeeId,previousBalance=Number(await txn.get(balanceKey)||0);
+          if(!Number.isSafeInteger(previousSequence)||previousSequence<0||previousSequence>=Number.MAX_SAFE_INTEGER||!Number.isSafeInteger(previousBalance))throw new Error('Employee Ledger reset state is invalid');
+          if(await txn.get('ledger:event:'+eventId))return {conflict:true,duplicateConflict:true};
+          const ledgerVersion=previousSequence+1,scoreDate=currentWibScoreDate();
+          const resetEvent={eventId,employeeId,delta:0,type:'employee_ledger_reset',actorUid:uid,sessionId,generation,scoreDate,reason:'employee_restored',ledgerVersion,createdAt:now,balanceAfter:0,dailyBalanceAfter:0};
+          await txn.put('ledger:event:'+eventId,resetEvent);
+          await txn.put('ledger:outbox:'+eventId,{eventId,status:'pending',createdAt:now});
+          await txn.put(sequenceKey,ledgerVersion);
+          await txn.put(balanceKey,0);
+          await txn.put('ledger:daily-balance:'+employeeId+':'+scoreDate,0);
+          for(const row of (await txn.list({prefix:'ledger:individual-audit:'+employeeId+':',limit:1000})).keys())await txn.delete(row);
+          normalizedPayload.ledgerReset={eventId,scoreDate,ledgerVersion};
+        }
         if(command==='update_employee_profile'){
           const revisionKey='operation:employee-profile-revision:'+normalizedPayload.employeeId;
           const currentRevision=Number(await txn.get(revisionKey)||0);
@@ -382,7 +421,7 @@ export class OperationalStore {
         return {duplicate:false,event:acceptedEvent};
       });
       if(result.resetPending)return json({ok:false,error:'Score reset migration is in progress; operational mutations are temporarily locked'},423);
-      if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Mutation event ID already used with a different payload':result.revisionConflict?'Employee audit state changed; refresh before retrying':result.profileRevisionConflict?'Employee profile changed; refresh before retrying':'SPV session is no longer active'},409);
+      if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Mutation event ID already used with a different payload':result.pendingEmployeeLedger?'Employee Ledger projections must finish before deactivation or restoration':result.employeeNotDisabled?'Employee must be deactivated before restoration':result.revisionConflict?'Employee audit state changed; refresh before retrying':result.profileRevisionConflict?'Employee profile changed; refresh before retrying':'SPV session is no longer active'},409);
       return json({ok:true,...result,serverTime:now});
     }
     if(operation==='ledger-commit'){
@@ -418,6 +457,7 @@ export class OperationalStore {
         const lease=await txn.get(key);if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
         const eventKey='ledger:event:'+event.eventId,prior=await txn.get(eventKey);
         if(prior){const same=prior.employeeId===event.employeeId&&prior.delta===event.delta&&prior.type===event.type&&prior.actorUid===uid&&(prior.scoreDate||null)===(event.scoreDate||null)&&(prior.teamId||null)===(event.teamId||null)&&(prior.auditSessionId||null)===(event.auditSessionId||null)&&(prior.reason||null)===(event.reason||null)&&(prior.evidenceRef||null)===(event.evidenceRef||null)&&prior.passCount===event.passCount&&prior.failCount===event.failCount&&(prior.question||null)===(event.question||null)&&prior.quizPassPoints===event.quizPassPoints&&prior.quizFailPoints===event.quizFailPoints&&JSON.stringify(prior.auditPreviousValues||null)===JSON.stringify(event.auditPreviousValues||null)&&JSON.stringify(prior.auditValues||null)===JSON.stringify(event.auditValues||null)&&JSON.stringify(prior.auditReasons||null)===JSON.stringify(event.auditReasons||null);return same?{duplicate:true,event:prior,balance:await txn.get('ledger:balance:'+event.employeeId)||0}:{conflict:true,duplicateConflict:true};}
+        if(await txn.get('ledger:employee-disabled:'+event.employeeId))return {employeeDisabled:true};
         const storeMeta=await txn.get('operation:store-meta');if(storeMeta?.closedMonth===event.scoreDate.slice(0,7))return {monthClosed:true};if(storeMeta?.isClosed===true&&storeMeta?.closeReason!=='month')return {storeClosed:true};
         if(type==='individual_audit_session'){
           const auditKey='ledger:individual-audit:'+event.employeeId+':'+event.scoreDate;
@@ -443,6 +483,7 @@ export class OperationalStore {
       if(result.resetPending)return json({ok:false,error:'Score reset migration is in progress; new point transactions are temporarily locked'},423);
       if(result.monthClosed)return json({ok:false,error:'This month has been archived and is permanently closed to new point transactions'},423);
       if(result.storeClosed)return json({ok:false,error:'Store is closed; new point transactions are locked'},423);
+      if(result.employeeDisabled)return json({ok:false,error:'Employee account is disabled or being restored; point transactions are locked'},423);
       if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Event id already used with a different payload':result.auditConflict?'Individual Audit baseline differs from the last committed session':'SPV session is no longer active'},409);
       return json({ok:true,...result,serverTime:now});
     }
