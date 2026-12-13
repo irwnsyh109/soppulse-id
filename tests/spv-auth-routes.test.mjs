@@ -104,6 +104,18 @@ try{
   assert.equal(resetComplete.status,200);
   assert.equal(forwarded.operation,'ledger-reset-complete','only the admin route may finalize the reset');
 
+
+  const signupEvent={eventId:'signup-approval-0001',command:'approve_signup',payload:{employeeId:'EMP003',employeeUid:'employee-user-123456',status:'rejected'}};
+  const nonAdminSignup=await worker.fetch(new Request('https://worker.example/api/spv/operations/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:signupEvent})}),env);
+  assert.equal(nonAdminSignup.status,403,'ordinary SPV must not approve/reject employee signups');
+  const adminSignup=await worker.fetch(new Request('https://worker.example/api/spv/operations/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:signupEvent})}),{...env,ADMIN_UID_ALLOWLIST:'spv-user-12345678'});
+  assert.equal(adminSignup.status,200);
+  assert.equal(forwarded.operation,'operational-commit');
+  assert.equal(forwarded.event.command,'approve_signup');
+  const opsOutboxRead=await worker.fetch(new Request('https://worker.example/internal/operations/outbox/read',{method:'POST',headers:{'content-type':'application/json','x-ledger-projector-token':'projector-test-secret'},body:'{}'}),env);
+  assert.equal(opsOutboxRead.status,200);
+  assert.equal(forwarded.operation,'operations-outbox-read','operational projector must use the protected outbox route');
+
   forwarded=null;
   const forwardsBeforeMalformed=forwardedCount;
   const malformed=await worker.fetch(new Request('https://worker.example/api/spv/session/check',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'short',generation:0})}),env);
