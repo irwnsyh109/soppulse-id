@@ -275,13 +275,14 @@ try{
   assert.equal(projectedAppeals[0].reviewedBy,'SPV');
 
   coordinatorCalls=[];
+  let failLedgerRead=false;
   globalThis.fetch=async(url,init={})=>{
     const target=new URL(String(url));
     if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
     if(target.hostname==='worker.example'){
       const body=JSON.parse(init.body||'{}');
       if(target.pathname.endsWith('/lock/acquire')){coordinatorCalls.push('acquire');return new Response(JSON.stringify({ok:true}),{status:200});}
-      if(target.pathname==='/internal/ledger/outbox/read'){coordinatorCalls.push('ledger-read');return new Response(JSON.stringify({ok:true,items:[],hasMore:false,nextCursor:null}),{status:200});}
+      if(target.pathname==='/internal/ledger/outbox/read'){coordinatorCalls.push('ledger-read');return failLedgerRead?new Response(JSON.stringify({ok:false,error:'simulated Ledger outbox outage'}),{status:503}):new Response(JSON.stringify({ok:true,items:[],hasMore:false,nextCursor:null}),{status:200});}
       if(target.pathname==='/internal/operations/outbox/read'){coordinatorCalls.push('operations-read');return new Response(JSON.stringify({ok:true,items:[],hasMore:false,nextCursor:null}),{status:200});}
       if(target.pathname.endsWith('/lock/release')){coordinatorCalls.push('release');return new Response(JSON.stringify({ok:true}),{status:200});}
     }
@@ -290,5 +291,12 @@ try{
   const scheduledResult=await runScheduledProjection(env);
   assert.equal(scheduledResult.lockReleased,true,'scheduled projector releases coordinator after both queues finish');
   assert.deepEqual(coordinatorCalls,['acquire','ledger-read','operations-read','release'],'one coordinator lock serializes both scheduled projectors');
+  failLedgerRead=true;coordinatorCalls=[];
+  const isolatedFailure=await runScheduledProjection(env);
+  assert.equal(isolatedFailure.status,'processed_with_errors');
+  assert.equal(isolatedFailure.lockReleased,true,'coordinator must release even when one projection queue fails');
+  assert.equal(isolatedFailure.errors[0].projector,'ledger');
+  assert.deepEqual(coordinatorCalls,['acquire','ledger-read','operations-read','release'],'operational queue still runs and lock releases after Ledger outbox outage');
+
   console.log('Ledger projector tests passed: Firebase event idempotency, duplicate replay, failed-ack recovery, concurrent projector CAS and fail-closed collision isolation.');
 }finally{globalThis.fetch=originalFetch;}
