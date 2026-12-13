@@ -225,6 +225,10 @@ const auditStateMutation={eventId:'employee-audit-state-0001',command:'update_em
 const auditStateQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:auditStateMutation});
 assert.equal(auditStateQueued.status,200,'active lease may enqueue a revisioned employee audit-state mutation');
 assert.equal(auditStateQueued.body.event.payload.revision,1,'server must assign the next audit-state revision');
+const auditStateReplay=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:auditStateMutation});
+assert.equal(auditStateReplay.status,200,'identical employee audit-state retry must be idempotent');
+assert.equal(auditStateReplay.body.duplicate,true);
+
 const staleAuditState=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...auditStateMutation,eventId:'employee-audit-state-0002',payload:{...auditStateMutation.payload,expectedRevision:0}}});
 assert.equal(staleAuditState.status,409,'stale employee audit-state revisions must be rejected');
 const badAuditState=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...auditStateMutation,eventId:'employee-audit-state-0003',payload:{...auditStateMutation.payload,state:{...auditStateMutation.payload.state,unexpectedField:true}}}});
