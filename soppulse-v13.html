@@ -990,6 +990,7 @@ let spvName = '';
 let firebaseDb = null, firebaseAuth = null, firebaseStorage = null, currentUser = null;
 let isFirebaseConnected = false;
 let pendingListener = null, pendingSignups = {};
+let signupDecisionQueued = new Set();
 let selfRequestListener = null, selfMembershipListener = null, employeeMembershipEnding = false;
 let serverEmployeeRequests = [], serverLegacyAppeals = [];
 let empIdentity = '', empToken = '';
@@ -2404,7 +2405,10 @@ function attachPendingListener() {
 function applyPending(v) {
   const out = {};
   Object.keys(v || {}).forEach(k => { const p = v[k]; if (p && p.uid && p.empId === k && EMP_ID_RE.test(k)) out[k] = p; });
-  pendingSignups = out; renderSignupQueue();
+  pendingSignups = out;
+  // Keep a queued decision locked until Firebase confirms that the pending record disappeared.
+  signupDecisionQueued.forEach(id => { if (!Object.prototype.hasOwnProperty.call(out,id)) signupDecisionQueued.delete(id); });
+  renderSignupQueue();
 }
 
 function renderSignupQueue() {
@@ -2433,8 +2437,8 @@ function renderSignupQueue() {
           <span class="text-slate-500 text-[10px]">${escapeHtml(p.empId)} • ${escapeHtml(p.division)}</span>
         </div>
         <div class="flex gap-1 shrink-0">
-          <button onclick="approveSignup('${escapeHtml(p.empId)}', true)" class="w-6 h-6 rounded bg-emerald-600 text-white font-bold text-xs">✓</button>
-          <button onclick="approveSignup('${escapeHtml(p.empId)}', false)" class="w-6 h-6 rounded bg-rose-600 text-white font-bold text-xs">✕</button>
+          <button onclick="approveSignup('${escapeHtml(p.empId)}', true)" ${signupDecisionQueued.has(String(p.empId))?'disabled':''} class="w-6 h-6 rounded bg-emerald-600 text-white font-bold text-xs disabled:opacity-40 disabled:cursor-wait">${signupDecisionQueued.has(String(p.empId))?'…':'✓'}</button>
+          <button onclick="approveSignup('${escapeHtml(p.empId)}', false)" ${signupDecisionQueued.has(String(p.empId))?'disabled':''} class="w-6 h-6 rounded bg-rose-600 text-white font-bold text-xs disabled:opacity-40 disabled:cursor-wait">${signupDecisionQueued.has(String(p.empId))?'…':'✕'}</button>
         </div>
       </div>
     </div>`).join('');
@@ -2442,29 +2446,28 @@ function renderSignupQueue() {
 
 async function approveSignup(empId, ok) {
   if (!isAdminSession || adminProvisional || !firebaseDb) { showToast('Butuh sesi admin Firebase SPV yang sudah terverifikasi.', 'warning'); return false; }
-  const p = pendingSignups[empId]; if (!p || !p.uid) return false;
+  const id=String(empId||''),p=pendingSignups[id];
+  if (!p || !p.uid || signupDecisionQueued.has(id)) return false;
+  signupDecisionQueued.add(id);
+  renderSignupQueue();
   try {
     const event={eventId:uid('OPR'),command:'approve_signup',payload:{
-      employeeId:String(empId),employeeUid:String(p.uid),status:ok?'approved':'rejected'
+      employeeId:id,employeeUid:String(p.uid),status:ok?'approved':'rejected'
     }};
     if(ok){
-      const existing=findEmp(empId);
-      const emp=syncEmp(existing||{id:empId,name:String(p.name||'').slice(0,60),division:String(p.division||'Kasir'),attendanceStatus:'off',checks:{},history:[],createdAt:Date.now()});
+      const existing=findEmp(id);
+      const emp=syncEmp(existing||{id,name:String(p.name||'').slice(0,60),division:String(p.division||'Kasir'),attendanceStatus:'off',checks:{},history:[],createdAt:Date.now()});
       event.payload.employee=employeeOperationalPatch(emp);
     }
     await commitSpvOperationalMutation(event);
-    if(ok){
-      const emp=syncEmp(event.payload.employee);
-      employees[empId]=emp;lsSet(LS_EMP(empId),emp);persistEmployeeIds();
-    }
-    delete pendingSignups[empId];
-    renderSignupQueue();
-    addLog('APPROVE_SIGNUP',empId,ok?'approved':'rejected');
-    renderApp();
-    showToast('Keputusan pendaftaran masuk antrean server. Status proyeksi dapat diperiksa di Manajemen Akses.',ok?'success':'info');
+    // Do not optimistically publish or remove the employee: Firebase listeners are the
+    // authority and will update the directory/queue only after the trusted projector commits.
+    showToast('Keputusan masuk antrean server. Pendaftaran tetap menunggu sampai proyeksi Firebase terkonfirmasi.',ok?'success':'info');
     refreshAdminProjectionStatus();
     return true;
   } catch (e) {
+    signupDecisionQueued.delete(id);
+    renderSignupQueue();
     showToast('Proses pendaftaran gagal masuk antrean aman: '+fbErr(e), 'warning');
     return false;
   }
