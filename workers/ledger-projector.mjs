@@ -42,7 +42,8 @@ function projectionPath(event){
   return 'soppulse_v11/ledgerProjection/'+encodeURIComponent(event.employeeId)+'/events/'+encodeURIComponent(event.eventId);
 }
 async function firebaseRequest(base,path,token,init={}){
-  return fetch(base+'/'+path+'.json?access_token='+encodeURIComponent(token),init);
+  const normalized=String(path||'').replace(/^\\/+|\\/+$/g,'');
+  return fetch(base+'/'+(normalized?normalized+'/':'')+'.json?access_token='+encodeURIComponent(token),init);
 }
 function todayWib(){
   return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
@@ -190,6 +191,7 @@ export async function runOperationalProjection(env){
         const request=event.payload?.request,notification=event.payload?.notification;
         const uid=String(request?.uid||''),requestId=String(request?.id||''),notificationId=String(notification?.id||'');
         if(!/^[A-Za-z0-9_-]{8,128}$/.test(uid)||!/^[A-Za-z0-9_-]{1,64}$/.test(requestId)||!/^[A-Za-z0-9_-]{16,128}$/.test(notificationId)||notification?.uid!==uid||requestId!==String(event.payload?.requestId||''))throw new Error('Invalid employee request projection identity');
+        if(!request||!['approved','rejected'].includes(String(request.status||''))||request.id!==requestId||request.uid!==uid||!request.empId||!notification||notification.read!==false||typeof notification.title!=='string'||typeof notification.body!=='string')throw new Error('Invalid employee request decision payload');
         const updates={
           ['soppulse_employee_requests_v11/'+uid+'/'+requestId]:request,
           ['soppulse_notifications_v1/'+uid+'/'+notificationId]:notification
