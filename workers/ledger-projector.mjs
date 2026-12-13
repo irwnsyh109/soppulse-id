@@ -403,7 +403,7 @@ export async function runOperationalProjection(env){
           const restoredMember={...member,status:'approved'};
           delete restoredMember.disabledAt;delete restoredMember.disabledReason;
           const restoredEmployee=zeroScoreProjectionEmployee(archive.employee,employeeId);
-          Object.assign(restoredEmployee,{ledgerBalance:0,ledgerVersion:Number(ledgerReset.ledgerVersion),ledgerScoreDate:String(ledgerReset.scoreDate),ledgerDailyScore:0});
+          Object.assign(restoredEmployee,{ledgerBalance:0,ledgerVersion:Number(ledgerReset.ledgerVersion),ledgerScoreDate:String(ledgerReset.scoreDate),ledgerDailyScore:0,ledgerEpochStartedAt:Number(event.createdAt)||Date.now(),ledgerEpochStartDate:String(ledgerReset.scoreDate)});
           target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({
             [employeePath]:restoredEmployee,[memberPath]:restoredMember,[archivePath]:null
           })});
