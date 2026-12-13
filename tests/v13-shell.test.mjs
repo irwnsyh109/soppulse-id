@@ -28,6 +28,9 @@ assert.match(signupFlow,/const signupUpdates = \{/,'employee signup must build o
 assert.match(signupFlow,/\[P_PENDING \+ '\/' \+ id\]/,'atomic signup update must include the pending registration node');
 assert.match(signupFlow,/\[P_MEMBERS \+ '\/' \+ u\.uid\]/,'atomic signup update must include the Firebase membership node');
 assert.match(signupFlow,/firebaseDb\.ref\(\)\.update\(signupUpdates\)/,'employee signup must commit pending and membership state atomically');
+assert.match(signupFlow,/catch \(writeErr\)[\s\S]*?firebaseDb\.ref\(\)\.update\(signupUpdates\)/,'employee signup must retry the exact atomic payload after an ambiguous write failure');
+assert.match(signupFlow,/P_PENDING \+ '\/' \+ id[\s\S]*?P_MEMBERS \+ '\/' \+ u\.uid[\s\S]*?pendingMatches && memberMatches/,'employee signup must verify both server nodes before treating an ambiguous write as successful');
+assert.match(signupFlow,/Akun Auth dipertahankan agar tidak menghapus identitas saat hasil write masih ambigu/,'employee signup must not delete a Firebase Auth account when RTDB write outcome is uncertain');
 const employeeLoginFlow=html.match(/async function submitEmployeeId\s*\([\s\S]*?(?=async function submitEmployeeSignup)/)?.[0]||'';
 assert.match(employeeLoginFlow,/catch \(readErr\)[\s\S]*?firebaseAuth\.signOut\(\)[\s\S]*?Sesi login ditutup/,'employee login must close Firebase Auth if the official profile cannot be loaded');
 assert.match(html,/if \(userRole !== 'spv' \|\| !isAdminSession \|\| adminProvisional \|\| !isSpvUnlocked \|\| !canPush\(\)\)/,'employee profile deletion UI must require a verified Admin session');
