@@ -220,6 +220,10 @@ const restoreMutation={eventId:'employee-restore-0001',command:'restore_employee
 const restoreQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:restoreMutation});
 assert.equal(restoreQueued.status,200,'a disabled employee may be restored with a new zero-baseline Ledger epoch');
 assert.deepEqual(restoreQueued.body.event.payload.ledgerReset,{eventId:restoreMutation.eventId,employeeId:'EMP009',scoreDate,ledgerVersion:2});
+const restoreReplay=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:restoreMutation});
+assert.equal(restoreReplay.status,200);
+assert.equal(restoreReplay.body.duplicate,true,'restore retries must remain idempotent even though the server added reset metadata');
+assert.equal(restoreReplay.body.event.payload.ledgerReset.ledgerVersion,2,'restore replay must not create a second Ledger reset boundary');
 const resetOutbox=await call({operation:'outbox-read'});
 const resetEvent=resetOutbox.body.items.find(item=>item.event.eventId===restoreMutation.eventId)?.event;
 assert.equal(resetEvent?.type,'employee_ledger_reset');
