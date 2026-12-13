@@ -6,7 +6,7 @@ assert.match(html,/<title>SOPPulse v13 — Retail Operations<\/title>/,'v13 entr
 assert.match(html,/2026-12-13-v13-mobile-rebuild/,'v13 build marker must be explicit');
 assert.doesNotMatch(html,/v14\.1/,'v13 prototype must not retain v14.1 branding');
 assert.match(html,/PROTOTIPE/,'header must identify this unpublished build as a prototype');
-assert.match(html,/Kehadiran tercatat otomatis setelah akun karyawan disetujui/,'employee banner must not promise legacy attendance points');
+assert.match(html,/Absensi otomatis diproses setelah karyawan masuk melalui QR SPV/,'employee banner must not promise legacy attendance points');
 assert.match(html,/<meta name="viewport"[^>]*width=device-width/,'mobile viewport must be configured');
 assert.equal((html.match(/<style>/g)||[]).length,1,'v13 must use one consolidated stylesheet');
 assert.match(html,/#soppulse-role-nav\s*\{/,'role navigation styles must exist');
