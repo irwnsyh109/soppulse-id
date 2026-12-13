@@ -87,7 +87,7 @@ assert.match(html,/Pulihkan profil/,'Admin recovery panel must provide an explic
 assert.match(html,/function refreshAdminMembershipAudit\s*\(/,'Admin must have a read-only membership integrity audit');
 assert.ok(html.includes('/api/admin/membership/audit'),'membership audit must use an Admin-authenticated Worker endpoint');
 assert.match(html,/Tidak ada data yang diubah oleh audit/,'membership audit UI must disclose that it is read-only');
-assert.match(html,/function membershipAuditGuidance\\s*\\(/,'membership audit findings must include safe review guidance');
+assert.match(html,/function membershipAuditGuidance\s*\(/,'membership audit findings must include safe review guidance');
 assert.match(html,/Prioritas tinggi/,'high-risk membership conflicts must be visually identified');
 assert.match(html,/Tidak ada perbaikan otomatis/,'membership audit guidance must not imply automatic repair');
 assert.match(html,/function reopenRejectedSignupFromPanel\s*\(/,'Admin must have a controlled workflow to reopen a rejected signup');
