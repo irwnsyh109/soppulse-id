@@ -2972,7 +2972,7 @@ async function deleteEmployee(id) {
     showToast('Penghapusan profil hanya dapat dilakukan Admin dengan sesi terverifikasi.', 'warning');
     return;
   }
-  const yes = await openConfirm('Hapus profil karyawan?', id + ' akan dihapus dari roster online. Akun Firebase Authentication dan membership tidak ikut dihapus; karyawan tidak dapat login tanpa profil aktif.');
+  const yes = await openConfirm('Hapus profil karyawan?', id + ' akan dihapus dari roster dan membership Firebase dinonaktifkan. Akun Firebase Authentication tetap ada, tetapi akses SOPPulse akan ditolak.');
   if (!yes) return;
   try {
     await commitSpvOperationalMutation({eventId:uid('OPR'),command:'delete_employee',payload:{employeeId:String(id)}});
@@ -2980,7 +2980,7 @@ async function deleteEmployee(id) {
   delete employees[id]; localStorage.removeItem(LS_EMP(id)); persistEmployeeIds();
   addLog('DELETE_EMP', id, 'dihapus dari roster');
   renderApp();
-  showToast('Penghapusan roster diterima server dan masuk antrean sinkronisasi. Akun Firebase Authentication tetap ada.', 'info');
+  showToast('Penghapusan profil dan penonaktifan membership diterima server. Akun Firebase Authentication tetap ada, akses SOPPulse dinonaktifkan.', 'info');
 }
 function resetEmployeePassword(id) {
   const box = $('modal-content'); if (!box) return;
