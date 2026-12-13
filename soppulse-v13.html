@@ -2024,15 +2024,17 @@ async function refreshAdminMembershipAudit(){
     let data={};try{data=await response.json();}catch(_){}
     if(!response.ok||data.ok!==true)throw new Error(data.error||'Audit konsistensi tidak tersedia.');
     const checked=data.checked||{},counts=data.counts||{},issues=Array.isArray(data.issues)?data.issues:[];
+    const recoveryHints=Array.isArray(data.recovery?.profileRecoveryHints)?data.recovery.profileRecoveryHints:[];
     status.textContent='Diperiksa '+(data.auditedAt?new Date(data.auditedAt).toLocaleString('id-ID'):'sekarang')+' • '+Number(data.issueCount||0)+' temuan • '+(data.truncated?'daftar temuan dibatasi 200':'hasil lengkap')+'. Data tidak diubah. Semua tindakan tetap memerlukan verifikasi Admin.';
     const countRows=Object.entries(counts).sort((a,b)=>Number(b[1]||0)-Number(a[1]||0)).map(([code,count])=>'<span class="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1"><b>'+escapeHtml(code)+'</b><span>'+Number(count||0)+'</span></span>').join('');
      const summary='<div class="rounded-lg border border-slate-200 p-3 text-[11px] space-y-2"><b>Data diperiksa</b><p>Membership '+Number(checked.memberships||0)+' • Klaim '+Number(checked.claims||0)+' • Profil '+Number(checked.employees||0)+' • Pendaftaran pending '+Number(checked.pending||0)+' • Arsip pemulihan '+Number(checked.archives||0)+'</p>'+(countRows?'<div class="flex flex-wrap gap-1 pt-1"><b class="w-full">Ringkasan kategori temuan</b>'+countRows+'</div>':'')+'</div>';
+    const recoverySummary=recoveryHints.length?'<div class="rounded-lg border border-sky-200 bg-sky-50 p-3 text-[11px] space-y-2"><b>Petunjuk pemulihan profil (tanpa perubahan data)</b>'+recoveryHints.map(item=>'<p><b>'+escapeHtml(item.employeeId||'—')+'</b> • '+(item.status==='identity_verified_replay_outbox'?'Identitas cocok — periksa dan replay antrean approval terlebih dahulu.':'Perlu pemeriksaan manual — identitas membership/claim belum cukup kuat.')+'<br><span class="text-slate-600">'+escapeHtml(item.nextStep||'')+'</span></p>').join('')+'<p class="font-semibold">Tidak ada profil yang dibuat atau ditimpa otomatis.</p></div>':'';
     const rows=issues.map(item=>{
       const [action,priority]=membershipAuditGuidance(String(item.code||''));
       const urgent=priority==='Prioritas tinggi';
       return '<article class="rounded-lg border '+(urgent?'border-rose-200 bg-rose-50':'border-amber-200 bg-amber-50')+' p-3 text-[11px]"><div class="flex flex-wrap items-center gap-2"><b>'+escapeHtml(item.code||'Temuan')+'</b><span class="rounded-full px-2 py-0.5 text-[9px] font-bold '+(urgent?'bg-rose-100 text-rose-800':'bg-slate-100 text-slate-700')+'">'+escapeHtml(priority)+'</span></div><p class="mt-1">'+escapeHtml(item.detail||'Perlu ditinjau')+'</p><p class="mt-2 font-semibold">Tindak lanjut: '+escapeHtml(action)+'</p><p class="mt-1 text-[10px] text-slate-500">Employee ID: '+escapeHtml(item.employeeId||'—')+(item.uid?' • UID: '+escapeHtml(String(item.uid).slice(0,8))+'…':'')+'</p></article>';
     }).join('');
-    results.innerHTML=summary+(issues.length?rows:'<div class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs">Tidak ditemukan ketidaksesuaian pada kategori yang diperiksa.</div>');
+    results.innerHTML=summary+recoverySummary+(issues.length?rows:'<div class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs">Tidak ditemukan ketidaksesuaian pada kategori yang diperiksa.</div>');
   }catch(error){status.textContent='Audit gagal: '+String(error?.message||error);results.innerHTML='';}
   finally{if(button)button.disabled=false;}
 }
