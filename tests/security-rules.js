@@ -93,6 +93,15 @@ assert(v13Html.includes('applyEmployeeDirectorySnapshot(empSnap.exists() ? empSn
   'manual Admin refresh must clear stale local employees when Firebase directory is empty');
 assert(!v13Html.includes('syncEmp({ ...(employees[id] || {}), ...v[id], id })'),
   'manual Admin refresh must not merge stale local profile fields into Firebase records');
+assert(v13Html.includes("revokeEmployeeMembershipSession('Profil karyawan tidak ditemukan di database."),
+  'employee sessions must fail closed when their Firebase profile disappears');
+const revokeStart = v13Html.indexOf('async function revokeEmployeeMembershipSession(');
+const revokeEnd = v13Html.indexOf('function attachSelfMembershipListener(', revokeStart);
+const revokeCode = v13Html.slice(revokeStart, revokeEnd);
+assert(revokeCode.includes('delete employees[revokedEmpId]') &&
+  revokeCode.includes('delete todayAttendanceByEmp[revokedEmpId]') &&
+  revokeCode.includes('localStorage.removeItem(LS_EMP(revokedEmpId))'),
+  'revoked employee sessions must clear stale in-memory and local profile/attendance cache');
 assert(v13Rules.soppulse_employee_requests_v11['$uid']['$rid']['.write'].includes("newData.child('status').val() === 'pending'"),
   'v13 employee-created requests must enter as pending and cannot self-approve');
 assert.equal(v13Rules.soppulse_admins['$uid']['.write'], false,
