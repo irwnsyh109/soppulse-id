@@ -64,12 +64,12 @@ Single-session exclusion is complete only when every privileged mutation is acce
 
 ## First server-mutation vertical slice implemented
 
-The `update_point_rules` and `delete_employee` commands are now wired end-to-end:
+The `update_point_rules`, `delete_employee`, and `decide_employee_request` commands are now wired end-to-end:
 - Browser `saveRules()` sends a typed command to `/api/spv/operations/commit`; it no longer calls the generic `saveMeta()` Firebase write path.
 - The SPV Auth Worker verifies the Firebase identity/role and forwards the session tuple to the OperationalStore.
 - The Durable Object validates the active lease and allowlisted point-rule payload in the same transaction that records an idempotent operational event and durable outbox row.
 - Projector-only read/ack routes use the existing `LEDGER_PROJECTOR_TOKEN` and Durable Object storage.
-- The scheduled projector writes the mutation audit record and applies only fixed, allowlisted RTDB targets: `soppulse_v11/meta/rules/pts` for rules updates and `soppulse_v11/employees/{employeeId}` for roster deletion. It acknowledges only after the Firebase operation succeeds. Replays are idempotent.
-- Regression tests cover active lease acceptance, stale-session rejection, invalid rule/employee ID rejection, event replay/collision, durable outbox acknowledgement, both projector outputs, and both browser write boundaries.
+- The scheduled projector writes the mutation audit record and applies only fixed, allowlisted RTDB targets: `soppulse_v11/meta/rules/pts` for rules updates, `soppulse_v11/employees/{employeeId}` for roster deletion, and the fixed request/notification paths for UID-bound employee request decisions. It acknowledges only after the Firebase operation succeeds. Replays are idempotent.
+- Regression tests cover active lease acceptance, stale-session rejection, invalid rule/employee/request identity rejection, event replay/collision, durable outbox acknowledgement, all three projector command types, and browser bypass prevention.
 
 This is deliberately one command, not a blanket migration. All other privileged write families listed above remain in their current state until their own typed command, tests, and client migration are complete. Firebase Rules have not been tightened and no Worker has been deployed.
