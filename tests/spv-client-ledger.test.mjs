@@ -162,4 +162,13 @@ assert.ok(saveLogsStart>=0&&saveLogsEnd>saveLogsStart,'daily log persistence hel
 assert.ok(!html.slice(saveLogsStart,saveLogsEnd).includes('firebaseDb.ref('),'daily log cache helper must not write directly to Firebase');
 assert.ok(html.includes("command:'append_operational_log'"),'SPV audit log entries must use the lease-fenced mutation route');
 
+
+const saveMetaStart=html.indexOf('async function saveMeta(broadcast = true) {');
+const saveMetaEnd=html.indexOf('\nfunction employeeOperationalPatch',saveMetaStart);
+assert.ok(saveMetaStart>=0&&saveMetaEnd>saveMetaStart,'store metadata persistence helper must exist');
+const saveMetaCode=html.slice(saveMetaStart,saveMetaEnd);
+assert.ok(saveMetaCode.includes("command:'update_store_meta'"),'store closing state must use the lease-fenced metadata mutation');
+assert.ok(!saveMetaCode.includes('firebaseDb.ref('),'store metadata helper must not write directly to Firebase');
+assert.ok(html.includes('try { await saveMeta(); } catch(error)'), 'store close/open actions must wait for server acceptance');
+
 console.log('SPV client ledger integration checks passed.');
