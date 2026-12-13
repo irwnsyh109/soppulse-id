@@ -96,18 +96,79 @@ async function callOutbox(apiRoot,route,token,payload={}){
   if(!response.ok||data.ok!==true)throw new Error(data.error||'Outbox API failed: HTTP '+response.status);
   return data;
 }
-export async function resetLedgerProjection(env){
+const ZERO_SCORE_LOG_ACTIONS=new Set(['POP_QUIZ_SUBMIT','AUDIT_AREA','AUDIT_INDIVIDU','AREA_IMPROVEMENT','POINT_CORRECTION']);
+function zeroScoreProjectionEmployee(raw,id){
+  const next={...(raw||{}),id:String(raw?.id||id)};
+  Object.assign(next,{baseScore:0,finalScore:0,liveScore:0,closingScore:0,manualAdj:0,ledgerBalance:0,ledgerDailyScore:0,ledgerScoreDate:'',ledgerVersion:0});
+  const checks=next.checks&&typeof next.checks==='object'&&!Array.isArray(next.checks)?next.checks:{};
+  next.checks={...checks,individualAudit:{grooming:0,uniform:0,hygiene:0,posture:0},individualAuditHistory:[],quizDraftPassCount:0,quizDraftFailCount:0,quizLocked:false,quizSessions:[],areaFindings:[],areaImprovements:[],dirtyCount:0,remedialFixed:false,quizPassCount:0,quizFailCount:0,quizQuestion:''};
+  const snapshots=next.dailySnapshots&&typeof next.dailySnapshots==='object'&&!Array.isArray(next.dailySnapshots)?next.dailySnapshots:{};
+  next.dailySnapshots=Object.fromEntries(Object.entries(snapshots).map(([day,row])=>[day,{...(row&&typeof row==='object'?row:{}),netScore:0}]));
+  delete next.pointlog;delete next.history;delete next.pwHash;delete next.firebaseEmail;
+  next.updatedAt=Date.now();
+  return next;
+}
+async function projectorFirebaseContext(env){
   const base=databaseRoot(env.FIREBASE_DATABASE_URL);
   if(!env.FIREBASE_SERVICE_ACCOUNT_JSON)throw new Error('Firebase service account is not configured');
   const account=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
   if(!account.client_email||!account.private_key)throw new Error('Firebase service account JSON is invalid');
-  const token=await serviceAccessToken(account);
-  const paths=['soppulse_v11/ledgerProjection','soppulse_v11/pointlog'];
-  for(const path of paths){
-    const response=await firebaseRequest(base,path,token,{method:'DELETE'});
-    if(!response.ok)throw new Error('Firebase legacy scoring cleanup failed at '+path+': HTTP '+response.status);
+  return {base,token:await serviceAccessToken(account)};
+}
+async function writeRootPatch(base,token,patch,label){
+  if(!Object.keys(patch).length)return;
+  const response=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(patch)});
+  if(!response.ok)throw new Error(label+' failed: HTTP '+response.status);
+}
+export async function resetLedgerProjection(env){
+  const {base,token}=await projectorFirebaseContext(env);
+  const [employeeRead,monthRead,logRead]=await Promise.all([
+    firebaseRequest(base,'soppulse_v11/employees',token),
+    firebaseRequest(base,'soppulse_v11/months',token),
+    firebaseRequest(base,'soppulse_v11/logs',token)
+  ]);
+  for(const [label,response] of [['employee',employeeRead],['monthly archive',monthRead],['operational log',logRead]])if(!response.ok)throw new Error('Firebase '+label+' reset read failed: HTTP '+response.status);
+  const employees=await employeeRead.json()||{},months=await monthRead.json()||{},logs=await logRead.json()||{};
+  if(!employees||typeof employees!=='object'||Array.isArray(employees))throw new Error('Firebase employee roster is malformed');
+  const updates={};
+  let employeesReset=0,monthlyArchivesRemoved=0,scoringLogsRemoved=0;
+  for(const [id,raw] of Object.entries(employees)){
+    if(!/^[A-Za-z0-9_-]{3,20}$/.test(id)||!raw||typeof raw!=='object'||Array.isArray(raw))continue;
+    updates['soppulse_v11/employees/'+id]=zeroScoreProjectionEmployee(raw,id);employeesReset++;
   }
-  return {status:'reset',paths,at:new Date().toISOString()};
+  for(const month of Object.keys(months||{})){updates['soppulse_v11/months/'+month]=null;monthlyArchivesRemoved++;}
+  for(const [day,rawRows] of Object.entries(logs||{})){
+    const rows=Array.isArray(rawRows)?rawRows:Object.values(rawRows||{});
+    const kept=rows.filter(row=>!ZERO_SCORE_LOG_ACTIONS.has(String(row?.action||'')));
+    scoringLogsRemoved+=rows.length-kept.length;
+    if(kept.length!==rows.length)updates['soppulse_v11/logs/'+day]=kept.length?kept:null;
+  }
+  const keys=Object.keys(updates);
+  for(let offset=0;offset<keys.length;offset+=100){
+    const batch={};for(const key of keys.slice(offset,offset+100))batch[key]=updates[key];
+    await writeRootPatch(base,token,batch,'Firebase zero-score migration batch '+(Math.floor(offset/100)+1));
+  }
+  const cleanup={ 'soppulse_v11/ledgerProjection':null,'soppulse_v11/pointlog':null,
+    'soppulse_v11/meta/scoreReset':{version:1,status:'running',baseline:0,startedAt:Date.now(),employeesReset,monthlyArchivesRemoved,scoringLogsRemoved} };
+  await writeRootPatch(base,token,cleanup,'Firebase Ledger and reset marker cleanup');
+  return {status:'reset',employeesReset,monthlyArchivesRemoved,scoringLogsRemoved,at:new Date().toISOString()};
+}
+export async function completeScoreResetProjection(env){
+  const {base,token}=await projectorFirebaseContext(env),now=Date.now();
+  const read=await firebaseRequest(base,'soppulse_v11/meta/scoreReset',token);
+  if(!read.ok)throw new Error('Firebase score reset marker read failed: HTTP '+read.status);
+  const marker=await read.json();
+  if(!marker||Number(marker.version)!==1||!['running','completed'].includes(String(marker.status||'')))throw new Error('Firebase score reset marker is missing or invalid');
+  if(marker.status==='completed')return {status:'already-completed',completedAt:marker.completedAt||now};
+  const completed={...marker,status:'completed',baseline:0,completedAt:now};
+  const write=await firebaseRequest(base,'soppulse_v11/meta/scoreReset',token,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(completed)});
+  if(!write.ok)throw new Error('Firebase score reset completion marker write failed: HTTP '+write.status);
+  const meta=await firebaseRequest(base,'soppulse_v11/meta',token);
+  if(!meta.ok)throw new Error('Firebase metadata read failed after score reset: HTTP '+meta.status);
+  const current=await meta.json()||{};
+  const metaWrite=await firebaseRequest(base,'soppulse_v11/meta',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({lastUpdated:now,scoreReset:completed})});
+  if(!metaWrite.ok)throw new Error('Firebase metadata completion projection failed: HTTP '+metaWrite.status);
+  return {status:'completed',completedAt:now,employeesReset:marker.employeesReset||0,monthlyArchivesRemoved:marker.monthlyArchivesRemoved||0,scoringLogsRemoved:marker.scoringLogsRemoved||0};
 }
 async function secretMatches(provided,expected){
   if(typeof provided!=='string'||typeof expected!=='string'||!expected)return false;
@@ -337,11 +398,11 @@ export async function runOperationalProjection(env){
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
-    if(url.pathname!=='/internal/ledger/reset')return new Response('Not found',{status:404});
+    if(!['/internal/ledger/reset','/internal/ledger/reset/complete'].includes(url.pathname))return new Response('Not found',{status:404});
     if(request.method!=='POST')return new Response('Method not allowed',{status:405});
     if(!await secretMatches(request.headers.get('x-ledger-projector-token')||'',String(env.LEDGER_PROJECTOR_TOKEN||'')))return new Response(JSON.stringify({ok:false,error:'Projector authorization required'}),{status:401,headers:{'content-type':'application/json','cache-control':'no-store'}});
     try{
-      const result=await resetLedgerProjection(env);
+      const result=url.pathname==='/internal/ledger/reset'?await resetLedgerProjection(env):await completeScoreResetProjection(env);
       return new Response(JSON.stringify({ok:true,...result}),{status:200,headers:{'content-type':'application/json','cache-control':'no-store'}});
     }catch(error){
       return new Response(JSON.stringify({ok:false,error:String(error?.message||error).slice(0,240)}),{status:503,headers:{'content-type':'application/json','cache-control':'no-store'}});
