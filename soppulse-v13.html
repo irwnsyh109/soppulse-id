@@ -829,6 +829,10 @@ const FIREBASE_RULES = `{
         ".read": "${ADMIN_COND}",
         ".write": false
       },
+      "teamLedgerProjection": {
+        ".read": "${ADMIN_COND}",
+        ".write": false
+      },
       "logs": {
         ".read": "${ADMIN_COND}",
         "$day": { ".write": "${ADMIN_COND}" }
