@@ -13,6 +13,10 @@ assert.match(html,/#soppulse-role-nav\s*\{/,'role navigation styles must exist')
 assert.match(html,/bottom:\s*calc\(8px \+ env\(safe-area-inset-bottom\)\)/,'mobile navigation must respect device safe area');
 assert.match(html,/width:\s*176px/,'desktop navigation must use a fixed side rail');
 assert.match(html,/function buildRoleNav\s*\(/,'existing role navigation behavior must remain wired');
+const domIds=[...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(match=>match[1]);
+assert.equal(new Set(domIds).size,domIds.length,'v13 DOM must not contain duplicate IDs');
+assert.match(html,/\['leaderboard','⌂','Beranda'\],\['spv','✓','Audit'\],\['roster','♙','Tim'\],\['inbox','▣','Inbox'\],\['analytics','▥','Laporan'\]/,'SPV bottom navigation must include Beranda, Audit, Tim, Inbox, and Laporan');
+assert.match(html,/\['leaderboard','⌂','Beranda'\],\['employee','◷','Absensi'\],\['performance','↗','Skor'\],\['requests','▤','Pengajuan'\],\['profile','◎','Profil'\]/,'employee bottom navigation must include all five operational destinations');
 assert.match(html,/function applyLayoutMode\s*\(/,'existing panel routing must remain wired');
 assert.match(html,/function runZeroScoreResetMigration\s*\(/,'admin reset workflow must remain present');
 assert.match(html,/function closeMonth\s*\(/,'monthly close workflow must remain present');
