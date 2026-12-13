@@ -4073,14 +4073,9 @@ function onAuthToggleClick() {
 }
 
 function ensureDailyScoreDateForCheckedIn() {
+  // Daily scoring state is initialized only by the scheduled server rollover.
+  // A browser observing today's attendance must never reset checks or write employee profiles.
   if (!isAdminSession || meta.date !== todayKey()) return;
-  Object.keys(todayAttendanceByEmp).forEach(id => {
-    const emp = employees[id]; if (!emp || emp.scoreDate === todayKey()) return;
-    const oldChecks = emp.checks || {};
-    emp.checks = defaultChecks({ individualAuditHistory:oldChecks.individualAuditHistory, quizSessions:oldChecks.quizSessions });
-    emp.manualAdj = 0; emp.isClosed = false; emp.scoreDate = todayKey();
-    saveEmp(emp,false);
-  });
   Object.values(employees).forEach(syncEmp);
 }
 function applyTodayAttendanceSnapshot(value) {
