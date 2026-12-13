@@ -145,8 +145,8 @@ export class OperationalStore {
           if(pending.length<100){
             const payload=event.payload||{};
             pending.push({eventId:String(event.eventId||row.eventId||''),command:'approve_signup',createdAt:Number(event.createdAt||row.createdAt||0),sequence:Number(row.sequence||event.operationSequence||0),employeeId:String(payload.employeeId||''),requestedStatus:String(payload.status||''),failureCount:Number(row.failureCount||0),lastFailedAt:Number(row.lastFailedAt||0),lastError:String(row.lastError||'').slice(0,200)});
-            if(Number(row.failureCount||0)>0)failedApprovalCount++;
           }
+          if(Number(row.failureCount||0)>0)failedApprovalCount++;
         }
         if(rows.size<1000)break;
         cursor=[...rows.keys()].at(-1);
