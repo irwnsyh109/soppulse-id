@@ -173,7 +173,7 @@ assert.ok(html.includes('try { await saveMeta(); } catch(error)'), 'store close/
 
 
 const appealDecisionStart=html.indexOf('async function decideAppeal(id, ok) {');
-const appealDecisionEnd=html.indexOf('\nfunction render',appealDecisionStart);
+const appealDecisionEnd=html.indexOf('\n/* ---------- signup queue',appealDecisionStart);
 assert.ok(appealDecisionStart>=0&&appealDecisionEnd>appealDecisionStart,'appeal decision handler must exist');
 const appealDecisionCode=html.slice(appealDecisionStart,appealDecisionEnd);
 assert.ok(appealDecisionCode.includes("command:'decide_legacy_appeal'"),'legacy appeals must use the lease-fenced decision command');
