@@ -408,6 +408,32 @@ export async function runOperationalProjection(env){
         };
         target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
         if(!target.ok)throw new Error('Employee request decision projection failed: HTTP '+target.status);
+      }else if(event.command==='update_employee_profile'){
+        const payload=event.payload||{},employeeId=String(payload.employeeId||''),expectedRevision=Number(payload.expectedRevision),revision=Number(payload.revision),profile=payload.profile;
+        if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!Number.isSafeInteger(expectedRevision)||!Number.isSafeInteger(revision)||revision!==expectedRevision+1||!profile||typeof profile!=='object'||Array.isArray(profile)||typeof profile.name!=='string'||typeof profile.division!=='string')throw new Error('Invalid employee profile projection payload');
+        const path='soppulse_v11/employees/'+encodeURIComponent(employeeId);
+        let saved=false;
+        for(let attempt=0;attempt<5;attempt++){
+          const read=await firebaseRequest(base,path,token,{headers:{'X-Firebase-ETag':'true'}});
+          if(!read.ok)throw new Error('Employee profile read failed: HTTP '+read.status);
+          const current=await read.json();
+          if(!current||typeof current!=='object'||Array.isArray(current)||String(current.id||'')!==employeeId)throw new Error('Employee profile target is missing or malformed');
+          const currentRevision=Number(current.profileRevision||0);
+          if(!Number.isSafeInteger(currentRevision)||currentRevision<0)throw new Error('Employee profile revision is invalid');
+          if(currentRevision===revision){
+            if(String(current.name||'')!==profile.name||String(current.division||'')!==profile.division)throw new Error('Employee profile revision collision');
+            saved=true;break;
+          }
+          if(currentRevision!==expectedRevision)throw new Error('Employee profile revision gap; refresh before retrying');
+          const etag=read.headers.get('etag');
+          if(!etag)throw new Error('Employee profile compare-and-set token is missing');
+          const next={...current,name:profile.name,division:profile.division,profileRevision:revision,profileUpdatedAt:Number(event.createdAt)||Date.now(),profileUpdatedBy:String(event.actorUid||'')};
+          const write=await firebaseRequest(base,path,token,{method:'PUT',headers:{'content-type':'application/json','if-match':etag},body:JSON.stringify(next)});
+          if(write.status===412)continue;
+          if(!write.ok)throw new Error('Employee profile projection failed: HTTP '+write.status);
+          saved=true;break;
+        }
+        if(!saved)throw new Error('Employee profile remained contended after five compare-and-set attempts');
       }else if(event.command==='approve_signup'){
         const employeeId=String(event.payload?.employeeId||''),uid=String(event.payload?.employeeUid||''),status=String(event.payload?.status||'');
         if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!/^[A-Za-z0-9_-]{8,128}$/.test(uid)||!['approved','rejected'].includes(status))throw new Error('Invalid signup approval projection identity');
