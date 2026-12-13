@@ -191,6 +191,22 @@ export class OperationalStore {
           if(!employee||typeof employee!=='object'||Array.isArray(employee)||String(employee.id||'')!==employeeId||typeof employee.name!=='string'||employee.name.length<2||employee.name.length>60||typeof employee.division!=='string'||employee.division.length>80)return json({ok:false,error:'Approved employee profile is invalid'},400);
           normalizedPayload={employeeId,employeeUid,status,employee};
         }else normalizedPayload={employeeId,employeeUid,status};
+      }else if(command==='save_assessment_history'){
+        const employeeId=String(payload?.employeeId||''),kind=String(payload?.kind||''),assessment=payload?.assessment;
+        if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!['pop_quiz','individual_audit'].includes(kind)||!assessment||typeof assessment!=='object'||Array.isArray(assessment))return json({ok:false,error:'Invalid assessment history identity'},400);
+        const rows=assessment.history;
+        if(!Array.isArray(rows)||rows.length>100||rows.some(row=>!row||typeof row!=='object'||Array.isArray(row)||!/^[A-Za-z0-9_-]{8,128}$/.test(String(row.id||''))||!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(row.scoreDate||''))||!Number.isFinite(Number(row.ts))||!['pending','committed'].includes(String(row.ledgerStatus||''))))return json({ok:false,error:'Assessment history rows are invalid'},400);
+        if(kind==='pop_quiz'){
+          if(!Number.isSafeInteger(Number(assessment.passCount))||Number(assessment.passCount)<0||Number(assessment.passCount)>50||!Number.isSafeInteger(Number(assessment.failCount))||Number(assessment.failCount)<0||Number(assessment.failCount)>50||typeof assessment.locked!=='boolean')return json({ok:false,error:'Pop Quiz assessment state is invalid'},400);
+          if(rows.some(row=>typeof row.question!=='string'||row.question.length>300||!Number.isSafeInteger(Number(row.passCount))||!Number.isSafeInteger(Number(row.failCount))||!Number.isSafeInteger(Number(row.points))))return json({ok:false,error:'Pop Quiz history row is invalid'},400);
+          normalizedPayload={employeeId,kind,assessment:{history:rows,passCount:Number(assessment.passCount),failCount:Number(assessment.failCount),locked:assessment.locked}};
+        }else{
+          const values=assessment.values;
+          const keys=['grooming','uniform','hygiene','posture'];
+          if(!values||typeof values!=='object'||Array.isArray(values)||keys.some(key=>!Number.isSafeInteger(Number(values[key]))||Number(values[key])>0||Number(values[key])< -15||Number(values[key])%5!==0))return json({ok:false,error:'Individual Audit values are invalid'},400);
+          if(rows.some(row=>!row.previousValues||!row.values||!row.reasons||keys.some(key=>!Number.isSafeInteger(Number(row.values[key]))||Number(row.values[key])>0||Number(row.values[key])< -15||Number(row.values[key])%5!==0||typeof row.reasons[key]!=='string'||row.reasons[key].length>240)))return json({ok:false,error:'Individual Audit history row is invalid'},400);
+          normalizedPayload={employeeId,kind,assessment:{history:rows,values:Object.fromEntries(keys.map(key=>[key,Number(values[key])]))}};
+        }
       }else return json({ok:false,error:'Unsupported operational mutation command'},400);
       const event={eventId,command,actorUid:uid,payload:normalizedPayload,createdAt:now,sessionId,generation};
       const result=await this.ctx.storage.transaction(async txn=>{
