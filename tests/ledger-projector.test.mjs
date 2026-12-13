@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
-import {runLedgerProjection,resetLedgerProjection} from '../workers/ledger-projector.mjs';
+import {runLedgerProjection,resetLedgerProjection,runOperationalProjection} from '../workers/ledger-projector.mjs';
 
 const pair=await webcrypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
 const der=new Uint8Array(await webcrypto.subtle.exportKey('pkcs8',pair.privateKey));
@@ -169,5 +169,29 @@ try{
   const resetResult=await resetLedgerProjection(env);
   assert.equal(resetResult.status,'reset');
   assert.deepEqual(deletedPaths,['soppulse_v11/ledgerProjection','soppulse_v11/pointlog']);
+
+  const rulesEvent={eventId:'rules-project-000001',command:'update_point_rules',actorUid:'spv-user-12345678',payload:{pts:{dirtyLight:-5,dirtyMedium:-10,dirtyHeavy:-15,remedial:5,quizPass:7,quizFail:-3}},createdAt:5000,sessionId:'session-id-placeholder',generation:4};
+  let projectedRules=null,operationalAck=[];
+  globalThis.fetch=async(url,init={})=>{
+    const target=new URL(String(url));
+    if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
+    if(target.hostname==='worker.example'){
+      assert.equal(init.headers['x-ledger-projector-token'],'projector-secret');
+      if(target.pathname.endsWith('/read'))return new Response(JSON.stringify({ok:true,items:[{outbox:{eventId:rulesEvent.eventId,status:'pending'},event:rulesEvent}],hasMore:false,nextCursor:null}),{status:200});
+      if(target.pathname.endsWith('/ack')){operationalAck.push(JSON.parse(init.body).eventId);return new Response(JSON.stringify({ok:true}),{status:200});}
+    }
+    if(target.hostname.endsWith('firebaseio.com')){
+      assert.equal(target.searchParams.get('access_token'),'firebase-oauth-token');
+      if(target.pathname.endsWith('/operationalMutationLog/'+rulesEvent.eventId+'.json')&&init.method==='PUT')return new Response('null',{status:200});
+      if(target.pathname.endsWith('/meta/rules/pts.json')&&init.method==='PUT'){projectedRules=JSON.parse(init.body);return new Response('null',{status:200});}
+    }
+    throw new Error('Unexpected operational projection fetch: '+url);
+  };
+  const operationalResult=await runOperationalProjection(env);
+  assert.equal(operationalResult.processed,1);
+  assert.equal(operationalResult.acknowledged,1);
+  assert.deepEqual(operationalAck,[rulesEvent.eventId],'mutation is acknowledged only after Firebase projection succeeds');
+  assert.deepEqual(projectedRules,rulesEvent.payload.pts,'only the validated point-rules payload is written to its fixed RTDB path');
+
   console.log('Ledger projector tests passed: Firebase event idempotency, duplicate replay, failed-ack recovery, concurrent projector CAS and fail-closed collision isolation.');
 }finally{globalThis.fetch=originalFetch;}
