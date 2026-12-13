@@ -80,6 +80,7 @@ console.log('SOPPulse v13 shell tests passed: build marker, consolidated respons
 
 assert.match(html,/membership Firebase dinonaktifkan/,'Admin must be told employee membership is disabled during profile removal');
 
+assert.match(html,/if \(spvLease && \(!u \|\| u\.uid !== spvLease\.uid\)\)[\s\S]*?stopSpvLeaseHeartbeat\(\)[\s\S]*?spvLease = null/,'Firebase identity changes must stop the previous SPV heartbeat and clear its local lease');
 assert.match(html,/function attachSelfMembershipListener\s*\(/,'Employee session must watch live membership state');
 assert.match(html,/member\.status !== 'approved'/,'Employee session must be revoked when membership is no longer approved');
 assert.match(html,/memberSnap\.val\(\)[\s\S]{0,180}member\.status !== 'approved'/,'employee login must verify approved membership before activating a session');
