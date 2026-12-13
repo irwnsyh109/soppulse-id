@@ -174,12 +174,14 @@ async function callOutbox(apiRoot,route,token,payload={}){
 const ZERO_SCORE_LOG_ACTIONS=new Set(['POP_QUIZ_SUBMIT','AUDIT_AREA','AUDIT_INDIVIDU','AREA_IMPROVEMENT','POINT_CORRECTION']);
 function zeroScoreProjectionEmployee(raw,id){
   const next={...(raw||{}),id:String(raw?.id||id)};
-  Object.assign(next,{baseScore:0,finalScore:0,liveScore:0,closingScore:0,manualAdj:0,ledgerBalance:0,ledgerDailyScore:0,ledgerScoreDate:'',ledgerVersion:0});
+  Object.assign(next,{baseScore:0,finalScore:0,liveScore:0,closingScore:0,manualAdj:0,ledgerBalance:0,ledgerDailyScore:0,ledgerScoreDate:'',ledgerVersion:0,attendanceStatus:'off',checkIn:'',scoreDate:''});
   const checks=next.checks&&typeof next.checks==='object'&&!Array.isArray(next.checks)?next.checks:{};
   next.checks={...checks,individualAudit:{grooming:0,uniform:0,hygiene:0,posture:0},individualAuditHistory:[],quizDraftPassCount:0,quizDraftFailCount:0,quizLocked:false,quizSessions:[],areaFindings:[],areaImprovements:[],dirtyCount:0,remedialFixed:false,quizPassCount:0,quizFailCount:0,quizQuestion:''};
   const snapshots=next.dailySnapshots&&typeof next.dailySnapshots==='object'&&!Array.isArray(next.dailySnapshots)?next.dailySnapshots:{};
   next.dailySnapshots=Object.fromEntries(Object.entries(snapshots).map(([day,row])=>[day,{...(row&&typeof row==='object'?row:{}),netScore:0}]));
-  delete next.pointlog;delete next.history;delete next.pwHash;delete next.firebaseEmail;
+  // Retired score/history aliases must never be restored from a pre-Ledger profile.
+  for(const key of ['pointlog','history','score','points','totalScore','totalPoints','attendancePoints','latePoints','scoreHistory','assessmentHistory','attendanceHistory','checkOut','shift','lateWaivedOn'])delete next[key];
+  delete next.pwHash;delete next.firebaseEmail;
   next.updatedAt=Date.now();
   return next;
 }
