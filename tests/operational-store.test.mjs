@@ -188,8 +188,14 @@ assert.equal(operationalLogQueued.status,200,'active lease may enqueue a validat
 const badOperationalLog=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...operationalLogMutation,eventId:'operational-log-save-0002',payload:{...operationalLogMutation.payload,entry:{...operationalLogMutation.payload.entry,detail:'x'.repeat(201)}}}});
 assert.equal(badOperationalLog.status,400,'operational log detail must respect the bounded schema');
 
+const storeMetaMutation={eventId:'store-meta-save-0001',command:'update_store_meta',payload:{isClosed:true,lastUpdated:Date.now()}};
+const storeMetaQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:storeMetaMutation});
+assert.equal(storeMetaQueued.status,200,'active lease may enqueue store metadata changes');
+const badStoreMeta=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...storeMetaMutation,eventId:'store-meta-save-0002',payload:{isClosed:'true',lastUpdated:Date.now()}}});
+assert.equal(badStoreMeta.status,400,'store metadata must reject non-boolean close state');
+
 const operationsAfterDelete=await call({operation:'operations-outbox-read'});
-assert.equal(operationsAfterDelete.body.items.length,7,'all accepted operational commands must remain durable until projected');
+assert.equal(operationsAfterDelete.body.items.length,8,'all accepted operational commands must remain durable until projected');
 
 const operationAck=await call({operation:'operations-outbox-ack',eventId:operationEvent.eventId});
 assert.equal(operationAck.status,200);
@@ -203,6 +209,7 @@ assert.equal(signupAck.status,200);
 assert.equal((await call({operation:'operations-outbox-ack',eventId:quizHistoryMutation.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-ack',eventId:auditHistoryMutation.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-ack',eventId:operationalLogMutation.eventId})).status,200);
+assert.equal((await call({operation:'operations-outbox-ack',eventId:storeMetaMutation.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,0,'acknowledged operational mutations must not be replayed');
 
 console.log('OperationalStore Durable Object tests passed: shared coordinator, per-UID leases, simultaneous claims, stale fencing and release isolation.');
