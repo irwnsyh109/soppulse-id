@@ -399,7 +399,7 @@ export async function runOperationalProjection(env){
           const restoredMember={...member,status:'approved'};
           delete restoredMember.disabledAt;delete restoredMember.disabledReason;
           target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({
-            [employeePath]:archive.employee,[memberPath]:restoredMember,[archivePath]:null
+            [employeePath]:zeroScoreProjectionEmployee(archive.employee,employeeId),[memberPath]:restoredMember,[archivePath]:null
           })});
           if(!target.ok)throw new Error('Employee profile restoration failed: HTTP '+target.status);
         }
