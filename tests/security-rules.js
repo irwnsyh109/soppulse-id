@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 
 const html = fs.readFileSync('index.html', 'utf8');
 const rolloverWorker = fs.readFileSync('workers/daily-rollover.mjs', 'utf8');
+const scoreResetProjector = fs.readFileSync('workers/ledger-projector.mjs', 'utf8');
 const adminMatch = html.match(/const ADMIN_COND = ("(?:\\.|[^"])*");/);
 assert(adminMatch, 'ADMIN_COND must exist');
 const adminCondition = JSON.parse(adminMatch[1]);
@@ -53,24 +54,28 @@ assert(rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes("status'
 
 const scoreFnMatch = html.match(/function scoreBreakdown\(emp\) \{[\s\S]*?const base = 0;[\s\S]*?const delta=ledgerScoreDate===effectiveDate\?safeNumber\(emp\.ledgerDailyScore,0\):0;[\s\S]*?return \{base,delta,raw,score:raw,checks:c/);
 assert(scoreFnMatch, 'daily score display must use only the server Ledger daily balance with a zero legacy base');
-assert(html.includes('next.baseScore=0;next.finalScore=0;next.liveScore=0;next.closingScore=0;next.manualAdj=0;') &&
-  html.includes('emp.baseScore=0;emp.finalScore=todayLedgerScore;emp.liveScore=todayLedgerScore;emp.closingScore=todayLedgerScore;'),
-  'migration must reset the opening baseline and compatibility fields must mirror only new Ledger points');
-assert(html.includes('next.manualAdj=0;') && html.includes('delete next.pointlog;') && html.includes('delete next.history;'),
-  'one-time zero-score migration must discard legacy adjustments and per-employee score history');
-assert(html.includes('ledgerScoreDate===effectiveDate?safeNumber(emp.ledgerDailyScore,0):0'),
-  'daily score display must read only the server-projected Ledger daily balance for the matching WIB date');
-assert(html.includes('emp.ledgerBalance = Math.max') && html.includes('emp.finalScore=todayLedgerScore'),
-  'compatibility score fields must mirror the new Ledger projection, not legacy assessment data');
-const zeroEmployeeStart = html.indexOf('function zeroScoreEmployeeRecord(raw,id){');
-const zeroEmployeeEnd = html.indexOf('\n}', zeroEmployeeStart);
-assert(zeroEmployeeStart >= 0 && zeroEmployeeEnd > zeroEmployeeStart,
-  'one-time zero-score employee transform must exist');
-const zeroEmployeeCode = html.slice(zeroEmployeeStart, zeroEmployeeEnd);
-assert(zeroEmployeeCode.includes('areaFindings:[],areaImprovements:[],dirtyCount:0,remedialFixed:false,') &&
-  zeroEmployeeCode.includes('individualAudit:{grooming:0,uniform:0,hygiene:0,posture:0}') &&
-  zeroEmployeeCode.includes('quizPassCount:0,quizFailCount:0,quizQuestion:\'\''),
-  'one-time reset must clear legacy Audit Area and assessment state while preserving operational state during ordinary employee sync');
+assert(scoreResetProjector.includes('function zeroScoreProjectionEmployee(raw,id)') &&
+  scoreResetProjector.includes('ledgerBalance:0,ledgerDailyScore:0,ledgerScoreDate:\'\',ledgerVersion:0'),
+  'trusted projector must reset every legacy score and Ledger balance to zero');
+assert(scoreResetProjector.includes('individualAuditHistory:[],quizDraftPassCount:0,quizDraftFailCount:0,quizLocked:false,quizSessions:[]') &&
+  scoreResetProjector.includes('areaFindings:[],areaImprovements:[],dirtyCount:0,remedialFixed:false'),
+  'server migration must clear old assessment state and scoring-only Audit Area data');
+assert(scoreResetProjector.includes('netScore:0') && scoreResetProjector.includes('soppulse_v11/months/') &&
+  scoreResetProjector.includes('ZERO_SCORE_LOG_ACTIONS'),
+  'server migration must zero historical score snapshots and remove old monthly archives and scoring logs');
+assert(scoreResetProjector.includes('completeScoreResetProjection') &&
+  scoreResetProjector.includes("soppulse_v11/meta/scoreReset"),
+  'server projector must own the reset completion marker');
+const browserResetStart=html.indexOf('async function runZeroScoreResetMigration(){');
+const browserResetEnd=html.indexOf('function applyZeroScoreResetAccess(){',browserResetStart);
+assert(browserResetStart>=0&&browserResetEnd>browserResetStart);
+const browserResetCode=html.slice(browserResetStart,browserResetEnd);
+assert(browserResetCode.includes('/api/spv/ledger/reset')&&browserResetCode.includes('/api/spv/ledger/reset/complete') &&
+  !browserResetCode.includes('.set(')&&!browserResetCode.includes('.update(')&&!browserResetCode.includes('.transaction('),
+  'browser must request reset and finalization from the trusted server without direct Firebase writes');
+assert(!html.includes('function zeroScoreEmployeeRecord(raw,id)') &&
+  !html.includes("updates[P_MONTHS+'/'+month]=null;"),
+  'client must not own the destructive score migration transform or Firebase archive deletion');
 assert(!html.includes('function logPoint(') && !html.includes('logPoint('),
   'legacy pointlog writer must be removed; new scoring is server Ledger-only');
 assert(html.includes('function zeroScoreEmployeeRecord(raw,id)'),
