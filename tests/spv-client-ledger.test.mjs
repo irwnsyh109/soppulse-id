@@ -225,6 +225,8 @@ assert.ok(monthCloseCode.includes("command:'close_month'"), 'month close must us
 assert.ok(!monthCloseCode.includes('saveMeta()'), 'month close must not bypass the server-owned archive command');
 assert.ok(!monthCloseCode.includes('saveEmp('), 'month close must not write employee profiles directly');
 assert.ok(!monthCloseCode.includes('upsertDailySnapshot('), 'month close must not pretend local snapshots are server persisted');
+assert.ok(html.includes('on(P_MONTHS,'), 'admin UI must subscribe to immutable server monthly archives');
+assert.ok(html.includes("source:'server_archive'"), 'monthly ranking must prefer immutable server archive after month close');
 
 // Store closing is server-enforced; it must not fan out stale employee profile writes.
 const storeCloseStart = html.indexOf('async function toggleStoreClosing() {');
