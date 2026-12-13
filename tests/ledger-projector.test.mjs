@@ -4,7 +4,7 @@ import {runLedgerProjection,resetLedgerProjection,completeScoreResetProjection,r
 
 const membershipAudit=summarizeMembershipIntegrity({
   members:{uidApproved123:{empId:'EMP001',status:'approved'},uidPending123:{empId:'EMP002',status:'pending'},uidRejected123:{empId:'EMP003',status:'rejected'}},
-  claims:{EMP001:{uid:'uidApproved123',empId:'EMP001',status:'approved'},EMP003:{uid:'uidRejected123',empId:'EMP003',status:'rejected'}},
+  claims:{EMP001:{uid:'uidApproved123',empId:'EMP001',status:'approved'},EMP002:{uid:'uidPending123',empId:'EMP002',status:'pending'},EMP003:{uid:'uidRejected123',empId:'EMP003',status:'rejected'}},
   employees:{EMP001:{id:'EMP001',name:'Ayu'},EMP004:{id:'EMP004',name:'Bima'}},
   pending:{EMP002:{uid:'uidPending123',empId:'EMP002',name:'Cici'},EMP005:{uid:'uidMissing123',empId:'EMP005'}}
 });
