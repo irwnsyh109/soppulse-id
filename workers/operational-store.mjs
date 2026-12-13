@@ -492,7 +492,7 @@ export class OperationalStore {
         const lease=await txn.get(key);if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
         const eventKey='ledger:event:'+event.eventId,prior=await txn.get(eventKey);
         if(prior){const same=prior.employeeId===event.employeeId&&prior.delta===event.delta&&prior.type===event.type&&prior.actorUid===uid&&(prior.attributionScope||'individual')===event.attributionScope&&(prior.teamId||null)===(event.teamId||null)&&(prior.division||null)===(event.division||null)&&(prior.brand||null)===(event.brand||null)&&(prior.severity||null)===(event.severity||null)&&(prior.scoreDate||null)===(event.scoreDate||null)&&(prior.teamId||null)===(event.teamId||null)&&(prior.auditSessionId||null)===(event.auditSessionId||null)&&(prior.reason||null)===(event.reason||null)&&(prior.evidenceRef||null)===(event.evidenceRef||null)&&prior.passCount===event.passCount&&prior.failCount===event.failCount&&(prior.question||null)===(event.question||null)&&prior.quizPassPoints===event.quizPassPoints&&prior.quizFailPoints===event.quizFailPoints&&JSON.stringify(prior.auditPreviousValues||null)===JSON.stringify(event.auditPreviousValues||null)&&JSON.stringify(prior.auditValues||null)===JSON.stringify(event.auditValues||null)&&JSON.stringify(prior.auditReasons||null)===JSON.stringify(event.auditReasons||null);return same?{duplicate:true,event:prior,balance:await txn.get('ledger:balance:'+event.employeeId)||0}:{conflict:true,duplicateConflict:true};}
-        if(event.attributionScope!=='brand'&&await txn.get('ledger:employee-disabled:'+event.employeeId))return {employeeDisabled:true};
+        if(await txn.get('ledger:employee-disabled:'+event.employeeId))return {employeeDisabled:true};
         const storeMeta=await txn.get('operation:store-meta');if(storeMeta?.closedMonth===event.scoreDate.slice(0,7))return {monthClosed:true};if(storeMeta?.isClosed===true&&storeMeta?.closeReason!=='month')return {storeClosed:true};
         if(type==='individual_audit_session'){
           const auditKey='ledger:individual-audit:'+event.employeeId+':'+event.scoreDate;
@@ -507,6 +507,13 @@ export class OperationalStore {
         if(!Number.isSafeInteger(previousSequence)||previousSequence<0||previousSequence>=Number.MAX_SAFE_INTEGER)throw new Error('Ledger employee sequence is invalid or exhausted');
         const ledgerVersion=previousSequence+1;
         if(event.attributionScope==='brand'){
+          // Advance the selected employee's event cursor without changing their score,
+          // so later individual projections remain contiguous and idempotent.
+          balance=Number(await txn.get('ledger:balance:'+event.employeeId)||0);
+          if(!Number.isSafeInteger(balance))throw new Error('Stored employee Ledger balance is invalid');
+          const employeeDailyKey='ledger:daily-balance:'+event.employeeId+':'+event.scoreDate;
+          dailyBalanceAfter=Number(await txn.get(employeeDailyKey)||0);
+          if(!Number.isSafeInteger(dailyBalanceAfter))throw new Error('Stored employee daily Ledger balance is invalid');
           const teamSequenceKey='ledger:team:sequence:'+event.teamId,teamPreviousSequence=Number(await txn.get(teamSequenceKey)||0);
           if(!Number.isSafeInteger(teamPreviousSequence)||teamPreviousSequence<0||teamPreviousSequence>=Number.MAX_SAFE_INTEGER)throw new Error('Team Ledger sequence is invalid or exhausted');
           teamLedgerVersion=teamPreviousSequence+1;
