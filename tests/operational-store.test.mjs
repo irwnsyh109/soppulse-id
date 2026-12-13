@@ -304,6 +304,7 @@ assert.equal((await call({operation:'operations-outbox-ack',eventId:operationalL
 assert.equal((await call({operation:'operations-outbox-ack',eventId:storeMetaMutation.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-ack',eventId:legacyAppealMutation.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-ack',eventId:reopenMutation.eventId})).status,200);
+assert.equal((await call({operation:'operations-outbox-ack',eventId:reopenRejected.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-ack',eventId:closeMonthMutation.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-ack',eventId:reopenAfterMonthClose.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,0,'acknowledged operational mutations must not be replayed');
