@@ -95,6 +95,10 @@ assert.equal(zeroNet.body.event.dailyBalanceAfter,-5,'zero-net quiz must preserv
 const nextDayQuiz=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{...event,eventId:'quiz-event-nextday01',scoreDate:'2026-12-13',passCount:2,failCount:0},quizRules});
 assert.equal(nextDayQuiz.status,200);
 assert.equal(nextDayQuiz.body.event.dailyBalanceAfter,10,'next-day quiz points must start a fresh daily balance');
+const tamperedQuizRules=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{...event,eventId:'quiz-event-tamper001',scoreDate:'2026-12-13',passCount:1,failCount:0},quizRules:{quizPass:100,quizFail:0}});
+assert.equal(tamperedQuizRules.status,200);
+assert.equal(tamperedQuizRules.body.event.delta,5,'browser-supplied quiz rules must never increase server-calculated points');
+assert.equal(tamperedQuizRules.body.event.quizPassPoints,5,'server default quiz pass rule must be authoritative');
 const quizWithoutDate=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{...event,eventId:'quiz-event-nodate01',scoreDate:null},quizRules});
 assert.equal(quizWithoutDate.status,400,'dated point events must reject missing WIB dates');
 for(let i=0;i<100;i++)storage.data.set('ledger:outbox:000000000000'+String(i).padStart(4,'0'),{eventId:'archived-'+i,status:'acknowledged',createdAt:i});
