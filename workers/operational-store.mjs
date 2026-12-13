@@ -88,7 +88,7 @@ export class OperationalStore {
         const event=await this.ctx.storage.get('operation:event:'+row.eventId);
         if(event)items.push({outbox:row,event});
       }
-      items.sort((a,b)=>Number(a.event.createdAt)-Number(b.event.createdAt)||String(a.event.eventId).localeCompare(String(b.event.eventId)));
+      items.sort((a,b)=>Number(a.outbox.sequence||a.event.operationSequence||0)-Number(b.outbox.sequence||b.event.operationSequence||0)||Number(a.event.createdAt)-Number(b.event.createdAt)||String(a.event.eventId).localeCompare(String(b.event.eventId)));
       return json({ok:true,items,hasMore:false,nextCursor:null,serverTime:now});
     }
     if(operation==='operations-outbox-ack'){
@@ -256,9 +256,12 @@ export class OperationalStore {
           if(currentRevision!==normalizedPayload.expectedRevision)return {conflict:true,revisionConflict:true,currentRevision};
           await txn.put(revisionKey,normalizedPayload.revision);
         }
-        await txn.put(eventKey,event);
-        await txn.put('operation:outbox:'+eventId,{eventId,status:'pending',createdAt:now});
-        return {duplicate:false,event};
+        const sequence=Number(await txn.get('operation:sequence')||0)+1;
+        await txn.put('operation:sequence',sequence);
+        const acceptedEvent={...event,operationSequence:sequence};
+        await txn.put(eventKey,acceptedEvent);
+        await txn.put('operation:outbox:'+eventId,{eventId,status:'pending',createdAt:now,sequence});
+        return {duplicate:false,event:acceptedEvent};
       });
       if(result.resetPending)return json({ok:false,error:'Score reset migration is in progress; operational mutations are temporarily locked'},423);
       if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Mutation event ID already used with a different payload':result.revisionConflict?'Employee audit state changed; refresh before retrying':'SPV session is no longer active'},409);
