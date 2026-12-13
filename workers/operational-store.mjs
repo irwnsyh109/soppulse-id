@@ -425,6 +425,23 @@ export class OperationalStore {
           const revisionKey='operation:employee-audit-revision:'+normalizedPayload.employeeId;
           const currentRevision=Number(await txn.get(revisionKey)||0);
           if(currentRevision!==normalizedPayload.expectedRevision)return {conflict:true,revisionConflict:true,currentRevision};
+          const historyKey='operation:employee-audit-state:'+normalizedPayload.employeeId;
+          const previousState=await txn.get(historyKey);
+          if(previousState){
+            for(const field of ['areaFindings','areaImprovements']){
+              const priorRows=Array.isArray(previousState[field])?previousState[field]:[],nextRows=normalizedPayload.state[field];
+              const nextById=new Map(nextRows.map(row=>[row.id,row]));
+              for(const prior of priorRows){
+                const next=nextById.get(prior.id);
+                if(!next)return {conflict:true,auditHistoryConflict:true};
+                for(const immutableField of ['id','division','brand','note','severity','attributionScope','ts'])if((prior[immutableField]??null)!==(next[immutableField]??null))return {conflict:true,auditHistoryConflict:true};
+                if(prior.ledgerStatus==='committed'&&(next.ledgerStatus!=='committed'||next.ledgerDelta!==prior.ledgerDelta))return {conflict:true,auditHistoryConflict:true};
+                if(prior.ledgerStatus==='pending'&&next.ledgerStatus==='committed'&&!Number.isSafeInteger(next.ledgerDelta))return {conflict:true,auditHistoryConflict:true};
+                if(prior.ledgerStatus==='pending'&&next.ledgerStatus==='pending'&&next.ledgerDelta!==prior.ledgerDelta)return {conflict:true,auditHistoryConflict:true};
+              }
+            }
+          }
+          await txn.put(historyKey,normalizedPayload.state);
           await txn.put(revisionKey,normalizedPayload.revision);
         }
         if(command==='update_store_meta'){const previousStoreMeta=await txn.get('operation:store-meta')||{};await txn.put('operation:store-meta',{isClosed:normalizedPayload.isClosed,lastUpdated:normalizedPayload.lastUpdated,updatedAt:now,closedMonth:previousStoreMeta.closedMonth||null,closeReason:normalizedPayload.isClosed?'store':'open'});}
@@ -438,7 +455,7 @@ export class OperationalStore {
         return {duplicate:false,event:acceptedEvent};
       });
       if(result.resetPending)return json({ok:false,error:'Score reset migration is in progress; operational mutations are temporarily locked'},423);
-      if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Mutation event ID already used with a different payload':result.pendingEmployeeLedger?'Employee Ledger projections must finish before deactivation or restoration':result.employeeTransitionPending?'Employee deactivation or restoration is already pending; wait for its Firebase projection':result.employeeNotDisabled?'Employee must be deactivated before restoration':result.revisionConflict?'Employee audit state changed; refresh before retrying':result.profileRevisionConflict?'Employee profile changed; refresh before retrying':'SPV session is no longer active'},409);
+      if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Mutation event ID already used with a different payload':result.pendingEmployeeLedger?'Employee Ledger projections must finish before deactivation or restoration':result.employeeTransitionPending?'Employee deactivation or restoration is already pending; wait for its Firebase projection':result.employeeNotDisabled?'Employee must be deactivated before restoration':result.revisionConflict?'Employee audit state changed; refresh before retrying':result.auditHistoryConflict?'Audit Area and Perbaikan Area Plus history is immutable':result.profileRevisionConflict?'Employee profile changed; refresh before retrying':'SPV session is no longer active'},409);
       return json({ok:true,...result,serverTime:now});
     }
     if(operation==='ledger-commit'){
