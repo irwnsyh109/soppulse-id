@@ -120,6 +120,11 @@ try{
   const adminDelete=await worker.fetch(new Request('https://worker.example/api/spv/operations/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:deleteEvent})}),{...env,ADMIN_UID_ALLOWLIST:'spv-user-12345678'});
   assert.equal(adminDelete.status,200,'verified Admin may queue employee profile deletion');
   assert.equal(forwarded.event.command,'delete_employee');
+  const nonAdminStatus=await worker.fetch(new Request('https://worker.example/api/admin/operations/status',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),env);
+  assert.equal(nonAdminStatus.status,403,'ordinary SPV must not inspect Admin operational projection status');
+  const adminStatus=await worker.fetch(new Request('https://worker.example/api/admin/operations/status',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),{...env,ADMIN_UID_ALLOWLIST:'spv-user-12345678'});
+  assert.equal(adminStatus.status,200,'verified Admin may inspect sanitized operational projection status');
+  assert.equal(forwarded.operation,'operations-outbox-status','Admin status endpoint must read the Durable Object queue without exposing projector credentials');
   const opsOutboxRead=await worker.fetch(new Request('https://worker.example/internal/operations/outbox/read',{method:'POST',headers:{'content-type':'application/json','x-ledger-projector-token':'projector-test-secret'},body:'{}'}),env);
   assert.equal(opsOutboxRead.status,200);
   assert.equal(forwarded.operation,'operations-outbox-read','operational projector must use the protected outbox route');
