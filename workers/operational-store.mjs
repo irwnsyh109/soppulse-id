@@ -35,6 +35,7 @@ export class OperationalStore {
     if(operation==='ledger-reset'){
       const result=await this.ctx.storage.transaction(async txn=>{
         const markerKey='ledger:reset:zero-baseline:v1',marker=await txn.get(markerKey);
+         if(marker?.status==='completed')return {alreadyReset:true,marker};
          const hasPendingOutbox=async prefix=>{
            let cursor;
            while(true){
@@ -48,7 +49,7 @@ export class OperationalStore {
          const pendingLedger=await hasPendingOutbox('ledger:outbox:');
          const pendingOperations=await hasPendingOutbox('operation:outbox:');
          if(pendingLedger||pendingOperations)return {projectionPending:true,pendingLedger,pendingOperations};
-        if(marker?.status==='completed')return {alreadyReset:true,marker};
+        
         let deletedLedgerKeys=0,ledgerCursor;
         while(true){
           const options={prefix:'ledger:',limit:1000};
