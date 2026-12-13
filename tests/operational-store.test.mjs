@@ -210,6 +210,15 @@ assert.equal(deleteQueued.status,200,'active lease may enqueue an allowlisted ro
 assert.equal(deleteQueued.body.event.payload.employeeId,'EMP009');
 const badDelete=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...deleteMutation,eventId:'employee-delete-00002',payload:{employeeId:'../admins'}}});
 assert.equal(badDelete.status,400,'roster deletion command must reject path traversal targets');
+const reopenRejected={eventId:'reopen-rejected-0001',command:'reopen_rejected_signup',payload:{employeeId:'EMP009',employeeUid:'employee-user-123456',name:'Test User',division:'Kasir'}};
+const reopenQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:reopenRejected});
+assert.equal(reopenQueued.status,200,'active lease may enqueue a well-formed Admin rejected-signup reopening command');
+assert.deepEqual(reopenQueued.body.event.payload,reopenRejected.payload);
+const badReopen=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...reopenRejected,eventId:'reopen-rejected-0002',payload:{...reopenRejected.payload,employeeUid:'bad uid'}}});
+assert.equal(badReopen.status,400,'rejected-signup reopening must validate the original Firebase UID');
+const badReopenName=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...reopenRejected,eventId:'reopen-rejected-0003',payload:{...reopenRejected.payload,name:'x'}}});
+assert.equal(badReopenName.status,400,'rejected-signup reopening must validate employee name');
+
 
 const requestDecision={eventId:'request-decision-0001',command:'decide_employee_request',payload:{
   requestId:'APP0001',
