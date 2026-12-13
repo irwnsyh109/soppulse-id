@@ -45,7 +45,10 @@ export function summarizeMembershipIntegrity({members={},claims={},employees={},
   const issues=[],membershipByEmployee=new Map();
   const add=(code,employeeId,uid,detail)=>issues.push({code,employeeId:String(employeeId||''),uid:String(uid||''),detail});
   for(const [uid,row] of Object.entries(members||{})){
-    if(!row||typeof row!=='object'||!row.empId)continue;
+    if(!row||typeof row!=='object'||Array.isArray(row)||!row.empId){
+      add('malformed_membership_record','',uid,'Membership record is empty, malformed, or missing its Employee ID.');
+      continue;
+    }
     const employeeId=String(row.empId);
     const rows=membershipByEmployee.get(employeeId)||[];rows.push([uid,row]);membershipByEmployee.set(employeeId,rows);
     if(!['pending','approved','rejected','disabled'].includes(String(row.status||'')))add('unknown_membership_status',employeeId,uid,'Membership status is not recognized.');
@@ -66,12 +69,18 @@ export function summarizeMembershipIntegrity({members={},claims={},employees={},
     if(String(profile.id||'')!==employeeId)add('profile_id_mismatch',employeeId,'','Employee profile key and internal ID do not match.');
   }
   for(const [employeeId,archive] of Object.entries(archives||{})){
-    if(!archive||typeof archive!=='object')continue;
+    if(!archive||typeof archive!=='object'||Array.isArray(archive)){
+      add('malformed_recovery_archive',employeeId,'','Recovery archive is empty or malformed.');
+      continue;
+    }
     const member=members?.[String(archive.uid||'')];
     if(!member||member.status!=='disabled'||member.disabledReason!=='profile_removed'||String(member.empId||'')!==employeeId||String(archive.employee?.id||'')!==employeeId)add('orphan_recovery_archive',employeeId,String(archive.uid||''),'Recovery archive is not bound to a matching disabled membership.');
   }
   for(const [employeeId,claim] of Object.entries(claims||{})){
-    if(!claim||typeof claim!=='object')continue;
+    if(!claim||typeof claim!=='object'||Array.isArray(claim)){
+      add('malformed_employee_id_claim',employeeId,'','Employee ID claim is empty or malformed.');
+      continue;
+    }
     const uid=String(claim.uid||''),member=members?.[uid];
     if(String(claim.empId||'')!==employeeId)add('claim_employee_id_mismatch',employeeId,uid,'Claim key and Employee ID do not match.');
     if(!member||String(member.empId||'')!==employeeId)add('claim_without_membership',employeeId,uid,'Employee ID claim has no matching membership owner.');
@@ -79,7 +88,10 @@ export function summarizeMembershipIntegrity({members={},claims={},employees={},
     if((membershipByEmployee.get(employeeId)||[]).some(([otherUid])=>otherUid!==uid))add('claim_owner_conflict',employeeId,uid,'Another UID also has a membership for this Employee ID.');
   }
   for(const [employeeId,row] of Object.entries(pending||{})){
-    if(!row||typeof row!=='object')continue;
+    if(!row||typeof row!=='object'||Array.isArray(row)){
+      add('malformed_pending_signup',employeeId,'','Pending signup record is empty or malformed.');
+      continue;
+    }
     const uid=String(row.uid||''),member=members?.[uid];
     if(String(row.empId||'')!==employeeId||!member||member.status!=='pending'||String(member.empId||'')!==employeeId)add('orphan_pending_signup',employeeId,uid,'Pending signup has no matching pending membership.');
   }
