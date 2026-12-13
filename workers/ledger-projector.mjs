@@ -206,8 +206,12 @@ async function projectTeamBalance(base,token,event){
     const etag=read.headers.get('etag');if(!etag)throw new Error('Team Ledger compare-and-set token is missing');
     const historyEntry={eventId:String(event.eventId||''),type:String(event.type||''),delta:Number(event.delta),severity:String(event.severity||''),employeeId:String(event.employeeId||''),scoreDate:day,createdAt:Number(event.createdAt)||Date.now(),attributionScope:'brand'};
     if(!/^[A-Za-z0-9_-]{16,128}$/.test(historyEntry.eventId)||!Number.isSafeInteger(historyEntry.delta))throw new Error('Team Ledger history event is invalid');
+    const month=day.slice(0,7),monthlyBalances={...(current.monthlyBalances||{})};
+    const previousMonth=Number(monthlyBalances[month]||0);
+    if(!Number.isSafeInteger(previousMonth)||!Number.isSafeInteger(previousMonth+historyEntry.delta))throw new Error('Team Ledger monthly balance is invalid');
+    monthlyBalances[month]=previousMonth+historyEntry.delta;
     const recentEvents=[...(Array.isArray(current.recentEvents)?current.recentEvents:[]).filter(item=>item&&item.eventId!==historyEntry.eventId),historyEntry].slice(-100);
-    const next={...current,teamId,division:String(event.division||''),brand:String(event.brand||''),ledgerBalance:lifetime,ledgerVersion:version,dailyBalances:{...(current.dailyBalances||{}),[day]:daily},recentEvents,updatedAt:Number(event.createdAt)||Date.now()};
+    const next={...current,teamId,division:String(event.division||''),brand:String(event.brand||''),ledgerBalance:lifetime,ledgerVersion:version,dailyBalances:{...(current.dailyBalances||{}),[day]:daily},monthlyBalances,recentEvents,updatedAt:Number(event.createdAt)||Date.now()};
     const write=await firebaseRequest(base,path,token,{method:'PUT',headers:{'content-type':'application/json','if-match':etag},body:JSON.stringify(next)});
     if(write.status===412)continue;
     if(!write.ok)throw new Error('Firebase team Ledger projection failed: HTTP '+write.status);
