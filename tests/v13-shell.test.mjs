@@ -112,7 +112,9 @@ assert.match(html,/reopen_rejected_signup/,'Admin panel must wire rejected signu
 
 
 assert.ok(html.includes('admin-access-signup-host') && html.includes('appendChild(legacy)'), 'signup approval queue must remain hosted in Admin access center');
-const unifiedPanels=html.match(/function setupUnifiedPanels[\\s\\S]*?(?=function renderReportLog)/)?.[0]||'';
+const unifiedStart=html.indexOf('function setupUnifiedPanels()');
+const unifiedEnd=html.indexOf('function renderReportLog()',unifiedStart);
+const unifiedPanels=unifiedStart>=0&&unifiedEnd>unifiedStart?html.slice(unifiedStart,unifiedEnd):'';
 assert.ok(unifiedPanels.includes("['spv-approval-queue']"), 'operational request approvals must be placed in the SPV Inbox');
 assert.ok(!unifiedPanels.includes('spv-signup-queue'), 'employee signup approvals must not be moved out of Admin access center into the SPV Inbox');
 assert.ok(html.includes("if (rawMode === 'inbox' && inbox) inbox.classList.remove('hidden')"), 'SPV Inbox must be independently routed');
