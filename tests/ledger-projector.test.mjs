@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
-import {runLedgerProjection,resetLedgerProjection,completeScoreResetProjection,runOperationalProjection,runScheduledProjection} from '../workers/ledger-projector.mjs';
+import {runLedgerProjection,resetLedgerProjection,completeScoreResetProjection,runOperationalProjection,runScheduledProjection,summarizeMembershipIntegrity} from '../workers/ledger-projector.mjs';
 
+const membershipAudit=summarizeMembershipIntegrity({
+  members:{uidApproved123:{empId:'EMP001',status:'approved'},uidPending123:{empId:'EMP002',status:'pending'},uidRejected123:{empId:'EMP003',status:'rejected'}},
+  claims:{EMP001:{uid:'uidApproved123',empId:'EMP001',status:'approved'},EMP003:{uid:'uidRejected123',empId:'EMP003',status:'rejected'}},
+  employees:{EMP001:{id:'EMP001',name:'Ayu'},EMP004:{id:'EMP004',name:'Bima'}},
+  pending:{EMP002:{uid:'uidPending123',empId:'EMP002',name:'Cici'},EMP005:{uid:'uidMissing123',empId:'EMP005'}}
+});
+assert.equal(membershipAudit.readOnly,true);
+assert.equal(membershipAudit.issueCount,2,'audit must detect approved membership without profile and orphan pending signup');
+assert.ok(membershipAudit.issues.some(row=>row.code==='approved_without_profile'));
+assert.ok(membershipAudit.issues.some(row=>row.code==='orphan_pending_signup'));
+assert.ok(!membershipAudit.issues.some(row=>row.code==='claim_status_mismatch'),'valid approved/rejected claim states must not be flagged');
 const pair=await webcrypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
 const der=new Uint8Array(await webcrypto.subtle.exportKey('pkcs8',pair.privateKey));
 const pem='-----BEGIN PRIVATE KEY-----\n'+Buffer.from(der).toString('base64').match(/.{1,64}/g).join('\n')+'\n-----END PRIVATE KEY-----';
