@@ -480,7 +480,7 @@ export class OperationalStore {
         if(type==='individual_audit_session'){
           const auditKey='ledger:individual-audit:'+event.employeeId+':'+event.scoreDate;
           const currentAudit=await txn.get(auditKey);
-          const baseline=currentAudit?.values||event.auditPreviousValues;
+          const baseline=currentAudit?.values||Object.fromEntries(AUDIT_KEYS.map(key=>[key,0]));
           if(AUDIT_KEYS.some(key=>Number(baseline?.[key])!==Number(event.auditPreviousValues[key])))return {conflict:true,auditConflict:true};
           const nextValues={...baseline,...event.auditValues};
           await txn.put(auditKey,{values:nextValues,updatedAt:now,lastEventId:event.eventId});
