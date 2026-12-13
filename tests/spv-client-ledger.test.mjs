@@ -171,4 +171,12 @@ assert.ok(saveMetaCode.includes("command:'update_store_meta'"),'store closing st
 assert.ok(!saveMetaCode.includes('firebaseDb.ref('),'store metadata helper must not write directly to Firebase');
 assert.ok(html.includes('try { await saveMeta(); } catch(error)'), 'store close/open actions must wait for server acceptance');
 
+
+const appealDecisionStart=html.indexOf('async function decideAppeal(id, ok) {');
+const appealDecisionEnd=html.indexOf('\nfunction render',appealDecisionStart);
+assert.ok(appealDecisionStart>=0&&appealDecisionEnd>appealDecisionStart,'appeal decision handler must exist');
+const appealDecisionCode=html.slice(appealDecisionStart,appealDecisionEnd);
+assert.ok(appealDecisionCode.includes("command:'decide_legacy_appeal'"),'legacy appeals must use the lease-fenced decision command');
+assert.ok(!appealDecisionCode.includes('firebaseDb.ref('),'appeal decision handler must not write directly to Firebase');
+
 console.log('SPV client ledger integration checks passed.');
