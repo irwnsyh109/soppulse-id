@@ -3232,9 +3232,11 @@ async function submitEmployeeId() {
     const member = memberSnap.val();
     if (!member || member.status !== 'approved' || String(member.empId || '').toUpperCase() !== id) {
       await firebaseAuth.signOut(); await settleAuthFor(null);
-      const membershipMessage = String(member?.empId || '').toUpperCase() !== id
-        ? 'ID akun tidak cocok dengan data keanggotaan. Hubungi Admin.'
-        : member?.status === 'pending'
+      const membershipMessage = !member
+        ? 'Data keanggotaan akun belum ditemukan di Firebase. Hubungi Admin untuk pemeriksaan; jangan membuat akun baru dengan ID berbeda.'
+        : String(member.empId || '').toUpperCase() !== id
+          ? 'ID akun tidak cocok dengan data keanggotaan. Hubungi Admin.'
+          : member.status === 'pending'
           ? 'Pendaftaran masih menunggu persetujuan Admin.'
           : member?.status === 'rejected'
             ? 'Pendaftaran ditolak. Hubungi Admin untuk pemeriksaan dan tindak lanjut; akun tidak perlu dibuat ulang.'
