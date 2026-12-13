@@ -80,6 +80,32 @@ export class OperationalStore {
       if(result.conflict)return json({ok:false,error:'Zero-baseline reset state is invalid'},409);
       return json({ok:true,alreadyCompleted:result.alreadyCompleted===true,reset:result.marker,serverTime:now});
     }
+    if(operation==='operations-outbox-read'){
+      const rows=await this.ctx.storage.list({prefix:'operation:outbox:',limit:1000});
+      const items=[];
+      for(const row of rows.values()){
+        if(row?.status!=='pending')continue;
+        const event=await this.ctx.storage.get('operation:event:'+row.eventId);
+        if(event)items.push({outbox:row,event});
+      }
+      items.sort((a,b)=>Number(a.event.createdAt)-Number(b.event.createdAt)||String(a.event.eventId).localeCompare(String(b.event.eventId)));
+      return json({ok:true,items,hasMore:false,nextCursor:null,serverTime:now});
+    }
+    if(operation==='operations-outbox-ack'){
+      const eventId=String(input.eventId||'');
+      if(!/^[A-Za-z0-9_-]{16,128}$/.test(eventId))return json({ok:false,error:'Invalid mutation event id'},400);
+      const result=await this.ctx.storage.transaction(async txn=>{
+        const key='operation:outbox:'+eventId,row=await txn.get(key);
+        if(!row)return {missing:true};
+        if(row.status==='acknowledged')return {duplicate:true,row};
+        if(row.status!=='pending')return {conflict:true};
+        const next={...row,status:'acknowledged',acknowledgedAt:now};
+        await txn.put(key,next);return {duplicate:false,row:next};
+      });
+      if(result.missing)return json({ok:false,error:'Mutation outbox event not found'},404);
+      if(result.conflict)return json({ok:false,error:'Mutation outbox event is not pending'},409);
+      return json({ok:true,...result,serverTime:now});
+    }
     if(operation==='outbox-read'){
       const cursor=input.cursor?String(input.cursor):'';
       const cursorMatch=cursor.match(/^ledger:outbox:([A-Za-z0-9_-]{1,64}):(\\d{16}):([A-Za-z0-9_-]{16,128})$/);
@@ -131,6 +157,36 @@ export class OperationalStore {
         await txn.put(key,next);return next;
       });
       return json({ok:true,sessionId:lease.sessionId,generation:lease.generation,expiresAt:lease.expiresAt,serverTime:now});
+    }
+    if(operation==='operational-commit'){
+      const sessionId=String(input.sessionId||''),generation=Number(input.generation),raw=input.event||{};
+      if(!SESSION_RE.test(sessionId)||!Number.isSafeInteger(generation)||generation<1)return json({ok:false,error:'Invalid session tuple'},400);
+      const eventId=String(raw.eventId||''),command=String(raw.command||''),payload=raw.payload;
+      if(!/^[A-Za-z0-9_-]{16,128}$/.test(eventId))return json({ok:false,error:'Invalid mutation event id'},400);
+      if(command!=='update_point_rules')return json({ok:false,error:'Unsupported operational mutation command'},400);
+      const pts=payload?.pts;
+      const keys=['dirtyLight','dirtyMedium','dirtyHeavy','remedial','quizPass','quizFail'];
+      if(!pts||typeof pts!=='object'||Array.isArray(pts)||Object.keys(pts).length!==keys.length||keys.some(k=>!Object.hasOwn(pts,k)))return json({ok:false,error:'Point rules payload is incomplete'},400);
+      const normalized={};
+      for(const key of keys){const value=Number(pts[key]);if(!Number.isSafeInteger(value)||Math.abs(value)>100)return json({ok:false,error:'Invalid point rule: '+key},400);normalized[key]=value;}
+      if(normalized.dirtyLight>0||normalized.dirtyMedium>0||normalized.dirtyHeavy>0||normalized.remedial<0)return json({ok:false,error:'Area deductions must be non-positive and remedial must be non-negative'},400);
+      const event={eventId,command,actorUid:uid,payload:{pts:normalized},createdAt:now,sessionId,generation};
+      const result=await this.ctx.storage.transaction(async txn=>{
+        const resetMarker=await txn.get('ledger:reset:zero-baseline:v1');
+        if(resetMarker?.status==='in_progress')return {resetPending:true};
+        const lease=await txn.get(key);if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
+        const eventKey='operation:event:'+eventId,prior=await txn.get(eventKey);
+        if(prior){
+          const same=prior.command===event.command&&prior.actorUid===uid&&JSON.stringify(prior.payload)===JSON.stringify(event.payload);
+          return same?{duplicate:true,event:prior}:{conflict:true,duplicateConflict:true};
+        }
+        await txn.put(eventKey,event);
+        await txn.put('operation:outbox:'+eventId,{eventId,status:'pending',createdAt:now});
+        return {duplicate:false,event};
+      });
+      if(result.resetPending)return json({ok:false,error:'Score reset migration is in progress; operational mutations are temporarily locked'},423);
+      if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Mutation event ID already used with a different payload':'SPV session is no longer active'},409);
+      return json({ok:true,...result,serverTime:now});
     }
     if(operation==='ledger-commit'){
       const sessionId=String(input.sessionId||''),generation=Number(input.generation),raw=input.event||{};
