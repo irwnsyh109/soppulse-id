@@ -275,7 +275,7 @@ export class OperationalStore {
         if(!pts||typeof pts!=='object'||Array.isArray(pts)||Object.keys(pts).length!==keys.length||keys.some(k=>!Object.hasOwn(pts,k)))return json({ok:false,error:'Point rules payload is incomplete'},400);
         const normalized={};
         for(const field of keys){const value=Number(pts[field]);if(!Number.isSafeInteger(value)||Math.abs(value)>100)return json({ok:false,error:'Invalid point rule: '+field},400);normalized[field]=value;}
-        if(normalized.dirtyLight>0||normalized.dirtyMedium>0||normalized.dirtyHeavy>0||normalized.remedial<0)return json({ok:false,error:'Area deductions must be non-positive and remedial must be non-negative'},400);
+        if(normalized.dirtyLight>0||normalized.dirtyMedium>normalized.dirtyLight||normalized.dirtyHeavy>normalized.dirtyMedium||normalized.remedial<0||normalized.quizPass<0||normalized.quizFail>0)return json({ok:false,error:'Point rules must preserve severity order, non-negative remedial/pass points, and non-positive deductions/fail points'},400);
         normalizedPayload={pts:normalized};
       }else if(command==='delete_employee'){
         const employeeId=String(payload?.employeeId||'');
