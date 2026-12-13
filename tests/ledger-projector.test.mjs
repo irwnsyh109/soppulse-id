@@ -13,7 +13,6 @@ assert.equal(membershipAudit.issueCount,2,'audit must detect approved membership
 assert.ok(membershipAudit.issues.some(row=>row.code==='profile_without_membership'));
 assert.ok(membershipAudit.issues.some(row=>row.code==='orphan_pending_signup'));
 assert.equal(membershipAudit.recovery.automaticWrites,0,'membership audit must never mutate Firebase');
-assert.deepEqual(missingClaimAudit.recovery.profileRecoveryHints,[{employeeId:'EMP011',uid:'uidNoClaim123',status:'manual_review',nextStep:'Resolve membership/claim conflicts before recovery.',automaticRepair:false}],'missing claim must block profile recovery recommendation');
 const verifiedMissingProfileAudit=summarizeMembershipIntegrity({
   members:{uidVerified123:{empId:'EMP014',status:'approved'}},
   claims:{EMP014:{uid:'uidVerified123',empId:'EMP014',status:'approved'}},
@@ -28,6 +27,7 @@ const conflictingMissingProfileAudit=summarizeMembershipIntegrity({
 assert.equal(conflictingMissingProfileAudit.recovery.profileRecoveryHints[0].status,'manual_review','duplicate membership ownership must block replay recommendation');
 assert.ok(!membershipAudit.issues.some(row=>row.code==='claim_status_mismatch'),'valid approved/rejected claim states must not be flagged');
 const missingClaimAudit=summarizeMembershipIntegrity({members:{uidNoClaim123:{empId:'EMP011',status:'approved'}},employees:{EMP011:{id:'EMP011',name:'Dina'}}});
+assert.deepEqual(missingClaimAudit.recovery.profileRecoveryHints,[{employeeId:'EMP011',uid:'uidNoClaim123',status:'manual_review',nextStep:'Resolve membership/claim conflicts before recovery.',automaticRepair:false}],'missing claim must block profile recovery recommendation');
 assert.ok(missingClaimAudit.issues.some(row=>row.code==='membership_without_employee_id_claim'),'membership without an ID claim must be visible to Admin');
 const wrongClaimOwnerAudit=summarizeMembershipIntegrity({members:{uidOwner123:{empId:'EMP012',status:'approved'}},claims:{EMP012:{uid:'uidOther123',empId:'EMP012',status:'approved'}},employees:{EMP012:{id:'EMP012',name:'Eka'}}});
 assert.ok(wrongClaimOwnerAudit.issues.some(row=>row.code==='membership_employee_id_claim_owner_mismatch'),'claim owned by another UID must be detected');
