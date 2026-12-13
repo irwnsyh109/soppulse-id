@@ -18,4 +18,9 @@ assert.ok(scripts.length>=2,'v13 must retain its inline application scripts');
 for(const src of [...html.matchAll(/<script[^>]+src="([^"]+)"/gi)].map(m=>m[1])){
   if(src.startsWith('./'))assert.ok(fs.existsSync(new URL('../'+src.slice(2),import.meta.url)),'local script must resolve: '+src);
 }
+assert.match(html,/on\\(P_MONTHS,/,'monthly UI must subscribe to server-projected archives');
+const closeMonth=html.match(/async function closeMonth\\s*\\(\\)[\\s\\S]*?(?=function onLbFilter)/)?.[0]||'';
+assert.match(closeMonth,/command:'close_month'/,'monthly close must use the lease-fenced server archive command');
+assert.doesNotMatch(closeMonth,/saveMeta\\s*\\(/,'monthly close must not write metadata directly from the browser');
+assert.doesNotMatch(html,/function saveEmp\\s*\\(/,'generic employee writer must remain retired');
 console.log('SOPPulse v13 shell tests passed: build marker, consolidated responsive navigation, and core workflow wiring.');
