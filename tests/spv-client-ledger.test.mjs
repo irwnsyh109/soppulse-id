@@ -221,7 +221,8 @@ const monthCloseStart = html.indexOf('async function closeMonth() {');
 const monthCloseEnd = html.indexOf('\nfunction generateDemoMonthly()', monthCloseStart);
 assert.ok(monthCloseStart >= 0 && monthCloseEnd > monthCloseStart, 'month close handler must exist');
 const monthCloseCode = html.slice(monthCloseStart, monthCloseEnd);
-assert.ok(monthCloseCode.includes('await saveMeta()'), 'month close must use the typed store metadata command');
+assert.ok(monthCloseCode.includes("command:'close_month'"), 'month close must use the lease-fenced monthly archive command');
+assert.ok(!monthCloseCode.includes('saveMeta()'), 'month close must not bypass the server-owned archive command');
 assert.ok(!monthCloseCode.includes('saveEmp('), 'month close must not write employee profiles directly');
 assert.ok(!monthCloseCode.includes('upsertDailySnapshot('), 'month close must not pretend local snapshots are server persisted');
 
