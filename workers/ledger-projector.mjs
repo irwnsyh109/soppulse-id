@@ -122,7 +122,7 @@ export function summarizeMembershipIntegrity({members={},claims={},employees={},
     });
     const event=matchingApproval.length===1?matchingApproval[0]:null;
     const sourceVerified=identityMatches&&event;
-    return {employeeId:issue.employeeId,uid:issue.uid,status:!identityMatches?'manual_review':event?'approval_event_pending':'manual_review',eventId:event?String(event.eventId||''):null,approvalEventCount:matchingApproval.length,nextStep:!identityMatches?'Resolve membership/claim conflicts before recovery.':event?'A matching durable approval event exists; let the scheduled projector retry it. Do not create a profile manually.':'No unique matching pending approval event was found; use manual review and an authoritative source.',automaticRepair:false};
+    return {employeeId:issue.employeeId,uid:issue.uid,identityVerified:identityMatches,status:!identityMatches?'manual_review':event?'approval_event_pending':'manual_review',eventId:event?String(event.eventId||''):null,approvalEventCount:matchingApproval.length,nextStep:!identityMatches?'Resolve membership/claim conflicts before recovery.':event?'A matching durable approval event exists; let the scheduled projector retry it. Do not create a profile manually.':'No unique matching pending approval event was found; use manual review and an authoritative source.',automaticRepair:false};
   });
   return {ok:true,checked:{memberships:Object.keys(members||{}).length,claims:Object.keys(claims||{}).length,employees:Object.keys(employees||{}).length,pending:Object.keys(pending||{}).length,archives:Object.keys(archives||{}).length},issueCount:issues.length,counts,issues:issues.slice(0,200),truncated:issues.length>200,recovery:{profileRecoveryHints:recoveryHints,automaticWrites:0,readOnly:true},readOnly:true};
 }
@@ -151,7 +151,7 @@ export async function runMembershipIntegrityAudit(env){
   const audit=summarizeMembershipIntegrity({members,claims,employees,pending,archives,approvalEvents});
   if(approvalOutboxStatus!=='read'){
     audit.recovery.approvalOutboxStatus=approvalOutboxStatus;
-    audit.recovery.profileRecoveryHints=audit.recovery.profileRecoveryHints.map(hint=>hint.status==='approval_event_pending'?{...hint,status:'source_check_unavailable',eventId:null,nextStep:'Approval outbox could not be checked; do not replay or create a profile. Retry the audit later or use manual review.'}:hint.status==='identity_verified_source_check'?{...hint,status:'source_check_unavailable',nextStep:'Approval outbox could not be checked; do not replay or create a profile. Retry the audit later or use manual review.'}:hint);
+    audit.recovery.profileRecoveryHints=audit.recovery.profileRecoveryHints.map(hint=>hint.identityVerified?{...hint,status:'source_check_unavailable',eventId:null,nextStep:'Approval outbox could not be checked; do not replay or create a profile. Retry the audit later or use manual review.'}:hint);
   }else audit.recovery.approvalOutboxStatus='read';
   return {...audit,auditedAt:new Date().toISOString()};
 }
