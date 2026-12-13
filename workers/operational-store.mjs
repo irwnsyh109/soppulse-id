@@ -207,6 +207,10 @@ export class OperationalStore {
           if(rows.some(row=>!row.previousValues||!row.values||!row.reasons||keys.some(key=>!Number.isSafeInteger(Number(row.values[key]))||Number(row.values[key])>0||Number(row.values[key])< -15||Number(row.values[key])%5!==0||typeof row.reasons[key]!=='string'||row.reasons[key].length>240)))return json({ok:false,error:'Individual Audit history row is invalid'},400);
           normalizedPayload={employeeId,kind,assessment:{history:rows,values:Object.fromEntries(keys.map(key=>[key,Number(values[key])]))}};
         }
+      }else if(command==='update_store_meta'){
+        const isClosed=payload?.isClosed,lastUpdated=Number(payload?.lastUpdated);
+        if(typeof isClosed!=='boolean'||!Number.isSafeInteger(lastUpdated)||lastUpdated<0)return json({ok:false,error:'Store metadata payload is invalid'},400);
+        normalizedPayload={isClosed,lastUpdated};
       }else if(command==='append_operational_log'){
         const day=String(payload?.day||''),entry=payload?.entry;
         if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!entry||typeof entry!=='object'||Array.isArray(entry)||!/^[A-Za-z0-9_-]{8,128}$/.test(String(entry.id||'')))return json({ok:false,error:'Invalid operational log identity'},400);
