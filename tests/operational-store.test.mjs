@@ -221,6 +221,12 @@ const rulesCollision=await call({operation:'operational-commit',uid:uidA,session
 assert.equal(rulesCollision.status,409,'reused mutation ID with changed rules must be rejected');
 const badRules=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...operationEvent,eventId:'rules-update-0000002',payload:{pts:{...operationEvent.payload.pts,dirtyLight:5}}}});
 assert.equal(badRules.status,400,'positive area deductions must be rejected');
+const reversedSeverityRules=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...operationEvent,eventId:'rules-update-0000003',payload:{pts:{...operationEvent.payload.pts,dirtyMedium:-3}}}});
+assert.equal(reversedSeverityRules.status,400,'medium area deduction cannot be milder than light');
+const positiveQuizFail=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...operationEvent,eventId:'rules-update-0000004',payload:{pts:{...operationEvent.payload.pts,quizFail:5}}}});
+assert.equal(positiveQuizFail.status,400,'failed quiz rule cannot award positive points');
+const negativeQuizPass=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...operationEvent,eventId:'rules-update-0000005',payload:{pts:{...operationEvent.payload.pts,quizPass:-5}}}});
+assert.equal(negativeQuizPass.status,400,'passed quiz rule cannot deduct points');
 const staleRules=await call({operation:'operational-commit',uid:uidA,sessionId:stale.sessionId,generation:stale.generation,event:{...operationEvent,eventId:'rules-update-0000003'}});
 assert.equal(staleRules.status,409,'replaced SPV device cannot enqueue operational mutations');
 const operationsPage=await call({operation:'operations-outbox-read'});
