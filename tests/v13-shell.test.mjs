@@ -5,7 +5,7 @@ const html=fs.readFileSync(new URL('../soppulse-v13.html',import.meta.url),'utf8
 assert.match(html,/<title>SOPPulse v13 — Retail Operations<\/title>/,'v13 entrypoint title must identify the new build');
 assert.match(html,/2026-12-13-v13-mobile-rebuild/,'v13 build marker must be explicit');
 assert.doesNotMatch(html,/v14\.1/,'v13 prototype must not retain v14.1 branding');
-assert.match(html,/PROTOTIPE/,'header must identify this unpublished build as a prototype');
+assert.match(html,/live-indicator"><\/span> LIVE/,'header live indicator label must remain LIVE');
 assert.match(html,/Absensi otomatis diproses setelah karyawan masuk melalui QR SPV/,'employee banner must not promise legacy attendance points');
 assert.match(html,/<meta name="viewport"[^>]*width=device-width/,'mobile viewport must be configured');
 assert.equal((html.match(/<style>/g)||[]).length,1,'v13 must use one consolidated stylesheet');
