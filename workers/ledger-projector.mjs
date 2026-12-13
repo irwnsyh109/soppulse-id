@@ -206,7 +206,10 @@ async function projectTeamBalance(base,token,event){
     const etag=read.headers.get('etag');if(!etag)throw new Error('Team Ledger compare-and-set token is missing');
     const historyEntry={eventId:String(event.eventId||''),type:String(event.type||''),delta:Number(event.delta),severity:String(event.severity||''),employeeId:String(event.employeeId||''),scoreDate:day,createdAt:Number(event.createdAt)||Date.now(),attributionScope:'brand'};
     if(!/^[A-Za-z0-9_-]{16,128}$/.test(historyEntry.eventId)||!Number.isSafeInteger(historyEntry.delta))throw new Error('Team Ledger history event is invalid');
-    const month=day.slice(0,7),monthlyBalances={...(current.monthlyBalances||{})};
+    const month=day.slice(0,7);
+    if(current.monthlyBalances!==undefined&&current.monthlyBalances!==null&&(typeof current.monthlyBalances!=='object'||Array.isArray(current.monthlyBalances)))throw new Error('Team Ledger monthly balance map is invalid');
+    const monthlyBalances={...(current.monthlyBalances||{})};
+    for(const [key,value] of Object.entries(monthlyBalances))if(!/^\\d{4}-\\d{2}$/.test(key)||!Number.isSafeInteger(value))throw new Error('Team Ledger monthly balance entry is invalid');
     const previousMonth=Number(monthlyBalances[month]||0);
     if(!Number.isSafeInteger(previousMonth)||!Number.isSafeInteger(previousMonth+historyEntry.delta))throw new Error('Team Ledger monthly balance is invalid');
     monthlyBalances[month]=previousMonth+historyEntry.delta;
@@ -765,3 +768,5 @@ export default {
     ctx.waitUntil(runScheduledProjection(env).then(result=>console.log('SOPPulse coordinated projection:',JSON.stringify(result))).catch(error=>console.error('SOPPulse projection failed:',error?.message||error)));
   }
 };
+
+export { projectTeamBalance };
