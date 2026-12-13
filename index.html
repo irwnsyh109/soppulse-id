@@ -3033,14 +3033,22 @@ function openRulesEditor() {
   </div>`;
   $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
 }
-function saveRules() {
+async function saveRules() {
   if (!canPush()) return;
   const n = (id, f) => safeNumber($(id)?.value, f);
-  meta.rules = { pts: {
+  const pts = {
     dirtyLight:Math.min(0,n('rl-light',-5)), dirtyMedium:Math.min(0,n('rl-medium',-10)), dirtyHeavy:Math.min(0,n('rl-heavy',-15)),
     remedial:Math.max(0,n('rl-remedial',5)), quizPass:n('rl-pass',5), quizFail:n('rl-fail',-5)
-  } };
-  saveMeta(); closeEmployeeModal(); renderApp(); showToast('Aturan poin disimpan.', 'success');
+  };
+  try {
+    await commitSpvOperationalMutation({eventId:uid('OPR'),command:'update_point_rules',payload:{pts}});
+    meta.rules={pts};meta.lastUpdated=Date.now();lsSet(LS_META,meta);
+    if(syncChannel){try{syncChannel.postMessage({type:'META',ts:meta.lastUpdated});}catch(_){}}
+    closeEmployeeModal();renderApp();
+    showToast('Aturan poin diterima server dan masuk antrean sinkronisasi aman.', 'success');
+  } catch(error) {
+    showToast('Aturan poin tidak tersimpan: '+fbErr(error), 'warning');
+  }
 }
 
 /* ---------- destructive ---------- *//* ---------- destructive ---------- */
@@ -3808,6 +3816,23 @@ async function spvLeaseRequest(operation, tuple = null) {
   if (!response.ok || data.ok !== true) {
     const error = new Error(data.error || 'Validasi sesi SPV gagal.');
     error.status = response.status; throw error;
+  }
+  return data;
+}
+async function commitSpvOperationalMutation(event){
+  if(!spvLease||!firebaseAuth?.currentUser||firebaseAuth.currentUser.uid!==spvLease.uid)throw new Error('Session Lease SPV tidak aktif; perubahan operasional ditahan.');
+  const user=firebaseAuth.currentUser;
+  const response=await fetch(spvLeaseApiUrl()+'/api/spv/operations/commit',{
+    method:'POST',
+    headers:{'authorization':'Bearer '+await user.getIdToken(),'content-type':'application/json'},
+    body:JSON.stringify({sessionId:spvLease.sessionId,generation:spvLease.generation,event})
+  });
+  let data={};try{data=await response.json();}catch(_){}
+  if(!response.ok||data.ok!==true){
+    const error=new Error(data.error||'Mutasi operasional ditolak server.');
+    error.status=response.status;
+    if(response.status===409||response.status===401||response.status===403)await expireSpvLease('Sesi SPV tidak valid saat menyimpan perubahan operasional.');
+    throw error;
   }
   return data;
 }
