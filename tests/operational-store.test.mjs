@@ -154,14 +154,27 @@ assert.equal(deleteQueued.status,200,'active lease may enqueue an allowlisted ro
 assert.equal(deleteQueued.body.event.payload.employeeId,'EMP009');
 const badDelete=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...deleteMutation,eventId:'employee-delete-00002',payload:{employeeId:'../admins'}}});
 assert.equal(badDelete.status,400,'roster deletion command must reject path traversal targets');
+
+const requestDecision={eventId:'request-decision-0001',command:'decide_employee_request',payload:{
+  requestId:'APP0001',
+  request:{id:'APP0001',uid:'employee-user-123456',empId:'EMP001',type:'izin',note:'Keperluan keluarga',status:'approved',ts:Date.now(),reviewedAt:new Date().toISOString(),reviewedBy:'SPV'},
+  notification:{id:'NOTIF-000000000001',uid:'employee-user-123456',title:'Pengajuan disetujui',body:'Pengajuan izin Anda telah disetujui.',ts:Date.now(),read:false}
+}};
+const requestDecisionQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:requestDecision});
+assert.equal(requestDecisionQueued.status,200,'active SPV lease may enqueue employee request decisions');
+const badRequestDecision=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...requestDecision,eventId:'request-decision-0002',payload:{...requestDecision.payload,request:{...requestDecision.payload.request,uid:'../admins'}}}});
+assert.equal(badRequestDecision.status,400,'employee request decision must reject unsafe UID path components');
+
 const operationsAfterDelete=await call({operation:'operations-outbox-read'});
-assert.equal(operationsAfterDelete.body.items.length,2,'both accepted rules and roster commands must remain durable until projected');
+assert.equal(operationsAfterDelete.body.items.length,3,'both accepted rules and roster commands must remain durable until projected');
 
 const operationAck=await call({operation:'operations-outbox-ack',eventId:operationEvent.eventId});
 assert.equal(operationAck.status,200);
 assert.equal(operationAck.body.row.status,'acknowledged');
 const deleteAck=await call({operation:'operations-outbox-ack',eventId:deleteMutation.eventId});
 assert.equal(deleteAck.status,200);
+const requestDecisionAck=await call({operation:'operations-outbox-ack',eventId:requestDecision.eventId});
+assert.equal(requestDecisionAck.status,200);
 assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,0,'acknowledged operational mutations must not be replayed');
 
 console.log('OperationalStore Durable Object tests passed: shared coordinator, per-UID leases, simultaneous claims, stale fencing and release isolation.');
