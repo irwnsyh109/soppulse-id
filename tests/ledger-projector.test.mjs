@@ -13,6 +13,10 @@ assert.equal(membershipAudit.issueCount,2,'audit must detect approved membership
 assert.ok(membershipAudit.issues.some(row=>row.code==='profile_without_membership'));
 assert.ok(membershipAudit.issues.some(row=>row.code==='orphan_pending_signup'));
 assert.ok(!membershipAudit.issues.some(row=>row.code==='claim_status_mismatch'),'valid approved/rejected claim states must not be flagged');
+const missingClaimAudit=summarizeMembershipIntegrity({members:{uidNoClaim123:{empId:'EMP011',status:'approved'}},employees:{EMP011:{id:'EMP011',name:'Dina'}}});
+assert.ok(missingClaimAudit.issues.some(row=>row.code==='membership_without_employee_id_claim'),'membership without an ID claim must be visible to Admin');
+const wrongClaimOwnerAudit=summarizeMembershipIntegrity({members:{uidOwner123:{empId:'EMP012',status:'approved'}},claims:{EMP012:{uid:'uidOther123',empId:'EMP012',status:'approved'}},employees:{EMP012:{id:'EMP012',name:'Eka'}}});
+assert.ok(wrongClaimOwnerAudit.issues.some(row=>row.code==='membership_employee_id_claim_owner_mismatch'),'claim owned by another UID must be detected');
 const malformedAudit=summarizeMembershipIntegrity({
   members:{badMembership:null,missingEmployeeId:{status:'pending'}},
   claims:{EMP006:null},pending:{EMP007:[]},archives:{EMP008:'broken'}
