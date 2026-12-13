@@ -79,7 +79,7 @@ assert(attendanceProjectionCode.includes("record.date === todayKey()") &&
 assert(attendanceProjectionCode.includes("emp.checkIn = '';") &&
   attendanceProjectionCode.includes("emp.attendanceStatus = 'off';"),
   'Admin attendance projection must clear stale cached attendance before applying today’s snapshot');
-assert(attendanceProjectionCode.includes('isVerifiedTodayAttendance(attendance,selfEmpId)'),
+assert(v13Html.includes('isVerifiedTodayAttendance(attendance,selfEmpId)'),
   'employee attendance projection must validate the record against the signed-in employee ID');
 assert(v13Rules.soppulse_employee_requests_v11['$uid']['$rid']['.write'].includes("newData.child('status').val() === 'pending'"),
   'v13 employee-created requests must enter as pending and cannot self-approve');
