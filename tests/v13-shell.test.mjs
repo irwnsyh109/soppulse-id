@@ -82,6 +82,7 @@ assert.match(html,/function renderAdminSecurityPanel\s*\(/,'Admin security statu
 assert.match(html,/\['Session Lease',spvLease\?/,'security panel must display Session Lease state');
 assert.doesNotMatch(html,/\['history','🗂','Riwayat'\],\['admin-settings'/,'ordinary SPV extra menu must not expose Admin settings');
 
+assert.match(html,/const pendingAudit=\(e\.checks\?\.individualAuditHistory\|\|\[\]\)\.some\(row=>row\?\.ledgerStatus==='pending'[\s\S]*?if\(pendingAudit\)\{showToast\('Masih ada Audit Individu yang belum masuk Ledger/,'a new Individual Audit must be blocked until any prior Ledger event is reconciled');
 console.log('SOPPulse v13 shell tests passed: build marker, consolidated responsive navigation, and core workflow wiring.');
 
 assert.match(html,/membership Firebase dinonaktifkan/,'Admin must be told employee membership is disabled during profile removal');
