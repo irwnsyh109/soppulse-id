@@ -1113,6 +1113,7 @@ let requests = [];
 let appeals = [];
 let selectedEmpId = '';
 let lbPage = 1, monthlyPage = 1, monthlyMonth = thisMonth();
+let monthlyArchives = {};
 let currentMode = 'spv';
 let userRole = null;
 let isSpvUnlocked = false;
@@ -2513,7 +2514,13 @@ function monthAggregate(mon) {
   // Operational SPV rankings must use verified server QR-attendance Ledger snapshots only.
   const legacy = userRole === 'guest' ? lsGet(LS_MONTH(mon), {}) : {};
   const aggregate = {};
+  const archivedMonth=monthlyArchives&&monthlyArchives[mon]&&monthlyArchives[mon].schemaVersion===2&&monthlyArchives[mon].source==='server_daily_snapshots'?monthlyArchives[mon]:null;
   empList().forEach(emp => {
+    const archivedEmployee=archivedMonth?.employees?.[emp.id];
+    if(archivedEmployee){
+      aggregate[emp.id]={days:Number(archivedEmployee.days)||0,net:Number(archivedEmployee.net)||0,snapshotCount:Number(archivedEmployee.snapshotCount)||0,source:'server_archive'};
+      return;
+    }
     const snapshots = Object.values(emp.dailySnapshots || {})
       .filter(s => s && s.schemaVersion >= 2 && s.source === 'qr_attendance_v2' && s.date && String(s.date).slice(0, 7) === mon && Number.isFinite(Number(s.netScore)));
     const demoEmployee = legacy && legacy.demo && legacy.employees ? legacy.employees[emp.id] : null;
@@ -2581,7 +2588,7 @@ function renderMonthly() {
       <p class="text-xl font-black mt-1">${r.net.toFixed(1)} poin bersih</p>
     </div>`).join('') : '<p class="col-span-full text-xs text-slate-400 text-center py-3">Belum ada snapshot harian. Arsip rata-rata lama tidak dapat dikonversi menjadi total bersih.</p>';
   }
-  if ($('monthly-status-pill')) $('monthly-status-pill').textContent = monthlyMonth === thisMonth() ? 'Berjalan' : 'Arsip';
+  if ($('monthly-status-pill')) $('monthly-status-pill').textContent = monthlyArchives?.[monthlyMonth]?.source === 'server_daily_snapshots' ? 'Arsip Terkunci' : (monthlyMonth === thisMonth() ? 'Berjalan' : 'Snapshot');
 }
 function onLbFilter() { lbPage = 1; renderLeaderboard(); }
 function onMonthlyFilter() { monthlyPage = 1; renderMonthly(); }
@@ -4029,6 +4036,7 @@ function attachRealtimeListeners() {
   };
   on(P_META, v => { if (v && typeof v === 'object') { const incomingDate=String(v.date || meta.date || ''); const dateChanged=!!incomingDate && incomingDate!==lastMetaDateSeen; meta = { ...meta, ...v }; if(meta.scoreReset?.status==='completed'&&Number(meta.scoreReset.version)>=ZERO_SCORE_RESET_VERSION)applyZeroScoreResetCache(); if(dateChanged){ lastMetaDateSeen=incomingDate; if(meta.date !== todayKey()) maybeRolloverDay(); else if(isAdminSession) refreshTodayAttendance(); } renderApp(); } });
   if (isAdminSession) {
+    on(P_MONTHS, v => { monthlyArchives = v && typeof v === 'object' && !Array.isArray(v) ? v : {}; renderMonthly(); });
     on(P_EMP, v => {
       // Admin membaca direktori; employee tidak pernah subscribe ke seluruh direktori.
       const cloudEmployees = {};
