@@ -59,6 +59,10 @@ assert.equal(v13Rules.soppulse_disabled_employees_v1['.write'], false,
   'v13 disabled employee recovery archive must not be client-writable');
 assert(v13Rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes('!data.exists()'),
   'v13 employees may create attendance once but cannot overwrite their check-in record');
+assert(v13Rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes("$day === newData.child('date').val()"),
+  'v13 attendance path date must match the date stored in the record');
+assert(v13Rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes("newData.child('status').val() === 'present'"),
+  'v13 employees may only self-create a present check-in, not self-assign leave or absence');
 assert(v13Rules.soppulse_employee_requests_v11['$uid']['$rid']['.write'].includes("newData.child('status').val() === 'pending'"),
   'v13 employee-created requests must enter as pending and cannot self-approve');
 assert.equal(v13Rules.soppulse_admins['$uid']['.write'], false,
