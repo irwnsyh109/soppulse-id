@@ -977,6 +977,7 @@ let employees = {};
 let todayAttendanceByEmp = {};
 let rolloverBusy = false, rolloverTimerStarted = false, snapshotDateOverride = '', lastMetaDateSeen = '';
 let logs = [];
+let teamLedgerReports = null, teamLedgerReportsLoading = false, teamLedgerReportsError = '', teamLedgerReportsLoadedAt = 0;
 let requests = [];
 let appeals = [];
 let selectedEmpId = '';
@@ -1843,7 +1844,41 @@ function setupUnifiedPanels() {
     logsPanel.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-5';
     logsPanel.innerHTML = `<div class="flex items-center justify-between gap-2 mb-3"><div><h3 class="text-sm font-extrabold text-slate-900">Log Aktivitas & Audit</h3><p class="text-[11px] text-slate-500">Jejak tindakan SPV dan aktivitas sistem yang sedang tersedia.</p></div><span id="report-log-count" class="text-[11px] text-slate-500"></span></div><div id="report-log-list" class="space-y-2 max-h-[520px] overflow-y-auto custom-scroll"></div>`;
     report.appendChild(logsPanel);
+    const teamPanel=document.createElement('section');
+    teamPanel.id='report-team-ledger';
+    teamPanel.className='bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-5';
+    teamPanel.innerHTML=`<div class="flex flex-wrap items-center justify-between gap-2 mb-3"><div><h3 class="text-sm font-extrabold text-slate-900">Saldo Brand / Tim</h3><p class="text-[11px] text-slate-500">Saldo bersama dari Audit Area dan Perbaikan Area Plus. Terpisah dari poin individu.</p></div><div class="flex gap-2"><button type="button" onclick="loadTeamLedgerReports(true)" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">↻ Refresh</button><button type="button" onclick="exportTeamLedgerCsv()" class="px-3 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">↓ CSV Brand/Tim</button></div></div><div id="report-team-ledger-summary" class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3"></div><div id="report-team-ledger-list" class="overflow-x-auto"><p class="text-xs text-slate-400 py-4 text-center">Memuat saldo Brand/Tim…</p></div><p id="report-team-ledger-status" class="text-[10px] text-slate-400 mt-2"></p>`;
+    report.appendChild(teamPanel);
   }
+}
+async function loadTeamLedgerReports(force=false){
+  if(!firebaseDb||!authKnown||!currentUser){teamLedgerReportsError='Login Firebase diperlukan untuk membaca saldo Brand/Tim.';renderTeamLedgerReport();return;}
+  if(teamLedgerReportsLoading)return;
+  if(!force&&teamLedgerReports!==null&&Date.now()-teamLedgerReportsLoadedAt<30000){renderTeamLedgerReport();return;}
+  teamLedgerReportsLoading=true;teamLedgerReportsError='';
+  try{
+    const snap=await firebaseDb.ref('soppulse_v11/teamLedgerProjection').get();
+    teamLedgerReports=snap.exists()&&snap.val()&&typeof snap.val()==='object'?snap.val():{};
+    teamLedgerReportsLoadedAt=Date.now();
+  }catch(error){teamLedgerReportsError='Saldo Brand/Tim tidak dapat dimuat: '+fbErr(error);}
+  finally{teamLedgerReportsLoading=false;renderTeamLedgerReport();}
+}
+function renderTeamLedgerReport(){
+  const root=$('report-team-ledger-list'),summary=$('report-team-ledger-summary'),status=$('report-team-ledger-status');
+  if(!root)return;
+  if(teamLedgerReportsLoading){root.innerHTML='<p class="text-xs text-slate-400 py-4 text-center">Memuat saldo Brand/Tim…</p>';return;}
+  if(teamLedgerReportsError){root.innerHTML='<p class="text-xs text-amber-700 py-3">'+escapeHtml(teamLedgerReportsError)+'</p>';if(status)status.textContent='Periksa koneksi dan hak akses Firebase, lalu tekan Refresh.';if(summary)summary.innerHTML='';return;}
+  const rows=Object.entries(teamLedgerReports||{}).map(([id,row])=>({id,...(row||{})})).filter(row=>Number.isSafeInteger(Number(row.ledgerBalance))&&row.ledgerVersion>0).sort((a,b)=>Number(b.ledgerBalance)-Number(a.ledgerBalance)||String(a.brand||'').localeCompare(String(b.brand||''),'id'));
+  const total=rows.reduce((sum,row)=>sum+Number(row.ledgerBalance||0),0),today=rows.reduce((sum,row)=>sum+Number(row.dailyBalances?.[todayKey()]||0),0);
+  if(summary)summary.innerHTML=`<div class="rounded-xl bg-slate-50 border p-3"><span class="block text-[10px] text-slate-500">Brand/Tim aktif</span><b class="text-lg">${rows.length}</b></div><div class="rounded-xl bg-slate-50 border p-3"><span class="block text-[10px] text-slate-500">Saldo gabungan</span><b class="text-lg">${total>0?'+':''}${total}</b></div><div class="rounded-xl bg-slate-50 border p-3 col-span-2 sm:col-span-1"><span class="block text-[10px] text-slate-500">Perubahan hari ini</span><b class="text-lg">${today>0?'+':''}${today}</b></div>`;
+  root.innerHTML=rows.length?`<table class="w-full text-left text-xs"><thead><tr class="border-b text-[10px] uppercase tracking-wide text-slate-500"><th class="py-2 pr-3">Brand / Tim</th><th class="py-2 px-2">Divisi</th><th class="py-2 px-2 text-right">Hari ini</th><th class="py-2 pl-2 text-right">Saldo</th></tr></thead><tbody>${rows.map(row=>{const day=Number(row.dailyBalances?.[todayKey()]||0),balance=Number(row.ledgerBalance||0);return `<tr class="border-b last:border-0"><td class="py-3 pr-3"><b class="block">${escapeHtml(row.brand||'Brand tidak bernama')}</b><span class="text-[10px] text-slate-400">${escapeHtml(row.teamId||row.id)}</span></td><td class="py-3 px-2">${escapeHtml(row.division||'—')}</td><td class="py-3 px-2 text-right ${day<0?'text-rose-600':day>0?'text-emerald-700':'text-slate-500'}">${day>0?'+':''}${day}</td><td class="py-3 pl-2 text-right font-extrabold ${balance<0?'text-rose-600':balance>0?'text-emerald-700':'text-slate-700'}">${balance>0?'+':''}${balance}</td></tr>`;}).join('')}</tbody></table>`:'<p class="text-xs text-slate-400 py-4 text-center">Belum ada transaksi saldo Brand/Tim.</p>';
+  if(status)status.textContent='Versi Ledger tersinkron • diperbarui '+(teamLedgerReportsLoadedAt?new Date(teamLedgerReportsLoadedAt).toLocaleTimeString('id-ID'):'—')+'.';
+}
+function exportTeamLedgerCsv(){
+  const rows=Object.entries(teamLedgerReports||{}).map(([id,row])=>[row.brand||'',row.division||'',id,Number(row.dailyBalances?.[todayKey()]||0),Number(row.ledgerBalance||0),Number(row.ledgerVersion||0),row.updatedAt?new Date(Number(row.updatedAt)).toISOString():'']);
+  if(!rows.length){showToast('Belum ada saldo Brand/Tim untuk diekspor.','warning');return;}
+  downloadBlob('soppulse_brand_team_ledger_'+todayKey()+'.csv',toCSV([['Brand','Divisi','Team ID','Poin Hari Ini','Saldo Ledger','Versi Ledger','Diperbarui'],...rows]),'text/csv;charset=utf-8');
+  showToast('Rekap saldo Brand/Tim diunduh.','success');
 }
 function renderReportLog() {
   const root = $('report-log-list');
@@ -2844,7 +2879,7 @@ function exportMonthlyCsv() {
 }
 function exportArchivesJson() {
   const data = { schemaVersion: 2, app: 'SOPPulse', exportedAt: new Date().toISOString(),
-    meta, employees, logs, requests, appeals,
+    meta, employees, logs, requests, appeals, teamLedgerReports,
     pendingSignups: isAdminSession ? pendingSignups : undefined,
     monthlyArchives: Object.keys(localStorage).filter(k => k.startsWith(LS_MONTH(''))).reduce((o,k)=>{ try{o[k]=JSON.parse(localStorage.getItem(k));}catch(_){} return o; },{})
   };
@@ -4567,6 +4602,8 @@ function renderApp() {
   renderApprovalQueue();
   renderSignupQueue();
   renderReportLog();
+  renderTeamLedgerReport();
+  if(currentMode==='analytics'&&firebaseDb&&authKnown&&!teamLedgerReportsLoading&&(teamLedgerReports===null||Date.now()-teamLedgerReportsLoadedAt>30000))loadTeamLedgerReports(false);
   updateNetBadge();
 }
 
@@ -4660,7 +4697,7 @@ Object.assign(window, {
   approveSignup, approveAllSignups, openEmployeeModal, closeEmployeeModal,
   changeLbPage, changeMonth, changeMonthlyPage, closeMonth, generateDemoMonthly,
   clearDemoMonthly,
-  exportLeaderboardCsv, exportMonthlyCsv, exportArchivesJson, openExportHub,
+  exportLeaderboardCsv, exportMonthlyCsv, exportArchivesJson, exportTeamLedgerCsv, loadTeamLedgerReports, openExportHub,
   openAuditHub, auditTab, openClaimsList, openPointCorrection, applyPointCorrection,
   openPointHistory, openRulesEditor, saveRules, deleteEmployee, resetEmployeePassword,
   applyResetPw, resetEmpDevice, showEmpSignup, submitEmployeeId, submitEmployeeSignup,
