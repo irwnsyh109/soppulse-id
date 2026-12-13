@@ -3036,8 +3036,8 @@ function openPointCorrection() {
     <h3 class="text-lg font-extrabold">✏️ Koreksi Poin — ${escapeHtml(e.name)}</h3>
     <button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
   </div>
-  <label class="block text-[11px] font-bold text-slate-600 mb-1">Penyesuaian manual (poin, boleh negatif)</label>
-  <input id="pc-adj" type="number" value="${safeNumber(e.manualAdj,0)}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 mb-2" />
+  <label class="block text-[11px] font-bold text-slate-600 mb-1">Koreksi poin (delta, boleh negatif)</label>
+  <input id="pc-adj" type="number" value="0" placeholder="Contoh: 5 atau -3" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 mb-2" />
   <label class="block text-[11px] font-bold text-slate-600 mb-1">Alasan</label>
   <input id="pc-reason" type="text" maxlength="200" placeholder="Alasan koreksi" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 mb-3" />
   <div class="flex justify-end gap-2">
