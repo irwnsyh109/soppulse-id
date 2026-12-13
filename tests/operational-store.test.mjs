@@ -235,6 +235,6 @@ const badAuditState=await call({operation:'operational-commit',uid:uidA,sessionI
 assert.equal(badAuditState.status,400,'employee audit-state command must reject unknown fields');
 const staleLeaseAuditState=await call({operation:'operational-commit',uid:uidA,sessionId:stale.sessionId,generation:stale.generation,event:{...auditStateMutation,eventId:'employee-audit-state-0004'}});
 assert.equal(staleLeaseAuditState.status,409,'stale SPV session must not enqueue employee audit-state mutations');
-assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,10,'accepted employee audit-state mutation must be durable alongside other operations');
+assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,1,'accepted employee audit-state mutation must be durable until projected');
 assert.equal((await call({operation:'operations-outbox-ack',eventId:auditStateMutation.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,0,'employee audit-state mutation must leave outbox after acknowledgement');
