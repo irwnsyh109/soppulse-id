@@ -42,7 +42,7 @@ assert.match(html,/const ADMIN_NAV_TARGETS = \{'admin-dashboard':'analytics','ad
 assert.match(html,/function setupAdminAccessPanel\s*\(/,'Admin access center must be created');
 assert.match(html,/function renderAdminAccessPanel\s*\(/,'Admin access center must show the current verified identity');
 assert.match(html,/function refreshAdminProjectionStatus\s*\(/,'Admin must be able to inspect server-side signup projection status');
-assert.match(html,/api\\/admin\\/operations\\/status/,'projection status must come from the Admin-authenticated Worker endpoint');
+assert.ok(html.includes('/api/admin/operations/status'),'projection status must come from the Admin-authenticated Worker endpoint');
 assert.match(html,/Menunggu proyeksi server/,'pending approval projection must be clearly distinguished from completed Firebase sync');
 assert.match(html,/refreshAdminProjectionStatus\(\);/,'signup decisions must refresh the server projection status');
 assert.match(html,/if \(!isAdminSession \|\| adminProvisional \|\| userRole !== 'spv' \|\| !isSpvUnlocked\)/,'signup queue must fail closed outside a verified Admin SPV session');
