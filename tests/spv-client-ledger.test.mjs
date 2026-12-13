@@ -104,7 +104,7 @@ assert.ok(html.slice(leaseCheckStart, leaseCheckEnd).includes('await expireSpvLe
 
 
 const auditStateHelperStart=html.indexOf('async function commitEmployeeAuditState(emp, previousChecks)');
-const auditStateHelperEnd=html.indexOf('\\n}',auditStateHelperStart);
+const auditStateHelperEnd=html.indexOf('\n}',auditStateHelperStart);
 assert.ok(auditStateHelperStart>=0&&auditStateHelperEnd>auditStateHelperStart,'employee Audit Area must use a typed state command');
 const auditStateHelper=html.slice(auditStateHelperStart,auditStateHelperEnd);
 assert.ok(auditStateHelper.includes("command: 'update_employee_audit_state'"),'Audit Area state must be lease-fenced by the server');
@@ -117,11 +117,11 @@ assert.ok(html.slice(dirtyHandlerStart,dirtyHandlerEnd).includes('commitEmployee
 for(const handler of ['async function addAreaFinding()','async function addAreaImprovement()','async function removeAreaImprovement(id)','async function removeAreaFinding(id)']){
   const at=html.indexOf(handler);
   assert.ok(at>=0,handler+' must exist');
-  const end=html.indexOf('\\n',at);
+  const end=html.indexOf('\n',at);
   assert.ok(html.slice(at,end<0?html.length:end).includes('commitEmployeeAuditState'),handler+' must use the lease-fenced audit command');
 }
 const operationalPatchStart=html.indexOf('function employeeOperationalPatch(emp)');
-const operationalPatchEnd=html.indexOf('\\n}',operationalPatchStart);
+const operationalPatchEnd=html.indexOf('\n}',operationalPatchStart);
 assert.ok(operationalPatchStart>=0&&operationalPatchEnd>operationalPatchStart);
 assert.ok(html.slice(operationalPatchStart,operationalPatchEnd).includes('delete patch.checks'),'generic employee writes must not overwrite command-owned checks');
 assert.ok(html.includes('retain its server-projected records'),'syncEmp must preserve operational Audit Area state');
