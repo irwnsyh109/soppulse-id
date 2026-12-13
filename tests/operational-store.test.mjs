@@ -21,7 +21,9 @@ assert.equal(adminStatus.body.pendingApprovalCount,1,'Admin status must count pe
 assert.equal(adminStatus.body.pending[0].employeeId,'EMP009');
 assert.equal(adminStatus.body.pending[0].command,'approve_signup');
 assert.equal(JSON.stringify(adminStatus.body).includes('private-uid-must-not-leak'),false,'Admin status must not expose Firebase UID or full mutation payload');
-storage.data.set('operation:outbox:signup-event-000001',{eventId:'signup-event-000001',status:'acknowledged',createdAt:2000,sequence:1002});
+for(let i=0;i<1001;i++)storage.data.delete('operation:outbox:archived-'+String(i).padStart(4,'0'));
+storage.data.delete('operation:outbox:signup-event-000001');
+storage.data.delete('operation:event:signup-event-000001');
 const lockA='projector-run-lock-0001',lockB='projector-run-lock-0002';
 assert.equal((await call({operation:'projector-lock-acquire',lockId:lockA,ttlMs:60000})).status,200);
 assert.equal((await call({operation:'projector-lock-acquire',lockId:lockB,ttlMs:60000})).status,409);
