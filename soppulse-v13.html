@@ -986,7 +986,7 @@ let spvName = '';
 let firebaseDb = null, firebaseAuth = null, firebaseStorage = null, currentUser = null;
 let isFirebaseConnected = false;
 let pendingListener = null, pendingSignups = {};
-let selfRequestListener = null;
+let selfRequestListener = null, selfMembershipListener = null, employeeMembershipEnding = false;
 let serverEmployeeRequests = [], serverLegacyAppeals = [];
 let empIdentity = '', empToken = '';
 let selfEmpId = null;
@@ -1584,8 +1584,8 @@ async function doLogout() {
     isSpvUnlocked = false; spvName = ''; warnedNoAdmin = false;
     try { sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
     if (wasEmp) {
-      stopEmployeeIdleWatch(); try { selfRequestListener?.off(); } catch(_) {}
-      selfRequestListener = null; selfEmpId = null; empIdentity = '';
+      stopEmployeeIdleWatch(); try { selfRequestListener?.off(); selfMembershipListener?.off(); } catch(_) {}
+      selfRequestListener = null; selfMembershipListener = null; employeeMembershipEnding = false; selfEmpId = null; empIdentity = '';
       try { localStorage.removeItem(LS_EMP_IDENTITY); localStorage.removeItem(LS + 'emp_token'); } catch(_) {}
     }
     document.body.classList.remove('guest-only'); $('guest-app')?.classList.add('hidden');
@@ -3044,8 +3044,8 @@ async function resolveEmployeeAccess() {
     catch (e) { msg.textContent = 'Sesi lama belum berhasil ditutup. Muat ulang halaman atau coba lagi: ' + fbErr(e); msg.classList.remove('hidden'); return; }
   }
   selfEmpId = null;
-  try { selfRequestListener?.off(); } catch(_) {}
-  selfRequestListener = null;
+  try { selfRequestListener?.off(); selfMembershipListener?.off(); } catch(_) {}
+  selfRequestListener = null; selfMembershipListener = null; employeeMembershipEnding = false;
   msg.textContent = 'QR valid. Silakan masuk menggunakan ID dan password karyawan.';
   msg.classList.remove('hidden'); form.classList.remove('hidden');
   if ($('emp-id-input')) $('emp-id-input').value = '';
@@ -3136,6 +3136,7 @@ async function submitEmployeeId() {
     currentMode = 'employee';
     listenSig = ''; syncListenersToAuth();
     attachSelfRequestListener(firebaseAuth.currentUser.uid);
+    attachSelfMembershipListener(firebaseAuth.currentUser.uid);
     startEmployeeIdleWatch();
     safeRoleUrl('employee');
     showRoleLanding(false);
@@ -3230,6 +3231,43 @@ async function submitSelfRequest(type) {
   } catch (err) {
     showToast('Pengajuan gagal dikirim: ' + fbErr(err), 'warning');
   }
+}
+async function revokeEmployeeMembershipSession(reason) {
+  if (employeeMembershipEnding) return;
+  employeeMembershipEnding = true;
+  stopEmployeeIdleWatch();
+  try { selfRequestListener?.off(); selfMembershipListener?.off(); } catch(_) {}
+  selfRequestListener = null; selfMembershipListener = null;
+  try {
+    if (firebaseAuth?.currentUser && firebaseAuth.currentUser.uid === lastAuthUid) {
+      await withTimeout(firebaseAuth.signOut(), 10000);
+      await settleAuthFor(null);
+    }
+  } catch(error) { console.warn('Employee membership revocation sign-out', error); }
+  selfEmpId = null; empIdentity = '';
+  userRole = 'employee'; currentMode = 'employee';
+  $('emp-gate')?.classList.remove('hidden');
+  if ($('emp-gate-form')) $('emp-gate-form').classList.remove('hidden');
+  if ($('emp-gate-msg')) { $('emp-gate-msg').textContent = reason; $('emp-gate-msg').classList.remove('hidden'); }
+  showToast(reason, 'warning');
+  employeeMembershipEnding = false;
+}
+function attachSelfMembershipListener(uid) {
+  if (!firebaseDb || !uid) return;
+  try { selfMembershipListener?.off(); } catch(_) {}
+  selfMembershipListener = firebaseDb.ref(P_MEMBERS + '/' + uid);
+  selfMembershipListener.on('value', snap => {
+    if (firebaseAuth?.currentUser?.uid !== uid || !selfEmpId || employeeMembershipEnding) return;
+    const member = snap.val();
+    if (!member || member.status !== 'approved' || String(member.empId || '').toUpperCase() !== String(selfEmpId).toUpperCase()) {
+      const reason = member?.status === 'disabled'
+        ? 'Akses akun dinonaktifkan oleh Admin. Sesi telah ditutup.'
+        : 'Keanggotaan tidak lagi aktif atau tidak cocok. Sesi telah ditutup; hubungi Admin.';
+      revokeEmployeeMembershipSession(reason);
+    }
+  }, error => {
+    showToast('Status keanggotaan tidak dapat dipantau: ' + fbErr(error), 'warning');
+  });
 }
 function attachSelfRequestListener(uid) {
   if (!firebaseDb || !uid) return;
