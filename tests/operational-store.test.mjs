@@ -235,6 +235,13 @@ const badAuditState=await call({operation:'operational-commit',uid:uidA,sessionI
 assert.equal(badAuditState.status,400,'employee audit-state command must reject unknown fields');
 const staleLeaseAuditState=await call({operation:'operational-commit',uid:uidA,sessionId:stale.sessionId,generation:stale.generation,event:{...auditStateMutation,eventId:'employee-audit-state-0004'}});
 assert.equal(staleLeaseAuditState.status,409,'stale SPV session must not enqueue employee audit-state mutations');
-assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,1,'accepted employee audit-state mutation must be durable until projected');
+const auditStateMutation2={...auditStateMutation,eventId:'employee-audit-state-0005',payload:{...auditStateMutation.payload,expectedRevision:1,state:{...auditStateMutation.payload.state,dirtyCount:3}}};
+const auditStateQueued2=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:auditStateMutation2});
+assert.equal(auditStateQueued2.status,200,'next audit-state revision may queue before the previous projection is acknowledged');
+const pendingAuditItems=(await call({operation:'operations-outbox-read'})).body.items;
+assert.equal(pendingAuditItems.length,2,'both accepted employee audit-state revisions must remain durable until projected');
+assert.deepEqual(pendingAuditItems.map(item=>item.event.payload.revision),[1,2],'operational outbox must preserve accepted revision order for consecutive employee audit mutations');
+assert.ok(pendingAuditItems[0].outbox.sequence<pendingAuditItems[1].outbox.sequence,'operational outbox must expose monotonically increasing acceptance sequence');
 assert.equal((await call({operation:'operations-outbox-ack',eventId:auditStateMutation.eventId})).status,200);
+assert.equal((await call({operation:'operations-outbox-ack',eventId:auditStateMutation2.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,0,'employee audit-state mutation must leave outbox after acknowledgement');
