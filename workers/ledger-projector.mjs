@@ -617,11 +617,11 @@ export async function runScheduledProjection(env){
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
-    if(!['/internal/ledger/reset','/internal/ledger/reset/complete'].includes(url.pathname))return new Response('Not found',{status:404});
+    if(!['/internal/ledger/reset','/internal/ledger/reset/complete','/internal/membership/audit'].includes(url.pathname))return new Response('Not found',{status:404});
     if(request.method!=='POST')return new Response('Method not allowed',{status:405});
     if(!await secretMatches(request.headers.get('x-ledger-projector-token')||'',String(env.LEDGER_PROJECTOR_TOKEN||'')))return new Response(JSON.stringify({ok:false,error:'Projector authorization required'}),{status:401,headers:{'content-type':'application/json','cache-control':'no-store'}});
     try{
-      const result=url.pathname==='/internal/ledger/reset'?await resetLedgerProjection(env):await completeScoreResetProjection(env);
+      const result=url.pathname==='/internal/membership/audit'?await runMembershipIntegrityAudit(env):url.pathname==='/internal/ledger/reset'?await resetLedgerProjection(env):await completeScoreResetProjection(env);
       return new Response(JSON.stringify({ok:true,...result}),{status:200,headers:{'content-type':'application/json','cache-control':'no-store'}});
     }catch(error){
       return new Response(JSON.stringify({ok:false,error:String(error?.message||error).slice(0,240)}),{status:503,headers:{'content-type':'application/json','cache-control':'no-store'}});
