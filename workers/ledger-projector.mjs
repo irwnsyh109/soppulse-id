@@ -450,7 +450,7 @@ export async function runOperationalProjection(env){
         if(duplicateMemberships.length)throw new Error('Signup approval conflict: another Firebase UID already owns this employee ID');
         if(claim&&(String(claim.uid||'')!==uid||String(claim.empId||'')!==employeeId||String(claim.status||'')!==status))throw new Error('Signup approval conflict: employee ID is already claimed by another account or lifecycle state');
         const memberAlreadyApplied=member?.status===status&&String(member?.empId||'')===employeeId&&!pending;
-        const employeeAlreadyApplied=status==='rejected'||(existingEmployee&&String(existingEmployee.id||'')===employeeId&&String(existingEmployee.name||'')===String(employee?.name||'')&&String(existingEmployee.division||'')===String(employee?.division||''));
+        const employeeAlreadyApplied=status==='rejected'?!existingEmployee:(!!existingEmployee&&String(existingEmployee.id||'')===employeeId&&String(existingEmployee.name||'')===String(employee?.name||'')&&String(existingEmployee.division||'')===String(employee?.division||''));
         if(memberAlreadyApplied&&employeeAlreadyApplied&&claim){
           target={ok:true};
         }else{
