@@ -445,7 +445,11 @@ export async function runOperationalProjection(env){
       await callOutbox(apiUrl.toString(),'/internal/operations/outbox/ack',apiToken,{eventId:event.eventId});
       processed++;acknowledged++;
     }catch(error){
-      failed++;failures.push({eventId:String(event?.eventId||'unknown').slice(0,128),error:String(error?.message||error).slice(0,200)});
+      failed++;
+      const message=String(error?.message||error).replace(/[\\r\\n\\t]+/g,' ').slice(0,200);
+      failures.push({eventId:String(event?.eventId||'unknown').slice(0,128),error:message});
+      try{await callOutbox(apiUrl.toString(),'/internal/operations/outbox/fail',apiToken,{eventId:event?.eventId,error:message});}
+      catch(reportError){failures.push({eventId:String(event?.eventId||'unknown').slice(0,128),error:'Failure diagnostic could not be persisted: '+String(reportError?.message||reportError).slice(0,140)});}
     }
   }
   return {status:failed?'processed_with_errors':'processed',processed,failed,acknowledged,at:new Date().toISOString()};
