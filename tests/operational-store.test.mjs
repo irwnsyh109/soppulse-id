@@ -129,4 +129,27 @@ assert.equal(repeatedReset.status,200);
 assert.equal(repeatedReset.body.alreadyReset,true,'reset is one-time and idempotent');
 assert.equal((await call({operation:'outbox-read'})).body.items.length,1,'repeated reset must preserve new transactions');
 
+
+const operationEvent={eventId:'rules-update-0000001',command:'update_point_rules',payload:{pts:{dirtyLight:-5,dirtyMedium:-10,dirtyHeavy:-15,remedial:5,quizPass:5,quizFail:-5}}};
+const queuedRules=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:operationEvent});
+assert.equal(queuedRules.status,200,'active SPV lease may enqueue an allowlisted point-rule mutation');
+assert.equal(queuedRules.body.event.command,'update_point_rules');
+const queuedRulesReplay=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:operationEvent});
+assert.equal(queuedRulesReplay.status,200);
+assert.equal(queuedRulesReplay.body.duplicate,true,'same mutation retry must be idempotent');
+const rulesCollision=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...operationEvent,payload:{pts:{...operationEvent.payload.pts,quizPass:9}}}});
+assert.equal(rulesCollision.status,409,'reused mutation ID with changed rules must be rejected');
+const badRules=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...operationEvent,eventId:'rules-update-0000002',payload:{pts:{...operationEvent.payload.pts,dirtyLight:5}}}});
+assert.equal(badRules.status,400,'positive area deductions must be rejected');
+const staleRules=await call({operation:'operational-commit',uid:uidA,sessionId:stale.sessionId,generation:stale.generation,event:{...operationEvent,eventId:'rules-update-0000003'}});
+assert.equal(staleRules.status,409,'replaced SPV device cannot enqueue operational mutations');
+const operationsPage=await call({operation:'operations-outbox-read'});
+assert.equal(operationsPage.status,200);
+assert.equal(operationsPage.body.items.length,1,'only accepted mutation must appear in the operational outbox');
+assert.equal(operationsPage.body.items[0].event.eventId,operationEvent.eventId);
+const operationAck=await call({operation:'operations-outbox-ack',eventId:operationEvent.eventId});
+assert.equal(operationAck.status,200);
+assert.equal(operationAck.body.row.status,'acknowledged');
+assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,0,'acknowledged operational mutations must not be replayed');
+
 console.log('OperationalStore Durable Object tests passed: shared coordinator, per-UID leases, simultaneous claims, stale fencing and release isolation.');
