@@ -26,7 +26,7 @@ const conflictingMissingProfileAudit=summarizeMembershipIntegrity({
 });
 assert.equal(conflictingMissingProfileAudit.recovery.profileRecoveryHints[0].status,'manual_review','duplicate membership ownership must block replay recommendation');
 assert.ok(!membershipAudit.issues.some(row=>row.code==='claim_status_mismatch'),'valid approved/rejected claim states must not be flagged');
-const missingClaimAudit=summarizeMembershipIntegrity({members:{uidNoClaim123:{empId:'EMP011',status:'approved'}},employees:{EMP011:{id:'EMP011',name:'Dina'}}});
+const missingClaimAudit=summarizeMembershipIntegrity({members:{uidNoClaim123:{empId:'EMP011',status:'approved'}},employees:{}});
 assert.deepEqual(missingClaimAudit.recovery.profileRecoveryHints,[{employeeId:'EMP011',uid:'uidNoClaim123',status:'manual_review',nextStep:'Resolve membership/claim conflicts before recovery.',automaticRepair:false}],'missing claim must block profile recovery recommendation');
 assert.ok(missingClaimAudit.issues.some(row=>row.code==='membership_without_employee_id_claim'),'membership without an ID claim must be visible to Admin');
 const wrongClaimOwnerAudit=summarizeMembershipIntegrity({members:{uidOwner123:{empId:'EMP012',status:'approved'}},claims:{EMP012:{uid:'uidOther123',empId:'EMP012',status:'approved'}},employees:{EMP012:{id:'EMP012',name:'Eka'}}});
