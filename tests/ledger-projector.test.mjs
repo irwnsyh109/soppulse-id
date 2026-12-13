@@ -171,16 +171,17 @@ try{
   assert.deepEqual(deletedPaths,['soppulse_v11/ledgerProjection','soppulse_v11/pointlog']);
 
   const rulesEvent={eventId:'rules-project-000001',command:'update_point_rules',actorUid:'spv-user-12345678',payload:{pts:{dirtyLight:-5,dirtyMedium:-10,dirtyHeavy:-15,remedial:5,quizPass:7,quizFail:-3}},createdAt:5000,sessionId:'session-id-placeholder',generation:4};
-  let projectedRules=null,operationalAck=[],deletedEmployees=[],requestDecisionUpdates=null,signupUpdates=null;
+  let projectedRules=null,operationalAck=[],deletedEmployees=[],requestDecisionUpdates=null,signupUpdates=null,assessmentUpdates=null;
   const signupEvent={eventId:'signup-approval-0001',command:'approve_signup',actorUid:'admin-user-12345678',payload:{employeeId:'EMP003',employeeUid:'employee-user-123456',status:'rejected'},createdAt:8000,sessionId:'session-id-placeholder',generation:4};
   const requestDecisionEvent={eventId:'request-decision-0001',command:'decide_employee_request',actorUid:'spv-user-12345678',payload:{requestId:'APP0001',request:{id:'APP0001',uid:'employee-user-123456',empId:'EMP001',type:'izin',note:'Keperluan keluarga',status:'approved',ts:1000,reviewedAt:'2026-12-13T03:15:00.000Z',reviewedBy:'SPV'},notification:{id:'NOTIF-000000000001',uid:'employee-user-123456',title:'Pengajuan disetujui',body:'Pengajuan izin Anda telah disetujui.',ts:2000,read:false}},createdAt:7000,sessionId:'session-id-placeholder',generation:4};
   const deleteEvent={eventId:'employee-delete-00001',command:'delete_employee',actorUid:'spv-user-12345678',payload:{employeeId:'EMP009'},createdAt:6000,sessionId:'session-id-placeholder',generation:4};
+  const assessmentEvent={eventId:'quiz-history-save-0001',command:'save_assessment_history',actorUid:'spv-user-12345678',payload:{employeeId:'EMP001',kind:'pop_quiz',assessment:{history:[{id:'QUIZ-session-00001',scoreDate:'2026-12-13',question:'SOP greeting',passCount:2,failCount:1,points:5,ts:5000,ledgerStatus:'pending'}],passCount:2,failCount:1,locked:true}},createdAt:9000,sessionId:'session-id-placeholder',generation:4};
   globalThis.fetch=async(url,init={})=>{
     const target=new URL(String(url));
     if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
     if(target.hostname==='worker.example'){
       assert.equal(init.headers['x-ledger-projector-token'],'projector-secret');
-      if(target.pathname.endsWith('/read'))return new Response(JSON.stringify({ok:true,items:[{outbox:{eventId:rulesEvent.eventId,status:'pending'},event:rulesEvent},{outbox:{eventId:deleteEvent.eventId,status:'pending'},event:deleteEvent},{outbox:{eventId:requestDecisionEvent.eventId,status:'pending'},event:requestDecisionEvent},{outbox:{eventId:signupEvent.eventId,status:'pending'},event:signupEvent}],hasMore:false,nextCursor:null}),{status:200});
+      if(target.pathname.endsWith('/read'))return new Response(JSON.stringify({ok:true,items:[{outbox:{eventId:rulesEvent.eventId,status:'pending'},event:rulesEvent},{outbox:{eventId:deleteEvent.eventId,status:'pending'},event:deleteEvent},{outbox:{eventId:requestDecisionEvent.eventId,status:'pending'},event:requestDecisionEvent},{outbox:{eventId:signupEvent.eventId,status:'pending'},event:signupEvent},{outbox:{eventId:assessmentEvent.eventId,status:'pending'},event:assessmentEvent}],hasMore:false,nextCursor:null}),{status:200});
       if(target.pathname.endsWith('/ack')){operationalAck.push(JSON.parse(init.body).eventId);return new Response(JSON.stringify({ok:true}),{status:200});}
     }
     if(target.hostname.endsWith('firebaseio.com')){
@@ -188,20 +189,22 @@ try{
       if(target.pathname.includes('/operationalMutationLog/')&&init.method==='PUT')return new Response('null',{status:200});
       if(target.pathname.endsWith('/meta/rules/pts.json')&&init.method==='PUT'){projectedRules=JSON.parse(init.body);return new Response('null',{status:200});}
       if(target.pathname.endsWith('/employees/EMP009.json')&&init.method==='DELETE'){deletedEmployees.push('EMP009');return new Response('null',{status:200});}
-      if(target.pathname==='/.json'&&init.method==='PATCH'){const patch=JSON.parse(init.body);if(patch['soppulse_members_v11/employee-user-123456'])signupUpdates=patch;else requestDecisionUpdates=patch;return new Response('null',{status:200});}
+      if(target.pathname==='/.json'&&init.method==='PATCH'){const patch=JSON.parse(init.body);if(patch['soppulse_members_v11/employee-user-123456'])signupUpdates=patch;else if(patch['soppulse_v11/employees/EMP001/checks/quizSessions'])assessmentUpdates=patch;else requestDecisionUpdates=patch;return new Response('null',{status:200});}
     }
     throw new Error('Unexpected operational projection fetch: '+url);
   };
   const operationalResult=await runOperationalProjection(env);
-  assert.equal(operationalResult.processed,4);
-  assert.equal(operationalResult.acknowledged,4);
-  assert.deepEqual(operationalAck,[rulesEvent.eventId,deleteEvent.eventId,requestDecisionEvent.eventId,signupEvent.eventId],'mutations are acknowledged only after Firebase projection succeeds');
+  assert.equal(operationalResult.processed,5);
+  assert.equal(operationalResult.acknowledged,5);
+  assert.deepEqual(operationalAck,[rulesEvent.eventId,deleteEvent.eventId,requestDecisionEvent.eventId,signupEvent.eventId,assessmentEvent.eventId],'mutations are acknowledged only after Firebase projection succeeds');
   assert.deepEqual(projectedRules,rulesEvent.payload.pts,'only the validated point-rules payload is written to its fixed RTDB path');
   assert.deepEqual(deletedEmployees,['EMP009'],'roster deletion projects only to the validated employee record path');
   assert.equal(requestDecisionUpdates['soppulse_employee_requests_v11/employee-user-123456/APP0001'].status,'approved');
   assert.equal(requestDecisionUpdates['soppulse_notifications_v1/employee-user-123456/NOTIF-000000000001'].read,false,'request decision and employee notification must project atomically');
   assert.equal(signupUpdates['soppulse_members_v11/employee-user-123456'].status,'rejected');
   assert.equal(signupUpdates['soppulse_pending_v11/EMP003'],null,'signup rejection must atomically update membership and remove pending registration');
+  assert.equal(assessmentUpdates['soppulse_v11/employees/EMP001/checks/quizSessions'][0].ledgerStatus,'pending');
+  assert.equal(assessmentUpdates['soppulse_v11/employees/EMP001/checks/quizLocked'],true);
 
   console.log('Ledger projector tests passed: Firebase event idempotency, duplicate replay, failed-ack recovery, concurrent projector CAS and fail-closed collision isolation.');
 }finally{globalThis.fetch=originalFetch;}
