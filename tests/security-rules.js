@@ -103,6 +103,18 @@ assert(v13Html.includes('applyEmployeeDirectorySnapshot(empSnap.exists() ? empSn
   'manual Admin refresh must clear stale local employees when Firebase directory is empty');
 assert(!v13Html.includes('syncEmp({ ...(employees[id] || {}), ...v[id], id })'),
   'manual Admin refresh must not merge stale local profile fields into Firebase records');
+
+assert(directorySyncCode.includes('const previousIds = lsGet(LS_EMP_IDS, [])') &&
+  directorySyncCode.includes('localStorage.removeItem(LS_EMP(id))') &&
+  directorySyncCode.includes('!Object.prototype.hasOwnProperty.call(cloudEmployees,id)'),
+  'authoritative directory snapshots must delete stale per-employee local cache entries');
+const refreshStart = v13Html.indexOf('async function refreshData(');
+const refreshEnd = v13Html.indexOf('/* ---------- master render ---------- */', refreshStart);
+const refreshCode = v13Html.slice(refreshStart, refreshEnd);
+assert(refreshCode.includes('firebaseDb.ref(P_ATTENDANCE).get()') &&
+  refreshCode.includes('applyTodayAttendanceSnapshot(attendanceSnap.exists() ? attendanceSnap.val() : {})'),
+  'manual Admin refresh must reload the full authoritative attendance snapshot, including an empty result');
+
 assert(v13Html.includes("revokeEmployeeMembershipSession('Profil karyawan tidak ditemukan di database."),
   'employee sessions must fail closed when their Firebase profile disappears');
 const revokeStart = v13Html.indexOf('async function revokeEmployeeMembershipSession(');
