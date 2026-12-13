@@ -61,10 +61,15 @@ assert(html.includes('ledgerScoreDate===effectiveDate?safeNumber(emp.ledgerDaily
   'daily score display must read only the server-projected Ledger daily balance for the matching WIB date');
 assert(html.includes('emp.ledgerBalance = Math.max') && html.includes('emp.finalScore=todayLedgerScore'),
   'compatibility score fields must mirror the new Ledger projection, not legacy assessment data');
-assert(html.includes('emp.checks.areaFindings = [];') && html.includes('emp.checks.areaImprovements = [];') &&
-  html.includes('emp.checks.individualAudit = {grooming:0,uniform:0,hygiene:0,posture:0};') && html.includes('emp.checks.quizPassCount = 0;') &&
-  html.includes('emp.checks.quizFailCount = 0;'),
-  'legacy assessment aggregates must be cleared');
+const zeroEmployeeStart = html.indexOf('function zeroScoreEmployeeRecord(raw,id){');
+const zeroEmployeeEnd = html.indexOf('\n}', zeroEmployeeStart);
+assert(zeroEmployeeStart >= 0 && zeroEmployeeEnd > zeroEmployeeStart,
+  'one-time zero-score employee transform must exist');
+const zeroEmployeeCode = html.slice(zeroEmployeeStart, zeroEmployeeEnd);
+assert(zeroEmployeeCode.includes('areaFindings:[],areaImprovements:[],dirtyCount:0,remedialFixed:false,') &&
+  zeroEmployeeCode.includes('individualAudit:{grooming:0,uniform:0,hygiene:0,posture:0}') &&
+  zeroEmployeeCode.includes('quizPassCount:0,quizFailCount:0,quizQuestion:\'\''),
+  'one-time reset must clear legacy Audit Area and assessment state while preserving operational state during ordinary employee sync');
 assert(!html.includes('function logPoint(') && !html.includes('logPoint('),
   'legacy pointlog writer must be removed; new scoring is server Ledger-only');
 assert(html.includes('function zeroScoreEmployeeRecord(raw,id)'),
