@@ -209,7 +209,7 @@ async function projectTeamBalance(base,token,event){
     const month=day.slice(0,7);
     if(current.monthlyBalances!==undefined&&current.monthlyBalances!==null&&(typeof current.monthlyBalances!=='object'||Array.isArray(current.monthlyBalances)))throw new Error('Team Ledger monthly balance map is invalid');
     const monthlyBalances={...(current.monthlyBalances||{})};
-    for(const [key,value] of Object.entries(monthlyBalances))if(!/^\\d{4}-\\d{2}$/.test(key)||!Number.isSafeInteger(value))throw new Error('Team Ledger monthly balance entry is invalid');
+    for(const [key,value] of Object.entries(monthlyBalances))if(!/^\d{4}-\d{2}$/.test(key)||!Number.isSafeInteger(value))throw new Error('Team Ledger monthly balance entry is invalid');
     const previousMonth=Number(monthlyBalances[month]||0);
     if(!Number.isSafeInteger(previousMonth)||!Number.isSafeInteger(previousMonth+historyEntry.delta))throw new Error('Team Ledger monthly balance is invalid');
     monthlyBalances[month]=previousMonth+historyEntry.delta;
