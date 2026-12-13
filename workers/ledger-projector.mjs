@@ -218,11 +218,12 @@ export async function runOperationalProjection(env){
         const basePath='soppulse_v11/employees/'+employeeId+'/checks/';
         const updates={};
         if(kind==='pop_quiz'){
-          if(!Array.isArray(assessment.history)||assessment.history.length>100||!Number.isSafeInteger(assessment.passCount)||!Number.isSafeInteger(assessment.failCount)||typeof assessment.locked!=='boolean')throw new Error('Invalid Pop Quiz history projection');
+          if(!Array.isArray(assessment.history)||assessment.history.length>100||!Number.isSafeInteger(assessment.passCount)||!Number.isSafeInteger(assessment.failCount)||typeof assessment.locked!=='boolean'||typeof assessment.question!=='string'||assessment.question.length>300)throw new Error('Invalid Pop Quiz history projection');
           updates[basePath+'quizSessions']=assessment.history;
           updates[basePath+'quizPassCount']=assessment.passCount;
           updates[basePath+'quizFailCount']=assessment.failCount;
           updates[basePath+'quizLocked']=assessment.locked;
+          updates[basePath+'quizQuestion']=assessment.question;
         }else{
           const keys=['grooming','uniform','hygiene','posture'];
           if(!Array.isArray(assessment.history)||assessment.history.length>100||!assessment.values||keys.some(key=>!Number.isSafeInteger(assessment.values[key])||assessment.values[key]>0||assessment.values[key]<-15||assessment.values[key]%5!==0))throw new Error('Invalid Individual Audit history projection');
