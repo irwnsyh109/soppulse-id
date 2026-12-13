@@ -210,4 +210,33 @@ assert(html.includes("['ID','Nama','Divisi','Hari Tercatat','Total Poin Bersih',
 
 assert(!rules.soppulse_shift_schedule_v1 && !rules.soppulse_shift_management_p1, 'shift database rules must be retired');
 assert(html.includes("newData.hasChildren(['id','name','division'])"), 'employee profiles must not require a shift field');
+
+const signupQueueStart = v13Html.indexOf('function applyPending(v)');
+const signupQueueEnd = v13Html.indexOf('async function approveAllSignups()', signupQueueStart);
+assert(signupQueueStart >= 0 && signupQueueEnd > signupQueueStart,
+  'v13 must centralize signup decision queue and confirmation handling');
+const signupQueueCode = v13Html.slice(signupQueueStart, signupQueueEnd);
+assert(signupQueueCode.includes('signupDecisionQueued = new Set()') ||
+  v13Html.includes('let signupDecisionQueued = new Set();'),
+  'signup decisions must have an in-flight/awaiting-projection guard');
+assert(signupQueueCode.includes('signupDecisionQueued.forEach') &&
+  signupQueueCode.includes('if (!Object.prototype.hasOwnProperty.call(out,id)) signupDecisionQueued.delete(id)'),
+  'queued signup decisions must unlock only after Firebase removes the pending record');
+assert(signupQueueCode.includes('signupDecisionQueued.has(String(p.empId))') &&
+  signupQueueCode.includes('disabled'),
+  'Admin signup decision buttons must be disabled while the server projection is pending');
+const approveSignupStart = signupQueueCode.indexOf('async function approveSignup(empId, ok)');
+const approveSignupCode = signupQueueCode.slice(approveSignupStart);
+assert(approveSignupStart >= 0 &&
+  approveSignupCode.includes('await commitSpvOperationalMutation(event)') &&
+  approveSignupCode.includes('Firebase listeners are the authority'),
+  'signup decisions must be committed through the trusted server mutation queue');
+assert(!approveSignupCode.includes('employees[id]=') &&
+  !approveSignupCode.includes('delete pendingSignups[id]') &&
+  !approveSignupCode.includes('lsSet(LS_EMP(id)'),
+  'client must not optimistically publish an approved employee or hide a pending signup before Firebase projection');
+assert(approveSignupCode.includes('signupDecisionQueued.delete(id)') &&
+  approveSignupCode.includes('renderSignupQueue()'),
+  'failed signup decision enqueue must release its UI guard and restore retry controls');
+
 console.log('Firebase Rules, QR attendance, net-score, point-ledger and daily rollover checks passed.');
