@@ -260,7 +260,7 @@ export async function runOperationalProjection(env){
         else{
           const updates={['soppulse_v11/employees/'+employeeId]:null};
           if(memberEntry)updates['soppulse_members_v11/'+memberEntry[0]]={...memberEntry[1],status:'disabled',disabledAt:Number(event.createdAt)||Date.now(),disabledReason:'profile_removed'};
-          if(pending&&(!memberEntry||String(pending.uid||'')===String(memberEntry[0])))updates['soppulse_pending_v11/'+employeeId]=null;
+          if(pending&&memberEntry&&String(pending.uid||'')===String(memberEntry[0]))updates['soppulse_pending_v11/'+employeeId]=null;
           target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
           if(!target.ok)throw new Error('Employee profile and membership deactivation failed: HTTP '+target.status);
         }
