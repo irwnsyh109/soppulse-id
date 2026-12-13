@@ -185,6 +185,19 @@ export default {
       if (!result.ok) return json({ok:false,error:result.reason},result.status,origin || allowedOrigin);
       return json({ok:true,role:result.role,serverTime:new Date().toISOString(),uid:result.uid},200,origin || allowedOrigin);
     }
+    if(url.pathname==='/api/admin/operations/status'){
+      if(request.method!=='POST')return json({ok:false,error:'Method not allowed'},405,origin||allowedOrigin);
+      const auth=await authorizeSpvRequest(request,env);
+      if(!auth.ok)return json({ok:false,error:auth.reason},auth.status,origin||allowedOrigin);
+      if(auth.role!=='admin')return json({ok:false,error:'Only an authorized Firebase admin may inspect operational projection status'},403,origin||allowedOrigin);
+      if(!env.OPERATIONAL_STORE)return json({ok:false,error:'OperationalStore is not configured'},503,origin||allowedOrigin);
+      try{await jsonBody(request,256);}catch(error){return json({ok:false,error:error.message},error.status||400,origin||allowedOrigin);}
+      const id=env.OPERATIONAL_STORE.idFromName('soppulse-single-installation-v1');
+      const stub=env.OPERATIONAL_STORE.get(id);
+      const response=await stub.fetch('https://operational-store.internal/outbox',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({operation:'operations-outbox-status',uid:auth.uid})});
+      let data;try{data=await response.json();}catch(_){return json({ok:false,error:'OperationalStore returned an invalid status response'},503,origin||allowedOrigin);}
+      return json(data,response.status,origin||allowedOrigin);
+    }
     const routes = new Set(['/api/spv/session/claim','/api/spv/session/heartbeat','/api/spv/session/check','/api/spv/session/release','/api/spv/ledger/commit','/api/spv/ledger/reset','/api/spv/ledger/reset/complete','/api/spv/operations/commit']);
     if (!routes.has(url.pathname) || request.method !== 'POST') return json({ok:false,error:'Not found'},404);
     const auth = await authorizeSpvRequest(request,env);
