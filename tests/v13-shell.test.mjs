@@ -23,7 +23,13 @@ const closeMonth=html.match(/async function closeMonth\s*\(\)[\s\S]*?(?=function
 assert.match(closeMonth,/command:'close_month'/,'monthly close must use the lease-fenced server archive command');
 assert.doesNotMatch(closeMonth,/saveMeta\s*\(/,'monthly close must not write metadata directly from the browser');
 assert.doesNotMatch(html,/function saveEmp\s*\(/,'generic employee writer must remain retired');
-assert.match(html,/const ADMIN_NAV_TARGETS = \{'admin-dashboard':'analytics','admin-users':'roster','admin-access':'inbox','admin-settings':'admin-settings','admin-security':'leaderboard'\}/,'Admin navigation must route to existing application panels');
+assert.match(html,/const ADMIN_NAV_TARGETS = \{'admin-dashboard':'analytics','admin-users':'roster','admin-access':'admin-access','admin-settings':'admin-settings','admin-security':'admin-security'\}/,'Admin navigation must route to dedicated Admin panels');
+assert.match(html,/function setupAdminAccessPanel\s*\(/,'Admin access center must be created');
+assert.match(html,/function renderAdminAccessPanel\s*\(/,'Admin access center must show the current verified identity');
+assert.match(html,/ADMIN_UID_ALLOWLIST[\s\S]*SPV_UID_ALLOWLIST/,'Admin UI must disclose that privileged roles are governed by server environment allowlists');
+assert.match(html,/admin-access-signup-host[\s\S]*appendChild\(legacy\)/,'existing employee signup approval queue must be moved into Admin access center, not duplicated');
+assert.match(html,/onclick="openEmployeeModal\(&quot;'/,'employee directory rows must open the existing employee detail view');
+assert.equal((html.match(/id="signup-list"/g)||[]).length,1,'employee signup list must not be duplicated in DOM source');
 assert.match(html,/userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional/,'Admin menu must require a verified Firebase Admin session and unlocked SPV lease');
 assert.match(html,/\['admin-dashboard','⌂','Dashboard'\][\s\S]*?\['admin-security','🔒','Keamanan'\]/,'Admin navigation must expose Dashboard, Pengguna, Manajemen Akses, Pengaturan, and Keamanan');
 assert.match(html,/function setupAdminSecurityPanel\s*\(/,'Admin security status panel must be created');
