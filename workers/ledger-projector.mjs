@@ -42,7 +42,7 @@ function projectionPath(event){
   return 'soppulse_v11/ledgerProjection/'+encodeURIComponent(event.employeeId)+'/events/'+encodeURIComponent(event.eventId);
 }
 async function firebaseRequest(base,path,token,init={}){
-  const normalized=String(path||'').replace(/^\\/+|\\/+$/g,'');
+  const normalized=String(path||'').replace(/^\/+|\/+$/g,'');
   return fetch(base+'/'+(normalized?normalized+'/':'')+'.json?access_token='+encodeURIComponent(token),init);
 }
 function todayWib(){
