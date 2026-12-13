@@ -191,7 +191,10 @@ export class OperationalStore {
         if(row.status==='acknowledged')return {duplicate:true,row};
         if(row.status!=='pending')return {conflict:true};
         const event=await txn.get('operation:event:'+eventId);
-        if(event?.command==='restore_employee'){
+        if(event?.command==='delete_employee'){
+          const employeeId=String(event.payload?.employeeId||'');
+          if(employeeId)await txn.put('ledger:employee-disabled:'+employeeId,{status:'disabled',disabledAt:Number(event.createdAt)||now,eventId});
+        }else if(event?.command==='restore_employee'){
           const employeeId=String(event.payload?.employeeId||'');
           if(employeeId)await txn.delete('ledger:employee-disabled:'+employeeId);
         }
@@ -374,7 +377,7 @@ export class OperationalStore {
             const pendingEvent=await txn.get('ledger:event:'+row.eventId);
             if(pendingEvent?.employeeId===employeeId)return {conflict:true,pendingEmployeeLedger:true};
           }
-          await txn.put('ledger:employee-disabled:'+employeeId,{disabledAt:now,eventId});
+          await txn.put('ledger:employee-disabled:'+employeeId,{status:'pending_delete',disabledAt:now,eventId});
         }
         if(command==='restore_employee'){
           const employeeId=normalizedPayload.employeeId,disabled=await txn.get('ledger:employee-disabled:'+employeeId);
