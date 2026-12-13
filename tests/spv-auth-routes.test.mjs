@@ -126,6 +126,13 @@ try{
   const adminRestore=await worker.fetch(new Request('https://worker.example/api/spv/operations/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:restoreEvent})}),{...env,ADMIN_UID_ALLOWLIST:'spv-user-12345678'});
   assert.equal(adminRestore.status,200,'verified Admin may queue employee restoration');
   assert.equal(forwarded.event.command,'restore_employee');
+  const reopenEvent={eventId:'reopen-rejected-0001',command:'reopen_rejected_signup',payload:{employeeId:'EMP003',employeeUid:'employee-user-123456',name:'Test User',division:'Kasir'}};
+  const nonAdminReopen=await worker.fetch(new Request('https://worker.example/api/spv/operations/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:reopenEvent})}),env);
+  assert.equal(nonAdminReopen.status,403,'ordinary SPV must not reopen rejected employee signups');
+  const adminReopen=await worker.fetch(new Request('https://worker.example/api/spv/operations/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:reopenEvent})}),{...env,ADMIN_UID_ALLOWLIST:'spv-user-12345678'});
+  assert.equal(adminReopen.status,200,'verified Admin may queue rejected signup reopening');
+  assert.equal(forwarded.event.command,'reopen_rejected_signup');
+
   const nonAdminStatus=await worker.fetch(new Request('https://worker.example/api/admin/operations/status',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),env);
   assert.equal(nonAdminStatus.status,403,'ordinary SPV must not inspect Admin operational projection status');
   const adminStatus=await worker.fetch(new Request('https://worker.example/api/admin/operations/status',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),{...env,ADMIN_UID_ALLOWLIST:'spv-user-12345678'});
