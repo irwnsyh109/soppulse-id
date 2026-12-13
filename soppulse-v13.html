@@ -1661,7 +1661,7 @@ function applyLayoutMode() {
   if (!userRole) { [lb, spv, ana, mon, ros, emp, perf, admin, security, inbox].filter(Boolean).forEach(p => p.classList.add('hidden')); return; }
   const SELF_MODES = ['employee','leaderboard','monthly','performance','requests','profile'];
   const isSelf = (userRole === 'employee' || userRole === 'guest');
-  const rawMode = currentMode || 'leaderboard';
+  const rawMode = spViewOverride === 'admin-security' ? 'admin-security' : (currentMode || 'leaderboard');
   const mode = isSelf ? (SELF_MODES.includes(rawMode) ? rawMode : 'leaderboard')
     : rawMode; 
   document.body.dataset.soppulseMode = rawMode;
@@ -1693,6 +1693,7 @@ function applyLayoutMode() {
   if (mode === 'employee' || mode === 'requests' || mode === 'profile') emp.classList.remove('hidden');
   if (mode === 'performance') perf.classList.remove('hidden');
   if (rawMode === 'admin-settings' && admin && userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional) admin.classList.remove('hidden');
+  if (rawMode === 'admin-security' && security && userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional) security.classList.remove('hidden');
   if (spViewOverride === 'admin-security' && security && userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional) security.classList.remove('hidden');
 
   grid.className = 'grid grid-cols-1 gap-4 sm:gap-5 items-start';
@@ -4148,6 +4149,7 @@ function renderPerformanceTimeline() {
 function renderApp() {
   setupV13UI();
   applyZeroScoreResetAccess();
+  renderAdminSecurityPanel();
   renderAuthButton();
   applyRoleUI();
   applyLayoutMode();
