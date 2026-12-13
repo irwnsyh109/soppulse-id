@@ -1334,11 +1334,20 @@ function activeScore(emp) {
 }
 
 /* ---------- persistence ---------- */
-function saveMeta(broadcast = true) {
+async function saveMeta(broadcast = true) {
+  const before={...meta};
   meta.lastUpdated = Date.now();
-  lsSet(LS_META, meta);
-  if (canPush()) trackWrite('meta', firebaseDb.ref(P_META).set(meta)).catch(() => {});
-  if (broadcast && syncChannel) { try { syncChannel.postMessage({ type:'META', ts: meta.lastUpdated }); } catch(_) {} }
+  if (!canPush(true)) { meta=before; throw new Error('Session Lease SPV tidak aktif; metadata toko tidak disimpan.'); }
+  try {
+    await commitSpvOperationalMutation({
+      eventId:uid('OPR'),command:'update_store_meta',
+      payload:{isClosed:!!meta.isClosed,lastUpdated:meta.lastUpdated}
+    });
+    lsSet(LS_META, meta);
+    if (broadcast && syncChannel) { try { syncChannel.postMessage({ type:'META', ts: meta.lastUpdated }); } catch(_) {} }
+  } catch(error) {
+    meta=before;lsSet(LS_META,meta);throw error;
+  }
 }
 
 function employeeOperationalPatch(emp) {
@@ -2695,9 +2704,10 @@ function onLbFilter() { lbPage = 1; renderLeaderboard(); }
 function onMonthlyFilter() { monthlyPage = 1; renderMonthly(); }
 function changeMonth() { monthlyMonth = $('monthly-select')?.value || thisMonth(); monthlyPage = 1; renderMonthly(); }
 function changeMonthlyPage(d) { monthlyPage += d; renderMonthly(); }
-function closeMonth() {
+async function closeMonth() {
   if (userRole !== 'spv' || !canPush()) return;
-  meta.isClosed = true; saveMeta();
+  meta.isClosed = true;
+  try { await saveMeta(); } catch(error) { showToast('Penguncian bulan gagal disimpan: '+fbErr(error),'warning'); return; }
   empList().forEach(e => { e.isClosed = true; e.closingScore = scoreBreakdown(e).score; upsertDailySnapshot(e, meta.date || todayKey()); saveEmp(e, false); });
   addLog('CLOSE_MONTH', monthlyMonth, 'Bulan dikunci');
   renderApp();
@@ -4248,13 +4258,13 @@ async function toggleStoreClosing() {
     if (!yes) return;
     meta.isClosed = true;
     empList().forEach(e => { e.isClosed = true; e.closingScore = scoreBreakdown(e).score; upsertDailySnapshot(e, meta.date || todayKey()); saveEmp(e, false); });
-    saveMeta();
+    try { await saveMeta(); } catch(error) { showToast('Penutupan toko gagal disimpan: '+fbErr(error),'warning'); return; }
     addLog('CLOSE_STORE', '—', 'Toko dikunci');
     showToast('Toko ditutup. Skor dikunci.', 'success');
   } else {
     meta.isClosed = false;
     empList().forEach(e => { e.isClosed = false; saveEmp(e, false); });
-    saveMeta();
+    try { await saveMeta(); } catch(error) { showToast('Pembukaan toko gagal disimpan: '+fbErr(error),'warning'); return; }
     addLog('OPEN_STORE', '—', 'Toko dibuka');
     showToast('Toko dibuka kembali.', 'info');
   }
