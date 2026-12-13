@@ -427,7 +427,7 @@ export class OperationalStore {
           if(currentRevision!==normalizedPayload.expectedRevision)return {conflict:true,revisionConflict:true,currentRevision};
           const historyKey='operation:employee-audit-state:'+normalizedPayload.employeeId;
           const previousState=await txn.get(historyKey);
-          if(previousState){
+          {
             for(const field of ['areaFindings','areaImprovements']){
               const priorRows=Array.isArray(previousState[field])?previousState[field]:[],nextRows=normalizedPayload.state[field];
               const nextById=new Map(nextRows.map(row=>[row.id,row]));
