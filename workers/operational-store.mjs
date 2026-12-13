@@ -277,6 +277,10 @@ export class OperationalStore {
         const employeeId=String(payload?.employeeId||''),employeeUid=String(payload?.employeeUid||'');
         if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!UID_RE.test(employeeUid))return json({ok:false,error:'Invalid employee restoration identity'},400);
         normalizedPayload={employeeId,employeeUid};
+      }else if(command==='reopen_rejected_signup'){
+        const employeeId=String(payload?.employeeId||''),employeeUid=String(payload?.employeeUid||''),name=String(payload?.name||'').trim(),division=String(payload?.division||'').trim();
+        if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!UID_RE.test(employeeUid)||name.length<2||name.length>60||division.length<2||division.length>80)return json({ok:false,error:'Invalid rejected signup reopening details'},400);
+        normalizedPayload={employeeId,employeeUid,name,division};
       }else if(command==='approve_signup'){
         const employeeId=String(payload?.employeeId||''),employeeUid=String(payload?.employeeUid||''),status=String(payload?.status||'');
         if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!UID_RE.test(employeeUid)||!['approved','rejected'].includes(status))return json({ok:false,error:'Invalid signup approval identity or status'},400);
