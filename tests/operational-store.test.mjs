@@ -11,6 +11,13 @@ class MemoryStorage {
 const storage=new MemoryStorage(),object=new OperationalStore({storage},{});
 const call=async payload=>{const res=await object.fetch(new Request('https://operational-store.internal/session',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)}));return {status:res.status,body:await res.json()};};
 const uidA='spv-user-12345678',uidB='spv-user-87654321';
+const lockA='projector-run-lock-0001',lockB='projector-run-lock-0002';
+assert.equal((await call({operation:'projector-lock-acquire',lockId:lockA,ttlMs:60000})).status,200);
+assert.equal((await call({operation:'projector-lock-acquire',lockId:lockB,ttlMs:60000})).status,409);
+assert.equal((await call({operation:'projector-lock-release',lockId:lockB})).status,409);
+assert.equal((await call({operation:'projector-lock-release',lockId:lockA})).status,200);
+assert.equal((await call({operation:'projector-lock-release',lockId:lockA})).status,200);
+
 const [a,b]=await Promise.all([call({operation:'claim',uid:uidA}),call({operation:'claim',uid:uidB})]);
 assert.equal(a.status,200);assert.equal(b.status,200);assert.equal(a.body.generation,1);assert.equal(b.body.generation,1);
 const [a2,a3]=await Promise.all([call({operation:'claim',uid:uidA}),call({operation:'claim',uid:uidA})]);
@@ -118,6 +125,9 @@ for(let i=0;i<1005;i++){
   storage.data.set('ledger:legacy:'+String(i).padStart(4,'0'),{legacy:true});
   storage.data.set('lease:legacy:'+String(i).padStart(4,'0'),{status:'active'});
 }
+assert.equal((await call({operation:'projector-lock-acquire',lockId:'projector-reset-lock-0001',ttlMs:60000})).status,200);
+assert.equal((await call({operation:'ledger-reset',uid:uidA})).status,423,'reset cannot overlap projector run');
+assert.equal((await call({operation:'projector-lock-release',lockId:'projector-reset-lock-0001'})).status,200);
 const pendingBeforeReset=await call({operation:'outbox-read'});
 for(const item of pendingBeforeReset.body.items)assert.equal((await call({operation:'outbox-ack',eventId:item.event.eventId})).status,200,'all pre-reset Ledger events must be projected before migration');
 storage.data.set('ledger:outbox:pending-before-reset',{eventId:'pending-ledger-reset',status:'pending'});
