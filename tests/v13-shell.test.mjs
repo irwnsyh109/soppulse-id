@@ -84,4 +84,9 @@ assert.match(html,/function restoreArchivedEmployeeFromPanel\s*\(/,'Admin recove
 assert.match(html,/command:'restore_employee'/,'profile recovery must use the server-projected Admin command');
 assert.match(html,/soppulse_disabled_employees_v1[\s\S]*?\.read[\s\S]*?ADMIN_COND/,'recovery archives must be readable only by Admin in the published rules template');
 assert.match(html,/Pulihkan profil/,'Admin recovery panel must provide an explicit profile restoration action');
+assert.match(html,/function reopenRejectedSignupFromPanel\s*\(/,'Admin must have a controlled workflow to reopen a rejected signup');
+assert.match(html,/command:'reopen_rejected_signup'/,'rejected signup reopening must use the typed server command');
+assert.match(html,/admin-reopen-uid/,'reopening must require the original Firebase UID');
+assert.match(html,/reopen_rejected_signup/,'Admin panel must wire rejected signup reopening');
+
 
