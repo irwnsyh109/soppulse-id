@@ -64,6 +64,19 @@ assert.equal(firstOutboxPage.body.hasMore,false);
 assert.deepEqual(firstOutboxPage.body.items.map(x=>x.event.eventId),['quiz-event-00000003','quiz-event-nextday01'],'pending events must be globally ordered by employee and ledger version, not random event ID keys');
 assert.equal((await call({operation:'outbox-read',cursor:'ledger:outbox:bad'})).status,400,'outbox cursor must be a valid employee/version tuple');
 
+const pointAdjustment={eventId:'point-adjustment-0001',employeeId:'EMP005',type:'point_adjustment',scoreDate:'2026-12-13',delta:-3,reason:'Koreksi hasil verifikasi'};
+const adjustmentCommit=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:pointAdjustment});
+assert.equal(adjustmentCommit.status,200,'reasoned manual point adjustment must be accepted by the Ledger');
+assert.equal(adjustmentCommit.body.event.delta,-3,'manual adjustment must preserve the signed delta');
+assert.equal(adjustmentCommit.body.event.dailyBalanceAfter,-3,'manual adjustment must update the dated balance');
+assert.equal(adjustmentCommit.body.event.ledgerVersion,1,'manual adjustment must receive the first employee projection version');
+const adjustmentDuplicate=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:pointAdjustment});
+assert.equal(adjustmentDuplicate.status,200);
+assert.equal(adjustmentDuplicate.body.duplicate,true,'manual adjustment retries must be idempotent');
+assert.equal(adjustmentDuplicate.body.balance,-3,'manual adjustment retry must not apply the delta twice');
+const adjustmentWithoutReason=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{...pointAdjustment,eventId:'point-adjustment-0002',reason:''}});
+assert.equal(adjustmentWithoutReason.status,400,'manual point adjustments must require a reason');
+
 const auditBaseline={grooming:0,uniform:0,hygiene:0,posture:0};
 const auditFirst=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{eventId:'audit-event-00000001',employeeId:'EMP002',type:'individual_audit_session',scoreDate:'2026-12-12',previousValues:auditBaseline,values:{grooming:-10,uniform:-5},reasons:{grooming:'Rambut tidak rapi',uniform:'Name tag tidak dipakai'}}});
 assert.equal(auditFirst.status,200);
