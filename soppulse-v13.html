@@ -3374,6 +3374,7 @@ async function submitSelfRequest(type) {
 async function revokeEmployeeMembershipSession(reason) {
   if (employeeMembershipEnding) return;
   employeeMembershipEnding = true;
+  const revokedEmpId = selfEmpId;
   stopEmployeeIdleWatch();
   try { selfRequestListener?.off(); selfMembershipListener?.off(); } catch(_) {}
   selfRequestListener = null; selfMembershipListener = null;
@@ -3383,11 +3384,18 @@ async function revokeEmployeeMembershipSession(reason) {
       await settleAuthFor(null);
     }
   } catch(error) { console.warn('Employee membership revocation sign-out', error); }
+  if (revokedEmpId) {
+    delete employees[revokedEmpId];
+    delete todayAttendanceByEmp[revokedEmpId];
+    try { localStorage.removeItem(LS_EMP(revokedEmpId)); } catch(_) {}
+    persistEmployeeIds();
+  }
   selfEmpId = null; empIdentity = '';
   userRole = 'employee'; currentMode = 'employee';
   $('emp-gate')?.classList.remove('hidden');
   if ($('emp-gate-form')) $('emp-gate-form').classList.remove('hidden');
   if ($('emp-gate-msg')) { $('emp-gate-msg').textContent = reason; $('emp-gate-msg').classList.remove('hidden'); }
+  renderApp();
   showToast(reason, 'warning');
   employeeMembershipEnding = false;
 }
@@ -4283,7 +4291,10 @@ function attachRealtimeListeners() {
     });
   } else if (isEmpUser(firebaseAuth?.currentUser) && selfEmpId) {
     on(P_EMP + '/' + selfEmpId, v => {
-      if (!v || typeof v !== 'object') return;
+      if (!v || typeof v !== 'object' || Array.isArray(v)) {
+        revokeEmployeeMembershipSession('Profil karyawan tidak ditemukan di database. Sesi ditutup untuk mencegah data lama digunakan.');
+        return;
+      }
       const emp = syncEmp({ ...v, id:selfEmpId });
       employees = { ...employees, [selfEmpId]:emp };
       lsSet(LS_EMP(selfEmpId), emp);
