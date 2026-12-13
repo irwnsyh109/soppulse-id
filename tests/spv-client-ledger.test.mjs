@@ -113,4 +113,12 @@ const saveRulesCode=html.slice(saveRulesStart,saveRulesEnd);
 assert.ok(saveRulesCode.includes('commitSpvOperationalMutation'),'point-rule changes must pass through the server mutation queue');
 assert.ok(!saveRulesCode.includes('saveMeta()'),'point-rule save must not bypass the lease through generic Firebase metadata writes');
 
+
+const deleteEmployeeStart=html.indexOf('async function deleteEmployee(id) {');
+const deleteEmployeeEnd=html.indexOf('\nfunction resetEmployeePassword',deleteEmployeeStart);
+assert.ok(deleteEmployeeStart>=0&&deleteEmployeeEnd>deleteEmployeeStart,'employee deletion handler must exist');
+const deleteEmployeeCode=html.slice(deleteEmployeeStart,deleteEmployeeEnd);
+assert.ok(deleteEmployeeCode.includes("command:'delete_employee'"),'employee roster deletion must use the lease-fenced server command');
+assert.ok(!deleteEmployeeCode.includes("firebaseDb.ref(P_EMP + '/' + id).remove()"),'employee roster deletion must not directly remove the Firebase record from the browser');
+
 console.log('SPV client ledger integration checks passed.');
