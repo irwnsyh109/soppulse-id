@@ -3193,6 +3193,8 @@ async function resolveEmployeeAccess() {
 async function submitEmployeeId() {
   if (loginBusy) return;
   loginBusy = true;
+  let employeeAuthUid = '';
+  let employeeLoginComplete = false;
   try {
     const id = ($('emp-id-input')?.value || '').trim().toUpperCase();
     const pw = ($('emp-pw-input')?.value || '');
@@ -3217,6 +3219,7 @@ async function submitEmployeeId() {
     }
     const signedUser = firebaseAuth.currentUser;
     if (!signedUser || !isEmpUser(signedUser)) throw new Error('Akun yang masuk bukan akun karyawan.');
+    employeeAuthUid = signedUser.uid;
     const memberSnap = await withTimeout(firebaseDb.ref(P_MEMBERS + '/' + signedUser.uid).get(), 12000);
     const member = memberSnap.val();
     if (!member || member.status !== 'approved' || String(member.empId || '').toUpperCase() !== id) {
@@ -3285,7 +3288,18 @@ async function submitEmployeeId() {
     addLog('EMP_LOGIN', id, 'login', 'Karyawan:' + id);
     renderApp();
     showToast('Selamat datang, ' + emp.name + '.', 'success');
-  } catch (e) { showToast('Login gagal: ' + fbErr(e), 'warning'); }
+    employeeLoginComplete = true;
+  } catch (e) {
+    // Any failure after Firebase Auth succeeds must close the partial employee session.
+    if (!employeeLoginComplete && employeeAuthUid && firebaseAuth?.currentUser?.uid === employeeAuthUid) {
+      try { selfRequestListener?.off(); selfMembershipListener?.off(); } catch (_) {}
+      selfRequestListener = null; selfMembershipListener = null;
+      selfEmpId = null;
+      try { await withTimeout(firebaseAuth.signOut(), 10000); await settleAuthFor(null); }
+      catch (cleanupError) { console.warn('employee login cleanup', fbErr(cleanupError)); }
+    }
+    showToast('Login gagal: ' + fbErr(e), 'warning');
+  }
   finally { loginBusy = false; }
 }
 async function submitEmployeeSignup() {
