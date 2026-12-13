@@ -33,6 +33,9 @@ assert.match(signupFlow,/P_PENDING \+ '\/' \+ id[\s\S]*?P_MEMBERS \+ '\/' \+ u\.
 assert.match(signupFlow,/Akun Auth dipertahankan agar tidak menghapus identitas saat hasil write masih ambigu/,'employee signup must not delete a Firebase Auth account when RTDB write outcome is uncertain');
 const employeeLoginFlow=html.match(/async function submitEmployeeId\s*\([\s\S]*?(?=async function submitEmployeeSignup)/)?.[0]||'';
 assert.match(employeeLoginFlow,/catch \(readErr\)[\s\S]*?firebaseAuth\.signOut\(\)[\s\S]*?Sesi login ditutup/,'employee login must close Firebase Auth if the official profile cannot be loaded');
+assert.match(employeeLoginFlow,/member\?\.status === 'rejected'[\s\S]*?Pendaftaran ditolak[\s\S]*?Hubungi Admin/,'rejected employee membership must receive an explicit recovery message');
+assert.match(employeeLoginFlow,/member\?\.status === 'disabled'[\s\S]*?Akses akun dinonaktifkan/,'disabled employee membership must receive an explicit access message');
+assert.match(employeeLoginFlow,/member\?\.status === 'pending'[\s\S]*?menunggu persetujuan Admin/,'pending employee membership must retain a clear waiting message');
 assert.match(html,/if \(userRole !== 'spv' \|\| !isAdminSession \|\| adminProvisional \|\| !isSpvUnlocked \|\| !canPush\(\)\)/,'employee profile deletion UI must require a verified Admin session');
 assert.doesNotMatch(signupFlow,/ref\(P_PENDING[\s\S]*?\.set\([\s\S]*?ref\(P_MEMBERS/,'employee signup must not write registration nodes in separate requests');
 assert.match(html,/const ADMIN_NAV_TARGETS = \{'admin-dashboard':'analytics','admin-users':'admin-users','admin-access':'admin-access','admin-settings':'admin-settings','admin-security':'admin-security'\}/,'Admin navigation must route to dedicated Admin panels');
