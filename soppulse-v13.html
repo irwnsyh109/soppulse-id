@@ -1968,9 +1968,31 @@ function setupAdminAccessPanel() {
   const panel=document.createElement('section');
   panel.id='panel-admin-access';
   panel.className='bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hidden';
-  panel.innerHTML='<div class="admin-settings-heading"><h2 class="font-extrabold text-base text-slate-900">Manajemen Akses</h2><p class="text-xs text-slate-500 mt-1">Persetujuan akun karyawan dan tata kelola akses operasional.</p></div><div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3"><article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-[10px] uppercase tracking-wide font-bold text-slate-500">Akun yang sedang masuk</p><p id="admin-access-email" class="mt-1 text-sm font-bold break-all">—</p><p id="admin-access-uid" class="mt-1 text-[10px] text-slate-500 break-all">UID: —</p><p id="admin-access-role" class="mt-2 text-xs font-bold text-emerald-700">Hak Admin belum diverifikasi</p></article><article class="rounded-xl border border-indigo-200 bg-indigo-50 p-3"><p class="text-[10px] uppercase tracking-wide font-bold text-indigo-700">Pengaturan hak SPV/Admin</p><p class="mt-1 text-xs text-indigo-950">Otorisasi server ditentukan oleh Worker environment allowlist <b>ADMIN_UID_ALLOWLIST</b> dan <b>SPV_UID_ALLOWLIST</b>. Perubahan hak akses harus dilakukan melalui konfigurasi Worker tepercaya, bukan menulis role dari browser.</p></article></div><div class="p-4 border-t border-slate-200"><h3 class="text-sm font-extrabold text-slate-900 mb-2">Pendaftaran karyawan</h3><div id="admin-access-signup-host"></div></div>';
+  panel.innerHTML='<div class="admin-settings-heading"><h2 class="font-extrabold text-base text-slate-900">Manajemen Akses</h2><p class="text-xs text-slate-500 mt-1">Persetujuan akun karyawan dan tata kelola akses operasional.</p></div><div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3"><article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-[10px] uppercase tracking-wide font-bold text-slate-500">Akun yang sedang masuk</p><p id="admin-access-email" class="mt-1 text-sm font-bold break-all">—</p><p id="admin-access-uid" class="mt-1 text-[10px] text-slate-500 break-all">UID: —</p><p id="admin-access-role" class="mt-2 text-xs font-bold text-emerald-700">Hak Admin belum diverifikasi</p></article><article class="rounded-xl border border-indigo-200 bg-indigo-50 p-3"><p class="text-[10px] uppercase tracking-wide font-bold text-indigo-700">Pengaturan hak SPV/Admin</p><p class="mt-1 text-xs text-indigo-950">Otorisasi server ditentukan oleh Worker environment allowlist <b>ADMIN_UID_ALLOWLIST</b> dan <b>SPV_UID_ALLOWLIST</b>. Perubahan hak akses harus dilakukan melalui konfigurasi Worker tepercaya, bukan menulis role dari browser.</p></article></div><div class="p-4 border-t border-slate-200"><h3 class="text-sm font-extrabold text-slate-900 mb-2">Pendaftaran karyawan</h3><div id="admin-access-signup-host"></div></div><div class="p-4 border-t border-slate-200 space-y-2"><div class="flex items-center justify-between gap-2"><div><h3 class="text-sm font-extrabold text-slate-900">Sinkronisasi persetujuan</h3><p class="text-[10px] text-slate-500">Status antrean proyeksi server, bukan status perubahan Firebase yang sudah selesai.</p></div><button id="admin-projection-refresh" type="button" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">↻ Periksa</button></div><p id="admin-projection-status" class="text-xs text-slate-600" aria-live="polite">Belum diperiksa.</p><div id="admin-projection-pending" class="space-y-2"></div></div>';
   $('workspace-grid')?.insertAdjacentElement('afterend',panel);
   const legacy=$('spv-signup-queue'),host=$('admin-access-signup-host');if(legacy&&host){legacy.classList.remove('hidden');host.appendChild(legacy);}
+  $('admin-projection-refresh')?.addEventListener('click',refreshAdminProjectionStatus);
+  refreshAdminProjectionStatus();
+}
+async function refreshAdminProjectionStatus(){
+  const status=$('admin-projection-status'),list=$('admin-projection-pending'),button=$('admin-projection-refresh');
+  const allowed=userRole==='spv'&&isSpvUnlocked&&isAdminSession&&!adminProvisional;
+  if(!status||!list)return;
+  if(!allowed){status.textContent='Sesi Admin terverifikasi diperlukan.';list.innerHTML='';return;}
+  if(button)button.disabled=true;
+  status.textContent='Memeriksa antrean server…';
+  try{
+    const user=firebaseAuth?.currentUser;
+    if(!user)throw new Error('Akun Firebase Admin tidak aktif.');
+    const response=await fetch(spvLeaseApiUrl()+'/api/admin/operations/status',{method:'POST',headers:{authorization:'Bearer '+await user.getIdToken(),'content-type':'application/json'},body:'{}'});
+    let data={};try{data=await response.json();}catch(_){}
+    if(!response.ok||data.ok!==true)throw new Error(data.error||'Status antrean tidak tersedia.');
+    const pending=Array.isArray(data.pending)?data.pending:[];
+    const approvals=pending.filter(item=>item.command==='approve_signup');
+    status.textContent=approvals.length?approvals.length+' persetujuan masih menunggu proyeksi Worker ke Firebase.':'Tidak ada persetujuan karyawan yang tertahan di antrean proyeksi saat pemeriksaan ini.';
+    list.innerHTML=approvals.length?approvals.map(item=>'<div class="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px]"><b>'+escapeHtml(item.employeeId||'ID tidak tersedia')+'</b><span class="ml-2 text-amber-800">Menunggu proyeksi server</span><p class="mt-1 text-[10px] text-slate-500">Event '+escapeHtml(item.eventId)+' • '+(item.createdAt?new Date(item.createdAt).toLocaleString('id-ID'):'waktu tidak tersedia')+'</p></div>').join(''):'';
+  }catch(error){status.textContent='Tidak dapat memeriksa antrean: '+String(error?.message||error);list.innerHTML='';}
+  finally{if(button)button.disabled=false;}
 }
 function renderAdminAccessPanel() {
   const user=firebaseAuth?.currentUser;
@@ -2333,7 +2355,8 @@ async function approveSignup(empId, ok) {
     renderSignupQueue();
     addLog('APPROVE_SIGNUP',empId,ok?'approved':'rejected');
     renderApp();
-    showToast('Pendaftaran '+(ok?'disetujui':'ditolak')+' dan masuk antrean sinkronisasi aman.',ok?'success':'info');
+    showToast('Keputusan pendaftaran masuk antrean server. Status proyeksi dapat diperiksa di Manajemen Akses.',ok?'success':'info');
+    refreshAdminProjectionStatus();
     return true;
   } catch (e) {
     showToast('Proses pendaftaran gagal masuk antrean aman: '+fbErr(e), 'warning');
