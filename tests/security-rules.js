@@ -76,6 +76,16 @@ assert(attendanceProjectionCode.includes("record.date === todayKey()") &&
   attendanceProjectionCode.includes("record.status === 'present'") &&
   attendanceProjectionCode.includes("/^([01][0-9]|2[0-3]):[0-5][0-9]$/"),
   'realtime attendance must validate WIB date, present status, and HH:mm check-in');
+
+assert(attendanceProjectionCode.includes('Number.isFinite(updatedAt) && updatedAt >= 0'),
+  'attendance projection must reject missing, non-numeric, or negative update timestamps');
+assert(attendanceProjectionCode.includes('/^[A-Za-z0-9_-]{8,128}$/') &&
+  attendanceProjectionCode.includes('if (!employees[empId]) return;'),
+  'Admin attendance projection must require a valid Firebase UID key and an existing employee profile');
+assert(attendanceProjectionCode.includes('duplicateEmployeeIds') &&
+  attendanceProjectionCode.includes('attendanceCandidates.delete(empId)'),
+  'duplicate attendance rows claiming one Employee ID must be excluded instead of arbitrarily selecting a UID');
+
 assert(attendanceProjectionCode.includes("emp.checkIn = '';") &&
   attendanceProjectionCode.includes("emp.attendanceStatus = 'off';"),
   'Admin attendance projection must clear stale cached attendance before applying today’s snapshot');
