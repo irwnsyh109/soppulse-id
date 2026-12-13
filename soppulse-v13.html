@@ -4042,6 +4042,12 @@ function scheduleAnonymous() {
 /* Satu-satunya tempat status auth ditetapkan. Diserialkan lewat authChain + token authSeq. */
 async function handleAuthState(u, epoch) {
   if (epoch !== fbEpoch) return;
+  if (spvLease && (!u || u.uid !== spvLease.uid)) {
+    // Firebase identity changed outside the normal SPV logout flow. Stop the old
+    // device heartbeat locally; the server lease expires naturally if it cannot be released.
+    stopSpvLeaseHeartbeat();
+    spvLease = null;
+  }
   const seq = ++authSeq;
   authKnown = true;
   currentUser = u || null; lastAuthUid = u ? u.uid : null;
