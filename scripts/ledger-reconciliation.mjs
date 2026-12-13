@@ -92,11 +92,17 @@ export function analyze(input) {
         chainValid=false;
       }
       const delta=num(row.event.delta), balanceAfter=num(row.event.balanceAfter);
+      const isEmployeeReset=row.event.type==='employee_ledger_reset';
+      const day=String(row.event.scoreDate||'');
+      if(isEmployeeReset){
+        // Explicit restore boundary: historical events remain immutable, but the new employee epoch opens at zero.
+        previousBalance=0;
+        if(/^\\d{4}-\\d{2}-\\d{2}$/.test(day))dailyRunning[day]=0;
+      }
       if(delta!==null && balanceAfter!==null && chainValid &&
          round(balanceAfter)!==round(previousBalance+delta))
         localWarnings.push('balanceAfter does not reconcile at Ledger version '+row.version);
       if(balanceAfter!==null) previousBalance=balanceAfter;
-      const day=String(row.event.scoreDate||'');
       if(/^\\d{4}-\\d{2}-\\d{2}$/.test(day) && delta!==null){
         dailyRunning[day]=(dailyRunning[day]||0)+delta;
         const dailyAfter=num(row.event.dailyBalanceAfter);
