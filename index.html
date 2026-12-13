@@ -1366,20 +1366,6 @@ function employeeOperationalPatch(emp) {
   return patch;
 }
 
-function saveEmp(emp, broadcast = true) {
-  if (!emp) return;
-  pointMeta = null;
-  syncEmp(emp);
-  // Do not create legacy pointlog entries; the server Ledger is the sole point authority.
-  emp.updatedAt = Date.now();
-  lsSet(LS_EMP(emp.id), emp);
-  if (canPush()) {
-    const patch = employeeOperationalPatch(emp);
-    trackWrite('karyawan ' + emp.id, firebaseDb.ref(P_EMP + '/' + emp.id).update(patch)).catch(() => {});
-  }
-  if (broadcast && syncChannel) { try { syncChannel.postMessage({ type:'EMP', id: emp.id }); } catch(_) {} }
-}
-
 async function commitEmployeeAuditState(emp, previousChecks) {
   if (!emp || !emp.id) throw new Error('Karyawan tidak valid.');
   if (!canPush()) throw new Error('Session Lease SPV tidak aktif; Audit Area tidak disimpan.');
