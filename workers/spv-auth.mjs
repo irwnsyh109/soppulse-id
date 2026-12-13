@@ -164,6 +164,7 @@ export default {
       ['/internal/ledger/outbox/ack','outbox-ack'],
       ['/internal/operations/outbox/read','operations-outbox-read'],
       ['/internal/operations/outbox/ack','operations-outbox-ack'],
+      ['/internal/operations/outbox/fail','operations-outbox-fail'],
       ['/internal/projector/lock/acquire','projector-lock-acquire'],
       ['/internal/projector/lock/release','projector-lock-release']
     ]);
@@ -176,7 +177,7 @@ export default {
       const operation=projectorRoutes.get(url.pathname);
       const id=env.OPERATIONAL_STORE.idFromName('soppulse-single-installation-v1');
       const stub=env.OPERATIONAL_STORE.get(id);
-      const response=await stub.fetch('https://operational-store.internal/outbox',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({operation,eventId:payload.eventId,cursor:payload.cursor,lockId:payload.lockId,ttlMs:payload.ttlMs})});
+      const response=await stub.fetch('https://operational-store.internal/outbox',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({operation,eventId:payload.eventId,cursor:payload.cursor,lockId:payload.lockId,ttlMs:payload.ttlMs,error:payload.error})});
       let data;try{data=await response.json();}catch(_){return json({ok:false,error:'OperationalStore returned an invalid response'},503);}
       return json(data,response.status);
     }
