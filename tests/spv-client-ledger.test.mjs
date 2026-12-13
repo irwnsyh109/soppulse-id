@@ -140,4 +140,19 @@ assert.ok(approveSignupCode.includes("command:'approve_signup'"),'signup approva
 assert.ok(!approveSignupCode.includes('firebaseDb.ref(P_MEMBERS'),'signup approval must not directly write membership records from the browser');
 assert.ok(!approveSignupCode.includes('firebaseDb.ref(P_PENDING'),'signup approval must not directly delete pending registration from the browser');
 
+
+const quizSubmitStart=html.indexOf('async function submitPopQuiz() {');
+const quizSubmitEnd=html.indexOf('\nasync function retryPendingPopQuizLedger',quizSubmitStart);
+assert.ok(quizSubmitStart>=0&&quizSubmitEnd>quizSubmitStart,'Pop Quiz submit handler must exist');
+const quizSubmitCode=html.slice(quizSubmitStart,quizSubmitEnd);
+assert.ok(quizSubmitCode.includes("queueAssessmentHistory(emp,'pop_quiz')"),'Pop Quiz history must use the lease-fenced assessment mutation');
+assert.ok(!quizSubmitCode.includes('firebaseDb.ref('),'Pop Quiz submit must not write employee assessment data directly from the browser');
+
+const auditSaveStart=html.indexOf('async function saveIndividualAuditDraft(){');
+const auditSaveEnd=html.indexOf('\nasync function retryPendingIndividualAuditLedger',auditSaveStart);
+assert.ok(auditSaveStart>=0&&auditSaveEnd>auditSaveStart,'Individual Audit save handler must exist');
+const auditSaveCode=html.slice(auditSaveStart,auditSaveEnd);
+assert.ok(auditSaveCode.includes("queueAssessmentHistory(e,'individual_audit')"),'Individual Audit history must use the lease-fenced assessment mutation');
+assert.ok(!auditSaveCode.includes('firebaseDb.ref('),'Individual Audit save must not write employee assessment data directly from the browser');
+
 console.log('SPV client ledger integration checks passed.');
