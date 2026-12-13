@@ -457,6 +457,6 @@ assert.equal(individualAreaCommit.status,200,'individual-attributed Area Improve
 assert.equal(individualAreaCommit.body.event.delta,5,'Area Improvement reward must be derived by the server');
 assert.equal(individualAreaCommit.body.balance,employeeBalanceBeforeArea+5,'individual attribution must update only employee balance');
 assert.equal(individualAreaCommit.body.teamBalance,null,'individual attribution must not update team balance');
-assert.equal(await storage.get('ledger:team:balance:'+brandAreaCommit.body.event.teamId),brandAreaCommit.body.event.delta,'individual attribution must leave team balance unchanged');
+assert.equal(await storage.get('ledger:team:balance:'+brandAreaCommit.body.event.teamId),brandImprovementCommit.body.event.teamBalanceAfter,'individual attribution must leave the latest Brand/Team balance unchanged');
 const missingAreaAttribution=await call({operation:'ledger-commit',uid:uidA,sessionId:areaLease.body.sessionId,generation:areaLease.body.generation,event:{...areaBrandEvent,eventId:'area-audit-missing-0001',attributionScope:''}});
 assert.equal(missingAreaAttribution.status,400,'Area events must require explicit attribution choice');
