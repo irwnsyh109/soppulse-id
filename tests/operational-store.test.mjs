@@ -11,6 +11,16 @@ class MemoryStorage {
 const storage=new MemoryStorage(),object=new OperationalStore({storage},{});
 const call=async payload=>{const res=await object.fetch(new Request('https://operational-store.internal/session',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)}));return {status:res.status,body:await res.json()};};
 const uidA='spv-user-12345678',uidB='spv-user-87654321';
+for(let i=0;i<1001;i++)storage.data.set('operation:outbox:archived-'+String(i).padStart(4,'0'),{eventId:'archived-operation-'+i,status:'acknowledged',createdAt:i});
+storage.data.set('operation:outbox:signup-event-000001',{eventId:'signup-event-000001',status:'pending',createdAt:2000,sequence:1002});
+storage.data.set('operation:event:signup-event-000001',{eventId:'signup-event-000001',command:'approve_signup',createdAt:2000,operationSequence:1002,payload:{employeeId:'EMP009',status:'approved',employeeUid:'private-uid-must-not-leak'}});
+const adminStatus=await call({operation:'operations-outbox-status'});
+assert.equal(adminStatus.status,200);
+assert.equal(adminStatus.body.pendingCount,1,'Admin status must scan past the first 1000 acknowledged outbox rows');
+assert.equal(adminStatus.body.pendingApprovalCount,1,'Admin status must count pending signup approvals exactly');
+assert.equal(adminStatus.body.pending[0].employeeId,'EMP009');
+assert.equal(adminStatus.body.pending[0].command,'approve_signup');
+assert.equal(JSON.stringify(adminStatus.body).includes('private-uid-must-not-leak'),false,'Admin status must not expose Firebase UID or full mutation payload');
 const lockA='projector-run-lock-0001',lockB='projector-run-lock-0002';
 assert.equal((await call({operation:'projector-lock-acquire',lockId:lockA,ttlMs:60000})).status,200);
 assert.equal((await call({operation:'projector-lock-acquire',lockId:lockB,ttlMs:60000})).status,409);
