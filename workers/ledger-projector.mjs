@@ -246,23 +246,27 @@ export async function runOperationalProjection(env){
       }else if(event.command==='delete_employee'){
         const employeeId=String(event.payload?.employeeId||'');
         if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId))throw new Error('Invalid employee deletion target');
-        const [employeeRead,membersRead,pendingRead]=await Promise.all([
+        const [employeeRead,membersRead,pendingRead,archiveRead]=await Promise.all([
           firebaseRequest(base,'soppulse_v11/employees/'+encodeURIComponent(employeeId),token),
           firebaseRequest(base,'soppulse_members_v11',token),
-          firebaseRequest(base,'soppulse_pending_v11/'+encodeURIComponent(employeeId),token)
+          firebaseRequest(base,'soppulse_pending_v11/'+encodeURIComponent(employeeId),token),
+          firebaseRequest(base,'soppulse_disabled_employees_v1/'+encodeURIComponent(employeeId),token)
         ]);
-        if(!employeeRead.ok||!membersRead.ok||!pendingRead.ok)throw new Error('Employee deactivation precondition read failed');
-        const [employee,members,pending]=await Promise.all([employeeRead.json(),membersRead.json(),pendingRead.json()]);
+        if(!employeeRead.ok||!membersRead.ok||!pendingRead.ok||!archiveRead.ok)throw new Error('Employee deactivation precondition read failed');
+        const [employee,members,pending,existingArchive]=await Promise.all([employeeRead.json(),membersRead.json(),pendingRead.json(),archiveRead.json()]);
         const matches=Object.entries(members||{}).filter(([,member])=>member&&String(member.empId||'')===employeeId);
         if(matches.length>1)throw new Error('Employee deactivation conflict: multiple Firebase memberships use this employee ID');
         const memberEntry=matches[0]||null;
         if(!employee&&!memberEntry&&!pending)target={ok:true};
         else{
+          if(existingArchive)throw new Error('Employee deactivation conflict: a recovery archive already exists');
+          if(employee&&!memberEntry)throw new Error('Employee deactivation conflict: employee profile has no verified membership');
           const updates={['soppulse_v11/employees/'+employeeId]:null};
+          if(employee)updates['soppulse_disabled_employees_v1/'+employeeId]={employee:zeroScoreProjectionEmployee(employee,employeeId),uid:memberEntry[0],archivedAt:Number(event.createdAt)||Date.now(),reason:'profile_removed'};
           if(memberEntry)updates['soppulse_members_v11/'+memberEntry[0]]={...memberEntry[1],status:'disabled',disabledAt:Number(event.createdAt)||Date.now(),disabledReason:'profile_removed'};
           if(pending&&memberEntry&&String(pending.uid||'')===String(memberEntry[0]))updates['soppulse_pending_v11/'+employeeId]=null;
           target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
-          if(!target.ok)throw new Error('Employee profile and membership deactivation failed: HTTP '+target.status);
+          if(!target.ok)throw new Error('Employee profile archive and membership deactivation failed: HTTP '+target.status);
         }
       }else if(event.command==='decide_employee_request'){
         const request=event.payload?.request,notification=event.payload?.notification;
