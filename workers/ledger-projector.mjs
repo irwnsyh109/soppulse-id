@@ -357,15 +357,15 @@ export async function runOperationalProjection(env){
         const [pendingRead,memberRead,employeeRead,membersRead,claimRead]=await Promise.all([firebaseRequest(base,pendingPath,token),firebaseRequest(base,memberPath,token),firebaseRequest(base,employeePath,token),firebaseRequest(base,'soppulse_members_v11',token),firebaseRequest(base,claimPath,token)]);
         if(!pendingRead.ok||!memberRead.ok||!employeeRead.ok||!membersRead.ok||!claimRead.ok)throw new Error('Rejected signup reopening precondition read failed');
         const [pending,member,existingEmployee,members,claim]=await Promise.all([pendingRead.json(),memberRead.json(),employeeRead.json(),membersRead.json(),claimRead.json()]);
-        const alreadyReopened=!!member&&member.status==='pending'&&String(member.empId||'')===employeeId&&!!pending&&String(pending.uid||'')===uid&&String(pending.empId||'')===employeeId&&String(pending.name||'')===name&&String(pending.division||'')===division&&!!claim&&String(claim.uid||'')===uid&&String(claim.empId||'')===employeeId&&claim.status==='pending';
+        const duplicates=Object.entries(members||{}).filter(([memberUid,row])=>row&&String(row.empId||'').toUpperCase()===employeeId.toUpperCase()&&memberUid!==uid);
+        if(duplicates.length)throw new Error('Another Firebase UID already uses this Employee ID');
+        if(existingEmployee!==null&&existingEmployee!==undefined)throw new Error('An active employee profile already exists for this Employee ID');
+        const alreadyReopened=!!member&&member.status==='pending'&&String(member.empId||'').toUpperCase()===employeeId.toUpperCase()&&!!pending&&String(pending.uid||'')===uid&&String(pending.empId||'').toUpperCase()===employeeId.toUpperCase()&&String(pending.name||'')===name&&String(pending.division||'')===division&&!!claim&&String(claim.uid||'')===uid&&String(claim.empId||'').toUpperCase()===employeeId.toUpperCase()&&claim.status==='pending';
         if(alreadyReopened){target={ok:true};}
         else{
-        if(!member||member.status!=='rejected'||String(member.empId||'')!==employeeId)throw new Error('Only the matching rejected membership can be reopened');
-        if(!claim||String(claim.uid||'')!==uid||String(claim.empId||'')!==employeeId||claim.status!=='rejected')throw new Error('Rejected Employee ID claim does not authorize reopening');
+        if(!member||member.status!=='rejected'||String(member.empId||'').toUpperCase()!==employeeId.toUpperCase())throw new Error('Only the matching rejected membership can be reopened');
+        if(!claim||String(claim.uid||'')!==uid||String(claim.empId||'').toUpperCase()!==employeeId.toUpperCase()||claim.status!=='rejected')throw new Error('Rejected Employee ID claim does not authorize reopening');
         if(pending)throw new Error('A pending signup already exists for this Employee ID');
-        if(existingEmployee)throw new Error('An active employee profile already exists for this Employee ID');
-        const duplicates=Object.entries(members||{}).filter(([memberUid,row])=>row&&String(row.empId||'')===employeeId&&memberUid!==uid);
-        if(duplicates.length)throw new Error('Another Firebase UID already uses this Employee ID');
         const now=Number(event.createdAt)||Date.now();
         const updates={
           [memberPath]:{...member,status:'pending',ts:now},
