@@ -2209,6 +2209,14 @@ function renderPopQuizPanel(emp=getSelectedEmployee()) {
     history.innerHTML=rows.length?'<p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Riwayat kuis</p>'+rows.map(x=>'<div class="rounded-lg border border-slate-200 bg-white p-2 text-[10px]"><div class="flex justify-between gap-2"><b>'+escapeHtml(x.question||'Kuis tanpa judul')+'</b><span class="text-slate-400">'+(x.ts?new Date(x.ts).toLocaleString('id-ID'):'')+'</span></div><p class="mt-1 text-slate-600">Tepat '+Number(x.passCount||0)+' • Gagal '+Number(x.failCount||0)+' • <b>'+(Number(x.points)>0?'+':'')+Number(x.points||0)+' poin</b></p><div class="mt-1 flex items-center justify-between gap-2"><span class="text-[9px] '+(x.ledgerStatus==='committed'?'text-emerald-700':'text-amber-700')+'">'+(x.ledgerStatus==='committed'?'Ledger tersimpan':x.ledgerStatus==='pending'?'Ledger menunggu':'Status Ledger belum tersedia')+'</span>'+(x.ledgerStatus==='pending'?'<button type="button" class="rounded-md bg-amber-100 px-2 py-1 font-bold text-amber-800" onclick="retryPendingPopQuizLedger(&quot;'+escapeHtml(x.id)+'&quot;)">Coba ulang</button>':'')+'</div></div>').join(''):'<p class="text-[10px] text-slate-400">Belum ada kuis yang disubmit.</p>';
   }
 }
+async function queueAssessmentHistory(emp,kind){
+  if(!emp?.id||!['pop_quiz','individual_audit'].includes(kind))throw new Error('Jenis riwayat penilaian tidak valid.');
+  const checks=defaultChecks(emp.checks);
+  const assessment=kind==='pop_quiz'
+    ?{history:checks.quizSessions,passCount:Number(checks.quizPassCount||0),failCount:Number(checks.quizFailCount||0),locked:!!checks.quizLocked}
+    :{history:checks.individualAuditHistory,values:{...checks.individualAudit}};
+  return commitSpvOperationalMutation({eventId:uid('OPR'),command:'save_assessment_history',payload:{employeeId:String(emp.id),kind,assessment}});
+}
 async function submitPopQuiz() {
   if(!canEditAuditInputs()||!canPush())return;const emp=getSelectedEmployee();if(!emp)return;
   emp.checks=defaultChecks(emp.checks);const c=emp.checks;
@@ -2223,8 +2231,7 @@ async function submitPopQuiz() {
   const reason='Submit kuis: '+question+' • Tepat '+pass+' • Gagal '+fail;
   pointMeta = {category:'Pop-Quiz',reason,kind:'auto', txId: quizSessionId};syncEmp(emp);
   emp.updatedAt=ts;lsSet(LS_EMP(emp.id),emp);
-  const patch=employeeOperationalPatch(emp);
-  try{await withTimeout(firebaseDb.ref(P_EMP+'/'+emp.id).update(patch),15000);
+  try{await queueAssessmentHistory(emp,'pop_quiz');
     addLog('POP_QUIZ_SUBMIT',emp.id,'Tepat '+pass+' • Gagal '+fail+' • '+question);
     try{
       const ledgerResult=await commitSpvLedgerEvent({eventId:quizSessionId,employeeId:String(emp.id),type:'pop_quiz_session',scoreDate,passCount:pass,failCount:fail,question});
@@ -2232,12 +2239,11 @@ async function submitPopQuiz() {
       quizEntry.ledgerTransactionId=String(ledgerResult.event?.eventId||quizSessionId);
       quizEntry.ledgerDelta=Number.isSafeInteger(Number(ledgerResult.event?.delta))?Number(ledgerResult.event.delta):points;
       quizEntry.points=quizEntry.ledgerDelta;
-      await withTimeout(firebaseDb.ref(P_EMP+'/'+emp.id+'/checks/quizSessions').set(c.quizSessions),10000);
+      await queueAssessmentHistory(emp,'pop_quiz');
       showToast('Pop Quiz tersimpan; hasil poin tervalidasi server dan masuk Ledger.','success');
     }catch(ledgerError){
       quizEntry.ledgerStatus='pending';quizEntry.ledgerError=String(ledgerError?.message||ledgerError).slice(0,180);
-      try{await withTimeout(firebaseDb.ref(P_EMP+'/'+emp.id+'/checks/quizSessions').set(c.quizSessions),10000);}catch(_){}
-      pointMeta=null;renderApp();showToast('Pop Quiz tersimpan, tetapi Ledger gagal: '+fbErr(ledgerError)+'. Perlu retry.','warning');return;
+      pointMeta=null;renderApp();showToast('Riwayat Pop Quiz aman di server, tetapi Ledger gagal: '+fbErr(ledgerError)+'. Perlu retry.','warning');return;
     }
     pointMeta=null;renderApp();
   }catch(err){employees[emp.id]=before;lsSet(LS_EMP(emp.id),before);pointMeta=null;renderApp();showToast('Submit Pop Quiz gagal tersimpan di Firebase: '+fbErr(err),'warning');}
@@ -2256,12 +2262,12 @@ async function retryPendingPopQuizLedger(eventId) {
     entry.ledgerDelta=Number.isSafeInteger(Number(result.event?.delta))?Number(result.event.delta):Number(entry.points||0);
     entry.points=entry.ledgerDelta;
     delete entry.ledgerError;
-    await withTimeout(firebaseDb.ref(P_EMP+'/'+emp.id+'/checks/quizSessions').set(emp.checks.quizSessions),10000);
+    await queueAssessmentHistory(emp,'pop_quiz');
     renderApp();showToast('Transaksi Pop Quiz berhasil direkonsiliasi ke Ledger.','success');
   }catch(error){
     entry.ledgerError=String(error?.message||error).slice(0,180);
-    try{await withTimeout(firebaseDb.ref(P_EMP+'/'+emp.id+'/checks/quizSessions').set(emp.checks.quizSessions),10000);}catch(_){}
-    renderApp();showToast('Retry Ledger gagal: '+fbErr(error),'warning');
+    entry.ledgerStatus='pending';
+    renderApp();showToast('Retry Ledger/riwayat gagal: '+fbErr(error),'warning');
   }
 }
 function startNextPopQuiz() {
@@ -2922,20 +2928,18 @@ async function saveIndividualAuditDraft(){
   pointMeta = {category:'Audit Individu',reason:detail,kind:'auto', txId: auditEventId};
   syncEmp(e);
   e.updatedAt=Date.now();lsSet(LS_EMP(e.id),e);
-  const patch=employeeOperationalPatch(e);
   individualAuditSaving=true;
   try {
-    await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id).update(patch),15000);
+    await queueAssessmentHistory(e,'individual_audit');
     addLog('AUDIT_INDIVIDU',e.id,detail);
     try {
       const ledgerResult=await commitSpvLedgerEvent({eventId:auditEventId,employeeId:String(e.id),type:'individual_audit_session',scoreDate,previousValues,values,reasons});
       auditRow.ledgerStatus='committed';auditRow.ledgerDelta=Number(ledgerResult.event?.delta)||0;
-      await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id+'/checks/individualAuditHistory').set(e.checks.individualAuditHistory),10000);
+      await queueAssessmentHistory(e,'individual_audit');
       showToast('Audit individu tersimpan; perubahan poin dihitung server per sesi.','success');
     } catch(ledgerError) {
       auditRow.ledgerStatus='pending';auditRow.ledgerError=String(ledgerError?.message||ledgerError).slice(0,180);
-      try{await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id+'/checks/individualAuditHistory').set(e.checks.individualAuditHistory),10000);}catch(_){}
-      showToast('Audit individu tersimpan, tetapi Ledger pending: '+fbErr(ledgerError)+'. Gunakan retry.','warning');
+      showToast('Riwayat Audit Individu aman di server, tetapi Ledger pending: '+fbErr(ledgerError)+'. Gunakan retry.','warning');
     }
     individualAuditDraft={...e.checks.individualAudit};individualAuditDraftReasons={};individualAuditDraftEmpId=e.id;individualAuditDraftDirty=false;
     renderApp();
@@ -2952,9 +2956,9 @@ async function retryPendingIndividualAuditLedger(eventId){
   try{
     const result=await commitSpvLedgerEvent({eventId:String(row.id),employeeId:String(e.id),type:'individual_audit_session',scoreDate:String(row.scoreDate||''),previousValues:row.previousValues,values:row.values,reasons:row.reasons});
     row.ledgerStatus='committed';row.ledgerDelta=Number(result.event?.delta)||0;delete row.ledgerError;
-    await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id+'/checks/individualAuditHistory').set(e.checks.individualAuditHistory),10000);
+    await queueAssessmentHistory(e,'individual_audit');
     renderApp();showToast('Audit Individu berhasil direkonsiliasi ke Ledger.','success');
-  }catch(error){row.ledgerError=String(error?.message||error).slice(0,180);try{await withTimeout(firebaseDb.ref(P_EMP+'/'+e.id+'/checks/individualAuditHistory').set(e.checks.individualAuditHistory),10000);}catch(_){}renderApp();showToast('Retry Audit Individu gagal: '+fbErr(error),'warning');}
+  }catch(error){row.ledgerStatus='pending';row.ledgerError=String(error?.message||error).slice(0,180);renderApp();showToast('Retry Audit Individu gagal: '+fbErr(error),'warning');}
 }
 function renderAreaImprovements(emp=getSelectedEmployee()){const root=$('area-improvements');if(!root||!emp)return;const rows=defaultChecks(emp.checks).areaImprovements,canEdit=canEditAuditInputs();root.innerHTML=rows.length?rows.slice().reverse().map(x=>`<div class="flex justify-between gap-2 p-2 rounded-lg bg-white border text-[10px]"><span><b>${escapeHtml(x.division)} • ${escapeHtml(x.brand)}</b><span class="block text-slate-500">${escapeHtml(x.note||'Perbaikan selesai')}</span></span><b class="text-emerald-700">+5</b>${canEdit?`<button onclick="removeAreaImprovement('${x.id}')" class="text-rose-600 px-2">✕</button>`:''}</div>`).join(''):'<p class="text-[10px] text-slate-400">Belum ada perbaikan tercatat.</p>';}
 function addAreaImprovement(){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;const division=($('improve-division')?.value||'').trim(),brand=($('improve-brand')?.value||'').trim(),note=($('improve-note')?.value||'').trim();if(!division||!brand){showToast('Isi divisi dan brand.','warning');return;}e.checks=defaultChecks(e.checks);e.checks.areaImprovements.push({id:uid('FIX'),division,brand,note,ts:Date.now()});pointMeta = {category:'Perbaikan Area',reason:division+' / '+brand+' selesai (+5)',kind:'auto', txId: uid('TX')};saveEmp(e);addLog('AREA_IMPROVEMENT',e.id,division+' / '+brand);renderApp();showToast('Perbaikan area dicatat: +5 poin.','success');}
