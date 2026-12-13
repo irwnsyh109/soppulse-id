@@ -2557,7 +2557,7 @@ function renderRoster() {
   });
   tbody.innerHTML = list.length ? list.map(e => {
     const checked = !!todayAttendanceByEmp[e.id];
-    return '<tr class="hover:bg-slate-50">' +
+    return '<tr class="hover:bg-slate-50 cursor-pointer" tabindex="0" role="button" aria-label="Lihat detail ' + escapeHtml(e.name) + '" onclick="openEmployeeModal(&quot;' + escapeHtml(e.id) + '&quot;)" onkeydown="if(event.key===\'Enter\'){openEmployeeModal(&quot;' + escapeHtml(e.id) + '&quot;)}">' +
       '<td data-label="Karyawan" class="py-3 px-3"><div class="font-semibold truncate">' + escapeHtml(e.name) + '</div><div class="text-[10px] text-slate-500">' + escapeHtml(e.id) + ' • ' + escapeHtml(e.division) + '</div></td>' +
       '<td data-label="Kehadiran Hari Ini" class="py-3 px-3"><span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full ' + (checked?'bg-emerald-100 text-emerald-700':'bg-slate-100 text-slate-500') + '">' + (checked?'✓ Check-in ' + escapeHtml(e.checkIn || ''):'Belum check-in') + '</span></td></tr>';
   }).join('') : '<tr><td colspan="2" class="py-6 text-center text-xs text-slate-400">Tidak ada karyawan.</td></tr>';
