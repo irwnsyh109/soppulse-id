@@ -82,6 +82,10 @@ assert.match(html,/membership Firebase dinonaktifkan/,'Admin must be told employ
 
 assert.match(html,/if \(spvLease && \(!u \|\| u\.uid !== spvLease\.uid\)\)[\s\S]*?stopSpvLeaseHeartbeat\(\)[\s\S]*?spvLease = null/,'Firebase identity changes must stop the previous SPV heartbeat and clear its local lease');
 assert.match(html,/function attachSelfMembershipListener\s*\(/,'Employee session must watch live membership state');
+assert.match(html,/function spvLeaseRequest\([\s\S]*?withTimeout\(fetch\(base \+ '\/api\/spv\/session\/' \+ operation[\s\S]*?\), 15000\)/,'SPV lease heartbeat and validation requests must have a network timeout');
+assert.match(html,/function acquireSpvLease\([\s\S]*?withTimeout\(fetch\(spvLeaseApiUrl\(\) \+ '\/api\/spv\/session\/claim'[\s\S]*?\), 15000\)/,'SPV lease claim must not hang login indefinitely');
+assert.match(html,/if \(spvLease\) \{[\s\S]*?withTimeout\(releaseSpvLease\(\), 5000\)[\s\S]*?server lease will expire automatically/,'logout must continue if lease release is unreachable');
+
 assert.match(html,/member\.status !== 'approved'/,'Employee session must be revoked when membership is no longer approved');
 assert.match(html,/memberSnap\.val\(\)[\s\S]{0,180}member\.status !== 'approved'/,'employee login must verify approved membership before activating a session');
 assert.match(html,/member\?\.status === 'rejected'[\s\S]{0,220}member\?\.status === 'disabled'/,'rejected and disabled memberships must receive distinct access-denied guidance');
