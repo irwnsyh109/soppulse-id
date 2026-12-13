@@ -13,7 +13,7 @@ assert.equal(membershipAudit.issueCount,2,'audit must detect approved membership
 assert.ok(membershipAudit.issues.some(row=>row.code==='profile_without_membership'));
 assert.ok(membershipAudit.issues.some(row=>row.code==='orphan_pending_signup'));
 assert.equal(membershipAudit.recovery.automaticWrites,0,'membership audit must never mutate Firebase');
-assert.deepEqual(membershipAudit.recovery.profileRecoveryHints,[{employeeId:'EMP004',uid:'',status:'manual_review',nextStep:'Resolve membership/claim conflicts before recovery.',automaticRepair:false}],'profile without a membership must remain manual review');
+assert.deepEqual(missingClaimAudit.recovery.profileRecoveryHints,[{employeeId:'EMP011',uid:'uidNoClaim123',status:'manual_review',nextStep:'Resolve membership/claim conflicts before recovery.',automaticRepair:false}],'missing claim must block profile recovery recommendation');
 const verifiedMissingProfileAudit=summarizeMembershipIntegrity({
   members:{uidVerified123:{empId:'EMP014',status:'approved'}},
   claims:{EMP014:{uid:'uidVerified123',empId:'EMP014',status:'approved'}},
