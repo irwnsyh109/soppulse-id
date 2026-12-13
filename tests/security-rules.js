@@ -56,8 +56,8 @@ assert(scoreFnMatch, 'daily score display must use only the server Ledger daily 
 assert(html.includes('next.baseScore=0;next.finalScore=0;next.liveScore=0;next.closingScore=0;next.manualAdj=0;') &&
   html.includes('emp.baseScore=0;emp.finalScore=todayLedgerScore;emp.liveScore=todayLedgerScore;emp.closingScore=todayLedgerScore;'),
   'migration must reset the opening baseline and compatibility fields must mirror only new Ledger points');
-assert(html.includes('emp.manualAdj = 0;') && html.includes('delete emp.pointlog;') && html.includes('delete emp.history;'),
-  'legacy score adjustments and per-employee score history must be discarded');
+assert(html.includes('next.manualAdj=0;') && html.includes('delete next.pointlog;') && html.includes('delete next.history;'),
+  'one-time zero-score migration must discard legacy adjustments and per-employee score history');
 assert(html.includes('ledgerScoreDate===effectiveDate?safeNumber(emp.ledgerDailyScore,0):0'),
   'daily score display must read only the server-projected Ledger daily balance for the matching WIB date');
 assert(html.includes('emp.ledgerBalance = Math.max') && html.includes('emp.finalScore=todayLedgerScore'),
