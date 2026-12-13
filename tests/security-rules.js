@@ -79,6 +79,11 @@ assert(attendanceProjectionCode.includes("record.date === todayKey()") &&
 assert(attendanceProjectionCode.includes("emp.checkIn = '';") &&
   attendanceProjectionCode.includes("emp.attendanceStatus = 'off';"),
   'Admin attendance projection must clear stale cached attendance before applying today’s snapshot');
+const employeeLoginStart = v13Html.indexOf('async function submitEmployeeId()');
+const employeeLoginEnd = v13Html.indexOf('async function submitEmployeeSignup()', employeeLoginStart);
+const employeeLoginCode = v13Html.slice(employeeLoginStart, employeeLoginEnd);
+assert(employeeLoginCode.includes('isVerifiedTodayAttendance(attendanceRecord, id)'),
+  'employee login must verify the full attendance record including date, status, employee ID and HH:mm');
 assert(v13Html.includes('isVerifiedTodayAttendance(attendance,selfEmpId)'),
   'employee attendance projection must validate the record against the signed-in employee ID');
 const directorySyncStart = v13Html.indexOf('function applyEmployeeDirectorySnapshot(');
