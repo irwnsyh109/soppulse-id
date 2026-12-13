@@ -178,7 +178,10 @@ export class OperationalStore {
         if(!row)return {missing:true};
         if(row.status==='acknowledged')return {acknowledged:true,row};
         if(row.status!=='pending')return {conflict:true};
-        const failureCount=Number(row.failureCount||0)+1;\n        const retryDelays=[60_000,5*60_000,15*60_000,60*60_000,6*60*60_000];\n        const retryDelay=retryDelays[Math.min(failureCount-1,retryDelays.length-1)];\n        const next={...row,failureCount,lastFailedAt:now,nextAttemptAt:now+retryDelay,lastError:error};
+        const failureCount=Number(row.failureCount||0)+1;
+        const retryDelays=[60_000,5*60_000,15*60_000,60*60_000,6*60*60_000];
+        const retryDelay=retryDelays[Math.min(failureCount-1,retryDelays.length-1)];
+        const next={...row,failureCount,lastFailedAt:now,nextAttemptAt:now+retryDelay,lastError:error};
         await txn.put(key,next);return {row:next};
       });
       if(result.missing)return json({ok:false,error:'Mutation outbox event not found'},404);
