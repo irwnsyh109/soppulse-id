@@ -234,7 +234,7 @@ export async function runOperationalProjection(env){
         if(!target.ok)throw new Error('Assessment history projection failed: HTTP '+target.status);
       }else if(event.command==='decide_legacy_appeal'){
         const day=String(event.payload?.day||''),request=event.payload?.request;
-        if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)||!request?.id||!['approved','rejected'].includes(String(request.status||'')))throw new Error('Invalid legacy appeal projection');
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!request?.id||!['approved','rejected'].includes(String(request.status||'')))throw new Error('Invalid legacy appeal projection');
         const path='soppulse_v11/appeals/'+day;
         let saved=false;
         for(let attempt=0;attempt<5;attempt++){
