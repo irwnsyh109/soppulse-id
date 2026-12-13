@@ -224,7 +224,7 @@ async function projectEvent(base,token,event){
     if(canonical(existing)!==canonical(event))throw new Error('Projection event ID collision: existing Firebase event differs from Ledger payload');
     status='already-projected';
   }
-  const employeeProjection=event.attributionScope==='brand'?{status:'skipped',reason:'brand_attribution'}:await projectEmployeeBalance(base,token,event);
+  const employeeProjection=await projectEmployeeBalance(base,token,event);
   const teamProjection=event.attributionScope==='brand'?await projectTeamBalance(base,token,event):{status:'skipped'};
   return {status,employeeProjection,teamProjection};
 }
