@@ -3056,12 +3056,13 @@ async function deleteEmployee(id) {
   if (userRole !== 'spv' || !canPush()) return;
   const yes = await openConfirm('Hapus karyawan?', id + ' akan dihapus dari roster online. Akun Firebase Authentication tidak ikut dihapus.');
   if (!yes) return;
-  try { await withTimeout(firebaseDb.ref(P_EMP + '/' + id).remove(), 12000); }
-  catch (e) { showToast('Karyawan belum dihapus dari server: ' + fbErr(e), 'warning'); return; }
+  try {
+    await commitSpvOperationalMutation({eventId:uid('OPR'),command:'delete_employee',payload:{employeeId:String(id)}});
+  } catch (e) { showToast('Penghapusan karyawan ditolak atau belum masuk antrean aman: ' + fbErr(e), 'warning'); return; }
   delete employees[id]; localStorage.removeItem(LS_EMP(id)); persistEmployeeIds();
   addLog('DELETE_EMP', id, 'dihapus dari roster');
   renderApp();
-  showToast('Karyawan dihapus dari roster online. Akun login Firebase tetap ada.', 'info');
+  showToast('Penghapusan roster diterima server dan masuk antrean sinkronisasi. Akun Firebase Authentication tetap ada.', 'info');
 }
 function resetEmployeePassword(id) {
   const box = $('modal-content'); if (!box) return;
