@@ -211,6 +211,25 @@ export class OperationalStore {
         const day=String(payload?.day||''),request=payload?.request||{};
         if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^[A-Za-z0-9_-]{8,128}$/.test(String(request.id||''))||!/^[A-Za-z0-9_-]{1,64}$/.test(String(request.empId||''))||typeof request.type!=='string'||!request.type.trim()||request.type.length>80||typeof request.note!=='string'||request.note.length>500||!['approved','rejected'].includes(String(request.status||''))||!Number.isFinite(Number(request.ts))||typeof request.reviewedAt!=='string'||!Number.isFinite(Date.parse(request.reviewedAt))||typeof request.reviewedBy!=='string'||!request.reviewedBy.trim()||request.reviewedBy.length>60)return json({ok:false,error:'Legacy appeal decision payload is invalid'},400);
         normalizedPayload={day,request:{id:String(request.id),empId:String(request.empId),type:request.type,note:request.note,status:request.status,ts:Number(request.ts),reviewedAt:request.reviewedAt,reviewedBy:request.reviewedBy}};
+      }else if(command==='update_employee_audit_state'){
+        const employeeId=String(payload?.employeeId||''),expectedRevision=Number(payload?.expectedRevision),state=payload?.state;
+        if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<0||!state||typeof state!=='object'||Array.isArray(state))return json({ok:false,error:'Invalid employee audit-state identity or revision'},400);
+        const allowed=['dirtyCount','areaFindings','areaImprovements'];
+        if(Object.keys(state).length!==allowed.length||allowed.some(key=>!Object.hasOwn(state,key)))return json({ok:false,error:'Employee audit-state fields must be complete and explicit'},400);
+        const dirtyCount=Number(state.dirtyCount);
+        if(!Number.isSafeInteger(dirtyCount)||dirtyCount<0||dirtyCount>50)return json({ok:false,error:'Employee dirty count is invalid'},400);
+        const normalizeRows=(rows,kind)=>{
+          if(!Array.isArray(rows)||rows.length>200)throw Object.assign(new Error('Employee '+kind+' rows are invalid'),{status:400});
+          return rows.map(row=>{
+            if(!row||typeof row!=='object'||Array.isArray(row)||!/^[A-Za-z0-9_-]{8,128}$/.test(String(row.id||''))||typeof row.division!=='string'||!row.division.trim()||row.division.length>80||typeof row.brand!=='string'||!row.brand.trim()||row.brand.length>80||typeof row.note!=='string'||row.note.length>240||!Number.isSafeInteger(Number(row.ts))||Number(row.ts)<0)throw Object.assign(new Error('Employee '+kind+' row is invalid'),{status:400});
+            if(kind==='areaFindings'&&!['ringan','sedang','berat'].includes(String(row.severity||'')))throw Object.assign(new Error('Employee area finding severity is invalid'),{status:400});
+            return kind==='areaFindings'?{id:String(row.id),division:row.division.trim(),brand:row.brand.trim(),note:row.note,severity:row.severity,ts:Number(row.ts)}:{id:String(row.id),division:row.division.trim(),brand:row.brand.trim(),note:row.note,ts:Number(row.ts)};
+          });
+        };
+        let areaFindings,areaImprovements;
+        try{areaFindings=normalizeRows(state.areaFindings,'areaFindings');areaImprovements=normalizeRows(state.areaImprovements,'areaImprovements');}
+        catch(error){return json({ok:false,error:error.message||'Invalid employee audit state'},error.status||400);}
+        normalizedPayload={employeeId,expectedRevision,revision:expectedRevision+1,state:{dirtyCount,areaFindings,areaImprovements}};
       }else if(command==='update_store_meta'){
         const isClosed=payload?.isClosed,lastUpdated=Number(payload?.lastUpdated);
         if(typeof isClosed!=='boolean'||!Number.isSafeInteger(lastUpdated)||lastUpdated<0)return json({ok:false,error:'Store metadata payload is invalid'},400);
@@ -226,6 +245,12 @@ export class OperationalStore {
         const resetMarker=await txn.get('ledger:reset:zero-baseline:v1');
         if(resetMarker?.status==='in_progress')return {resetPending:true};
         const lease=await txn.get(key);if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
+        if(command==='update_employee_audit_state'){
+          const revisionKey='operation:employee-audit-revision:'+normalizedPayload.employeeId;
+          const currentRevision=Number(await txn.get(revisionKey)||0);
+          if(currentRevision!==normalizedPayload.expectedRevision)return {conflict:true,revisionConflict:true,currentRevision};
+          await txn.put(revisionKey,normalizedPayload.revision);
+        }
         const eventKey='operation:event:'+eventId,prior=await txn.get(eventKey);
         if(prior){
           const same=prior.command===event.command&&prior.actorUid===uid&&JSON.stringify(prior.payload)===JSON.stringify(event.payload);
