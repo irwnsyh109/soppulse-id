@@ -2,7 +2,7 @@ name: SOPPulse validation
 
 on:
   push:
-    branches: [main, security-hardening-v0.9]
+    branches: [main, security-hardening-v0.9, feature/session-lease-ledger-ui-v1]
   pull_request:
     branches: [main, security-hardening-v0.9]
   workflow_dispatch:
