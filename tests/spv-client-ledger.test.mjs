@@ -87,4 +87,18 @@ assert.ok(authStateCode.includes('isAdminSession = false; adminProvisional = fal
 assert.ok(!authStateCode.includes("recallAdminUid() === u.uid"), 'remembered Admin UID must not restore privileged access offline');
 assert.ok(authStateCode.includes('await acquireSpvLease(u)'), 'verified Admin login must acquire the server Session Lease before becoming active');
 
+// Lease ownership is fail-closed: a heartbeat/check network error must not leave
+// a locally authenticated SPV session active without server confirmation.
+const heartbeatStart = html.indexOf('async function heartbeatSpvLease() {');
+const heartbeatEnd = html.indexOf('\nasync function validateSpvLease()', heartbeatStart);
+assert.ok(heartbeatStart >= 0 && heartbeatEnd > heartbeatStart, 'heartbeat function must exist');
+const heartbeatCode = html.slice(heartbeatStart, heartbeatEnd);
+assert.ok(heartbeatCode.includes('await expireSpvLease('), 'heartbeat failures must close the local SPV session');
+assert.ok(!heartbeatCode.includes("else console.warn('SPV lease heartbeat'"), 'heartbeat network errors must not silently retain the SPV session');
+const leaseCheckStart = html.indexOf('async function validateSpvLease() {');
+const leaseCheckEnd = html.indexOf('\nasync function releaseSpvLease()', leaseCheckStart);
+assert.ok(leaseCheckStart >= 0 && leaseCheckEnd > leaseCheckStart, 'lease validation function must exist');
+assert.ok(html.slice(leaseCheckStart, leaseCheckEnd).includes('await expireSpvLease('),
+  'lease check failures must fail closed instead of retaining privileged local state');
+
 console.log('SPV client ledger integration checks passed.');
