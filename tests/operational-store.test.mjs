@@ -382,6 +382,11 @@ const auditStateReplay=await call({operation:'operational-commit',uid:uidA,sessi
 assert.equal(auditStateReplay.status,200,'identical employee audit-state retry must be idempotent');
 assert.equal(auditStateReplay.body.duplicate,true);
 
+const removedAuditHistory=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...auditStateMutation,eventId:'employee-audit-state-0003',payload:{...auditStateMutation.payload,expectedRevision:1,state:{...auditStateMutation.payload.state,areaFindings:[]}}}});
+assert.equal(removedAuditHistory.status,409,'server must reject deletion of an existing Audit Area record');
+const editedAuditHistory=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...auditStateMutation,eventId:'employee-audit-state-0004',payload:{...auditStateMutation.payload,expectedRevision:1,state:{...auditStateMutation.payload.state,areaFindings:[{...auditStateMutation.payload.state.areaFindings[0],note:'edited'}]}}}});
+assert.equal(editedAuditHistory.status,409,'server must reject edits to an existing Audit Area record');
+
 const staleAuditState=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...auditStateMutation,eventId:'employee-audit-state-0002',payload:{...auditStateMutation.payload,expectedRevision:0}}});
 assert.equal(staleAuditState.status,409,'stale employee audit-state revisions must be rejected');
 const badAuditState=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...auditStateMutation,eventId:'employee-audit-state-0003',payload:{...auditStateMutation.payload,state:{...auditStateMutation.payload.state,unexpectedField:true}}}});
