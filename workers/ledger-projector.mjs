@@ -165,7 +165,7 @@ function todayWib(){
 async function projectEmployeeBalance(base,token,event){
   const day=String(event.scoreDate||''),daily=Number(event.dailyBalanceAfter),lifetime=Number(event.balanceAfter),version=Number(event.ledgerVersion);
   if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day)||!Number.isSafeInteger(daily)||!Number.isSafeInteger(lifetime)||!Number.isSafeInteger(version)||version<1)return {status:'skipped'};
-  if(!['pop_quiz_session','individual_audit_session','individual_audit_reward','spv_appreciation','point_adjustment','employee_ledger_reset'].includes(String(event.type)))return {status:'skipped'};
+  if(!['pop_quiz_session','individual_audit_session','audit_area','area_improvement','individual_audit_reward','spv_appreciation','point_adjustment','employee_ledger_reset'].includes(String(event.type)))return {status:'skipped'};
   const path='soppulse_v11/employees/'+encodeURIComponent(String(event.employeeId));
   for(let attempt=0;attempt<5;attempt++){
     const read=await firebaseRequest(base,path,token,{headers:{'X-Firebase-ETag':'true'}});
@@ -190,7 +190,7 @@ async function projectEmployeeBalance(base,token,event){
 }
 async function projectTeamBalance(base,token,event){
   const day=String(event.scoreDate||''),daily=Number(event.teamDailyBalanceAfter),lifetime=Number(event.teamBalanceAfter),version=Number(event.teamLedgerVersion),teamId=String(event.teamId||'');
-  if(!/^[A-Za-z0-9_-]{1,512}$/.test(teamId)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)||!Number.isSafeInteger(daily)||!Number.isSafeInteger(lifetime)||!Number.isSafeInteger(version)||version<1)throw new Error('Brand Ledger projection payload is invalid');
+  if(!/^[A-Za-z0-9_-]{1,128}$/.test(teamId)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)||!Number.isSafeInteger(daily)||!Number.isSafeInteger(lifetime)||!Number.isSafeInteger(version)||version<1)throw new Error('Brand Ledger projection payload is invalid');
   const path='soppulse_v11/teamLedgerProjection/'+encodeURIComponent(teamId);
   for(let attempt=0;attempt<5;attempt++){
     const read=await firebaseRequest(base,path,token,{headers:{'X-Firebase-ETag':'true'}});
