@@ -23,4 +23,12 @@ const closeMonth=html.match(/async function closeMonth\s*\(\)[\s\S]*?(?=function
 assert.match(closeMonth,/command:'close_month'/,'monthly close must use the lease-fenced server archive command');
 assert.doesNotMatch(closeMonth,/saveMeta\s*\(/,'monthly close must not write metadata directly from the browser');
 assert.doesNotMatch(html,/function saveEmp\s*\(/,'generic employee writer must remain retired');
+assert.match(html,/const ADMIN_NAV_TARGETS = \{'admin-dashboard':'analytics','admin-users':'roster','admin-access':'inbox','admin-settings':'admin-settings','admin-security':'leaderboard'\}/,'Admin navigation must route to existing application panels');
+assert.match(html,/userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional/,'Admin menu must require a verified Firebase Admin session and unlocked SPV lease');
+assert.match(html,/\['admin-dashboard','⌂','Dashboard'\][\s\S]*?\['admin-security','🔒','Keamanan'\]/,'Admin navigation must expose Dashboard, Pengguna, Manajemen Akses, Pengaturan, and Keamanan');
+assert.match(html,/function setupAdminSecurityPanel\s*\(/,'Admin security status panel must be created');
+assert.match(html,/function renderAdminSecurityPanel\s*\(/,'Admin security status panel must render live auth and lease state');
+assert.match(html,/\['Session Lease',spvLease\?/,'security panel must display Session Lease state');
+assert.doesNotMatch(html,/\['history','🗂','Riwayat'\],\['admin-settings'/,'ordinary SPV extra menu must not expose Admin settings');
+
 console.log('SOPPulse v13 shell tests passed: build marker, consolidated responsive navigation, and core workflow wiring.');
