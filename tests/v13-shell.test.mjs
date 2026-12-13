@@ -131,6 +131,9 @@ assert.ok(unifiedPanels.includes('exportTeamLedgerCsv'), 'Brand/Team Ledger repo
 assert.ok(html.includes("firebaseDb.ref('soppulse_v11/teamLedgerProjection').get()"), 'Brand/Team report must read the server-projected Firebase team balances');
 assert.ok(html.includes('function renderTeamLedgerReport()'), 'Brand/Team Ledger report must render its own balance table');
 assert.ok(html.includes('Saldo gabungan'), 'Brand/Team report must show an aggregate balance summary');
+assert.ok(html.includes('report-team-ledger-history'), 'Brand/Team report must show recent transactions');
+assert.ok(html.includes('function exportTeamLedgerHistoryCsv()'), 'Brand/Team transaction history must be exportable');
+assert.ok(html.includes('recentEvents'), 'Brand/Team report must render server-projected transaction history');
 
 assert.ok(html.includes("if (rawMode === 'inbox' && inbox) inbox.classList.remove('hidden')"), 'SPV Inbox must be independently routed');
 assert.ok(html.includes("if (rawMode === 'admin-access' && access && userRole === 'spv'"), 'Admin access center must be independently routed');
