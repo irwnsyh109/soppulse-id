@@ -2640,7 +2640,10 @@ function monthAggregate(mon) {
   const archivedMonth=monthlyArchives&&monthlyArchives[mon]&&monthlyArchives[mon].schemaVersion===2&&monthlyArchives[mon].source==='server_daily_snapshots'?monthlyArchives[mon]:null;
   empList().forEach(emp => {
     const archivedEmployee=archivedMonth?.employees?.[emp.id];
-    if(archivedEmployee){
+    const scoreEpochStartedAt=Number(emp.ledgerEpochStartedAt||0);
+    const archiveBelongsToCurrentEpoch=!scoreEpochStartedAt||
+      (Number.isFinite(Number(archivedMonth?.closedAt))&&Number(archivedMonth.closedAt)>scoreEpochStartedAt);
+    if(archivedEmployee&&archiveBelongsToCurrentEpoch){
       aggregate[emp.id]={days:Number(archivedEmployee.days)||0,net:Number(archivedEmployee.net)||0,snapshotCount:Number(archivedEmployee.snapshotCount)||0,source:'server_archive'};
       return;
     }
