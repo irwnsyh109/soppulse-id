@@ -110,7 +110,7 @@ export function summarizeMembershipIntegrity({members={},claims={},employees={},
     const member=members?.[issue.uid],claim=claims?.[issue.employeeId];
     const identityMatches=!!member&&member.status==='approved'&&String(member.empId||'')===issue.employeeId&&
       !!claim&&String(claim.uid||'')===issue.uid&&String(claim.empId||'')===issue.employeeId&&String(claim.status||'')==='approved'&&
-      !duplicateEmployeeIds.has(issue.employeeId)&&!employees?.[issue.employeeId];
+      !duplicateEmployeeIds.has(issue.employeeId)&&!employees?.[issue.employeeId]&&!pending?.[issue.employeeId]&&!archives?.[issue.employeeId];
     return {employeeId:issue.employeeId,uid:issue.uid,status:identityMatches?'identity_verified_source_check':'manual_review',nextStep:identityMatches?'Check the durable approval outbox before replay; if no event remains, recover only from an authoritative source.':'Resolve membership/claim conflicts before recovery.',automaticRepair:false};
   });
   return {ok:true,checked:{memberships:Object.keys(members||{}).length,claims:Object.keys(claims||{}).length,employees:Object.keys(employees||{}).length,pending:Object.keys(pending||{}).length,archives:Object.keys(archives||{}).length},issueCount:issues.length,counts,issues:issues.slice(0,200),truncated:issues.length>200,recovery:{profileRecoveryHints:recoveryHints,automaticWrites:0,readOnly:true},readOnly:true};
