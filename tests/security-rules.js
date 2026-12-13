@@ -124,7 +124,12 @@ assert(html.includes("const checkedInToday = !!todayAttendanceByEmp[emp.id]"), '
 assert(html.includes('emp.scoreDate === effectiveDate'), 'daily points must be tied to the same WIB score date as the check-in');
 assert(html.includes('if (!b.checkedInToday) return 0;'), 'closed-day score must not leak into a new unverified day');
 assert(html.includes("on(P_EMP + '/' + selfEmpId"), 'employee clients must subscribe only to their own profile');
-assert(html.includes('function ensureDailyScoreDateForCheckedIn()'), 'first daily check-in must initialize clean daily score fields');
+const dailyEnsureStart = html.indexOf('function ensureDailyScoreDateForCheckedIn()');
+const dailyEnsureEnd = html.indexOf('\n}', dailyEnsureStart);
+assert(dailyEnsureStart >= 0 && dailyEnsureEnd > dailyEnsureStart &&
+  !html.slice(dailyEnsureStart, dailyEnsureEnd).includes('saveEmp(') &&
+  !html.slice(dailyEnsureStart, dailyEnsureEnd).includes('defaultChecks('),
+  'browser attendance refresh must not reset daily scoring state; scheduled server rollover owns initialization');
 assert(html.includes("meta.date !== todayKey()"), 'writes must remain locked until server WIB rollover completes');
 assert(html.includes("attendancePayload = { empId:id, date:attendanceDate, checkIn:checkInAt, status:'present'"), 'employee login must write a daily attendance record');
 assert(html.includes("source:'spv_qr_login'"), 'check-in must originate from the SPV QR login flow');
