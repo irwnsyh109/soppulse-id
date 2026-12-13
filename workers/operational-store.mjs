@@ -245,23 +245,23 @@ export class OperationalStore {
         const resetMarker=await txn.get('ledger:reset:zero-baseline:v1');
         if(resetMarker?.status==='in_progress')return {resetPending:true};
         const lease=await txn.get(key);if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
+        const eventKey='operation:event:'+eventId,prior=await txn.get(eventKey);
+        if(prior){
+          const same=prior.command===event.command&&prior.actorUid===uid&&JSON.stringify(prior.payload)===JSON.stringify(event.payload);
+          return same?{duplicate:true,event:prior}:{conflict:true,duplicateConflict:true};
+        }
         if(command==='update_employee_audit_state'){
           const revisionKey='operation:employee-audit-revision:'+normalizedPayload.employeeId;
           const currentRevision=Number(await txn.get(revisionKey)||0);
           if(currentRevision!==normalizedPayload.expectedRevision)return {conflict:true,revisionConflict:true,currentRevision};
           await txn.put(revisionKey,normalizedPayload.revision);
         }
-        const eventKey='operation:event:'+eventId,prior=await txn.get(eventKey);
-        if(prior){
-          const same=prior.command===event.command&&prior.actorUid===uid&&JSON.stringify(prior.payload)===JSON.stringify(event.payload);
-          return same?{duplicate:true,event:prior}:{conflict:true,duplicateConflict:true};
-        }
         await txn.put(eventKey,event);
         await txn.put('operation:outbox:'+eventId,{eventId,status:'pending',createdAt:now});
         return {duplicate:false,event};
       });
       if(result.resetPending)return json({ok:false,error:'Score reset migration is in progress; operational mutations are temporarily locked'},423);
-      if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Mutation event ID already used with a different payload':'SPV session is no longer active'},409);
+      if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Mutation event ID already used with a different payload':result.revisionConflict?'Employee audit state changed; refresh before retrying':'SPV session is no longer active'},409);
       return json({ok:true,...result,serverTime:now});
     }
     if(operation==='ledger-commit'){
