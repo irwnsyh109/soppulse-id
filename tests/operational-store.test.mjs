@@ -124,9 +124,10 @@ const adjustmentWithoutReason=await call({operation:'ledger-commit',uid:uidA,ses
 assert.equal(adjustmentWithoutReason.status,400,'manual point adjustments must require a reason');
 
 const auditBaseline={grooming:0,uniform:0,hygiene:0,posture:0};
-const auditFirst=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{eventId:'audit-event-00000001',employeeId:'EMP002',type:'individual_audit_session',scoreDate:'2026-12-12',previousValues:auditBaseline,values:{grooming:-10,uniform:-5},reasons:{grooming:'Rambut tidak rapi',uniform:'Name tag tidak dipakai'}}});
+const auditFirst=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{eventId:'audit-event-00000001',employeeId:'EMP002',type:'individual_audit_session',scoreDate:'2026-12-12',delta:999,previousValues:auditBaseline,values:{grooming:-10,uniform:-5},reasons:{grooming:'Rambut tidak rapi',uniform:'Name tag tidak dipakai'}}});
 assert.equal(auditFirst.status,200);
 assert.equal(auditFirst.body.event.delta,-15,'Individual Audit session delta must be derived from the previous and new values');
+assert.notEqual(auditFirst.body.event.delta,999,'browser-supplied Individual Audit delta must be ignored in favor of server calculation');
 assert.equal(auditFirst.body.balance,-15);
 assert.equal(auditFirst.body.event.dailyBalanceAfter,-15,'daily Ledger balance must start from zero for the WIB score date');
 assert.deepEqual(auditFirst.body.event.auditValues,{grooming:-10,uniform:-5});
@@ -145,6 +146,10 @@ const auditZeroNet=await call({operation:'ledger-commit',uid:uidA,sessionId:rene
 assert.equal(auditZeroNet.body.event.delta,0,'offsetting changes are retained as a zero-net session');
 const badAuditReason=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{eventId:'audit-event-00000005',employeeId:'EMP002',type:'individual_audit_session',scoreDate:'2026-12-12',previousValues:{grooming:0,uniform:-5,hygiene:0,posture:0},values:{grooming:-5},reasons:{grooming:''}}});
 assert.equal(badAuditReason.status,400,'every changed Individual Audit aspect must include a reason');
+const auditExtraReason=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{eventId:'audit-event-extra001',employeeId:'EMP002',type:'individual_audit_session',scoreDate:'2026-12-12',previousValues:auditBaseline,values:{grooming:-5},reasons:{grooming:'Rambut kurang rapi',uniform:'Alasan tidak relevan'}}});
+assert.equal(auditExtraReason.status,400,'Individual Audit reasons must match the changed aspects exactly');
+const auditUnknownAspect=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{eventId:'audit-event-unknown01',employeeId:'EMP002',type:'individual_audit_session',scoreDate:'2026-12-12',previousValues:{...auditBaseline,attendance:0},values:{grooming:-5},reasons:{grooming:'Rambut kurang rapi'}}});
+assert.equal(auditUnknownAspect.status,400,'unknown Individual Audit aspects must be rejected');
 const auditNoDelta=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{eventId:'audit-event-00000006',employeeId:'EMP002',type:'individual_audit_session',scoreDate:'2026-12-12',previousValues:{grooming:0,uniform:-5,hygiene:0,posture:0},values:{grooming:0},reasons:{grooming:'Tidak berubah'}}});
 assert.equal(auditNoDelta.status,400,'unchanged aspects must not be submitted as an audit change');
 const invalidQuiz=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{...event,eventId:'quiz-event-00000004',passCount:51,failCount:0},quizRules});
