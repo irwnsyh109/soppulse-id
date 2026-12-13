@@ -172,8 +172,18 @@ assert.equal(signupQueued.status,200,'authorized caller lease may queue validate
 const badSignup=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...signupApproval,eventId:'signup-approval-0002',payload:{...signupApproval.payload,employeeUid:'../admins'}}});
 assert.equal(badSignup.status,400,'signup approval must reject unsafe Firebase UID path components');
 
+
+const quizHistoryMutation={eventId:'quiz-history-save-0001',command:'save_assessment_history',payload:{employeeId:'EMP001',kind:'pop_quiz',assessment:{history:[{id:'QUIZ-session-00001',scoreDate:'2026-12-13',question:'SOP greeting',passCount:2,failCount:1,points:5,ts:Date.now(),ledgerStatus:'pending'}],passCount:2,failCount:1,locked:true}}};
+const quizHistoryQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:quizHistoryMutation});
+assert.equal(quizHistoryQueued.status,200,'active lease may enqueue validated Pop Quiz history');
+const badQuizHistory=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...quizHistoryMutation,eventId:'quiz-history-save-0002',payload:{...quizHistoryMutation.payload,assessment:{...quizHistoryMutation.payload.assessment,history:[{...quizHistoryMutation.payload.assessment.history[0],scoreDate:'not-a-date'}]}}}});
+assert.equal(badQuizHistory.status,400,'assessment history must reject malformed WIB score dates');
+const auditHistoryMutation={eventId:'audit-history-save-0001',command:'save_assessment_history',payload:{employeeId:'EMP001',kind:'individual_audit',assessment:{history:[{id:'IAUD-session-0001',scoreDate:'2026-12-13',previousValues:{grooming:0,uniform:0,hygiene:0,posture:0},values:{grooming:-5,uniform:0,hygiene:0,posture:0},reasons:{grooming:'Kerapian kurang',uniform:'',hygiene:'',posture:''},ts:Date.now(),ledgerStatus:'pending'}],values:{grooming:-5,uniform:0,hygiene:0,posture:0}}}};
+const auditHistoryQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:auditHistoryMutation});
+assert.equal(auditHistoryQueued.status,200,'active lease may enqueue validated Individual Audit history');
+
 const operationsAfterDelete=await call({operation:'operations-outbox-read'});
-assert.equal(operationsAfterDelete.body.items.length,4,'both accepted rules and roster commands must remain durable until projected');
+assert.equal(operationsAfterDelete.body.items.length,6,'all accepted operational commands must remain durable until projected');
 
 const operationAck=await call({operation:'operations-outbox-ack',eventId:operationEvent.eventId});
 assert.equal(operationAck.status,200);
@@ -184,6 +194,8 @@ const requestDecisionAck=await call({operation:'operations-outbox-ack',eventId:r
 assert.equal(requestDecisionAck.status,200);
 const signupAck=await call({operation:'operations-outbox-ack',eventId:signupApproval.eventId});
 assert.equal(signupAck.status,200);
+assert.equal((await call({operation:'operations-outbox-ack',eventId:quizHistoryMutation.eventId})).status,200);
+assert.equal((await call({operation:'operations-outbox-ack',eventId:auditHistoryMutation.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,0,'acknowledged operational mutations must not be replayed');
 
 console.log('OperationalStore Durable Object tests passed: shared coordinator, per-UID leases, simultaneous claims, stale fencing and release isolation.');
