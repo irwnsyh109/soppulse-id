@@ -209,7 +209,7 @@ export class OperationalStore {
         }
       }else if(command==='append_operational_log'){
         const day=String(payload?.day||''),entry=payload?.entry;
-        if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)||!entry||typeof entry!=='object'||Array.isArray(entry)||!/^[A-Za-z0-9_-]{8,128}$/.test(String(entry.id||'')))return json({ok:false,error:'Invalid operational log identity'},400);
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!entry||typeof entry!=='object'||Array.isArray(entry)||!/^[A-Za-z0-9_-]{8,128}$/.test(String(entry.id||'')))return json({ok:false,error:'Invalid operational log identity'},400);
         if(!Number.isFinite(Number(entry.ts))||typeof entry.time!=='string'||entry.time.length>16||typeof entry.actor!=='string'||!entry.actor.trim()||entry.actor.length>60||typeof entry.action!=='string'||!entry.action.trim()||entry.action.length>60||typeof entry.target!=='string'||entry.target.length>80||typeof entry.detail!=='string'||entry.detail.length>200)return json({ok:false,error:'Operational log entry is invalid'},400);
         normalizedPayload={day,entry:{id:String(entry.id),ts:Number(entry.ts),time:entry.time,actor:entry.actor,action:entry.action,target:entry.target,detail:entry.detail}};
       }else return json({ok:false,error:'Unsupported operational mutation command'},400);
