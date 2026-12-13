@@ -137,3 +137,7 @@ assert.ok(html.includes('recentEvents'), 'Brand/Team report must render server-p
 
 assert.ok(html.includes("if (rawMode === 'inbox' && inbox) inbox.classList.remove('hidden')"), 'SPV Inbox must be independently routed');
 assert.ok(html.includes("if (rawMode === 'admin-access' && access && userRole === 'spv'"), 'Admin access center must be independently routed');
+
+assert.match(html,/monthlyBalances/,'team Ledger projection must expose server-owned monthly totals');
+assert.match(html,/report-team-leaderboard/,'team report must render a Brand/Team leaderboard');
+assert.match(html,/exportTeamMonthlyCsv/,'team report must export monthly Brand/Team totals');
