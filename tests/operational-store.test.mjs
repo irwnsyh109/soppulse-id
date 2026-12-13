@@ -147,9 +147,21 @@ const operationsPage=await call({operation:'operations-outbox-read'});
 assert.equal(operationsPage.status,200);
 assert.equal(operationsPage.body.items.length,1,'only accepted mutation must appear in the operational outbox');
 assert.equal(operationsPage.body.items[0].event.eventId,operationEvent.eventId);
+
+const deleteMutation={eventId:'employee-delete-00001',command:'delete_employee',payload:{employeeId:'EMP009'}};
+const deleteQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:deleteMutation});
+assert.equal(deleteQueued.status,200,'active lease may enqueue an allowlisted roster deletion');
+assert.equal(deleteQueued.body.event.payload.employeeId,'EMP009');
+const badDelete=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...deleteMutation,eventId:'employee-delete-00002',payload:{employeeId:'../admins'}}});
+assert.equal(badDelete.status,400,'roster deletion command must reject path traversal targets');
+const operationsAfterDelete=await call({operation:'operations-outbox-read'});
+assert.equal(operationsAfterDelete.body.items.length,2,'both accepted rules and roster commands must remain durable until projected');
+
 const operationAck=await call({operation:'operations-outbox-ack',eventId:operationEvent.eventId});
 assert.equal(operationAck.status,200);
 assert.equal(operationAck.body.row.status,'acknowledged');
+const deleteAck=await call({operation:'operations-outbox-ack',eventId:deleteMutation.eventId});
+assert.equal(deleteAck.status,200);
 assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,0,'acknowledged operational mutations must not be replayed');
 
 console.log('OperationalStore Durable Object tests passed: shared coordinator, per-UID leases, simultaneous claims, stale fencing and release isolation.');
