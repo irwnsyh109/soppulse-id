@@ -62,7 +62,10 @@ export function summarizeMembershipIntegrity({members={},claims={},employees={},
   }
   for(const [employeeId,rows] of membershipByEmployee)if(rows.length>1)add('duplicate_membership_employee_id',employeeId,'','More than one Firebase UID has this Employee ID.');
   for(const [employeeId,profile] of Object.entries(employees||{})){
-    if(!profile||typeof profile!=='object')continue;
+    if(!profile||typeof profile!=='object'||Array.isArray(profile)){
+      add('malformed_employee_profile',employeeId,'','Employee profile is empty or malformed.');
+      continue;
+    }
     const owners=membershipByEmployee.get(employeeId)||[];
     if(owners.length===0)add('profile_without_membership',employeeId,'','Employee profile has no membership record.');
     else if(!owners.some(([,row])=>row.status==='approved'&&String(row.empId||'')===employeeId))add('profile_membership_not_approved',employeeId,'','Employee profile exists but no matching membership is approved.');
