@@ -130,7 +130,7 @@ export class OperationalStore {
     }
     if(operation==='operations-outbox-status'){
       const pending=[];
-      let pendingCount=0,pendingApprovalCount=0,acknowledgedCount=0,cursor;
+      let pendingCount=0,pendingApprovalCount=0,failedApprovalCount=0,acknowledgedCount=0,cursor;
       while(true){
         const options={prefix:'operation:outbox:',limit:1000};
         if(cursor)options.startAfter=cursor;
@@ -144,14 +144,15 @@ export class OperationalStore {
           pendingApprovalCount++;
           if(pending.length<100){
             const payload=event.payload||{};
-            pending.push({eventId:String(event.eventId||row.eventId||''),command:'approve_signup',createdAt:Number(event.createdAt||row.createdAt||0),sequence:Number(row.sequence||event.operationSequence||0),employeeId:String(payload.employeeId||''),requestedStatus:String(payload.status||'')});
+            pending.push({eventId:String(event.eventId||row.eventId||''),command:'approve_signup',createdAt:Number(event.createdAt||row.createdAt||0),sequence:Number(row.sequence||event.operationSequence||0),employeeId:String(payload.employeeId||''),requestedStatus:String(payload.status||''),failureCount:Number(row.failureCount||0),lastFailedAt:Number(row.lastFailedAt||0),lastError:String(row.lastError||'').slice(0,200)});
+            if(Number(row.failureCount||0)>0)failedApprovalCount++;
           }
         }
         if(rows.size<1000)break;
         cursor=[...rows.keys()].at(-1);
       }
       pending.sort((a,b)=>a.sequence-b.sequence||a.createdAt-b.createdAt||a.eventId.localeCompare(b.eventId));
-      return json({ok:true,pendingCount,pendingApprovalCount,pending,acknowledgedCount,serverTime:now});
+      return json({ok:true,pendingCount,pendingApprovalCount,failedApprovalCount,pending,acknowledgedCount,serverTime:now});
     }
     if(operation==='operations-outbox-read'){
       const rows=await this.ctx.storage.list({prefix:'operation:outbox:',limit:1000});
@@ -163,6 +164,22 @@ export class OperationalStore {
       }
       items.sort((a,b)=>Number(a.outbox.sequence||a.event.operationSequence||0)-Number(b.outbox.sequence||b.event.operationSequence||0)||Number(a.event.createdAt)-Number(b.event.createdAt)||String(a.event.eventId).localeCompare(String(b.event.eventId)));
       return json({ok:true,items,hasMore:false,nextCursor:null,serverTime:now});
+    }
+    if(operation==='operations-outbox-fail'){
+      const eventId=String(input.eventId||''),error=String(input.error||'').replace(/[\\r\\n\\t]+/g,' ').slice(0,200);
+      if(!/^[A-Za-z0-9_-]{16,128}$/.test(eventId)||!error)return json({ok:false,error:'Invalid mutation failure details'},400);
+      const result=await this.ctx.storage.transaction(async txn=>{
+        const key='operation:outbox:'+eventId,row=await txn.get(key);
+        if(!row)return {missing:true};
+        if(row.status==='acknowledged')return {acknowledged:true,row};
+        if(row.status!=='pending')return {conflict:true};
+        const next={...row,failureCount:Number(row.failureCount||0)+1,lastFailedAt:now,lastError:error};
+        await txn.put(key,next);return {row:next};
+      });
+      if(result.missing)return json({ok:false,error:'Mutation outbox event not found'},404);
+      if(result.acknowledged)return json({ok:true,alreadyAcknowledged:true,row:result.row});
+      if(result.conflict)return json({ok:false,error:'Mutation outbox event is not pending'},409);
+      return json({ok:true,row:result.row,serverTime:now});
     }
     if(operation==='operations-outbox-ack'){
       const eventId=String(input.eventId||'');
