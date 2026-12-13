@@ -148,6 +148,46 @@ export async function runLedgerProjection(env){
   }
   return {status:failed?'processed_with_errors':'processed',processed,duplicates,acknowledged,failed,failures,pages,at:new Date().toISOString()};
 }
+
+export async function runOperationalProjection(env){
+  const base=databaseRoot(env.FIREBASE_DATABASE_URL);
+  const apiRoot=String(env.LEDGER_OUTBOX_API_URL||'').trim();
+  const apiToken=String(env.LEDGER_PROJECTOR_TOKEN||'');
+  if(!apiRoot||!apiToken||!env.FIREBASE_SERVICE_ACCOUNT_JSON)throw new Error('Set operational projector credentials and Firebase service account');
+  const apiUrl=new URL(apiRoot);
+  if(apiUrl.protocol!=='https:'||apiUrl.username||apiUrl.password||apiUrl.search||apiUrl.hash)throw new Error('LEDGER_OUTBOX_API_URL must be a clean HTTPS Worker origin/base URL');
+  const account=JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+  if(!account.client_email||!account.private_key)throw new Error('Firebase service account JSON is invalid');
+  const token=await serviceAccessToken(account);
+  const page=await callOutbox(apiUrl.toString(),'/internal/operations/outbox/read',apiToken,{});
+  let processed=0,failed=0,acknowledged=0;
+  const failures=[];
+  for(const item of page.items||[]){
+    const event=item?.event;
+    try{
+      if(!event||!ID_RE.test(String(event.eventId||''))||event.command!=='update_point_rules')throw new Error('Unsupported operational mutation event');
+      const pts=event.payload?.pts,keys=['dirtyLight','dirtyMedium','dirtyHeavy','remedial','quizPass','quizFail'];
+      if(!pts||typeof pts!=='object'||Array.isArray(pts)||Object.keys(pts).length!==keys.length||keys.some(key=>!Number.isSafeInteger(pts[key])||Math.abs(pts[key])>100))throw new Error('Invalid point-rules mutation payload');
+      if(pts.dirtyLight>0||pts.dirtyMedium>0||pts.dirtyHeavy>0||pts.remedial<0)throw new Error('Point-rules mutation violates deduction/reward bounds');
+      const auditPath='soppulse_v11/operationalMutationLog/'+encodeURIComponent(event.eventId);
+      const auditWrite=await firebaseRequest(base,auditPath,token,{method:'PUT',headers:{'content-type':'application/json','if-match':'null_etag'},body:JSON.stringify(event)});
+      if(!auditWrite.ok){
+        if(auditWrite.status!==412)throw new Error('Operational mutation audit write failed: HTTP '+auditWrite.status);
+        const auditRead=await firebaseRequest(base,auditPath,token);
+        if(!auditRead.ok)throw new Error('Operational mutation replay verification failed: HTTP '+auditRead.status);
+        if(canonical(await auditRead.json())!==canonical(event))throw new Error('Operational mutation event ID collision');
+      }
+      const target=await firebaseRequest(base,'soppulse_v11/meta/rules/pts',token,{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(pts)});
+      if(!target.ok)throw new Error('Point-rules Firebase write failed: HTTP '+target.status);
+      await callOutbox(apiUrl.toString(),'/internal/operations/outbox/ack',apiToken,{eventId:event.eventId});
+      processed++;acknowledged++;
+    }catch(error){
+      failed++;failures.push({eventId:String(event?.eventId||'unknown').slice(0,128),error:String(error?.message||error).slice(0,200)});
+    }
+  }
+  return {status:failed?'processed_with_errors':'processed',processed,failed,acknowledged,at:new Date().toISOString()};
+}
+
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
@@ -162,6 +202,6 @@ export default {
     }
   },
   async scheduled(controller,env,ctx){
-    ctx.waitUntil(runLedgerProjection(env).then(result=>console.log('SOPPulse Ledger projection:',JSON.stringify(result))).catch(error=>console.error('SOPPulse Ledger projection failed:',error?.message||error)));
+    ctx.waitUntil(Promise.all([runLedgerProjection(env),runOperationalProjection(env)]).then(([ledger,operations])=>{console.log('SOPPulse Ledger projection:',JSON.stringify(ledger));console.log('SOPPulse operational projection:',JSON.stringify(operations));}).catch(error=>console.error('SOPPulse projection failed:',error?.message||error)));
   }
 };
