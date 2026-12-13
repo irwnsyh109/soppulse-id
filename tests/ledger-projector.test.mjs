@@ -292,7 +292,7 @@ try{
     throw new Error('Unexpected operational projection fetch: '+url);
   };
   const operationalResult=await runOperationalProjection(env);
-  assert.equal(operationalResult.processed,10);
+  assert.equal(operationalResult.processed,10,JSON.stringify(operationalResult.failures));
   assert.equal(operationalResult.acknowledged,10);
   assert.deepEqual(operationalAck,[rulesEvent.eventId,deleteEvent.eventId,requestDecisionEvent.eventId,signupEvent.eventId,assessmentEvent.eventId,operationalLogEvent.eventId,storeMetaEvent.eventId,legacyAppealEvent.eventId,closeMonthEvent.eventId,profileEvent.eventId],'mutations are acknowledged only after Firebase projection succeeds');
   assert.equal(profileRecord.name,'Ayu Updated');
