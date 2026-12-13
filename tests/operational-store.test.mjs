@@ -173,7 +173,7 @@ const badSignup=await call({operation:'operational-commit',uid:uidA,sessionId:af
 assert.equal(badSignup.status,400,'signup approval must reject unsafe Firebase UID path components');
 
 
-const quizHistoryMutation={eventId:'quiz-history-save-0001',command:'save_assessment_history',payload:{employeeId:'EMP001',kind:'pop_quiz',assessment:{history:[{id:'QUIZ-session-00001',scoreDate:'2026-12-13',question:'SOP greeting',passCount:2,failCount:1,points:5,ts:Date.now(),ledgerStatus:'pending'}],passCount:2,failCount:1,locked:true}}};
+const quizHistoryMutation={eventId:'quiz-history-save-0001',command:'save_assessment_history',payload:{employeeId:'EMP001',kind:'pop_quiz',assessment:{history:[{id:'QUIZ-session-00001',scoreDate:'2026-12-13',question:'SOP greeting',passCount:2,failCount:1,points:5,ts:Date.now(),ledgerStatus:'pending'}],passCount:2,failCount:1,locked:true,question:'SOP greeting'}}};
 const quizHistoryQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:quizHistoryMutation});
 assert.equal(quizHistoryQueued.status,200,'active lease may enqueue validated Pop Quiz history');
 const badQuizHistory=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...quizHistoryMutation,eventId:'quiz-history-save-0002',payload:{...quizHistoryMutation.payload,assessment:{...quizHistoryMutation.payload.assessment,history:[{...quizHistoryMutation.payload.assessment.history[0],scoreDate:'not-a-date'}]}}}});
