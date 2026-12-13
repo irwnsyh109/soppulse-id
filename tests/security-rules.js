@@ -67,6 +67,20 @@ assert(v13Rules.soppulse_attendance_v11['$uid']['$day']['.validate'].includes("n
   'v13 attendance check-in time must use a valid 24-hour HH:mm value');
 assert(v13Rules.soppulse_attendance_v11['$uid']['$day']['.validate'].includes("newData.child('updatedAt').isNumber()"),
   'v13 attendance updatedAt must be numeric');
+const attendanceProjectionStart = v13Html.indexOf('function isVerifiedTodayAttendance(');
+const attendanceProjectionEnd = v13Html.indexOf('async function refreshTodayAttendance()', attendanceProjectionStart);
+assert(attendanceProjectionStart >= 0 && attendanceProjectionEnd > attendanceProjectionStart,
+  'v13 must centralize strict realtime attendance validation');
+const attendanceProjectionCode = v13Html.slice(attendanceProjectionStart, attendanceProjectionEnd);
+assert(attendanceProjectionCode.includes("record.date === todayKey()") &&
+  attendanceProjectionCode.includes("record.status === 'present'") &&
+  attendanceProjectionCode.includes("/^([01][0-9]|2[0-3]):[0-5][0-9]$/"),
+  'realtime attendance must validate WIB date, present status, and HH:mm check-in');
+assert(attendanceProjectionCode.includes("emp.checkIn = '';") &&
+  attendanceProjectionCode.includes("emp.attendanceStatus = 'off';"),
+  'Admin attendance projection must clear stale cached attendance before applying today’s snapshot');
+assert(attendanceProjectionCode.includes('isVerifiedTodayAttendance(attendance,selfEmpId)'),
+  'employee attendance projection must validate the record against the signed-in employee ID');
 assert(v13Rules.soppulse_employee_requests_v11['$uid']['$rid']['.write'].includes("newData.child('status').val() === 'pending'"),
   'v13 employee-created requests must enter as pending and cannot self-approve');
 assert.equal(v13Rules.soppulse_admins['$uid']['.write'], false,
