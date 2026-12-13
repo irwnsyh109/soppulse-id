@@ -321,28 +321,32 @@ export async function runOperationalProjection(env){
       }else if(event.command==='delete_employee'){
         const employeeId=String(event.payload?.employeeId||'');
         if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId))throw new Error('Invalid employee deletion target');
-        const [employeeRead,membersRead,pendingRead,archiveRead]=await Promise.all([
+        const claimPath='soppulse_employee_id_claims/'+encodeURIComponent(employeeId);
+        const [employeeRead,membersRead,pendingRead,archiveRead,claimRead]=await Promise.all([
           firebaseRequest(base,'soppulse_v11/employees/'+encodeURIComponent(employeeId),token),
           firebaseRequest(base,'soppulse_members_v11',token),
           firebaseRequest(base,'soppulse_pending_v11/'+encodeURIComponent(employeeId),token),
-          firebaseRequest(base,'soppulse_disabled_employees_v1/'+encodeURIComponent(employeeId),token)
+          firebaseRequest(base,'soppulse_disabled_employees_v1/'+encodeURIComponent(employeeId),token),
+          firebaseRequest(base,claimPath,token)
         ]);
-        if(!employeeRead.ok||!membersRead.ok||!pendingRead.ok||!archiveRead.ok)throw new Error('Employee deactivation precondition read failed');
-        const [employee,members,pending,existingArchive]=await Promise.all([employeeRead.json(),membersRead.json(),pendingRead.json(),archiveRead.json()]);
-        const matches=Object.entries(members||{}).filter(([,member])=>member&&String(member.empId||'')===employeeId);
+        if(!employeeRead.ok||!membersRead.ok||!pendingRead.ok||!archiveRead.ok||!claimRead.ok)throw new Error('Employee deactivation precondition read failed');
+        const [employee,members,pending,existingArchive,claim]=await Promise.all([employeeRead.json(),membersRead.json(),pendingRead.json(),archiveRead.json(),claimRead.json()]);
+        const matches=Object.entries(members||{}).filter(([,member])=>member&&String(member.empId||'').toUpperCase()===employeeId);
         if(matches.length>1)throw new Error('Employee deactivation conflict: multiple Firebase memberships use this employee ID');
         const memberEntry=matches[0]||null;
         const archivedUid=String(existingArchive?.uid||'');
-        const archiveMatches=!!existingArchive&&!!existingArchive.employee&&String(existingArchive.employee.id||'')===employeeId&&!!memberEntry&&archivedUid===String(memberEntry[0])&&memberEntry[1].status==='disabled'&&memberEntry[1].disabledReason==='profile_removed';
+        const archiveMatches=!!existingArchive&&!!existingArchive.employee&&String(existingArchive.employee.id||'')===employeeId&&!!memberEntry&&archivedUid===String(memberEntry[0])&&memberEntry[1].status==='disabled'&&memberEntry[1].disabledReason==='profile_removed'&&!!claim&&String(claim.uid||'')===archivedUid&&String(claim.empId||'')===employeeId&&claim.status==='approved';
         if(!employee&&!pending&&archiveMatches)target={ok:true};
-        else if(!employee&&!memberEntry&&!pending)target={ok:true};
+        else if(!employee&&!memberEntry&&!pending&&!existingArchive)target={ok:true};
         else{
           if(existingArchive)throw new Error('Employee deactivation conflict: a recovery archive already exists or is not bound to the disabled membership');
-          if(employee&&!memberEntry)throw new Error('Employee deactivation conflict: employee profile has no verified membership');
+          if(!employee||typeof employee!=='object'||Array.isArray(employee)||String(employee.id||'')!==employeeId)throw new Error('Employee deactivation conflict: active employee profile is missing or malformed');
+          if(!memberEntry||! /^[A-Za-z0-9_-]{8,128}$/.test(String(memberEntry[0]))||memberEntry[1].status!=='approved')throw new Error('Employee deactivation conflict: no unique approved Firebase membership owns this employee ID');
+          if(!claim||String(claim.uid||'')!==String(memberEntry[0])||String(claim.empId||'')!==employeeId||claim.status!=='approved')throw new Error('Employee deactivation conflict: Employee ID claim does not match the approved membership');
           const updates={['soppulse_v11/employees/'+employeeId]:null};
-          if(employee)updates['soppulse_disabled_employees_v1/'+employeeId]={employee:zeroScoreProjectionEmployee(employee,employeeId),uid:memberEntry[0],archivedAt:Number(event.createdAt)||Date.now(),reason:'profile_removed'};
-          if(memberEntry)updates['soppulse_members_v11/'+memberEntry[0]]={...memberEntry[1],status:'disabled',disabledAt:Number(event.createdAt)||Date.now(),disabledReason:'profile_removed'};
-          if(pending&&memberEntry&&String(pending.uid||'')===String(memberEntry[0]))updates['soppulse_pending_v11/'+employeeId]=null;
+          updates['soppulse_disabled_employees_v1/'+employeeId]={employee:zeroScoreProjectionEmployee(employee,employeeId),uid:memberEntry[0],archivedAt:Number(event.createdAt)||Date.now(),reason:'profile_removed'};
+          updates['soppulse_members_v11/'+memberEntry[0]]={...memberEntry[1],status:'disabled',disabledAt:Number(event.createdAt)||Date.now(),disabledReason:'profile_removed'};
+          if(pending&&String(pending.uid||'')===String(memberEntry[0]))updates['soppulse_pending_v11/'+employeeId]=null;
           target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
           if(!target.ok)throw new Error('Employee profile archive and membership deactivation failed: HTTP '+target.status);
         }
