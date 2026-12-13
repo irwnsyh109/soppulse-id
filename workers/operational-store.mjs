@@ -197,7 +197,7 @@ export class OperationalStore {
         const rows=assessment.history;
         if(!Array.isArray(rows)||rows.length>100||rows.some(row=>!row||typeof row!=='object'||Array.isArray(row)||!/^[A-Za-z0-9_-]{8,128}$/.test(String(row.id||''))||!/^\d{4}-\d{2}-\d{2}$/.test(String(row.scoreDate||''))||!Number.isFinite(Number(row.ts))||!['pending','committed'].includes(String(row.ledgerStatus||''))))return json({ok:false,error:'Assessment history rows are invalid'},400);
         if(kind==='pop_quiz'){
-          if(!Number.isSafeInteger(Number(assessment.passCount))||Number(assessment.passCount)<0||Number(assessment.passCount)>50||!Number.isSafeInteger(Number(assessment.failCount))||Number(assessment.failCount)<0||Number(assessment.failCount)>50||typeof assessment.locked!=='boolean')return json({ok:false,error:'Pop Quiz assessment state is invalid'},400);
+          if(!Number.isSafeInteger(Number(assessment.passCount))||Number(assessment.passCount)<0||Number(assessment.passCount)>50||!Number.isSafeInteger(Number(assessment.failCount))||Number(assessment.failCount)<0||Number(assessment.failCount)>50||typeof assessment.locked!=='boolean'||typeof assessment.question!=='string'||assessment.question.length>300)return json({ok:false,error:'Pop Quiz assessment state is invalid'},400);
           if(rows.some(row=>typeof row.question!=='string'||row.question.length>300||!Number.isSafeInteger(Number(row.passCount))||!Number.isSafeInteger(Number(row.failCount))||!Number.isSafeInteger(Number(row.points))))return json({ok:false,error:'Pop Quiz history row is invalid'},400);
           normalizedPayload={employeeId,kind,assessment:{history:rows,passCount:Number(assessment.passCount),failCount:Number(assessment.failCount),locked:assessment.locked}};
         }else{
