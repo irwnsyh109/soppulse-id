@@ -72,3 +72,7 @@ assert.doesNotMatch(html,/\['history','🗂','Riwayat'\],\['admin-settings'/,'or
 console.log('SOPPulse v13 shell tests passed: build marker, consolidated responsive navigation, and core workflow wiring.');
 
 assert.match(html,/membership Firebase dinonaktifkan/,'Admin must be told employee membership is disabled during profile removal');
+
+assert.match(html,/function attachSelfMembershipListener\s*\(/,'Employee session must watch live membership state');
+assert.match(html,/member\.status !== 'approved'/,'Employee session must be revoked when membership is no longer approved');
+assert.match(html,/attachSelfMembershipListener\(firebaseAuth\.currentUser\.uid\)/,'Membership listener must attach after successful employee login');
