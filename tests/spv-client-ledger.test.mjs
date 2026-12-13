@@ -155,4 +155,11 @@ const auditSaveCode=html.slice(auditSaveStart,auditSaveEnd);
 assert.ok(auditSaveCode.includes("queueAssessmentHistory(e,'individual_audit')"),'Individual Audit history must use the lease-fenced assessment mutation');
 assert.ok(!auditSaveCode.includes('firebaseDb.ref('),'Individual Audit save must not write employee assessment data directly from the browser');
 
+
+const saveLogsStart=html.indexOf('function saveLogs() {');
+const saveLogsEnd=html.indexOf('\nasync function queueOperationalLog',saveLogsStart);
+assert.ok(saveLogsStart>=0&&saveLogsEnd>saveLogsStart,'daily log persistence helper must exist');
+assert.ok(!html.slice(saveLogsStart,saveLogsEnd).includes('firebaseDb.ref('),'daily log cache helper must not write directly to Firebase');
+assert.ok(html.includes("command:'append_operational_log'"),'SPV audit log entries must use the lease-fenced mutation route');
+
 console.log('SPV client ledger integration checks passed.');
