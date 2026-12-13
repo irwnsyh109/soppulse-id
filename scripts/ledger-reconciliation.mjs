@@ -80,6 +80,40 @@ export function analyze(input) {
       if (day) { datedCount++; ledgerByDate[day]=(ledgerByDate[day]||0)+(delta||0); }
       else undatedCount++;
     }
+    // Reconcile the append-only event chain against the employee's projected balance/version.
+    const versionRows=projectedEvents.map(event=>({version:num(event.ledgerVersion),event}))
+      .filter(row=>Number.isSafeInteger(row.version)&&row.version>0)
+      .sort((a,b)=>a.version-b.version);
+    let expectedVersion=1, previousBalance=0, chainValid=true;
+    const dailyRunning={};
+    for(const row of versionRows){
+      if(row.version!==expectedVersion){
+        localWarnings.push('Ledger version gap or duplicate: expected '+expectedVersion+' but found '+row.version);
+        chainValid=false;
+      }
+      const delta=num(row.event.delta), balanceAfter=num(row.event.balanceAfter);
+      if(delta!==null && balanceAfter!==null && chainValid &&
+         round(balanceAfter)!==round(previousBalance+delta))
+        localWarnings.push('balanceAfter does not reconcile at Ledger version '+row.version);
+      if(balanceAfter!==null) previousBalance=balanceAfter;
+      const day=String(row.event.scoreDate||'');
+      if(/^\\d{4}-\\d{2}-\\d{2}$/.test(day) && delta!==null){
+        dailyRunning[day]=(dailyRunning[day]||0)+delta;
+        const dailyAfter=num(row.event.dailyBalanceAfter);
+        if(dailyAfter!==null && round(dailyAfter)!==round(dailyRunning[day]))
+          localWarnings.push('dailyBalanceAfter does not reconcile by scoreDate at event '+safeId(row.event.eventId));
+      }
+      expectedVersion=row.version+1;
+    }
+    const projectedMaxVersion=versionRows.length?versionRows[versionRows.length-1].version:0;
+    const employeeLedgerVersion=num(emp.ledgerVersion), employeeLedgerBalance=num(emp.ledgerBalance);
+    if(employeeLedgerVersion!==null && employeeLedgerVersion!==projectedMaxVersion)
+      localWarnings.push('Employee ledgerVersion does not match highest projected event version.');
+    if(employeeLedgerBalance!==null && versionRows.length &&
+       round(employeeLedgerBalance)!==round(previousBalance))
+      localWarnings.push('Employee ledgerBalance does not match latest projected balanceAfter.');
+    if(employeeLedgerBalance!==null && !versionRows.length && employeeLedgerBalance!==0)
+      localWarnings.push('Employee has non-zero ledgerBalance but no projected Ledger events.');
     let pointlogDelta=0, matchedIds=0, pointlogCount=0;
     for (const [id,entry] of pointlog) {
       if (!entry || typeof entry!=='object') continue;
@@ -118,7 +152,7 @@ export function analyze(input) {
     const legacyScore={finalScore:num(emp.finalScore),liveScore:num(emp.liveScore),closingScore:num(emp.closingScore),scoreDate:emp.scoreDate||null};
     const row={
       employeeId, name:String(emp.name||emp.employeeName||''),
-      legacyScore, ledger:{eventCount:projectedEvents.length,deltaSum:round(ledgerDelta),types:ledgerTypes,datedEvents:datedCount,undatedEvents:undatedCount,deltaByWibDate:Object.fromEntries(Object.entries(ledgerByDate).map(([k,v])=>[k,round(v)]))},
+      legacyScore, ledger:{eventCount:projectedEvents.length,deltaSum:round(ledgerDelta),types:ledgerTypes,datedEvents:datedCount,undatedEvents:undatedCount,projectedMaxVersion,employeeLedgerVersion,employeeLedgerBalance,latestProjectedBalance:versionRows.length?num(versionRows[versionRows.length-1].event.balanceAfter):null,deltaByWibDate:Object.fromEntries(Object.entries(ledgerByDate).map(([k,v])=>[k,round(v)]))},
       pointlog:{entryCount:pointlogCount,deltaSum:round(pointlogDelta),matchedLedgerIds:matchedIds},
       overlap:{matchedEventIds:matchedIds,pointlogOnly:Math.max(0,pointlogCount-matchedIds),ledgerOnly:Math.max(0,projectedEvents.length-matchedIds)},
       pending:{quiz:pendingQuiz,individualAudit:pendingAudit},
