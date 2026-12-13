@@ -2589,12 +2589,17 @@ function changeMonth() { monthlyMonth = $('monthly-select')?.value || thisMonth(
 function changeMonthlyPage(d) { monthlyPage += d; renderMonthly(); }
 async function closeMonth() {
   if (userRole !== 'spv' || !canPush()) return;
+  const month=String(monthlyMonth||thisMonth());
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){showToast('Periode bulan tidak valid.','warning');return;}
+  const yes=await openConfirm('Tutup dan arsipkan bulan?', 'Toko akan dikunci dan arsip poin bersih '+month+' dibuat dari snapshot QR harian yang sudah diproyeksikan server. Arsip bersifat permanen.');
+  if(!yes)return;
+  try {
+    await commitSpvOperationalMutation({eventId:uid('OPR'),command:'close_month',payload:{month}});
+  } catch(error) { showToast('Penutupan dan arsip bulan gagal diterima server: '+fbErr(error),'warning'); return; }
   meta.isClosed = true;
-  try { await saveMeta(); } catch(error) { showToast('Penguncian bulan gagal disimpan: '+fbErr(error),'warning'); return; }
-
-  addLog('CLOSE_MONTH', monthlyMonth, 'Bulan dikunci');
+  addLog('CLOSE_MONTH', month, 'Perintah tutup bulan diterima; arsip server menunggu proyeksi');
   renderApp();
-  showToast('Bulan dikunci.', 'success');
+  showToast('Perintah tutup bulan diterima. Toko dikunci; arsip sedang disinkronkan server.', 'success');
 }
 function generateDemoMonthly() {
   const demo = { schemaVersion: 1, demo: true, employees: {} };
