@@ -1608,7 +1608,7 @@ async function doLogout() {
   }
 }
 
-const ADMIN_NAV_TARGETS = {'admin-dashboard':'analytics','admin-users':'roster','admin-access':'admin-access','admin-settings':'admin-settings','admin-security':'admin-security'};
+const ADMIN_NAV_TARGETS = {'admin-dashboard':'analytics','admin-users':'admin-users','admin-access':'admin-access','admin-settings':'admin-settings','admin-security':'admin-security'};
 function setMode(mode) {
   if (mode === 'split') mode = 'spv';
   const employeeModes = ['leaderboard','employee','monthly','performance','requests','profile'];
@@ -1658,9 +1658,9 @@ function applyRoleUI() {
 }
 
 function applyLayoutMode() {
-  const grid = $('workspace-grid'), lb = $('panel-leaderboard'), spv = $('panel-spv'), ana = $('panel-analytics'), mon = $('panel-monthly'), ros = $('panel-roster'), emp = $('panel-employee-att'), perf = $('panel-performance'), admin = $('panel-admin-settings'), security = $('panel-admin-security'), access = $('panel-admin-access'), inbox = $('panel-inbox');
+  const grid = $('workspace-grid'), lb = $('panel-leaderboard'), spv = $('panel-spv'), ana = $('panel-analytics'), mon = $('panel-monthly'), ros = $('panel-roster'), emp = $('panel-employee-att'), perf = $('panel-performance'), admin = $('panel-admin-settings'), security = $('panel-admin-security'), access = $('panel-admin-access'), users = $('panel-admin-users'), inbox = $('panel-inbox');
   if (!grid || !lb || !spv || !ana || !mon || !ros || !emp || !perf) return;
-  if (!userRole) { [lb, spv, ana, mon, ros, emp, perf, admin, security, access, inbox].filter(Boolean).forEach(p => p.classList.add('hidden')); return; }
+  if (!userRole) { [lb, spv, ana, mon, ros, emp, perf, admin, security, access, users, inbox].filter(Boolean).forEach(p => p.classList.add('hidden')); return; }
   const SELF_MODES = ['employee','leaderboard','monthly','performance','requests','profile'];
   const isSelf = (userRole === 'employee' || userRole === 'guest');
   const rawMode = spViewOverride === 'admin-security' ? 'admin-security' : (currentMode || 'leaderboard');
@@ -1687,6 +1687,7 @@ function applyLayoutMode() {
   if (admin) admin.classList.add('hidden');
   if (security) security.classList.add('hidden');
   if (access) access.classList.add('hidden');
+  if (users) users.classList.add('hidden');
   if (mode === 'leaderboard') lb.classList.remove('hidden');
   if (mode === 'spv') spv.classList.remove('hidden');
   if (mode === 'analytics') { ana.classList.remove('hidden'); renderReportLog(); }
@@ -1698,6 +1699,7 @@ function applyLayoutMode() {
   if (rawMode === 'admin-settings' && admin && userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional) admin.classList.remove('hidden');
   if (rawMode === 'admin-security' && security && userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional) security.classList.remove('hidden');
   if (rawMode === 'admin-access' && access && userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional) access.classList.remove('hidden');
+  if (rawMode === 'admin-users' && users && userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional) users.classList.remove('hidden');
 
   grid.className = 'grid grid-cols-1 gap-4 sm:gap-5 items-start';
   spv.className = (mode === 'spv' ? '' : 'hidden') + ' bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden';
@@ -1919,6 +1921,48 @@ function applyZeroScoreResetAccess(){
   const status=$('score-reset-status');
   if(status&&completed)status.textContent='Reset skor versi '+ZERO_SCORE_RESET_VERSION+' sudah selesai. Semua saldo dimulai dari 0.';
 }
+function setupAdminUsersPanel() {
+  if ($('panel-admin-users')) return;
+  const panel=document.createElement('section');
+  panel.id='panel-admin-users';
+  panel.className='bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hidden';
+  panel.innerHTML='<div class="p-4 sm:p-5 border-b border-slate-200"><p class="text-[10px] uppercase tracking-wider font-bold text-indigo-600">Administrasi pengguna</p><h2 class="text-lg font-extrabold text-slate-900 mt-1">Direktori Karyawan</h2><p class="text-xs text-slate-500 mt-1">Data profil yang sudah tersinkron dari database. Pilih karyawan untuk membuka detail.</p></div><div class="p-3 sm:p-5 space-y-3"><div class="grid grid-cols-2 sm:grid-cols-3 gap-2"><article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-[10px] text-slate-500">Total profil</p><b id="admin-users-total" class="text-xl">0</b></article><article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-[10px] text-slate-500">Divisi</p><b id="admin-users-divisions" class="text-xl">0</b></article><article class="rounded-xl border border-slate-200 bg-slate-50 p-3 col-span-2 sm:col-span-1"><p class="text-[10px] text-slate-500">Check-in hari ini</p><b id="admin-users-present" class="text-xl">0</b></article></div><div class="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2"><label class="text-[11px] font-bold text-slate-600">Cari karyawan<input id="admin-users-search" type="search" autocomplete="off" placeholder="Nama, ID, atau divisi..." class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label><label class="text-[11px] font-bold text-slate-600">Filter divisi<select id="admin-users-division" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"><option value="ALL">Semua divisi</option></select></label></div><div class="flex items-center justify-between gap-2"><p id="admin-users-result-count" class="text-[11px] text-slate-500">0 karyawan</p><button id="admin-users-refresh" type="button" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">↻ Segarkan daftar</button></div><div id="admin-users-list" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div><p class="text-[10px] text-slate-400">Direktori ini tidak mengubah akun Firebase atau hak SPV/Admin. Perubahan hak istimewa tetap dilakukan melalui konfigurasi Worker tepercaya.</p></div>';
+  $('workspace-grid')?.insertAdjacentElement('afterend',panel);
+  $('admin-users-search')?.addEventListener('input',renderAdminUsersPanel);
+  $('admin-users-division')?.addEventListener('change',renderAdminUsersPanel);
+  $('admin-users-refresh')?.addEventListener('click',()=>refreshData('all'));
+  $('admin-users-list')?.addEventListener('click',ev=>{
+    const button=ev.target.closest('[data-open-employee]');
+    if(!button)return;
+    const id=button.getAttribute('data-open-employee');
+    if(id&&findEmp(id))openEmployeeModal(id);
+  });
+}
+function renderAdminUsersPanel() {
+  const root=$('admin-users-list');if(!root)return;
+  const allowed=userRole==='spv'&&isSpvUnlocked&&isAdminSession&&!adminProvisional;
+  if(!allowed){root.innerHTML='<p class="text-xs text-amber-700">Sesi Admin terverifikasi diperlukan.</p>';return;}
+  const all=empList().slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'id'));
+  const divisions=[...new Set(all.map(e=>String(e.division||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
+  const select=$('admin-users-division'),previous=select?.value||'ALL';
+  if(select&&select.dataset.optionsKey!==divisions.join('|')){
+    select.innerHTML='<option value="ALL">Semua divisi</option>'+divisions.map(d=>'<option value="'+escapeHtml(d)+'">'+escapeHtml(d)+'</option>').join('');
+    select.dataset.optionsKey=divisions.join('|');
+    select.value=divisions.includes(previous)?previous:'ALL';
+  }
+  const q=String($('admin-users-search')?.value||'').trim().toLowerCase(),dept=select?.value||'ALL';
+  const filtered=all.filter(e=>(dept==='ALL'||String(e.division||'')===dept)&&(!q||[e.name,e.id,e.division].some(v=>String(v||'').toLowerCase().includes(q))));
+  const present=all.filter(e=>!!todayAttendanceByEmp[e.id]).length;
+  if($('admin-users-total'))$('admin-users-total').textContent=String(all.length);
+  if($('admin-users-divisions'))$('admin-users-divisions').textContent=String(divisions.length);
+  if($('admin-users-present'))$('admin-users-present').textContent=String(present);
+  if($('admin-users-result-count'))$('admin-users-result-count').textContent=filtered.length+' dari '+all.length+' karyawan';
+  root.innerHTML=filtered.length?filtered.map(e=>{
+    const checked=!!todayAttendanceByEmp[e.id];
+    return '<button type="button" data-open-employee="'+escapeHtml(e.id)+'" class="w-full min-w-0 text-left rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 p-3 flex items-center justify-between gap-3"><span class="min-w-0"><b class="block text-sm text-slate-900 truncate">'+escapeHtml(e.name||'Tanpa nama')+'</b><span class="block text-[10px] text-slate-500 mt-1">'+escapeHtml(e.id)+' • '+escapeHtml(e.division||'Divisi belum diisi')+'</span></span><span class="shrink-0 text-right"><span class="block text-[10px] font-bold '+(checked?'text-emerald-700':'text-slate-500')+'">'+(checked?'Hadir hari ini':'Belum check-in')+'</span><span class="block text-[10px] text-indigo-600 mt-1">Lihat detail →</span></span></button>';
+  }).join(''):'<p class="col-span-full text-xs text-slate-500 text-center rounded-xl border border-dashed border-slate-300 p-6">Tidak ada karyawan yang cocok dengan pencarian.</p>';
+}
+
 function setupAdminAccessPanel() {
   if ($('panel-admin-access')) return;
   const panel=document.createElement('section');
@@ -1956,6 +2000,7 @@ function renderAdminSecurityPanel() {
 }
 function setupV13UI() {
   setupAdminSettingsPanel();
+  setupAdminUsersPanel();
   setupAdminAccessPanel();
   setupAdminSecurityPanel();
   setupUnifiedPanels();
@@ -4172,6 +4217,7 @@ function renderApp() {
   applyZeroScoreResetAccess();
   renderAdminSecurityPanel();
   renderAdminAccessPanel();
+  renderAdminUsersPanel();
   renderAuthButton();
   applyRoleUI();
   applyLayoutMode();
