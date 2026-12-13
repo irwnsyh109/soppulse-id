@@ -128,6 +128,21 @@ export class OperationalStore {
       if(result.conflict)return json({ok:false,error:'Zero-baseline reset state is invalid'},409);
       return json({ok:true,alreadyCompleted:result.alreadyCompleted===true,reset:result.marker,serverTime:now});
     }
+    if(operation==='operations-outbox-status'){
+      const rows=await this.ctx.storage.list({prefix:'operation:outbox:',limit:1000});
+      const pending=[];
+      let acknowledged=0;
+      for(const row of rows.values()){
+        if(row?.status==='acknowledged'){acknowledged++;continue;}
+        if(row?.status!=='pending')continue;
+        const event=await this.ctx.storage.get('operation:event:'+row.eventId);
+        if(!event)continue;
+        const payload=event.payload||{};
+        pending.push({eventId:String(event.eventId||row.eventId||''),command:String(event.command||'unknown'),createdAt:Number(event.createdAt||row.createdAt||0),sequence:Number(row.sequence||event.operationSequence||0),employeeId:String(payload.employeeId||''),requestedStatus:String(payload.status||'')});
+      }
+      pending.sort((a,b)=>a.sequence-b.sequence||a.createdAt-b.createdAt||a.eventId.localeCompare(b.eventId));
+      return json({ok:true,pendingCount:pending.length,pending,acknowledgedVisibleCount:acknowledged,serverTime:now});
+    }
     if(operation==='operations-outbox-read'){
       const rows=await this.ctx.storage.list({prefix:'operation:outbox:',limit:1000});
       const items=[];
