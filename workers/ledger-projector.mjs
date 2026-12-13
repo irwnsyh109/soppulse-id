@@ -43,7 +43,7 @@ function projectionPath(event){
 }
 async function firebaseRequest(base,path,token,init={}){
   const normalized=String(path||'').replace(/^\/+|\/+$/g,'');
-  return fetch(base+'/'+(normalized?normalized+'/':'')+'.json?access_token='+encodeURIComponent(token),init);
+  return fetch(base+'/'+(normalized?normalized:'')+'.json?access_token='+encodeURIComponent(token),init);
 }
 function todayWib(){
   return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
