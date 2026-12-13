@@ -120,6 +120,12 @@ try{
   const adminDelete=await worker.fetch(new Request('https://worker.example/api/spv/operations/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:deleteEvent})}),{...env,ADMIN_UID_ALLOWLIST:'spv-user-12345678'});
   assert.equal(adminDelete.status,200,'verified Admin may queue employee profile deletion');
   assert.equal(forwarded.event.command,'delete_employee');
+  const restoreEvent={eventId:'restore-profile-0001',command:'restore_employee',payload:{employeeId:'EMP003',employeeUid:'employee-user-123456'}};
+  const nonAdminRestore=await worker.fetch(new Request('https://worker.example/api/spv/operations/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:restoreEvent})}),env);
+  assert.equal(nonAdminRestore.status,403,'ordinary SPV must not restore employee profiles');
+  const adminRestore=await worker.fetch(new Request('https://worker.example/api/spv/operations/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:restoreEvent})}),{...env,ADMIN_UID_ALLOWLIST:'spv-user-12345678'});
+  assert.equal(adminRestore.status,200,'verified Admin may queue employee restoration');
+  assert.equal(forwarded.event.command,'restore_employee');
   const nonAdminStatus=await worker.fetch(new Request('https://worker.example/api/admin/operations/status',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),env);
   assert.equal(nonAdminStatus.status,403,'ordinary SPV must not inspect Admin operational projection status');
   const adminStatus=await worker.fetch(new Request('https://worker.example/api/admin/operations/status',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),{...env,ADMIN_UID_ALLOWLIST:'spv-user-12345678'});
