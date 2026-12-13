@@ -118,6 +118,8 @@ for(let i=0;i<1005;i++){
   storage.data.set('ledger:legacy:'+String(i).padStart(4,'0'),{legacy:true});
   storage.data.set('lease:legacy:'+String(i).padStart(4,'0'),{status:'active'});
 }
+const priorProjectionAck=await call({operation:'outbox-ack',eventId:event.eventId});
+assert.equal(priorProjectionAck.status,200,'pre-reset Ledger event must be fully acknowledged before migration');
 storage.data.set('ledger:outbox:pending-before-reset',{eventId:'pending-ledger-reset',status:'pending'});
 storage.data.set('operation:outbox:pending-before-reset',{eventId:'pending-operation-reset',status:'pending'});
 const blockedResetByProjection=await call({operation:'ledger-reset',uid:uidA});
