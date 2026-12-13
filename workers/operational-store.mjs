@@ -145,7 +145,7 @@ export class OperationalStore {
           pendingApprovalCount++;
           if(pending.length<100){
             const payload=event.payload||{};
-            pending.push({eventId:String(event.eventId||row.eventId||''),command:'approve_signup',createdAt:Number(event.createdAt||row.createdAt||0),sequence:Number(row.sequence||event.operationSequence||0),employeeId:String(payload.employeeId||''),requestedStatus:String(payload.status||''),failureCount:Number(row.failureCount||0),lastFailedAt:Number(row.lastFailedAt||0),lastError:String(row.lastError||'').slice(0,200)});
+            pending.push({eventId:String(event.eventId||row.eventId||''),command:'approve_signup',createdAt:Number(event.createdAt||row.createdAt||0),sequence:Number(row.sequence||event.operationSequence||0),employeeId:String(payload.employeeId||''),requestedStatus:String(payload.status||''),failureCount:Number(row.failureCount||0),lastFailedAt:Number(row.lastFailedAt||0),nextAttemptAt:Number(row.nextAttemptAt||0),retryDue:Number(row.nextAttemptAt||0)<=now,lastError:String(row.lastError||'').slice(0,200)});
           }
           if(Number(row.failureCount||0)>0)failedApprovalCount++;
         }
@@ -164,6 +164,10 @@ export class OperationalStore {
         if(event)items.push({outbox:row,event});
       }
       items.sort((a,b)=>Number(a.outbox.sequence||a.event.operationSequence||0)-Number(b.outbox.sequence||b.event.operationSequence||0)||Number(a.event.createdAt)-Number(b.event.createdAt)||String(a.event.eventId).localeCompare(String(b.event.eventId)));
+      // Preserve global acceptance order: a delayed earlier mutation blocks later
+      // mutations until it is eligible, preventing profile/audit revisions overtaking it.
+      const firstDeferred=items.findIndex(item=>Number(item.outbox.nextAttemptAt||0)>now);
+      if(firstDeferred>=0)items.splice(firstDeferred);
       return json({ok:true,items,hasMore:false,nextCursor:null,serverTime:now});
     }
     if(operation==='operations-outbox-fail'){
@@ -174,7 +178,7 @@ export class OperationalStore {
         if(!row)return {missing:true};
         if(row.status==='acknowledged')return {acknowledged:true,row};
         if(row.status!=='pending')return {conflict:true};
-        const next={...row,failureCount:Number(row.failureCount||0)+1,lastFailedAt:now,lastError:error};
+        const failureCount=Number(row.failureCount||0)+1;\n        const retryDelays=[60_000,5*60_000,15*60_000,60*60_000,6*60*60_000];\n        const retryDelay=retryDelays[Math.min(failureCount-1,retryDelays.length-1)];\n        const next={...row,failureCount,lastFailedAt:now,nextAttemptAt:now+retryDelay,lastError:error};
         await txn.put(key,next);return {row:next};
       });
       if(result.missing)return json({ok:false,error:'Mutation outbox event not found'},404);
