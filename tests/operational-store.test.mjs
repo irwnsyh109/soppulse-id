@@ -335,3 +335,21 @@ assert.ok(pendingAuditItems[0].outbox.sequence<pendingAuditItems[1].outbox.seque
 assert.equal((await call({operation:'operations-outbox-ack',eventId:auditStateMutation.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-ack',eventId:auditStateMutation2.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,0,'employee audit-state mutation must leave outbox after acknowledgement');
+
+const profileMutation={eventId:'employee-profile-update-0001',command:'update_employee_profile',payload:{employeeId:'EMP001',expectedRevision:0,profile:{name:'Ayu Updated',division:'Display Baru'}}};
+const profileQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:profileMutation});
+assert.equal(profileQueued.status,200,'active lease may enqueue a revisioned employee profile mutation');
+assert.equal(profileQueued.body.event.payload.revision,1,'server must assign the next profile revision');
+const profileReplay=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:profileMutation});
+assert.equal(profileReplay.status,200,'identical employee profile retry must be idempotent');
+assert.equal(profileReplay.body.duplicate,true);
+const staleProfile=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...profileMutation,eventId:'employee-profile-update-0002'}});
+assert.equal(staleProfile.status,409,'stale employee profile revisions must be rejected');
+const badProfile=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...profileMutation,eventId:'employee-profile-update-0003',payload:{...profileMutation.payload,profile:{...profileMutation.payload.profile,ledgerBalance:999}}}});
+assert.equal(badProfile.status,400,'employee profile command must reject Ledger and unknown fields');
+const staleLeaseProfile=await call({operation:'operational-commit',uid:uidA,sessionId:stale.sessionId,generation:stale.generation,event:{...profileMutation,eventId:'employee-profile-update-0004'}});
+assert.equal(staleLeaseProfile.status,409,'stale SPV session must not enqueue employee profile mutations');
+const pendingProfileItems=(await call({operation:'operations-outbox-read'})).body.items.filter(item=>item.event.command==='update_employee_profile');
+assert.equal(pendingProfileItems.length,1,'only accepted employee profile event may remain in the outbox');
+assert.equal(pendingProfileItems[0].event.payload.revision,1);
+
