@@ -470,5 +470,67 @@ try{
   assert.equal(freshApprovalPatch['soppulse_members_v11/employee-user-abcdef'].status,'approved');
   assert.equal(freshApprovalPatch['soppulse_pending_v11/EMP016'],null);
   assert.equal(freshApprovalPatch['soppulse_v11/employees/EMP016'].name,'Fresh Employee','approved employee profile must be published from the trusted projection');
+
+  // Approval recovery: Employee ID reservation succeeds, the atomic membership/profile
+  // publish fails once, and the scheduled replay completes without reserving the ID twice.
+  const retryApprovalEvent={eventId:'signup-approved-retry-0001',command:'approve_signup',actorUid:'admin-user-12345678',payload:{employeeId:'EMP017',employeeUid:'employee-user-retry1',status:'approved',employee:{id:'EMP017',name:'Retry Employee',division:'Kasir',ledgerBalance:0,ledgerVersion:0}},createdAt:18000,sessionId:'session-id-placeholder',generation:8};
+  let retryApprovalClaim={uid:'',empId:'',status:'',createdAt:0},retryApprovalPending={uid:'employee-user-retry1',empId:'EMP017',name:'Retry Employee',division:'Kasir',ts:17000},retryApprovalMember={status:'pending',empId:'EMP017',ts:17000},retryApprovalProfile=null;
+  let retryClaimWrites=0,retryAtomicWrites=0,retryAcks=0,retryFailures=0,retryAuditWrites=0;
+  globalThis.fetch=async(url,init={})=>{
+    const target=new URL(String(url));
+    if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
+    if(target.hostname==='worker.example'){
+      if(target.pathname==='/internal/operations/outbox/read')return new Response(JSON.stringify({ok:true,items:[{outbox:{eventId:retryApprovalEvent.eventId,status:'pending'},event:retryApprovalEvent}],hasMore:false,nextCursor:null}),{status:200});
+      if(target.pathname==='/internal/operations/outbox/ack'){retryAcks++;return new Response(JSON.stringify({ok:true}),{status:200});}
+      if(target.pathname==='/internal/operations/outbox/fail'){retryFailures++;return new Response(JSON.stringify({ok:true}),{status:200});}
+    }
+    if(target.hostname.endsWith('firebaseio.com')){
+      if(target.pathname==='/soppulse_v11/operationalMutationLog/signup-approved-retry-0001.json'&&init.method==='PUT'){
+        retryAuditWrites++;
+        if(retryAuditWrites===1)return new Response('null',{status:200});
+        return new Response('null',{status:412});
+      }
+      if(target.pathname==='/soppulse_v11/operationalMutationLog/signup-approved-retry-0001.json'&&!init.method)return new Response(JSON.stringify(retryApprovalEvent),{status:200});
+      if(target.pathname==='/soppulse_pending_v11/EMP017.json'&&!init.method)return new Response(JSON.stringify(retryApprovalPending),{status:200});
+      if(target.pathname==='/soppulse_members_v11/employee-user-retry1.json'&&!init.method)return new Response(JSON.stringify(retryApprovalMember),{status:200});
+      if(target.pathname==='/soppulse_v11/employees/EMP017.json'&&!init.method)return new Response(JSON.stringify(retryApprovalProfile),{status:200});
+      if(target.pathname==='/soppulse_members_v11.json'&&!init.method)return new Response(JSON.stringify({'employee-user-retry1':retryApprovalMember}),{status:200});
+      if(target.pathname==='/soppulse_employee_id_claims/EMP017.json'&&!init.method)return new Response(JSON.stringify(retryApprovalClaim.uid?retryApprovalClaim:null),{status:200});
+      if(target.pathname==='/soppulse_employee_id_claims/EMP017.json'&&init.method==='PUT'){
+        retryClaimWrites++;
+        assert.equal(init.headers['if-match'],'null_etag');
+        retryApprovalClaim=JSON.parse(init.body);
+        return new Response('null',{status:200});
+      }
+      if(target.pathname==='/.json'&&init.method==='PATCH'){
+        retryAtomicWrites++;
+        if(retryAtomicWrites===1)return new Response(JSON.stringify({error:'simulated transient Firebase outage'}),{status:503});
+        const patch=JSON.parse(init.body);
+        retryApprovalMember=patch['soppulse_members_v11/employee-user-retry1'];
+        retryApprovalPending=patch['soppulse_pending_v11/EMP017'];
+        retryApprovalProfile=patch['soppulse_v11/employees/EMP017'];
+        return new Response('null',{status:200});
+      }
+    }
+    throw new Error('Unexpected approval retry recovery fetch: '+url);
+  };
+  const retryFirst=await runOperationalProjection(env);
+  assert.equal(retryFirst.failed,1,'transient failure after claim reservation must remain retryable');
+  assert.equal(retryFirst.acknowledged,0,'approval must not be acknowledged before the profile and membership publish succeeds');
+  assert.equal(retryAcks,0);
+  assert.equal(retryFailures,1,'first projection failure must be recorded for scheduled retry');
+  assert.equal(retryClaimWrites,1,'the first attempt reserves the Employee ID exactly once');
+  assert.equal(retryAtomicWrites,1);
+  assert.equal(retryApprovalClaim.status,'approved','claim reservation survives the interrupted projection');
+  const retrySecond=await runOperationalProjection(env);
+  assert.equal(retrySecond.status,'processed','scheduled replay must complete the partially applied approval');
+  assert.equal(retrySecond.acknowledged,1);
+  assert.equal(retryAcks,1,'event is acknowledged after the recovery publish succeeds');
+  assert.equal(retryClaimWrites,1,'replay must reuse the existing matching claim rather than reserve again');
+  assert.equal(retryAtomicWrites,2,'replay must retry the atomic profile and membership publish');
+  assert.equal(retryApprovalMember.status,'approved');
+  assert.equal(retryApprovalPending,null);
+  assert.equal(retryApprovalProfile.name,'Retry Employee');
+
   console.log('Ledger projector tests passed: Firebase event idempotency, duplicate replay, failed-ack recovery, concurrent projector CAS and fail-closed collision isolation.');
 }finally{globalThis.fetch=originalFetch;}
