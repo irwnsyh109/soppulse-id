@@ -278,5 +278,7 @@ assert(restoreProjection.includes("String(archive.uid||'')!==uid") &&
   restoreProjection.includes("String(claim.uid||'')!==uid") &&
   restoreProjection.includes("duplicateMemberships.length"),
   'employee restoration must remain bound to its original UID and reject duplicate Employee ID memberships');
+assert(restoreProjection.includes("zeroScoreProjectionEmployee(archive.employee,employeeId)"),
+  'employee restoration must sanitize the recovery archive again so stale or legacy score/history fields cannot be revived');
 
 console.log('Firebase Rules, QR attendance, net-score, point-ledger and daily rollover checks passed.');
