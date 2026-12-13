@@ -203,4 +203,18 @@ const appealDecisionCode=html.slice(appealDecisionStart,appealDecisionEnd);
 assert.ok(appealDecisionCode.includes("command:'decide_legacy_appeal'"),'legacy appeals must use the lease-fenced decision command');
 assert.ok(!appealDecisionCode.includes('firebaseDb.ref('),'appeal decision handler must not write directly to Firebase');
 
+
+
+// Manual point corrections are additive Ledger events, never employee profile writes.
+const correctionStart = html.indexOf('async function applyPointCorrection() {');
+const correctionEnd = html.indexOf('\nfunction openPointHistory()', correctionStart);
+assert.ok(correctionStart >= 0 && correctionEnd > correctionStart, 'point correction handler must exist');
+const correctionCode = html.slice(correctionStart, correctionEnd);
+assert.ok(correctionCode.includes("type: 'point_adjustment'"), 'manual correction must use the server Ledger');
+assert.ok(correctionCode.includes('delta, scoreDate: todayKey(), reason'), 'manual correction must carry an additive delta, WIB date, and reason');
+assert.ok(correctionCode.includes('await commitSpvLedgerEvent('), 'manual correction must await lease-fenced Ledger acceptance');
+assert.ok(!correctionCode.includes('saveEmp('), 'manual correction must not write employee profile state directly');
+assert.ok(!correctionCode.includes('manualAdj ='), 'manual correction must not mutate legacy manual adjustment field');
+assert.ok(correctionCode.includes("if (!reason)"), 'manual correction must require a reason');
+
 console.log('SPV client ledger integration checks passed.');
