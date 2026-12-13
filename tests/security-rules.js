@@ -78,17 +78,6 @@ assert(!html.includes('function zeroScoreEmployeeRecord(raw,id)') &&
   'client must not own the destructive score migration transform or Firebase archive deletion');
 assert(!html.includes('function logPoint(') && !html.includes('logPoint('),
   'legacy pointlog writer must be removed; new scoring is server Ledger-only');
-assert(html.includes('function zeroScoreEmployeeRecord(raw,id)'),
-  'one-time migration must have an explicit employee scoring reset transform');
-assert(html.includes('next.baseScore=0;next.finalScore=0;next.liveScore=0;next.closingScore=0;next.manualAdj=0;'),
-  'migration must set every legacy score field to zero');
-assert(html.includes('delete next.pointlog;delete next.history;') &&
-  html.includes("day,{...(snapshot&&typeof snapshot==='object'?snapshot:{}),netScore:0}"),
-  'migration must delete old point history and zero daily score snapshots without deleting attendance metadata');
-assert(html.includes('individualAuditHistory:[],quizSessions:[]') && html.includes('quizLocked:false'),
-  'zero-baseline migration must discard all pre-reset pending and completed assessment retries');
-assert(html.includes("updates[P_MONTHS+'/'+month]=null;"),
-  'migration must delete old monthly leaderboard archives');
 assert(html.includes("/api/spv/ledger/reset/complete"),
   'migration must finalize the server reset before enabling new Ledger transactions');
 assert(html.includes("window.prompt('Ketik RESET SKOR 0 untuk melanjutkan:')"),
