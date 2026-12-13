@@ -140,4 +140,8 @@ assert.ok(html.includes("if (rawMode === 'admin-access' && access && userRole ==
 
 assert.match(html,/monthlyBalances/,'team Ledger projection must expose server-owned monthly totals');
 assert.match(html,/report-team-leaderboard/,'team report must render a Brand/Team leaderboard');
+assert.doesNotMatch(html,/onclick="removeAreaFinding\('/,'committed Audit Area history must not expose a destructive delete action');
+assert.doesNotMatch(html,/onclick="removeAreaImprovement\('/,'committed Area Improvement history must not expose a destructive delete action');
+assert.match(html,/Catatan Audit Area tersimpan sebagai riwayat Ledger dan tidak dapat dihapus/,'Audit Area history must be immutable in the UI');
+assert.match(html,/Catatan Perbaikan Area tersimpan sebagai riwayat Ledger dan tidak dapat dihapus/,'Area Improvement history must be immutable in the UI');
 assert.match(html,/exportTeamMonthlyCsv/,'team report must export monthly Brand/Team totals');
