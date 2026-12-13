@@ -601,7 +601,7 @@ try{
       return new Response('null',{status:200});
     };
     try{
-      const event=(eventId,day,delta,version,balance,daily)=>({eventId,employeeId:'EMP001',type:delta<0?'audit_area':'area_improvement',delta,scoreDate:day,createdAt:Date.parse(day+'T12:00:00Z'),teamId:'team-fashion',teamLedgerVersion:version,teamBalanceAfter:balance,teamDailyBalanceAfter:daily,brand:'Fashion',division:'Retail'});
+      const event=(eventId,day,delta,version,balance,daily)=>({eventId,employeeId:'EMP001',type:delta<0?'audit_area':'area_improvement',delta,scoreDate:day,createdAt:Date.parse(day+'T12:00:00Z'),teamId:'team-fashion',teamLedgerVersion:version,teamBalanceAfter:balance,teamDailyBalanceAfter:daily,brand:'Fashion',division:'Retail',attributionScope:'brand',severity:delta<0?'ringan':''});
       let result=await projectTeamBalance('https://soppulse-beta-12345-default-rtdb.firebaseio.com','firebase-oauth-token',event('team-event-dec-000002','2026-12-02',-4,2,6,6));
       assert.equal(result.status,'updated');
       assert.equal(stored.monthlyBalances['2026-12'],6,'negative area audit must reduce the current month');
@@ -615,6 +615,10 @@ try{
       assert.equal(stored.monthlyBalances['2027-01'],7,'replayed event must not be counted twice');
       assert.equal(writes,beforeReplay,'replay must not write a second time');
       await assert.rejects(()=>projectTeamBalance('https://x.firebaseio.com','firebase-oauth-token',{...event('team-event-jan-000004','2027-01-02',1,4,14,8),scoreDate:'2027-13-02'}),/payload is invalid/);
+      await assert.rejects(()=>projectTeamBalance('https://x.firebaseio.com','firebase-oauth-token',{...event('team-event-jan-000004','2027-01-02',1,4,14,8),attributionScope:'individual'}),/payload is invalid/);
+      await assert.rejects(()=>projectTeamBalance('https://x.firebaseio.com','firebase-oauth-token',{...event('team-event-jan-000004','2027-01-02',1,4,14,8),type:'pop_quiz_session'}),/payload is invalid/);
+      await assert.rejects(()=>projectTeamBalance('https://x.firebaseio.com','firebase-oauth-token',{...event('team-event-jan-000004','2027-01-02',-1,4,12,6),type:'area_improvement'}),/payload is invalid/);
+      await assert.rejects(()=>projectTeamBalance('https://x.firebaseio.com','firebase-oauth-token',{...event('team-event-jan-000004','2027-01-02',-1,4,12,6),severity:'unknown'}),/payload is invalid/);
     }finally{globalThis.fetch=original;}
   }
 
