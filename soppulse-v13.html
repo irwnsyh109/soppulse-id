@@ -2025,7 +2025,8 @@ async function refreshAdminMembershipAudit(){
     if(!response.ok||data.ok!==true)throw new Error(data.error||'Audit konsistensi tidak tersedia.');
     const checked=data.checked||{},counts=data.counts||{},issues=Array.isArray(data.issues)?data.issues:[];
     status.textContent='Diperiksa '+(data.auditedAt?new Date(data.auditedAt).toLocaleString('id-ID'):'sekarang')+' • '+Number(data.issueCount||0)+' temuan • '+(data.truncated?'daftar temuan dibatasi 200':'hasil lengkap')+'. Data tidak diubah. Semua tindakan tetap memerlukan verifikasi Admin.';
-    const summary='<div class="rounded-lg border border-slate-200 p-3 text-[11px]"><b>Data diperiksa</b><p class="mt-1">Membership '+Number(checked.memberships||0)+' • Klaim '+Number(checked.claims||0)+' • Profil '+Number(checked.employees||0)+' • Pendaftaran pending '+Number(checked.pending||0)+'</p></div>';
+    const countRows=Object.entries(counts).sort((a,b)=>Number(b[1]||0)-Number(a[1]||0)).map(([code,count])=>'<span class="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1"><b>'+escapeHtml(code)+'</b><span>'+Number(count||0)+'</span></span>').join('');
+     const summary='<div class="rounded-lg border border-slate-200 p-3 text-[11px] space-y-2"><b>Data diperiksa</b><p>Membership '+Number(checked.memberships||0)+' • Klaim '+Number(checked.claims||0)+' • Profil '+Number(checked.employees||0)+' • Pendaftaran pending '+Number(checked.pending||0)+' • Arsip pemulihan '+Number(checked.archives||0)+'</p>'+(countRows?'<div class="flex flex-wrap gap-1 pt-1"><b class="w-full">Ringkasan kategori temuan</b>'+countRows+'</div>':'')+'</div>';
     const rows=issues.map(item=>{
       const [action,priority]=membershipAuditGuidance(String(item.code||''));
       const urgent=priority==='Prioritas tinggi';
