@@ -175,6 +175,14 @@ export class OperationalStore {
         const employeeId=String(payload?.employeeId||'');
         if(!/^[A-Za-z0-9_-]{1,64}$/.test(employeeId))return json({ok:false,error:'Invalid employee ID'},400);
         normalizedPayload={employeeId};
+      }else if(command==='decide_employee_request'){
+        const request=payload?.request,notification=payload?.notification;
+        const uidTarget=String(request?.uid||''),requestId=String(request?.id||''),notificationId=String(notification?.id||'');
+        if(!UID_RE.test(uidTarget)||!/^[A-Za-z0-9_-]{1,64}$/.test(requestId)||!/^[A-Za-z0-9_-]{16,128}$/.test(notificationId))return json({ok:false,error:'Invalid employee request or notification identity'},400);
+        if(!['approved','rejected'].includes(String(request?.status||''))||requestId!==String(payload?.requestId||''))return json({ok:false,error:'Invalid employee request decision'},400);
+        if(notification?.uid!==uidTarget||notification.read!==false||typeof notification.title!=='string'||typeof notification.body!=='string'||notification.title.length>100||notification.body.length>500)return json({ok:false,error:'Invalid employee notification'},400);
+        if(typeof request.empId!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(request.empId)||typeof request.type!=='string'||request.type.length>80||typeof request.note!=='string'||request.note.length>500||!Number.isFinite(Number(request.ts))||typeof request.reviewedAt!=='string'||!Number.isFinite(Date.parse(request.reviewedAt))||typeof request.reviewedBy!=='string'||request.reviewedBy.length>60)return json({ok:false,error:'Employee request payload is invalid'},400);
+        normalizedPayload={request:{...request,uid:uidTarget,id:requestId},notification:{...notification,id:notificationId,uid:uidTarget}};
       }else return json({ok:false,error:'Unsupported operational mutation command'},400);
       const event={eventId,command,actorUid:uid,payload:normalizedPayload,createdAt:now,sessionId,generation};
       const result=await this.ctx.storage.transaction(async txn=>{
