@@ -1293,8 +1293,7 @@ function scoreBreakdown(emp) {
 function syncEmp(emp) {
   emp.checks = defaultChecks(emp.checks);
   // Remove legacy scoring inputs while retaining pending Ledger retry records.
-  emp.checks.areaFindings = [];
-  emp.checks.areaImprovements = [];
+  // Audit Area is operational state, not an employee point balance; retain its server-projected records.
   emp.checks.individualAudit = {grooming:0,uniform:0,hygiene:0,posture:0};
   emp.checks.individualAuditHistory = emp.checks.individualAuditHistory.filter(row =>
     row?.ledgerStatus === 'pending' && row.id && row.scoreDate && row.previousValues && row.values && row.reasons
@@ -1358,6 +1357,9 @@ function employeeOperationalPatch(emp) {
     'baseScore','finalScore','liveScore','closingScore','manualAdj','dailySnapshots']) delete patch[key];
   delete patch.pwHash;
   delete patch.firebaseEmail;
+  // Checks are owned by typed assessment/audit commands. Generic profile writes must never replace them.
+  delete patch.checks;
+  delete patch.operationalAuditRevision;
   // Legacy score history is retired; null removes any pre-migration remnants.
   patch.pointlog = null;
   patch.history = null;
@@ -1376,6 +1378,34 @@ function saveEmp(emp, broadcast = true) {
     trackWrite('karyawan ' + emp.id, firebaseDb.ref(P_EMP + '/' + emp.id).update(patch)).catch(() => {});
   }
   if (broadcast && syncChannel) { try { syncChannel.postMessage({ type:'EMP', id: emp.id }); } catch(_) {} }
+}
+
+async function commitEmployeeAuditState(emp, previousChecks) {
+  if (!emp || !emp.id) throw new Error('Karyawan tidak valid.');
+  if (!canPush()) throw new Error('Session Lease SPV tidak aktif; Audit Area tidak disimpan.');
+  const checks = defaultChecks(emp.checks);
+  const expectedRevision = Math.max(0, Math.trunc(safeNumber(emp.operationalAuditRevision, 0)));
+  const state = { dirtyCount: checks.dirtyCount, areaFindings: checks.areaFindings, areaImprovements: checks.areaImprovements };
+  try {
+    const result = await commitSpvOperationalMutation({
+      eventId: uid('OPR'), command: 'update_employee_audit_state',
+      payload: { employeeId: emp.id, expectedRevision, state }
+    });
+    const revision = Number(result?.event?.payload?.revision);
+    if (!Number.isSafeInteger(revision) || revision !== expectedRevision + 1) {
+      throw new Error('Server menerima perubahan tetapi nomor revisi tidak valid. Muat ulang data sebelum mengubah lagi.');
+    }
+    emp.operationalAuditRevision = revision;
+    emp.checks = checks;
+    emp.updatedAt = Date.now();
+    lsSet(LS_EMP(emp.id), emp);
+    if (syncChannel) { try { syncChannel.postMessage({ type:'EMP', id: emp.id }); } catch(_) {} }
+    return result;
+  } catch (error) {
+    emp.checks = previousChecks;
+    lsSet(LS_EMP(emp.id), emp);
+    throw error;
+  }
 }
 
 function saveLogs() {
@@ -2291,15 +2321,15 @@ async function startNextPopQuiz() {
 }
 
 /* ---------- checklist toggles ---------- */
-function adjustDirtyCount(delta) {
+async function adjustDirtyCount(delta) {
   if (!canEditAuditInputs() || !canPush()) return;
   const emp = getSelectedEmployee(); if (!emp) return;
+  const previousChecks = JSON.parse(JSON.stringify(emp.checks || {}));
   emp.checks = defaultChecks(emp.checks);
-  emp.checks.dirtyCount = Math.max(0, Math.min(50, emp.checks.dirtyCount + delta));
+  emp.checks.dirtyCount = Math.max(0, Math.min(50, emp.checks.dirtyCount + Math.trunc(Number(delta)||0)));
   if (emp.checks.dirtyCount === 0) emp.checks.remedialFixed = false;
-  pointMeta = { category: 'Ceklis SPV', reason: 'Area kotor', kind: 'auto' , txId: uid('TX')};
-  saveEmp(emp);
-  renderApp();
+  try { await commitEmployeeAuditState(emp, previousChecks); renderApp(); }
+  catch(error) { renderApp(); showToast('Audit Area gagal disimpan: '+fbErr(error),'warning'); }
 }
 function adjustQuizPassCount(delta) {
   if(!canEditAuditInputs()||!canPush())return;const emp=getSelectedEmployee();if(!emp)return;emp.checks=defaultChecks(emp.checks);
@@ -2868,7 +2898,7 @@ function openIndividualAudit(){
   $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
 }
 function renderAreaChecklist(emp=getSelectedEmployee()){const list=$('area-checklist');if(!list||!emp)return;const rows=defaultChecks(emp.checks).areaFindings,canEdit=canEditAuditInputs();list.innerHTML=rows.length?rows.slice().reverse().map(f=>`<div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border text-[10px]"><span class="min-w-0"><b class="block truncate">${escapeHtml(f.division)} • ${escapeHtml(f.brand)}</b><span class="text-slate-500">${f.severity} • ${escapeHtml(f.note||'Tanpa keterangan')}</span></span><b>${f.severity==='berat'?-15:f.severity==='sedang'?-10:-5}</b>${canEdit?`<button onclick="removeAreaFinding('${f.id}')" class="text-rose-600 px-2">✕</button>`:''}</div>`).join(''):'<p class="text-[10px] text-slate-400">Belum ada checklist temuan.</p>'; }
-function addAreaFinding(){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;const division=($('area-division')?.value||'').trim(),brand=($('area-brand')?.value||'').trim(),note=($('area-note')?.value||'').trim();if(!division||!brand){showToast('Isi divisi dan brand.','warning');return;}const severity=$('area-severity')?.value||'ringan';e.checks=defaultChecks(e.checks);e.checks.areaFindings.push({id:uid('AREA'),division,brand,note,severity,ts:Date.now()});pointMeta = {category:'Audit Area',reason:division+' / '+brand+' • '+severity+(note?' • '+note:''),kind:'auto', txId: uid('TX')};saveEmp(e);addLog('AUDIT_AREA',e.id,division+' / '+brand+' • '+severity+(note?' • '+note:''));$('area-division').value='';$('area-brand').value='';$('area-note').value='';renderApp();showToast('Temuan Audit Area tersimpan.','success');}
+async function addAreaFinding(){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;const division=($('area-division')?.value||'').trim(),brand=($('area-brand')?.value||'').trim(),note=($('area-note')?.value||'').trim();if(!division||!brand){showToast('Isi divisi dan brand.','warning');return;}const severity=$('area-severity')?.value||'ringan',previousChecks=JSON.parse(JSON.stringify(e.checks||{}));e.checks=defaultChecks(e.checks);e.checks.areaFindings.push({id:uid('AREA'),division,brand,note,severity,ts:Date.now()});try{await commitEmployeeAuditState(e,previousChecks);addLog('AUDIT_AREA',e.id,division+' / '+brand+' • '+severity+(note?' • '+note:''));$('area-division').value='';$('area-brand').value='';$('area-note').value='';renderApp();showToast('Temuan Audit Area tersimpan.','success');}catch(error){renderApp();showToast('Temuan gagal disimpan: '+fbErr(error),'warning');}}
 function renderIndividualAuditEmpty(){
   const root=$('individual-audit-bars'); if(!root)return;
   const total=$('individual-audit-total'); if(total)total.textContent='0';
@@ -2977,9 +3007,9 @@ async function retryPendingIndividualAuditLedger(eventId){
   }catch(error){row.ledgerStatus='pending';row.ledgerError=String(error?.message||error).slice(0,180);renderApp();showToast('Retry Audit Individu gagal: '+fbErr(error),'warning');}
 }
 function renderAreaImprovements(emp=getSelectedEmployee()){const root=$('area-improvements');if(!root||!emp)return;const rows=defaultChecks(emp.checks).areaImprovements,canEdit=canEditAuditInputs();root.innerHTML=rows.length?rows.slice().reverse().map(x=>`<div class="flex justify-between gap-2 p-2 rounded-lg bg-white border text-[10px]"><span><b>${escapeHtml(x.division)} • ${escapeHtml(x.brand)}</b><span class="block text-slate-500">${escapeHtml(x.note||'Perbaikan selesai')}</span></span><b class="text-emerald-700">+5</b>${canEdit?`<button onclick="removeAreaImprovement('${x.id}')" class="text-rose-600 px-2">✕</button>`:''}</div>`).join(''):'<p class="text-[10px] text-slate-400">Belum ada perbaikan tercatat.</p>';}
-function addAreaImprovement(){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;const division=($('improve-division')?.value||'').trim(),brand=($('improve-brand')?.value||'').trim(),note=($('improve-note')?.value||'').trim();if(!division||!brand){showToast('Isi divisi dan brand.','warning');return;}e.checks=defaultChecks(e.checks);e.checks.areaImprovements.push({id:uid('FIX'),division,brand,note,ts:Date.now()});pointMeta = {category:'Perbaikan Area',reason:division+' / '+brand+' selesai (+5)',kind:'auto', txId: uid('TX')};saveEmp(e);addLog('AREA_IMPROVEMENT',e.id,division+' / '+brand);renderApp();showToast('Perbaikan area dicatat: +5 poin.','success');}
-function removeAreaImprovement(id){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;e.checks=defaultChecks(e.checks);const i=e.checks.areaImprovements.findIndex(x=>x.id===id);if(i<0)return;if(!confirm('Hapus catatan perbaikan ini?'))return;const x=e.checks.areaImprovements[i];e.checks.areaImprovements.splice(i,1);pointMeta = {category:'Perbaikan Area',reason:'Hapus '+x.division+' / '+x.brand,kind:'auto', txId: uid('TX')};saveEmp(e);renderApp();}
-function removeAreaFinding(id){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;e.checks=defaultChecks(e.checks);const i=e.checks.areaFindings.findIndex(f=>f.id===id);if(i<0)return;const f=e.checks.areaFindings[i];if(!confirm('Hapus temuan '+f.division+' / '+f.brand+'?'))return;e.checks.areaFindings.splice(i,1);pointMeta = {category:'Audit Area',reason:'Hapus temuan '+f.division+' / '+f.brand,kind:'auto', txId: uid('TX')};saveEmp(e);renderApp();showToast('Temuan dihapus.','info');}
+async function addAreaImprovement(){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;const division=($('improve-division')?.value||'').trim(),brand=($('improve-brand')?.value||'').trim(),note=($('improve-note')?.value||'').trim();if(!division||!brand){showToast('Isi divisi dan brand.','warning');return;}const previousChecks=JSON.parse(JSON.stringify(e.checks||{}));e.checks=defaultChecks(e.checks);e.checks.areaImprovements.push({id:uid('FIX'),division,brand,note,ts:Date.now()});try{await commitEmployeeAuditState(e,previousChecks);addLog('AREA_IMPROVEMENT',e.id,division+' / '+brand);renderApp();showToast('Perbaikan area berhasil dicatat.','success');}catch(error){renderApp();showToast('Perbaikan area gagal disimpan: '+fbErr(error),'warning');}}
+async function removeAreaImprovement(id){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;e.checks=defaultChecks(e.checks);const i=e.checks.areaImprovements.findIndex(x=>x.id===id);if(i<0)return;if(!confirm('Hapus catatan perbaikan ini?'))return;const previousChecks=JSON.parse(JSON.stringify(e.checks));e.checks.areaImprovements.splice(i,1);try{await commitEmployeeAuditState(e,previousChecks);renderApp();}catch(error){renderApp();showToast('Penghapusan gagal: '+fbErr(error),'warning');}}
+async function removeAreaFinding(id){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;e.checks=defaultChecks(e.checks);const i=e.checks.areaFindings.findIndex(f=>f.id===id);if(i<0)return;const f=e.checks.areaFindings[i];if(!confirm('Hapus temuan '+f.division+' / '+f.brand+'?'))return;const previousChecks=JSON.parse(JSON.stringify(e.checks));e.checks.areaFindings.splice(i,1);try{await commitEmployeeAuditState(e,previousChecks);renderApp();showToast('Temuan berhasil dihapus.','info');}catch(error){renderApp();showToast('Penghapusan gagal: '+fbErr(error),'warning');}}
 function openClaimsList() {
   const box = $('modal-content');
   if (!box) return;
