@@ -58,6 +58,8 @@ assert.match(html,/Percobaan gagal terakhir:/,'Admin must see when the last proj
 assert.match(html,/item\.requestedStatus==='approved'[\s\S]*?Keputusan: setujui[\s\S]*?Keputusan: tolak/,'Admin must distinguish approved and rejected decisions still awaiting projection');
 assert.match(html,/Terakhir diperiksa/,'Admin must show when the server projection status was checked');
 assert.match(html,/Antrean #/,'Admin must show the queue sequence for pending approvals');
+assert.match(html,/Coba ulang paling cepat/,'Admin approval queue should show the next automatic retry time');
+assert.match(html,/Siap dicoba ulang pada jadwal Worker berikutnya/,'Admin approval queue should distinguish due retries');
 assert.ok(html.includes('item.failureCount'),'Admin must distinguish failed retries from a new pending projection');
 assert.match(html,/refreshAdminProjectionStatus\(\);/,'signup decisions must refresh the server projection status');
 assert.match(html,/if \(!isAdminSession \|\| adminProvisional \|\| userRole !== 'spv' \|\| !isSpvUnlocked\)/,'signup queue must fail closed outside a verified Admin SPV session');
