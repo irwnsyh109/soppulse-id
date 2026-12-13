@@ -47,7 +47,7 @@ assert.match(html,/Menunggu proyeksi server/,'pending approval projection must b
 assert.match(html,/failedApprovalCount/,'Admin status must expose failed signup projection count');
 assert.match(html,/Alasan terakhir:/,'Admin must see the last safe projection failure reason');
 assert.match(html,/Percobaan gagal terakhir:/,'Admin must see when the last projection attempt failed');
-assert.match(html,/item\\.failureCount/,'Admin must distinguish failed retries from a new pending projection');
+assert.ok(html.includes('item.failureCount'),'Admin must distinguish failed retries from a new pending projection');
 assert.match(html,/refreshAdminProjectionStatus\(\);/,'signup decisions must refresh the server projection status');
 assert.match(html,/if \(!isAdminSession \|\| adminProvisional \|\| userRole !== 'spv' \|\| !isSpvUnlocked\)/,'signup queue must fail closed outside a verified Admin SPV session');
 assert.match(html,/ADMIN_UID_ALLOWLIST[\s\S]*SPV_UID_ALLOWLIST/,'Admin UI must disclose that privileged roles are governed by server environment allowlists');
