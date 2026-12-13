@@ -273,7 +273,7 @@ try{
         projectedLogs=JSON.parse(init.body);return new Response('null',{status:200});
       }
       if(target.pathname==='/soppulse_pending_v11/EMP003.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-123456',empId:'EMP003',name:'Test User',division:'Kasir',ts:7000}),{status:200});
-      if(target.pathname==='/soppulse_v11/employees/EMP009.json'&&!init.method)return new Response(JSON.stringify({id:'EMP009',name:'Deleted User',division:'Kasir'}),{status:200});
+      if(target.pathname==='/soppulse_v11/employees/EMP009.json'&&!init.method)return new Response(JSON.stringify({id:'EMP009',name:'Deleted User',division:'Kasir',baseScore:80,finalScore:75,ledgerBalance:120,ledgerDailyScore:15,ledgerVersion:9,score:99,points:88,totalScore:77,attendancePoints:12,latePoints:-3,attendanceStatus:'present',checkIn:'08:00',scoreDate:'2026-12-13',pointlog:[{points:5}],history:[{score:9}],scoreHistory:[{score:10}],assessmentHistory:[{score:11}],attendanceHistory:[{date:'2026-12-13'}],dailySnapshots:{'2026-12-13':{netScore:15,countedDay:true}},checks:{individualAudit:{grooming:-5},individualAuditHistory:[{id:'AUD-1'}],quizSessions:[{id:'QUIZ-1'}],areaFindings:[{id:'AREA-1'}],areaImprovements:[{id:'FIX-1'}],quizPassCount:3,quizFailCount:2,dirtyCount:4}}),{status:200});
       if(target.pathname==='/soppulse_members_v11.json'&&!init.method)return new Response(JSON.stringify({'employee-user-009':{status:'approved',empId:'EMP009',ts:5000}}),{status:200});
       if(target.pathname==='/soppulse_pending_v11/EMP009.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-other',empId:'EMP009',name:'Unrelated pending signup'}),{status:200});
       if(target.pathname==='/soppulse_employee_id_claims/EMP009.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-009',empId:'EMP009',status:'approved'}),{status:200});
@@ -310,8 +310,21 @@ try{
   assert.deepEqual(projectedRules,rulesEvent.payload.pts,'only the validated point-rules payload is written to its fixed RTDB path');
   assert.equal(employeeDeactivationUpdates['soppulse_v11/employees/EMP009'],null,'employee profile removal must be atomic with membership deactivation');
   assert.equal(employeeDeactivationUpdates['soppulse_disabled_employees_v1/EMP009'].uid,'employee-user-009','recovery archive must remain bound to the disabled membership UID');
-  assert.equal(employeeDeactivationUpdates['soppulse_disabled_employees_v1/EMP009'].employee.baseScore,0,'recovery archive must not preserve legacy score balance');
-  assert.equal(employeeDeactivationUpdates['soppulse_disabled_employees_v1/EMP009'].employee.id,'EMP009','recovery archive must preserve the employee profile identity');
+  const archivedEmployee=employeeDeactivationUpdates['soppulse_disabled_employees_v1/EMP009'].employee;
+  for(const key of ['baseScore','finalScore','liveScore','closingScore','manualAdj','ledgerBalance','ledgerDailyScore','ledgerVersion'])assert.equal(archivedEmployee[key],0,'recovery archive must reset '+key);
+  for(const key of ['score','points','totalScore','attendancePoints','latePoints','pointlog','history','scoreHistory','assessmentHistory','attendanceHistory','checkOut','shift','lateWaivedOn'])assert.equal(Object.hasOwn(archivedEmployee,key),false,'recovery archive must remove retired score/history field '+key);
+  assert.equal(archivedEmployee.attendanceStatus,'off','restoration must not revive prior attendance state');
+  assert.equal(archivedEmployee.checkIn,'','restoration must not revive prior check-in');
+  assert.equal(archivedEmployee.scoreDate,'','restoration must not revive prior score date');
+  assert.equal(archivedEmployee.dailySnapshots['2026-12-13'].netScore,0,'all retained daily snapshots must have zero net score');
+  assert.deepEqual(archivedEmployee.checks.individualAuditHistory,[],'assessment history must be cleared');
+  assert.deepEqual(archivedEmployee.checks.quizSessions,[],'quiz sessions must be cleared');
+  assert.deepEqual(archivedEmployee.checks.areaFindings,[],'legacy area findings must not be restored');
+  assert.deepEqual(archivedEmployee.checks.areaImprovements,[],'legacy area improvements must not be restored');
+  assert.equal(archivedEmployee.checks.quizPassCount,0);
+  assert.equal(archivedEmployee.checks.quizFailCount,0);
+  assert.equal(archivedEmployee.checks.dirtyCount,0);
+  assert.equal(archivedEmployee.id,'EMP009','recovery archive must preserve the employee profile identity');
   assert.equal(employeeDeactivationUpdates['soppulse_members_v11/employee-user-009'].status,'disabled','deactivation must disable the exact approved membership');
   assert.equal(employeeDeactivationUpdates['soppulse_pending_v11/EMP009'],undefined,'an unrelated pending signup must not be removed while deactivating a different account');
   assert.equal(employeeDeactivationUpdates['soppulse_members_v11/employee-user-009'].status,'disabled','employee membership must be disabled when profile is removed');
