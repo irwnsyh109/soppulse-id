@@ -18,8 +18,6 @@ const rules = config.rules;
 assert(rules.soppulse_v11, 'soppulse_v11 rules must exist');
 assert.equal(rules.soppulse_v11.ledgerProjection['.read'],adminCondition,'ledger projection reads must be restricted to verified admins');
 assert.equal(rules.soppulse_v11.ledgerProjection['.write'],false,'ledger projection must be server-owned and not client-writable');
-assert.equal(rules.soppulse_v11.teamLedgerProjection['.read'],adminCondition,'Brand/Team Ledger reads must be restricted to verified admins');
-assert.equal(rules.soppulse_v11.teamLedgerProjection['.write'],false,'Brand/Team Ledger projection must be server-owned and not client-writable');
 assert.equal(
   Object.hasOwn(rules.soppulse_v11, '.read'),
   false,
@@ -57,6 +55,10 @@ assert.equal(v13Rules.soppulse_v11.ledgerProjection['.read'], v13AdminCondition,
   'v13 ledger projection reads must be restricted to verified admins');
 assert.equal(v13Rules.soppulse_v11.ledgerProjection['.write'], false,
   'v13 ledger projection must be server-owned and not client-writable');
+assert.equal(v13Rules.soppulse_v11.teamLedgerProjection['.read'], v13AdminCondition,
+  'v13 Brand/Team Ledger reads must be restricted to verified admins');
+assert.equal(v13Rules.soppulse_v11.teamLedgerProjection['.write'], false,
+  'v13 Brand/Team Ledger projection must be server-owned and not client-writable');
 assert.equal(v13Rules.soppulse_disabled_employees_v1['.write'], false,
   'v13 disabled employee recovery archive must not be client-writable');
 assert(v13Rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes('!data.exists()'),
