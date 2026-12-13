@@ -205,6 +205,14 @@ const storeMetaMutation={eventId:'store-meta-save-0001',command:'update_store_me
 const storeMetaQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:storeMetaMutation});
 assert.equal(storeMetaQueued.status,200,'active lease may enqueue store metadata changes');
 const badStoreMeta=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...storeMetaMutation,eventId:'store-meta-save-0002',payload:{isClosed:'true',lastUpdated:Date.now()}}});
+const blockedWhileClosed=await call({operation:'ledger-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{eventId:'closed-store-point-0001',employeeId:'EMP001',type:'point_adjustment',scoreDate:'2026-12-13',delta:2,reason:'Uji penutupan'}});
+assert.equal(blockedWhileClosed.status,423,'server must block new point events after store closure is accepted');
+const reopenMutation={eventId:'store-meta-reopen-0001',command:'update_store_meta',payload:{isClosed:false,lastUpdated:Date.now()}};
+const reopened=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:reopenMutation});
+assert.equal(reopened.status,200,'active lease may reopen the store');
+const allowedAfterReopen=await call({operation:'ledger-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{eventId:'open-store-point-0001',employeeId:'EMP001',type:'point_adjustment',scoreDate:'2026-12-13',delta:2,reason:'Uji pembukaan'}});
+assert.equal(allowedAfterReopen.status,200,'server must accept new point events after store reopening');
+
 assert.equal(badStoreMeta.status,400,'store metadata must reject non-boolean close state');
 
 const legacyAppealMutation={eventId:'legacy-appeal-save-0001',command:'decide_legacy_appeal',payload:{day:'2026-12-13',request:{id:'APP-legacy-0001',empId:'EMP001',type:'izin',note:'Keperluan keluarga',status:'approved',ts:Date.now(),reviewedAt:new Date().toISOString(),reviewedBy:'SPV'}}};
@@ -214,7 +222,7 @@ const badLegacyAppeal=await call({operation:'operational-commit',uid:uidA,sessio
 assert.equal(badLegacyAppeal.status,400,'legacy appeal command must reject non-final decision statuses');
 
 const operationsAfterDelete=await call({operation:'operations-outbox-read'});
-assert.equal(operationsAfterDelete.body.items.length,9,'all accepted operational commands must remain durable until projected');
+assert.equal(operationsAfterDelete.body.items.length,10,'all accepted operational commands must remain durable until projected');
 
 const operationAck=await call({operation:'operations-outbox-ack',eventId:operationEvent.eventId});
 assert.equal(operationAck.status,200);
@@ -230,6 +238,7 @@ assert.equal((await call({operation:'operations-outbox-ack',eventId:auditHistory
 assert.equal((await call({operation:'operations-outbox-ack',eventId:operationalLogMutation.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-ack',eventId:storeMetaMutation.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-ack',eventId:legacyAppealMutation.eventId})).status,200);
+assert.equal((await call({operation:'operations-outbox-ack',eventId:reopenMutation.eventId})).status,200);
 assert.equal((await call({operation:'operations-outbox-read'})).body.items.length,0,'acknowledged operational mutations must not be replayed');
 
 console.log('OperationalStore Durable Object tests passed: shared coordinator, per-UID leases, simultaneous claims, stale fencing and release isolation.');
