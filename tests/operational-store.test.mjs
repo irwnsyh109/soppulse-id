@@ -118,6 +118,13 @@ for(let i=0;i<1005;i++){
   storage.data.set('ledger:legacy:'+String(i).padStart(4,'0'),{legacy:true});
   storage.data.set('lease:legacy:'+String(i).padStart(4,'0'),{status:'active'});
 }
+storage.data.set('ledger:outbox:pending-before-reset',{eventId:'pending-ledger-reset',status:'pending'});
+storage.data.set('operation:outbox:pending-before-reset',{eventId:'pending-operation-reset',status:'pending'});
+const blockedResetByProjection=await call({operation:'ledger-reset',uid:uidA});
+assert.equal(blockedResetByProjection.status,423,'zero-score reset must wait for every in-flight ledger and operational projection to finish');
+assert.equal(storage.data.has('ledger:reset:zero-baseline:v1'),false,'reset must not start while projector outbox rows are pending');
+storage.data.delete('ledger:outbox:pending-before-reset');
+storage.data.delete('operation:outbox:pending-before-reset');
 const reset=await call({operation:'ledger-reset',uid:uidA});
 assert.equal(reset.status,200);
 assert.equal(reset.body.reset.baseline,0);
