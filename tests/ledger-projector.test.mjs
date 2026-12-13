@@ -175,7 +175,7 @@ try{
   const signupEvent={eventId:'signup-approval-0001',command:'approve_signup',actorUid:'admin-user-12345678',payload:{employeeId:'EMP003',employeeUid:'employee-user-123456',status:'rejected'},createdAt:8000,sessionId:'session-id-placeholder',generation:4};
   const requestDecisionEvent={eventId:'request-decision-0001',command:'decide_employee_request',actorUid:'spv-user-12345678',payload:{requestId:'APP0001',request:{id:'APP0001',uid:'employee-user-123456',empId:'EMP001',type:'izin',note:'Keperluan keluarga',status:'approved',ts:1000,reviewedAt:'2026-12-13T03:15:00.000Z',reviewedBy:'SPV'},notification:{id:'NOTIF-000000000001',uid:'employee-user-123456',title:'Pengajuan disetujui',body:'Pengajuan izin Anda telah disetujui.',ts:2000,read:false}},createdAt:7000,sessionId:'session-id-placeholder',generation:4};
   const deleteEvent={eventId:'employee-delete-00001',command:'delete_employee',actorUid:'spv-user-12345678',payload:{employeeId:'EMP009'},createdAt:6000,sessionId:'session-id-placeholder',generation:4};
-  const assessmentEvent={eventId:'quiz-history-save-0001',command:'save_assessment_history',actorUid:'spv-user-12345678',payload:{employeeId:'EMP001',kind:'pop_quiz',assessment:{history:[{id:'QUIZ-session-00001',scoreDate:'2026-12-13',question:'SOP greeting',passCount:2,failCount:1,points:5,ts:5000,ledgerStatus:'pending'}],passCount:2,failCount:1,locked:true}},createdAt:9000,sessionId:'session-id-placeholder',generation:4};
+  const assessmentEvent={eventId:'quiz-history-save-0001',command:'save_assessment_history',actorUid:'spv-user-12345678',payload:{employeeId:'EMP001',kind:'pop_quiz',assessment:{history:[{id:'QUIZ-session-00001',scoreDate:'2026-12-13',question:'SOP greeting',passCount:2,failCount:1,points:5,ts:5000,ledgerStatus:'pending'}],passCount:2,failCount:1,locked:true,question:'SOP greeting'}},createdAt:9000,sessionId:'session-id-placeholder',generation:4};
   globalThis.fetch=async(url,init={})=>{
     const target=new URL(String(url));
     if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
@@ -205,6 +205,7 @@ try{
   assert.equal(signupUpdates['soppulse_pending_v11/EMP003'],null,'signup rejection must atomically update membership and remove pending registration');
   assert.equal(assessmentUpdates['soppulse_v11/employees/EMP001/checks/quizSessions'][0].ledgerStatus,'pending');
   assert.equal(assessmentUpdates['soppulse_v11/employees/EMP001/checks/quizLocked'],true);
+  assert.equal(assessmentUpdates['soppulse_v11/employees/EMP001/checks/quizQuestion'],'SOP greeting');
 
   console.log('Ledger projector tests passed: Firebase event idempotency, duplicate replay, failed-ack recovery, concurrent projector CAS and fail-closed collision isolation.');
 }finally{globalThis.fetch=originalFetch;}
