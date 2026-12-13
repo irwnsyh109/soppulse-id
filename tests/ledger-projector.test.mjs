@@ -240,6 +240,9 @@ try{
         assert.equal(init.headers['if-match'],'"log-v1"','log append must use Firebase ETag compare-and-set');
         projectedLogs=JSON.parse(init.body);return new Response('null',{status:200});
       }
+      if(target.pathname==='/soppulse_pending_v11/EMP003.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-123456',empId:'EMP003',name:'Test User',division:'Kasir',ts:7000}),{status:200});
+      if(target.pathname==='/soppulse_members_v11/employee-user-123456.json'&&!init.method)return new Response('null',{status:200});
+      if(target.pathname==='/soppulse_v11/employees/EMP003.json'&&!init.method)return new Response('null',{status:200});
       if(target.pathname.includes('/operationalMutationLog/')&&init.method==='PUT')return new Response('null',{status:200});
       if(target.pathname.endsWith('/meta/rules/pts.json')&&init.method==='PUT'){projectedRules=JSON.parse(init.body);return new Response('null',{status:200});}
       if(target.pathname.endsWith('/employees/EMP009.json')&&init.method==='DELETE'){deletedEmployees.push('EMP009');return new Response('null',{status:200});}
@@ -262,6 +265,7 @@ try{
   assert.equal(requestDecisionUpdates['soppulse_notifications_v1/employee-user-123456/NOTIF-000000000001'].read,false,'request decision and employee notification must project atomically');
   assert.equal(signupUpdates['soppulse_members_v11/employee-user-123456'].status,'rejected');
   assert.equal(signupUpdates['soppulse_pending_v11/EMP003'],null,'signup rejection must atomically update membership and remove pending registration');
+  assert.equal(signupUpdates['soppulse_members_v11/employee-user-123456'].empId,'EMP003','signup approval must bind membership to the exact pending employee ID');
   assert.equal(assessmentUpdates['soppulse_v11/employees/EMP001/checks/quizSessions'][0].ledgerStatus,'pending');
   assert.equal(assessmentUpdates['soppulse_v11/employees/EMP001/checks/quizLocked'],true);
   assert.equal(assessmentUpdates['soppulse_v11/employees/EMP001/checks/quizQuestion'],'SOP greeting');
