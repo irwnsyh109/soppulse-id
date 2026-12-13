@@ -199,7 +199,7 @@ try{
   assert.equal(resetMarker.status,'completed');
 
   const rulesEvent={eventId:'rules-project-000001',command:'update_point_rules',actorUid:'spv-user-12345678',payload:{pts:{dirtyLight:-5,dirtyMedium:-10,dirtyHeavy:-15,remedial:5,quizPass:7,quizFail:-3}},createdAt:5000,sessionId:'session-id-placeholder',generation:4};
-  let projectedRules=null,operationalAck=[],employeeDeactivationUpdates=null,requestDecisionUpdates=null,signupUpdates=null,assessmentUpdates=null,projectedLogs=[],projectedAppeals=[{id:'APP-legacy-0001',empId:'EMP001',type:'izin',note:'Keperluan keluarga',status:'pending',ts:5000}],projectedMeta={date:'2026-12-13',scoreReset:{version:1,status:'completed'}};
+  let projectedRules=null,operationalAck=[],employeeDeactivationUpdates=null,requestDecisionUpdates=null,signupUpdates=null,signupClaim=null,assessmentUpdates=null,projectedLogs=[],projectedAppeals=[{id:'APP-legacy-0001',empId:'EMP001',type:'izin',note:'Keperluan keluarga',status:'pending',ts:5000}],projectedMeta={date:'2026-12-13',scoreReset:{version:1,status:'completed'}};
   const signupEvent={eventId:'signup-approval-0001',command:'approve_signup',actorUid:'admin-user-12345678',payload:{employeeId:'EMP003',employeeUid:'employee-user-123456',status:'rejected'},createdAt:8000,sessionId:'session-id-placeholder',generation:4};
   const requestDecisionEvent={eventId:'request-decision-0001',command:'decide_employee_request',actorUid:'spv-user-12345678',payload:{requestId:'APP0001',request:{id:'APP0001',uid:'employee-user-123456',empId:'EMP001',type:'izin',note:'Keperluan keluarga',status:'approved',ts:1000,reviewedAt:'2026-12-13T03:15:00.000Z',reviewedBy:'SPV'},notification:{id:'NOTIF-000000000001',uid:'employee-user-123456',title:'Pengajuan disetujui',body:'Pengajuan izin Anda telah disetujui.',ts:2000,read:false}},createdAt:7000,sessionId:'session-id-placeholder',generation:4};
   const deleteEvent={eventId:'employee-delete-00001',command:'delete_employee',actorUid:'spv-user-12345678',payload:{employeeId:'EMP009'},createdAt:6000,sessionId:'session-id-placeholder',generation:4};
@@ -245,6 +245,11 @@ try{
       if(target.pathname==='/soppulse_members_v11.json'&&!init.method)return new Response(JSON.stringify({'employee-user-009':{status:'approved',empId:'EMP009',ts:5000}}),{status:200});
       if(target.pathname==='/soppulse_pending_v11/EMP009.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-other',empId:'EMP009',name:'Unrelated pending signup'}),{status:200});
       if(target.pathname==='/soppulse_members_v11/employee-user-123456.json'&&!init.method)return new Response('null',{status:200});
+      if(target.pathname==='/soppulse_employee_id_claims/EMP003.json'&&!init.method)return new Response('null',{status:200});
+      if(target.pathname==='/soppulse_employee_id_claims/EMP003.json'&&init.method==='PUT'){
+        assert.equal(init.headers['if-match'],'null_etag','employee ID claim must be created conditionally');
+        signupClaim=JSON.parse(init.body);return new Response('null',{status:200});
+      }
       if(target.pathname==='/soppulse_v11/employees/EMP003.json'&&!init.method)return new Response('null',{status:200});
       if(target.pathname.includes('/operationalMutationLog/')&&init.method==='PUT')return new Response('null',{status:200});
       if(target.pathname.endsWith('/meta/rules/pts.json')&&init.method==='PUT'){projectedRules=JSON.parse(init.body);return new Response('null',{status:200});}
@@ -269,6 +274,7 @@ try{
   assert.equal(requestDecisionUpdates['soppulse_employee_requests_v11/employee-user-123456/APP0001'].status,'approved');
   assert.equal(requestDecisionUpdates['soppulse_notifications_v1/employee-user-123456/NOTIF-000000000001'].read,false,'request decision and employee notification must project atomically');
   assert.equal(signupUpdates['soppulse_members_v11/employee-user-123456'].status,'rejected');
+  assert.deepEqual(signupClaim,{uid:'employee-user-123456',empId:'EMP003',status:'rejected',createdAt:8000},'rejected signup must reserve the employee ID for the reviewed UID and prevent re-registration with another UID');
   assert.equal(signupUpdates['soppulse_pending_v11/EMP003'],null,'signup rejection must atomically update membership and remove pending registration');
   assert.equal(signupUpdates['soppulse_members_v11/employee-user-123456'].empId,'EMP003','signup approval must bind membership to the exact pending employee ID');
   assert.equal(assessmentUpdates['soppulse_v11/employees/EMP001/checks/quizSessions'][0].ledgerStatus,'pending');
