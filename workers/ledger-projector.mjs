@@ -212,6 +212,25 @@ export async function runOperationalProjection(env){
         }
         target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
         if(!target.ok)throw new Error('Employee signup approval projection failed: HTTP '+target.status);
+      }else if(event.command==='save_assessment_history'){
+        const employeeId=String(event.payload?.employeeId||''),kind=String(event.payload?.kind||''),assessment=event.payload?.assessment;
+        if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!['pop_quiz','individual_audit'].includes(kind)||!assessment||typeof assessment!=='object')throw new Error('Invalid assessment history projection identity');
+        const basePath='soppulse_v11/employees/'+employeeId+'/checks/';
+        const updates={};
+        if(kind==='pop_quiz'){
+          if(!Array.isArray(assessment.history)||assessment.history.length>100||!Number.isSafeInteger(assessment.passCount)||!Number.isSafeInteger(assessment.failCount)||typeof assessment.locked!=='boolean')throw new Error('Invalid Pop Quiz history projection');
+          updates[basePath+'quizSessions']=assessment.history;
+          updates[basePath+'quizPassCount']=assessment.passCount;
+          updates[basePath+'quizFailCount']=assessment.failCount;
+          updates[basePath+'quizLocked']=assessment.locked;
+        }else{
+          const keys=['grooming','uniform','hygiene','posture'];
+          if(!Array.isArray(assessment.history)||assessment.history.length>100||!assessment.values||keys.some(key=>!Number.isSafeInteger(assessment.values[key])||assessment.values[key]>0||assessment.values[key]<-15||assessment.values[key]%5!==0))throw new Error('Invalid Individual Audit history projection');
+          updates[basePath+'individualAudit']=assessment.values;
+          updates[basePath+'individualAuditHistory']=assessment.history;
+        }
+        target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
+        if(!target.ok)throw new Error('Assessment history projection failed: HTTP '+target.status);
       }else throw new Error('Unsupported operational mutation command');
       await callOutbox(apiUrl.toString(),'/internal/operations/outbox/ack',apiToken,{eventId:event.eventId});
       processed++;acknowledged++;
