@@ -257,9 +257,12 @@ export async function runOperationalProjection(env){
         const matches=Object.entries(members||{}).filter(([,member])=>member&&String(member.empId||'')===employeeId);
         if(matches.length>1)throw new Error('Employee deactivation conflict: multiple Firebase memberships use this employee ID');
         const memberEntry=matches[0]||null;
-        if(!employee&&!memberEntry&&!pending)target={ok:true};
+        const archivedUid=String(existingArchive?.uid||'');
+        const archiveMatches=!!existingArchive&&!!existingArchive.employee&&String(existingArchive.employee.id||'')===employeeId&&!!memberEntry&&archivedUid===String(memberEntry[0])&&memberEntry[1].status==='disabled'&&memberEntry[1].disabledReason==='profile_removed';
+        if(!employee&&!pending&&archiveMatches)target={ok:true};
+        else if(!employee&&!memberEntry&&!pending)target={ok:true};
         else{
-          if(existingArchive)throw new Error('Employee deactivation conflict: a recovery archive already exists');
+          if(existingArchive)throw new Error('Employee deactivation conflict: a recovery archive already exists or is not bound to the disabled membership');
           if(employee&&!memberEntry)throw new Error('Employee deactivation conflict: employee profile has no verified membership');
           const updates={['soppulse_v11/employees/'+employeeId]:null};
           if(employee)updates['soppulse_disabled_employees_v1/'+employeeId]={employee:zeroScoreProjectionEmployee(employee,employeeId),uid:memberEntry[0],archivedAt:Number(event.createdAt)||Date.now(),reason:'profile_removed'};
@@ -278,18 +281,22 @@ export async function runOperationalProjection(env){
         ]);
         if(!archiveRead.ok||!memberRead.ok||!employeeRead.ok||!membersRead.ok||!claimRead.ok)throw new Error('Employee restoration precondition read failed');
         const [archive,member,existingEmployee,members,claim]=await Promise.all([archiveRead.json(),memberRead.json(),employeeRead.json(),membersRead.json(),claimRead.json()]);
-        if(!archive||String(archive.uid||'')!==uid||!archive.employee||String(archive.employee.id||'')!==employeeId)throw new Error('Employee restoration archive is missing or belongs to another account');
-        if(!member||member.status!=='disabled'||String(member.empId||'')!==employeeId||member.disabledReason!=='profile_removed')throw new Error('Only a previously removed employee membership can be restored');
-        if(!claim||String(claim.uid||'')!==uid||String(claim.empId||'')!==employeeId||claim.status!=='approved')throw new Error('Employee ID claim does not authorize restoration');
-        if(existingEmployee)throw new Error('Employee restoration conflict: active employee profile already exists');
         const duplicateMemberships=Object.entries(members||{}).filter(([memberUid,row])=>row&&String(row.empId||'')===employeeId&&memberUid!==uid);
         if(duplicateMemberships.length)throw new Error('Employee restoration conflict: another Firebase UID uses this employee ID');
-        const restoredMember={...member,status:'approved'};
-        delete restoredMember.disabledAt;delete restoredMember.disabledReason;
-        target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({
-          [employeePath]:archive.employee,[memberPath]:restoredMember,[archivePath]:null
-        })});
-        if(!target.ok)throw new Error('Employee profile restoration failed: HTTP '+target.status);
+        if(!archive&&existingEmployee&&String(existingEmployee.id||'')===employeeId&&member?.status==='approved'&&String(member.empId||'')===employeeId&&claim&&String(claim.uid||'')===uid&&String(claim.empId||'')===employeeId&&claim.status==='approved'){
+          target={ok:true};
+        }else{
+          if(!archive||String(archive.uid||'')!==uid||!archive.employee||String(archive.employee.id||'')!==employeeId)throw new Error('Employee restoration archive is missing or belongs to another account');
+          if(!member||member.status!=='disabled'||String(member.empId||'')!==employeeId||member.disabledReason!=='profile_removed')throw new Error('Only a previously removed employee membership can be restored');
+          if(!claim||String(claim.uid||'')!==uid||String(claim.empId||'')!==employeeId||claim.status!=='approved')throw new Error('Employee ID claim does not authorize restoration');
+          if(existingEmployee)throw new Error('Employee restoration conflict: active employee profile already exists');
+          const restoredMember={...member,status:'approved'};
+          delete restoredMember.disabledAt;delete restoredMember.disabledReason;
+          target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({
+            [employeePath]:archive.employee,[memberPath]:restoredMember,[archivePath]:null
+          })});
+          if(!target.ok)throw new Error('Employee profile restoration failed: HTTP '+target.status);
+        }
       }else if(event.command==='decide_employee_request'){
         const request=event.payload?.request,notification=event.payload?.notification;
         const uid=String(request?.uid||''),requestId=String(request?.id||''),notificationId=String(notification?.id||'');
