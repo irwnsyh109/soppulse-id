@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
-import {runLedgerProjection,resetLedgerProjection,runOperationalProjection} from '../workers/ledger-projector.mjs';
+import {runLedgerProjection,resetLedgerProjection,completeScoreResetProjection,runOperationalProjection} from '../workers/ledger-projector.mjs';
 
 const pair=await webcrypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
 const der=new Uint8Array(await webcrypto.subtle.exportKey('pkcs8',pair.privateKey));
@@ -155,20 +155,44 @@ try{
   }
   await verifyReplayAndConcurrency({failFirstAck:true,eventId:'quiz-event-retry00001'});
   await verifyReplayAndConcurrency({concurrent:true,eventId:'quiz-event-race000001'});
+  const resetEmployee={id:'EMP001',name:'Ayu',division:'Display',ledgerBalance:99,ledgerDailyScore:12,ledgerScoreDate:'2026-12-13',ledgerVersion:4,baseScore:20,finalScore:32,manualAdj:8,pointlog:[{delta:8}],history:[{score:12}],checks:{individualAudit:{grooming:-10,uniform:0,hygiene:0,posture:0},individualAuditHistory:[{id:'AUDIT-00000001'}],quizSessions:[{id:'QUIZ-00000001'}],areaFindings:[{id:'FINDING-0001'}],areaImprovements:[{id:'IMPROVE-0001'}],dirtyCount:3,otherOperationalFlag:true},dailySnapshots:{'2026-12-12':{date:'2026-12-12',netScore:25,countedDay:true,attendanceStatus:'present'}}};
+  const resetEmployees={EMP001:structuredClone(resetEmployee),EMP002:{id:'EMP002',name:'Budi',division:'Kasir',ledgerBalance:-3}};
+  const resetMonths={'2026-11':{EMP001:{net:99}}};
+  const resetLogs={'2026-12-12':[{id:'LOG-00000001',action:'POP_QUIZ_SUBMIT'},{id:'LOG-00000002',action:'LOGIN_SPV'}]};
+  let resetPatch=null,resetMarker={version:1,status:'running',baseline:0,employeesReset:2,monthlyArchivesRemoved:1,scoringLogsRemoved:1};
   const deletedPaths=[];
   globalThis.fetch=async(url,init={})=>{
     const target=new URL(String(url));
     if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
-    if(target.hostname.endsWith('firebaseio.com')&&init.method==='DELETE'){
+    if(target.hostname.endsWith('firebaseio.com')){
       assert.equal(target.searchParams.get('access_token'),'firebase-oauth-token');
-      deletedPaths.push(target.pathname.slice(1,-5));
-      return new Response('null',{status:200});
+      if(!init.method&&target.pathname==='/soppulse_v11/employees.json')return new Response(JSON.stringify(resetEmployees),{status:200});
+      if(!init.method&&target.pathname==='/soppulse_v11/months.json')return new Response(JSON.stringify(resetMonths),{status:200});
+      if(!init.method&&target.pathname==='/soppulse_v11/logs.json')return new Response(JSON.stringify(resetLogs),{status:200});
+      if(init.method==='PATCH'&&target.pathname==='/.json'){resetPatch={...(resetPatch||{}),...JSON.parse(init.body)};return new Response('null',{status:200});}
+      if(!init.method&&target.pathname==='/soppulse_v11/meta/scoreReset.json')return new Response(JSON.stringify(resetMarker),{status:200});
+      if(init.method==='PUT'&&target.pathname==='/soppulse_v11/meta/scoreReset.json'){resetMarker=JSON.parse(init.body);return new Response('null',{status:200});}
+      if(!init.method&&target.pathname==='/soppulse_v11/meta.json')return new Response(JSON.stringify({date:'2026-12-13'}),{status:200});
+      if(init.method==='PATCH'&&target.pathname==='/soppulse_v11/meta.json')return new Response('null',{status:200});
     }
     throw new Error('Unexpected reset fetch: '+url);
   };
   const resetResult=await resetLedgerProjection(env);
   assert.equal(resetResult.status,'reset');
-  assert.deepEqual(deletedPaths,['soppulse_v11/ledgerProjection','soppulse_v11/pointlog']);
+  assert.equal(resetResult.employeesReset,2);
+  assert.equal(resetPatch['soppulse_v11/employees/EMP001'].ledgerBalance,0);
+  assert.equal(resetPatch['soppulse_v11/employees/EMP001'].checks.areaFindings.length,0);
+  assert.equal(resetPatch['soppulse_v11/employees/EMP001'].checks.otherOperationalFlag,true,'unrelated employee check state must survive the scoring reset');
+  assert.equal(resetPatch['soppulse_v11/employees/EMP001'].dailySnapshots['2026-12-12'].netScore,0);
+  assert.equal(resetPatch['soppulse_v11/employees/EMP001'].dailySnapshots['2026-12-12'].countedDay,true,'attendance snapshot metadata must be preserved');
+  assert.equal('history' in resetPatch['soppulse_v11/employees/EMP001'],false);
+  assert.equal(resetPatch['soppulse_v11/months/2026-11'],null);
+  assert.deepEqual(resetPatch['soppulse_v11/logs/2026-12-12'],[{id:'LOG-00000002',action:'LOGIN_SPV'}],'non-scoring operational log must survive');
+  assert.equal(resetPatch['soppulse_v11/ledgerProjection'],null);
+  assert.equal(resetPatch['soppulse_v11/pointlog'],null);
+  const completeResult=await completeScoreResetProjection(env);
+  assert.equal(completeResult.status,'completed');
+  assert.equal(resetMarker.status,'completed');
 
   const rulesEvent={eventId:'rules-project-000001',command:'update_point_rules',actorUid:'spv-user-12345678',payload:{pts:{dirtyLight:-5,dirtyMedium:-10,dirtyHeavy:-15,remedial:5,quizPass:7,quizFail:-3}},createdAt:5000,sessionId:'session-id-placeholder',generation:4};
   let projectedRules=null,operationalAck=[],deletedEmployees=[],requestDecisionUpdates=null,signupUpdates=null,assessmentUpdates=null,projectedLogs=[],projectedAppeals=[{id:'APP-legacy-0001',empId:'EMP001',type:'izin',note:'Keperluan keluarga',status:'pending',ts:5000}],projectedMeta={date:'2026-12-13',scoreReset:{version:1,status:'completed'}};
