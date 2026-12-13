@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 
 const html = fs.readFileSync('index.html', 'utf8');
+const v13Html = fs.readFileSync('soppulse-v13.html', 'utf8');
 const rolloverWorker = fs.readFileSync('workers/daily-rollover.mjs', 'utf8');
 const scoreResetProjector = fs.readFileSync('workers/ledger-projector.mjs', 'utf8');
 const adminMatch = html.match(/const ADMIN_COND = ("(?:\\.|[^"])*");/);
@@ -42,6 +43,22 @@ assert.equal(rules.soppulse_admins['$uid']['.write'], false,
   'clients must not be able to grant themselves admin status');
 assert.equal(rules.soppulse_employee_qr['.read'], true,
   'public QR token read is intentional for the employee QR entry flow');
+
+const v13AdminMatch = v13Html.match(/const ADMIN_COND = ("(?:\\\\.|[^"])*");/);
+assert(v13AdminMatch, 'v13 ADMIN_COND must exist');
+const v13AdminCondition = JSON.parse(v13AdminMatch[1]);
+const v13RulesMatch = v13Html.match(/const FIREBASE_RULES = \`([\\s\\S]*?)\`;/);
+assert(v13RulesMatch, 'v13 FIREBASE_RULES template must exist');
+const v13Config = JSON.parse(v13RulesMatch[1].replaceAll('${ADMIN_COND}', v13AdminCondition));
+const v13Rules = v13Config.rules;
+assert.equal(v13Rules.soppulse_v11.ledgerProjection['.read'], v13AdminCondition,
+  'v13 ledger projection reads must be restricted to verified admins');
+assert.equal(v13Rules.soppulse_v11.ledgerProjection['.write'], false,
+  'v13 ledger projection must be server-owned and not client-writable');
+assert.equal(v13Rules.soppulse_disabled_employees_v1['.write'], false,
+  'v13 disabled employee recovery archive must not be client-writable');
+assert.equal(v13Rules.soppulse_admins['$uid']['.write'], false,
+  'v13 clients must not be able to grant themselves admin status');
 
 for (const path of ['soppulse_members_v11', 'soppulse_attendance_v11', 'soppulse_employee_requests_v11', 'soppulse_notifications_v1']) {
   assert(rules[path], path + ' rules must exist');
