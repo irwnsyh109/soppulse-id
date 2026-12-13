@@ -4229,11 +4229,13 @@ function isVerifiedTodayAttendance(record, expectedEmpId = '') {
   if (!record || typeof record !== 'object') return false;
   const empId = String(record.empId || '').toUpperCase();
   const checkIn = String(record.checkIn || '');
+  const updatedAt = Number(record.updatedAt);
   return EMP_ID_RE.test(empId) &&
     (!expectedEmpId || empId === String(expectedEmpId).toUpperCase()) &&
     record.date === todayKey() &&
     record.status === 'present' &&
-    /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(checkIn);
+    /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(checkIn) &&
+    Number.isFinite(updatedAt) && updatedAt >= 0;
 }
 function applyEmployeeDirectorySnapshot(value) {
   // Firebase is authoritative: never merge absent cloud fields or deleted employees from local cache.
@@ -4267,13 +4269,26 @@ function applyTodayAttendanceSnapshot(value) {
     emp.checkIn = '';
     emp.attendanceStatus = 'off';
   });
+  const attendanceCandidates = new Map();
+  const duplicateEmployeeIds = new Set();
   Object.entries(value || {}).forEach(([uid,days]) => {
     const a = days && days[todayKey()];
-    if (!isVerifiedTodayAttendance(a)) return;
+    if (!/^[A-Za-z0-9_-]{8,128}$/.test(String(uid)) || !isVerifiedTodayAttendance(a)) return;
     const empId = String(a.empId).toUpperCase();
+    // An attendance row must point to a current directory profile; orphan rows never create ghost presence.
+    if (!employees[empId]) return;
+    if (attendanceCandidates.has(empId)) {
+      duplicateEmployeeIds.add(empId);
+      attendanceCandidates.delete(empId);
+      return;
+    }
+    if (!duplicateEmployeeIds.has(empId)) attendanceCandidates.set(empId, a);
+  });
+  attendanceCandidates.forEach((a,empId) => {
     nextAttendance[empId] = true;
     const emp = employees[empId];
-    if (emp) { emp.checkIn = String(a.checkIn); emp.attendanceStatus = 'present'; }
+    emp.checkIn = String(a.checkIn);
+    emp.attendanceStatus = 'present';
   });
   todayAttendanceByEmp = nextAttendance;
   ensureDailyScoreDateForCheckedIn();
