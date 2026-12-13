@@ -3127,10 +3127,15 @@ async function submitEmployeeSignup() {
     const cred = await firebaseAuth.createUserWithEmailAndPassword(emailFor(id), pw);
     const u = cred.user;
     try { await u.updateProfile({ displayName: name }); } catch(_) {}
-    // Tulis kedua node registrasi secara berurutan dan tunggu konfirmasi server.
-    // Profil karyawan baru dibuat SPV setelah pendaftaran disetujui.
-    await withTimeout(firebaseDb.ref(P_PENDING + '/' + id).set({ uid: u.uid, empId: id, name, division, ts: Date.now() }), 12000);
-    await withTimeout(firebaseDb.ref(P_MEMBERS + '/' + u.uid).set({ status: 'pending', empId: id, ts: Date.now() }), 12000);
+    // Satu multi-location update RTDB: antrean signup dan status membership
+    // berubah atomik, sehingga kegagalan jaringan tidak meninggalkan salah satu node saja.
+    // Profil operasional tetap dibuat oleh projector setelah Admin menyetujui.
+    const signupTs = Date.now();
+    const signupUpdates = {
+      [P_PENDING + '/' + id]: { uid: u.uid, empId: id, name, division, ts: signupTs },
+      [P_MEMBERS + '/' + u.uid]: { status: 'pending', empId: id, ts: signupTs }
+    };
+    await withTimeout(firebaseDb.ref().update(signupUpdates), 12000);
     await withTimeout(firebaseAuth.signOut(), 10000);
     await settleAuthFor(null);
     if ($('su-pw')) $('su-pw').value = '';
