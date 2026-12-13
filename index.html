@@ -1389,7 +1389,6 @@ async function queueOperationalLog(entry) {
     payload:{day:todayKey(),entry}
   });
 }
-function saveAppeals() { lsSet(LS_APPEALS(todayKey()), appeals); }
 function persistEmployeeIds() { lsSet(LS_EMP_IDS, Object.keys(employees)); }
 
 function loadAll() {
