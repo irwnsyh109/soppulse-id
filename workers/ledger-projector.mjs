@@ -387,17 +387,19 @@ export async function runOperationalProjection(env){
         ]);
         if(!archiveRead.ok||!memberRead.ok||!employeeRead.ok||!membersRead.ok||!claimRead.ok)throw new Error('Employee restoration precondition read failed');
         const [archive,member,existingEmployee,members,claim]=await Promise.all([archiveRead.json(),memberRead.json(),employeeRead.json(),membersRead.json(),claimRead.json()]);
+        const ledgerReset=event.payload?.ledgerReset;
+        if(!ledgerReset||String(ledgerReset.eventId||'')!==String(event.eventId)||String(ledgerReset.employeeId||'')!==employeeId||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(ledgerReset.scoreDate||''))||!Number.isSafeInteger(Number(ledgerReset.ledgerVersion))||Number(ledgerReset.ledgerVersion)<1)throw new Error('Employee restoration is missing its authoritative Ledger reset marker');
         const duplicateMemberships=Object.entries(members||{}).filter(([memberUid,row])=>row&&String(row.empId||'')===employeeId&&memberUid!==uid);
         if(duplicateMemberships.length)throw new Error('Employee restoration conflict: another Firebase UID uses this employee ID');
-        if(!archive&&existingEmployee&&String(existingEmployee.id||'')===employeeId&&member?.status==='approved'&&String(member.empId||'')===employeeId&&claim&&String(claim.uid||'')===uid&&String(claim.empId||'')===employeeId&&claim.status==='approved'){
+        const existingVersion=Number(existingEmployee?.ledgerVersion||0),resetVersion=Number(ledgerReset.ledgerVersion);
+        const alreadyRestored=!!existingEmployee&&String(existingEmployee.id||'')===employeeId&&existingVersion>=resetVersion&&(existingVersion>resetVersion||Number(existingEmployee.ledgerBalance||0)===0);
+        if(!archive&&alreadyRestored&&member?.status==='approved'&&String(member.empId||'')===employeeId&&claim&&String(claim.uid||'')===uid&&String(claim.empId||'')===employeeId&&claim.status==='approved'){
           target={ok:true};
         }else{
           if(!archive||String(archive.uid||'')!==uid||!archive.employee||String(archive.employee.id||'')!==employeeId)throw new Error('Employee restoration archive is missing or belongs to another account');
           if(!member||member.status!=='disabled'||String(member.empId||'')!==employeeId||member.disabledReason!=='profile_removed')throw new Error('Only a previously removed employee membership can be restored');
           if(!claim||String(claim.uid||'')!==uid||String(claim.empId||'')!==employeeId||claim.status!=='approved')throw new Error('Employee ID claim does not authorize restoration');
           if(existingEmployee)throw new Error('Employee restoration conflict: active employee profile already exists');
-          const ledgerReset=event.payload?.ledgerReset;
-          if(!ledgerReset||String(ledgerReset.eventId||'')!==String(event.eventId)||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(ledgerReset.scoreDate||''))||!Number.isSafeInteger(Number(ledgerReset.ledgerVersion))||Number(ledgerReset.ledgerVersion)<1)throw new Error('Employee restoration is missing its authoritative Ledger reset marker');
           const restoredMember={...member,status:'approved'};
           delete restoredMember.disabledAt;delete restoredMember.disabledReason;
           const restoredEmployee=zeroScoreProjectionEmployee(archive.employee,employeeId);
