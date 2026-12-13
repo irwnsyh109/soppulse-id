@@ -449,9 +449,11 @@ export async function runOperationalProjection(env){
         const duplicateMemberships=Object.entries(members||{}).filter(([memberUid,row])=>row&&String(row.empId||'')===employeeId&&memberUid!==uid);
         if(duplicateMemberships.length)throw new Error('Signup approval conflict: another Firebase UID already owns this employee ID');
         if(claim&&(String(claim.uid||'')!==uid||String(claim.empId||'')!==employeeId||String(claim.status||'')!==status))throw new Error('Signup approval conflict: employee ID is already claimed by another account or lifecycle state');
-        const memberAlreadyApplied=member?.status===status&&String(member?.empId||'')===employeeId&&!pending;
-        const employeeAlreadyApplied=status==='rejected'?!existingEmployee:(!!existingEmployee&&String(existingEmployee.id||'')===employeeId&&String(existingEmployee.name||'')===String(employee?.name||'')&&String(existingEmployee.division||'')===String(employee?.division||''));
-        if(memberAlreadyApplied&&employeeAlreadyApplied&&claim){
+        const projectionAt=Number(event.createdAt)||0;
+        const memberAlreadyApplied=member?.status===status&&String(member?.empId||'')===employeeId&&Number(member?.ts||0)===projectionAt&&!pending;
+        const claimAlreadyApplied=!!claim&&String(claim.uid||'')===uid&&String(claim.empId||'')===employeeId&&String(claim.status||'')===status&&Number(claim.createdAt||0)===projectionAt;
+        const employeeAlreadyApplied=status==='rejected'?!existingEmployee:(!!existingEmployee&&String(existingEmployee.id||'')===employeeId);
+        if(memberAlreadyApplied&&employeeAlreadyApplied&&claimAlreadyApplied){
           target={ok:true};
         }else{
           if(!pending||String(pending.uid||'')!==uid||String(pending.empId||'')!==employeeId)throw new Error('Signup approval conflict: pending registration is missing or belongs to another account');
