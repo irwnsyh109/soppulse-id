@@ -41,10 +41,10 @@ assert.doesNotMatch(signupFlow,/ref\(P_PENDING[\s\S]*?\.set\([\s\S]*?ref\(P_MEMB
 assert.match(html,/const ADMIN_NAV_TARGETS = \{'admin-dashboard':'analytics','admin-users':'admin-users','admin-access':'admin-access','admin-settings':'admin-settings','admin-security':'admin-security'\}/,'Admin navigation must route to dedicated Admin panels');
 assert.match(html,/function setupAdminAccessPanel\s*\(/,'Admin access center must be created');
 assert.match(html,/function renderAdminAccessPanel\s*\(/,'Admin access center must show the current verified identity');
-assert.match(html,/function refreshAdminProjectionStatus\\s*\\(/,'Admin must be able to inspect server-side signup projection status');
+assert.match(html,/function refreshAdminProjectionStatus\s*\(/,'Admin must be able to inspect server-side signup projection status');
 assert.match(html,/api\\/admin\\/operations\\/status/,'projection status must come from the Admin-authenticated Worker endpoint');
 assert.match(html,/Menunggu proyeksi server/,'pending approval projection must be clearly distinguished from completed Firebase sync');
-assert.match(html,/refreshAdminProjectionStatus\\(\\);/,'signup decisions must refresh the server projection status');
+assert.match(html,/refreshAdminProjectionStatus\(\);/,'signup decisions must refresh the server projection status');
 assert.match(html,/if \(!isAdminSession \|\| adminProvisional \|\| userRole !== 'spv' \|\| !isSpvUnlocked\)/,'signup queue must fail closed outside a verified Admin SPV session');
 assert.match(html,/ADMIN_UID_ALLOWLIST[\s\S]*SPV_UID_ALLOWLIST/,'Admin UI must disclose that privileged roles are governed by server environment allowlists');
 assert.match(html,/admin-access-signup-host[\s\S]*appendChild\(legacy\)/,'existing employee signup approval queue must be moved into Admin access center, not duplicated');
