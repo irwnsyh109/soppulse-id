@@ -1606,17 +1606,21 @@ async function doLogout() {
   }
 }
 
+const ADMIN_NAV_TARGETS = {'admin-dashboard':'analytics','admin-users':'roster','admin-access':'inbox','admin-settings':'admin-settings','admin-security':'leaderboard'};
 function setMode(mode) {
   if (mode === 'split') mode = 'spv';
   const employeeModes = ['leaderboard','employee','monthly','performance','requests','profile'];
   const guestModes = ['leaderboard','monthly','performance'];
+  const adminMode = Object.prototype.hasOwnProperty.call(ADMIN_NAV_TARGETS,mode);
+  if (adminMode && !(userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional)) {
+    showToast('Menu Admin memerlukan sesi Admin Firebase yang terverifikasi.','warning'); return;
+  }
   if (userRole === 'guest' && !guestModes.includes(mode)) { showToast('Mode pengunjung hanya dapat melihat leaderboard demo.', 'info'); return; }
   if (userRole === 'employee' && !employeeModes.includes(mode)) { requestSpvAccess(mode); return; }
-  if (mode === 'admin-settings' && !(userRole === 'spv' && isSpvUnlocked)) { requestSpvAccess(mode); return; }
-  spViewOverride = '';
-  currentMode = mode;
+  if (mode === 'admin-settings' && !(userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional)) { requestSpvAccess(mode); return; }
+  spViewOverride = adminMode ? mode : '';
+  currentMode = adminMode ? ADMIN_NAV_TARGETS[mode] : mode;
   document.body.dataset.soppulseMode = mode;
-  document.querySelectorAll('#soppulse-role-nav [data-sp-nav]').forEach(b => b.setAttribute('aria-current', b.dataset.spNav === mode ? 'page' : 'false'));
   renderApp();
 }
 function setView(v) {
@@ -1652,9 +1656,9 @@ function applyRoleUI() {
 }
 
 function applyLayoutMode() {
-  const grid = $('workspace-grid'), lb = $('panel-leaderboard'), spv = $('panel-spv'), ana = $('panel-analytics'), mon = $('panel-monthly'), ros = $('panel-roster'), emp = $('panel-employee-att'), perf = $('panel-performance'), admin = $('panel-admin-settings'), inbox = $('panel-inbox');
+  const grid = $('workspace-grid'), lb = $('panel-leaderboard'), spv = $('panel-spv'), ana = $('panel-analytics'), mon = $('panel-monthly'), ros = $('panel-roster'), emp = $('panel-employee-att'), perf = $('panel-performance'), admin = $('panel-admin-settings'), security = $('panel-admin-security'), inbox = $('panel-inbox');
   if (!grid || !lb || !spv || !ana || !mon || !ros || !emp || !perf) return;
-  if (!userRole) { [lb, spv, ana, mon, ros, emp, perf, admin, inbox].filter(Boolean).forEach(p => p.classList.add('hidden')); return; }
+  if (!userRole) { [lb, spv, ana, mon, ros, emp, perf, admin, security, inbox].filter(Boolean).forEach(p => p.classList.add('hidden')); return; }
   const SELF_MODES = ['employee','leaderboard','monthly','performance','requests','profile'];
   const isSelf = (userRole === 'employee' || userRole === 'guest');
   const rawMode = currentMode || 'leaderboard';
@@ -1679,6 +1683,7 @@ function applyLayoutMode() {
   lb.classList.add('hidden'); spv.classList.add('hidden'); ana.classList.add('hidden'); inbox?.classList.add('hidden');
   mon.classList.add('hidden'); ros.classList.add('hidden'); emp.classList.add('hidden'); perf.classList.add('hidden');
   if (admin) admin.classList.add('hidden');
+  if (security) security.classList.add('hidden');
   if (mode === 'leaderboard') lb.classList.remove('hidden');
   if (mode === 'spv') spv.classList.remove('hidden');
   if (mode === 'analytics') { ana.classList.remove('hidden'); renderReportLog(); }
@@ -1687,7 +1692,8 @@ function applyLayoutMode() {
   if (mode === 'roster') ros.classList.remove('hidden');
   if (mode === 'employee' || mode === 'requests' || mode === 'profile') emp.classList.remove('hidden');
   if (mode === 'performance') perf.classList.remove('hidden');
-  if (rawMode === 'admin-settings' && admin && userRole === 'spv' && isSpvUnlocked) admin.classList.remove('hidden');
+  if (rawMode === 'admin-settings' && admin && userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional) admin.classList.remove('hidden');
+  if (spViewOverride === 'admin-security' && security && userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional) security.classList.remove('hidden');
 
   grid.className = 'grid grid-cols-1 gap-4 sm:gap-5 items-start';
   spv.className = (mode === 'spv' ? '' : 'hidden') + ' bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden';
@@ -1737,12 +1743,15 @@ function buildRoleNav() {
   document.body.classList.toggle('sp-has-nav', ready);
   if (!ready) { nav.style.display = 'none'; nav.innerHTML = ''; closeMoreMenu(); return; }
   nav.style.display = '';
+  const isAdmin = userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional;
   const items = isEmployee ? [
     ['leaderboard','⌂','Beranda'],['employee','◷','Absensi'],['performance','↗','Skor'],['requests','▤','Pengajuan'],['profile','◎','Profil']
+  ] : isAdmin ? [
+    ['admin-dashboard','⌂','Dashboard'],['admin-users','♙','Pengguna'],['admin-access','▣','Akses'],['admin-settings','⚙','Pengaturan'],['admin-security','🔒','Keamanan']
   ] : [
     ['leaderboard','⌂','Beranda'],['spv','✓','Audit'],['roster','♙','Tim'],['inbox','▣','Inbox'],['analytics','▥','Laporan']
   ];
-  const extra = isEmployee ? [] : SPV_MORE_ITEMS;
+  const extra = isEmployee || isAdmin ? [] : SPV_MORE_ITEMS;
   const active = spViewOverride || currentMode;
   const btn = ([mode,icon,label], cls) =>
     `<button type="button" class="${cls}" data-sp-nav="${mode}" aria-current="${active===mode?'page':'false'}" onclick="spNavigate('${mode}')"><span class="sp-nav-icon" aria-hidden="true">${icon}</span><span>${label}</span></button>`;
@@ -1905,8 +1914,28 @@ function applyZeroScoreResetAccess(){
   const status=$('score-reset-status');
   if(status&&completed)status.textContent='Reset skor versi '+ZERO_SCORE_RESET_VERSION+' sudah selesai. Semua saldo dimulai dari 0.';
 }
+function setupAdminSecurityPanel() {
+  if ($('panel-admin-security')) return;
+  const panel=document.createElement('section');
+  panel.id='panel-admin-security';
+  panel.className='bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hidden';
+  panel.innerHTML='<div class="admin-settings-heading"><h2 class="font-extrabold text-base text-slate-900">Keamanan & Sesi</h2><p class="text-xs text-slate-500 mt-1">Status keamanan yang terhubung ke layanan server SOPPulse.</p></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4" id="admin-security-status"></div><div class="mx-4 mb-4 rounded-xl border border-indigo-100 bg-indigo-50 p-3 text-xs text-indigo-900"><b>Perlindungan aktif</b><p class="mt-1">Login Admin Firebase diverifikasi bersama Session Lease. Satu akun SPV hanya boleh memiliki satu sesi aktif. Jangan bagikan token, kata sandi, atau konfigurasi rahasia.</p></div>';
+  $('workspace-grid')?.insertAdjacentElement('afterend',panel);
+}
+function renderAdminSecurityPanel() {
+  const root=$('admin-security-status');if(!root)return;
+  const rows=[
+    ['Firebase Auth',firebaseAuth?.currentUser?'Terautentikasi':'Tidak terautentikasi',!!firebaseAuth?.currentUser],
+    ['Hak Admin',isAdminSession&&!adminProvisional?'Terverifikasi':'Tidak aktif',isAdminSession&&!adminProvisional],
+    ['Session Lease',spvLease?'Lease tersedia':'Lease tidak aktif',!!spvLease],
+    ['Koneksi database',dbConnected?'Terhubung':'Tidak terhubung',!!dbConnected],
+    ['Status reset skor',meta?.scoreReset?.status==='completed'?'Selesai':meta?.scoreReset?.status==='running'?'Sedang berjalan':'Belum dijalankan',meta?.scoreReset?.status==='completed']
+  ];
+  root.innerHTML=rows.map(([label,value,ok])=>'<div class="rounded-xl border border-slate-200 bg-slate-50 p-3"><div class="text-[10px] uppercase tracking-wide font-bold text-slate-500">'+escapeHtml(label)+'</div><div class="mt-1 flex items-center gap-2 text-sm font-bold '+(ok?'text-emerald-700':'text-amber-700')+'"><span aria-hidden="true">'+(ok?'●':'○')+'</span>'+escapeHtml(value)+'</div></div>').join('');
+}
 function setupV13UI() {
   setupAdminSettingsPanel();
+  setupAdminSecurityPanel();
   setupUnifiedPanels();
   buildRoleNav();
 }
