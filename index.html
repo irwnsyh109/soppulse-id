@@ -4292,7 +4292,7 @@ async function toggleStoreClosing() {
     const yes = await openConfirm('Tutup toko?', 'Leaderboard hari ini akan dikunci.');
     if (!yes) return;
     meta.isClosed = true;
-    empList().forEach(e => { e.isClosed = true; e.closingScore = scoreBreakdown(e).score; upsertDailySnapshot(e, meta.date || todayKey()); saveEmp(e, false); });
+
     try { await saveMeta(); } catch(error) { showToast('Penutupan toko gagal disimpan: '+fbErr(error),'warning'); return; }
     addLog('CLOSE_STORE', '—', 'Toko dikunci');
     showToast('Toko ditutup. Skor dikunci.', 'success');
