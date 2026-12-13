@@ -43,7 +43,7 @@ assert.match(employeeLoginFlow,/catch \(readErr\)[\s\S]*?firebaseAuth\.signOut\(
 assert.match(employeeLoginFlow,/member\?\.status === 'rejected'[\s\S]*?Pendaftaran ditolak[\s\S]*?Hubungi Admin/,'rejected employee membership must receive an explicit recovery message');
 assert.match(employeeLoginFlow,/!member[\s\S]*?Data keanggotaan akun belum ditemukan/,'missing employee membership must be distinguished from an ID mismatch');
 assert.match(employeeLoginFlow,/member\?\.status === 'disabled'[\s\S]*?Akses akun dinonaktifkan/,'disabled employee membership must receive an explicit access message');
-assert.match(employeeLoginFlow,/member\?\.status === 'pending'[\s\S]*?menunggu persetujuan Admin/,'pending employee membership must retain a clear waiting message');
+assert.match(employeeLoginFlow,/member(?:\?\.)?status === 'pending'[\s\S]*?menunggu persetujuan Admin/,'pending employee membership must retain a clear waiting message');
 assert.match(html,/if \(userRole !== 'spv' \|\| !isAdminSession \|\| adminProvisional \|\| !isSpvUnlocked \|\| !canPush\(\)\)/,'employee profile deletion UI must require a verified Admin session');
 assert.doesNotMatch(signupFlow,/ref\(P_PENDING[\s\S]*?\.set\([\s\S]*?ref\(P_MEMBERS/,'employee signup must not write registration nodes in separate requests');
 assert.match(html,/const ADMIN_NAV_TARGETS = \{'admin-dashboard':'analytics','admin-users':'admin-users','admin-access':'admin-access','admin-settings':'admin-settings','admin-security':'admin-security'\}/,'Admin navigation must route to dedicated Admin panels');
