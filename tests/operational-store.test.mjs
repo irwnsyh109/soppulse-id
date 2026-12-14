@@ -402,7 +402,7 @@ assert.equal(recoveredAuditState.body.records.EMP001.state.areaFindings[0].ledge
 assert.equal(recoveredAuditState.body.records.EMP001.state.areaImprovements[0].ledgerStatus,'pending');
 assert.equal(recoveredAuditState.body.records.EMP002,undefined,'unknown employee IDs must not disclose another record');
 const assessmentPending={id:'QUIZcrossdevice0001',scoreDate:'2026-12-14',question:'Standar display?',passCount:3,failCount:1,points:0,ts:Date.now(),ledgerStatus:'pending'};
-const assessmentMutation={eventId:'assessment-history-write-0001',command:'save_assessment_history',payload:{employeeId:'EMP001',kind:'pop_quiz',assessment:{history:[assessmentPending],passCount:0,failCount:0,locked:true,question:''}}};
+const assessmentMutation={eventId:'assessment-history-write-0001',command:'save_assessment_history',payload:{employeeId:'EMP001',kind:'pop_quiz',assessment:{history:[{id:'QUIZ-session-00001',scoreDate:'2026-12-13',question:'SOP greeting',passCount:2,failCount:1,points:5,ts:1,ledgerStatus:'pending'},assessmentPending],passCount:0,failCount:0,locked:true,question:''}}};
 const assessmentQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:assessmentMutation});
 assert.equal(assessmentQueued.status,200,'active SPV lease may persist authoritative Pop Quiz history');
 const assessmentRecovered=await call({operation:'employee-audit-state-read',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeIds:['EMP001']});
