@@ -10,7 +10,7 @@ PR: #6 (Draft; do not merge as part of this handoff)
 - `soppulse-v13.html`: mobile-first v13 application entrypoint.
 - `workers/`: SPV authentication/session coordinator, operational store, Ledger projector, and daily rollover Workers.
 - `tests/`: unit, route, security-structure, Ledger reconciliation, shell, and responsive browser smoke tests.
-- `wrangler*.toml`: Worker configuration templates. Placeholder values must be replaced only in a dedicated test environment.
+- `wrangler*.toml`: Worker configuration templates. The `*.staging.toml` files use distinct staging Worker names and Durable Object namespace; placeholders must be replaced only with dedicated test-environment values.
 - `docs/`: architecture, deployment gates, Ledger model, reconciliation, and security notes.
 
 The legacy `index.html` is intentionally not replaced by this branch. Do not assume the v13 file is already published on the production GitHub Pages URL.
@@ -50,6 +50,7 @@ node tests/operational-store-model.test.mjs
 node tests/v13-shell.test.mjs
 node tests/security-rules.js
 node tests/daily-rollover.test.mjs
+node tests/staging-config.test.mjs
 ```
 
 The workflow also performs JavaScript syntax checks for the app and Workers, validates expected feature wiring, and runs the responsive browser smoke test. For the browser test, install Playwright and Chromium:
@@ -85,7 +86,7 @@ The repository has separate configurations:
 - `wrangler.ledger-projector.toml` — durable Ledger outbox projection.
 - `wrangler.toml` — daily rollover.
 
-The TOML files contain placeholders and are not ready to deploy unchanged. Before any staging deployment, replace the Firebase project/database placeholders and configure required Worker variables and encrypted secrets as documented in `workers/README.md` and `docs/SPV-SESSION-DEPLOYMENT.md`.
+The TOML files contain placeholders and are not ready to deploy unchanged. Use only `wrangler.spv-auth.staging.toml` and `wrangler.ledger-projector.staging.toml` for staging; these have distinct Worker names and Durable Object namespace. Replace the Firebase project/database and staging app-origin placeholders, provision staging-only UIDs, and configure required Worker variables and encrypted secrets as documented in `docs/SPV-SESSION-DEPLOYMENT.md`. The staging templates are checked by `tests/staging-config.test.mjs` in CI. Do not use the existing default deployment workflow for staging.
 
 Keep service-account JSON, API tokens, and private keys in encrypted Worker secrets or an approved secret manager. Never put them in Git, HTML, chat, or screenshots. Use dedicated least-privilege credentials per Worker; do not reuse the daily-rollover service account for the Ledger projector.
 
