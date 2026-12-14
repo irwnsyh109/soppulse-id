@@ -509,3 +509,16 @@ assert.equal(individualAreaCommit.body.teamBalance,null,'individual attribution 
 assert.equal(await storage.get('ledger:team:balance:'+brandAreaCommit.body.event.teamId),brandImprovementCommit.body.event.teamBalanceAfter,'individual attribution must leave the latest Brand/Team balance unchanged');
 const missingAreaAttribution=await call({operation:'ledger-commit',uid:uidA,sessionId:areaLease.body.sessionId,generation:areaLease.body.generation,event:{...areaBrandEvent,eventId:'area-audit-missing-0001',attributionScope:''}});
 assert.equal(missingAreaAttribution.status,400,'Area events must require explicit attribution choice');
+
+
+// Operational projector reads must scan every page, not silently strand rows after 1,000.
+for(let i=0;i<1005;i++){
+  const eventId='bulk-operation-'+String(i).padStart(4,'0');
+  storage.data.set('operation:outbox:'+eventId,{eventId,status:'pending',createdAt:3000+i,sequence:2000+i});
+  storage.data.set('operation:event:'+eventId,{eventId,command:'append_operational_log',createdAt:3000+i,operationSequence:2000+i,payload:{}});
+}
+const bulkOperations=await call({operation:'operations-outbox-read'});
+assert.equal(bulkOperations.status,200);
+assert.equal(bulkOperations.body.items.filter(item=>item.event.eventId.startsWith('bulk-operation-')).length,1005,
+  'operational projector read must include pending events beyond the first 1,000 storage rows');
+assert.equal(bulkOperations.body.hasMore,false,'full operational outbox scan must not report an unprocessed page');
