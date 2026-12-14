@@ -635,6 +635,10 @@ try{
       assert.equal(result.status,'already-current');
       assert.equal(stored.monthlyBalances['2027-01'],7,'replayed event must not be counted twice');
       assert.equal(writes,beforeReplay,'replay must not write a second time');
+      stored={...stored,ledgerBalance:12};
+      await assert.rejects(()=>projectTeamBalance('https://soppulse-beta-12345-default-rtdb.firebaseio.com','firebase-oauth-token',event('team-event-jan-000003','2027-01-01',7,3,13,7)),/version collision/,'same team version with a different lifetime balance must fail closed');
+      stored={...stored,ledgerBalance:13,dailyBalances:{...stored.dailyBalances,'2027-01-01':8}};
+      await assert.rejects(()=>projectTeamBalance('https://soppulse-beta-12345-default-rtdb.firebaseio.com','firebase-oauth-token',event('team-event-jan-000003','2027-01-01',7,3,13,7)),/version collision/,'same team version with a different daily balance must fail closed');
       await assert.rejects(()=>projectTeamBalance('https://x.firebaseio.com','firebase-oauth-token',{...event('team-event-jan-000004','2027-01-02',1,4,14,8),scoreDate:'2027-13-02'}),/payload is invalid/);
       await assert.rejects(()=>projectTeamBalance('https://x.firebaseio.com','firebase-oauth-token',{...event('team-event-jan-000004','2027-01-02',1,4,14,8),attributionScope:'individual'}),/payload is invalid/);
       await assert.rejects(()=>projectTeamBalance('https://x.firebaseio.com','firebase-oauth-token',{...event('team-event-jan-000004','2027-01-02',1,4,14,8),type:'pop_quiz_session'}),/payload is invalid/);
