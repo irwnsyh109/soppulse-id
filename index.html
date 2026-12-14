@@ -1473,7 +1473,7 @@ function canPush(silent = false) {
   else if (!spvLease) why = 'Sesi operasional SPV belum aktif. Admin perlu memasang SPV Session Worker terlebih dahulu.';
   else if (meta.date !== todayKey()) why = 'Pergantian hari WIB sedang diproses. Penilaian akan terbuka setelah tanggal server tersinkron.';
   else if (!isAdminSession || adminProvisional || !currentUser || currentUser.isAnonymous || isEmpUser(currentUser))
-    why = 'Mode baca-saja: tekan Login dan masuk dengan email SPV (admin Firebase) agar perubahan tersimpan.';
+    why = 'Mode baca-saja: login dengan akun SPV/Admin yang terdaftar di Worker dan memiliki Session Lease aktif.';
   if (!why) return true;
   if (silent !== true && Date.now() - lastPushWarn > 3000) { lastPushWarn = Date.now(); showToast(why, 'warning'); }
   return false;
@@ -3372,7 +3372,7 @@ function openEmployeeModal(id) {
   const emp = findEmp(id); if (!emp) return;
   const b = scoreBreakdown(emp), checked = !!todayAttendanceByEmp[id];
   const box = $('modal-content'); if (!box) return;
-  const canEdit=isAdminSession&&userRole==='spv'&&isSpvUnlocked&&!!spvLease;
+  const canEdit=isAdminRole()&&userRole==='spv'&&isSpvUnlocked&&!!spvLease;
   box.innerHTML = '<div class="flex items-start justify-between gap-2 mb-3"><div class="min-w-0"><p class="text-[11px] font-bold text-indigo-700">' + escapeHtml(emp.id) + ' • ' + escapeHtml(emp.division) + '</p><h3 class="text-lg font-extrabold text-slate-900 truncate">' + escapeHtml(emp.name) + '</h3></div><button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 font-bold shrink-0">✕</button></div>' +
     '<div class="grid grid-cols-3 gap-2 text-center mb-3"><div class="p-2 rounded-xl bg-slate-50 border"><p class="text-[10px] text-slate-500">Dasar</p><p class="text-base font-black">' + b.base + '</p></div><div class="p-2 rounded-xl bg-slate-50 border"><p class="text-[10px] text-slate-500">Delta</p><p class="text-base font-black ' + (b.delta>=0?'text-emerald-600':'text-rose-600') + '">' + (b.delta>=0?'+':'') + b.delta + '</p></div><div class="p-2 rounded-xl bg-indigo-50 border border-indigo-200"><p class="text-[10px] text-indigo-700">Skor</p><p class="text-base font-black text-indigo-700">' + (checked?b.score:'—') + '</p></div></div>' +
     '<div class="space-y-1 text-[11px] text-slate-600"><p>Kehadiran: <b>' + (checked?'Check-in terverifikasi':'Belum check-in') + '</b></p><p>Waktu check-in: <b>' + (checked?escapeHtml(emp.checkIn || '—'):'—') + '</b></p><p>Area kotor: <b>' + b.checks.dirtyCount + '</b> • Quiz ✓: <b>' + b.checks.quizPassCount + '</b> • Quiz ✗: <b>' + b.checks.quizFailCount + '</b></p></div>' +
@@ -3381,7 +3381,7 @@ function openEmployeeModal(id) {
   $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
 }
 async function saveEmployeeProfile(id) {
-  if(!isAdminSession||userRole!=='spv'||!isSpvUnlocked||!canPush()) {
+  if(!isAdminRole()||userRole!=='spv'||!isSpvUnlocked||!canPush()) {
     showToast('Sesi Admin dan Session Lease aktif diperlukan.','warning');return false;
   }
   const emp=findEmp(id);if(!emp)return false;
