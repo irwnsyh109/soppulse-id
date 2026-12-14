@@ -68,9 +68,9 @@ assert.equal(rules.soppulse_v11.employees['.write'], adminCondition,
 assert.equal(rules.soppulse_v11.logs['$day']['.write'], operatorCondition,
   'verified SPV and Admin operators may write operational logs');
 
-assert.match(v13Html,/async function checkWorkerRole\(u\)[\\s\\S]*?\/api\/spv\/auth-check/,
+assert.match(v13Html,/async function checkWorkerRole\(u\)[\s\S]*?\/api\/spv\/auth-check/,
   'SPV and Admin role must be verified by the trusted Worker');
-assert.match(v13Html,/async function checkSpvUidRecord\(u\)[\\s\\S]*?soppulse_spv_uids/,
+assert.match(v13Html,/async function checkSpvUidRecord\(u\)[\s\S]*?soppulse_spv_uids/,
   'SPV UID must also exist in the read-only Firebase SPV registry');
 
 const v13AdminMatch = v13Html.match(/const ADMIN_COND = ("(?:\\.|[^"])*");/);
