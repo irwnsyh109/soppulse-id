@@ -394,7 +394,7 @@ export async function runLedgerProjection(env){
       const event=item?.event;
       try{
         if(!event||!ID_RE.test(String(event.eventId||'')))throw new Error('Outbox returned an invalid event');
-        const result=await projectEvent(base,firebaseToken,event);
+        const result=await projectEvent(base,firebaseToken,event,env);
         if(result.status==='already-projected')duplicates++;
         await callOutbox(apiUrl.toString(),'/internal/ledger/outbox/ack',apiToken,{eventId:event.eventId});
         processed++;acknowledged++;
