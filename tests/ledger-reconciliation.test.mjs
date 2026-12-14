@@ -71,4 +71,36 @@ assert.equal(resetEmployee.ledger.employeeLedgerBalance,4);
 assert.equal(resetEmployee.ledger.latestProjectedBalance,4);
 assert.ok(!resetEmployee.warnings.some(x=>x.includes('does not reconcile')),
   'reconciliation must recognize an explicit employee reset as a new zero-balance Ledger epoch');
+
+const teamFixture=analyze({soppulse_v11:{
+  employees:{
+    EMP004:{ledgerVersion:0,ledgerBalance:0},
+    EMP005:{ledgerVersion:0,ledgerBalance:0}
+  },
+  ledgerProjection:{
+    EMP004:{events:{
+      'TEAM_EVENT_A_000001':{eventId:'TEAM_EVENT_A_000001',employeeId:'EMP004',type:'audit_area',attributionScope:'brand',teamId:'team-fashion',division:'Retail',brand:'Fashion',scoreDate:'2026-12-01',delta:-3,teamLedgerVersion:1,teamBalanceAfter:-3,teamDailyBalanceAfter:-3,createdAt:1796080000000}
+    }},
+    EMP005:{events:{
+      'TEAM_EVENT_B_000001':{eventId:'TEAM_EVENT_B_000001',employeeId:'EMP005',type:'area_improvement',attributionScope:'brand',teamId:'team-fashion',division:'Retail',brand:'Fashion',scoreDate:'2026-12-02',delta:8,teamLedgerVersion:2,teamBalanceAfter:5,teamDailyBalanceAfter:8,createdAt:1796166400000}
+    }}
+  },
+  teamLedgerProjection:{
+    'team-fashion':{teamId:'team-fashion',ledgerVersion:2,ledgerBalance:5,dailyBalances:{'2026-12-01':-3,'2026-12-02':8},monthlyBalances:{'2026-12':5}}
+  }
+}});
+assert.equal(teamFixture.summary.teamProjections,1);
+assert.equal(teamFixture.summary.teamLedgerEvents,2);
+assert.equal(teamFixture.teams[0].latestProjectedBalance,5);
+assert.deepEqual(teamFixture.teams[0].warnings,[]);
+const driftedTeam=analyze({soppulse_v11:{
+  employees:{EMP006:{}},
+  ledgerProjection:{EMP006:{events:{
+    'TEAM_EVENT_C_000001':{eventId:'TEAM_EVENT_C_000001',employeeId:'EMP006',type:'area_improvement',attributionScope:'brand',teamId:'team-shoes',division:'Retail',brand:'Shoes',scoreDate:'2026-12-03',delta:6,teamLedgerVersion:1,teamBalanceAfter:6,teamDailyBalanceAfter:6}
+  }}},
+  teamLedgerProjection:{'team-shoes':{teamId:'team-shoes',ledgerVersion:1,ledgerBalance:6,dailyBalances:{'2026-12-03':6},monthlyBalances:{'2026-12':99}}}
+}});
+assert.ok(driftedTeam.teams[0].warnings.some(x=>x.includes('Team monthly rollup does not reconcile')));
+assert.ok(driftedTeam.warnings.some(x=>x.message.includes('Team monthly rollup does not reconcile')));
+
 console.log('Ledger reconciliation tests passed');
