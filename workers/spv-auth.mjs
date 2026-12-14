@@ -228,6 +228,33 @@ export default {
       let data;try{data=await response.json();}catch(_){return json({ok:false,error:'OperationalStore returned an invalid Ledger status response'},503,origin||allowedOrigin);}
       return json(data,response.status,origin||allowedOrigin);
     }
+    if(url.pathname==='/api/employee/assessment-history'&&request.method==='POST'){
+      const header=request.headers.get('authorization')||'',match=header.match(/^Bearer ([^\\s]+)$/i);
+      if(!match)return json({ok:false,error:'Bearer token required'},401,origin||allowedOrigin);
+      let claims;
+      try{
+        claims=await verifyFirebaseIdToken(match[1],env);
+        if(claims.firebase?.sign_in_provider==='anonymous'||typeof claims.email!=='string'||!claims.email.toLowerCase().endsWith('@karyawan.soppulse.app'))return json({ok:false,error:'Employee account required'},403,origin||allowedOrigin);
+        await verifyAccountStatus(match[1],claims,env);
+      }catch(error){return json({ok:false,error:error?.message||'Employee authentication failed'},error?.status||401,origin||allowedOrigin);}
+      let databaseUrl;
+      try{databaseUrl=new URL(String(env.FIREBASE_DATABASE_URL||''));}catch(_){return json({ok:false,error:'Firebase Database URL is not configured'},503,origin||allowedOrigin);}
+      if(databaseUrl.protocol!=='https:'||databaseUrl.username||databaseUrl.password||databaseUrl.search||databaseUrl.hash||databaseUrl.pathname!=='/'||!(databaseUrl.hostname.toLowerCase().endsWith('.firebaseio.com')||databaseUrl.hostname.toLowerCase().endsWith('.firebasedatabase.app')))return json({ok:false,error:'Firebase Database URL is invalid'},503,origin||allowedOrigin);
+      let memberResponse,member;
+      try{
+        memberResponse=await fetch(databaseUrl.origin+'/soppulse_members_v11/'+encodeURIComponent(claims.sub)+'.json',{headers:{accept:'application/json',authorization:'Bearer '+match[1]}});
+        if(!memberResponse.ok)return json({ok:false,error:'Employee membership could not be verified'},503,origin||allowedOrigin);
+        member=await memberResponse.json();
+      }catch(_){return json({ok:false,error:'Employee membership could not be verified'},503,origin||allowedOrigin);}
+      const employeeId=String(member?.empId||'').toUpperCase();
+      if(member?.status!=='approved'||!/^[A-Z0-9_-]{3,20}$/.test(employeeId))return json({ok:false,error:'Active approved employee membership required'},403,origin||allowedOrigin);
+      if(!env.OPERATIONAL_STORE)return json({ok:false,error:'OperationalStore is not configured'},503,origin||allowedOrigin);
+      const id=env.OPERATIONAL_STORE.idFromName('soppulse-single-installation-v1'),stub=env.OPERATIONAL_STORE.get(id);
+      const response=await stub.fetch('https://operational-store.internal/session',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({operation:'employee-assessment-read',employeeId})});
+      let data;try{data=await response.json();}catch(_){return json({ok:false,error:'Assessment history service returned an invalid response'},503,origin||allowedOrigin);}
+      if(!response.ok||data.ok!==true)return json({ok:false,error:data.error||'Assessment history unavailable'},response.status||503,origin||allowedOrigin);
+      return json({ok:true,employeeId,assessments:data.assessments||{},serverTime:data.serverTime},200,origin||allowedOrigin);
+    }
     if(url.pathname==='/api/spv/operations/employee-audit-state'&&request.method==='POST'){
       const auth=await authorizeSpvRequest(request,env);
       if(!auth.ok)return json({ok:false,error:auth.reason},auth.status,origin||allowedOrigin);
