@@ -1174,7 +1174,7 @@ const FIREBASE_RULES = `{
       ".read": "auth != null && (root.child('soppulse_admins').child(auth.uid).val() === true || root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved')",
       "$id": {
         ".write": "${ADMIN_COND}",
-        ".validate": "newData.hasChildren(['id','title','body','ts','by']) && newData.child('title').val().length <= 100 && newData.child('body').val().length <= 2000"
+        ".validate": "newData.hasChildren(['id','title','body','ts','by']) && newData.child('title').val().length <= 100 && newData.child('body').val().length <= 2000 && (!newData.child('audience').exists() || newData.child('audience').val().matches(/^(all|employee|spv_admin)$/)) && (!newData.child('priority').exists() || newData.child('priority').val().matches(/^(normal|important)$/))"
       }
     }
   }
