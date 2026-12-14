@@ -185,6 +185,9 @@ const addImprovementCode=html.slice(addImprovementStart,addImprovementEnd);
 assert.ok(addImprovementCode.indexOf('const pendingState=JSON.parse(JSON.stringify(e.checks))')<addImprovementCode.indexOf("row.ledgerStatus='committed'"),'new improvement must preserve its pending snapshot until operational projection confirms');
 
 assert.match(html, /restoreEmployeeAuditStates/);
+assert.match(html,/assessments\.individual_audit\.history/,'SPV refresh must hydrate Individual Audit history from server-owned assessment snapshots');
+assert.match(html,/assessments\.pop_quiz\.history/,'SPV refresh must hydrate Pop Quiz history from server-owned assessment snapshots');
+
 assert.match(html, /api\/spv\/operations\/employee-audit-state/);
 assert.match(html, /operationalAuditRevision=revision/);
 assert.match(html, /if \(spvLease\) \{ await restoreEmployeeAuditStates\(\); areaRecovery=await recoverPendingAreaLedger\(\); \}/);
