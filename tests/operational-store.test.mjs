@@ -401,6 +401,17 @@ assert.equal(recoveredAuditState.body.records.EMP001.state.areaFindings[0].id,au
 assert.equal(recoveredAuditState.body.records.EMP001.state.areaFindings[0].ledgerStatus,'pending','pending Ledger retry state must survive a new client session');
 assert.equal(recoveredAuditState.body.records.EMP001.state.areaImprovements[0].ledgerStatus,'pending');
 assert.equal(recoveredAuditState.body.records.EMP002,undefined,'unknown employee IDs must not disclose another record');
+const assessmentPending={id:'QUIZcrossdevice0001',scoreDate:'2026-12-14',question:'Standar display?',passCount:3,failCount:1,points:0,ts:Date.now(),ledgerStatus:'pending'};
+const assessmentMutation={eventId:'assessment-history-write-0001',command:'save_assessment_history',payload:{employeeId:'EMP001',kind:'pop_quiz',assessment:{history:[assessmentPending],passCount:0,failCount:0,locked:true,question:''}}};
+const assessmentQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:assessmentMutation});
+assert.equal(assessmentQueued.status,200,'active SPV lease may persist authoritative Pop Quiz history');
+const assessmentRecovered=await call({operation:'employee-audit-state-read',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeIds:['EMP001']});
+assert.equal(assessmentRecovered.body.records.EMP001.assessments.pop_quiz.history[0].id,assessmentPending.id,'Pop Quiz history must be recoverable from the server on another device');
+assert.equal(assessmentRecovered.body.records.EMP001.assessments.pop_quiz.history[0].ledgerStatus,'pending','pending Pop Quiz state must survive cross-device recovery');
+const assessmentDelete={...assessmentMutation,eventId:'assessment-history-delete-0001',payload:{...assessmentMutation.payload,assessment:{...assessmentMutation.payload.assessment,history:[]}}};
+const assessmentDeleteRejected=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:assessmentDelete});
+assert.equal(assessmentDeleteRejected.status,409,'server must reject deletion of an existing assessment history row');
+
 const staleAuditStateRead=await call({operation:'employee-audit-state-read',uid:uidA,sessionId:stale.sessionId,generation:stale.generation,employeeIds:['EMP001']});
 assert.equal(staleAuditStateRead.status,409,'stale SPV session cannot read employee audit state');
 const badAuditStateRead=await call({operation:'employee-audit-state-read',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeIds:Array(201).fill('EMP001')});
