@@ -1,9 +1,10 @@
 # SOPPulse v13 — Prototype handoff
 
-Status: **prototype candidate on feature branch; not production-ready**  
-Branch: `feature/session-lease-ledger-ui-v1`  
-Main entrypoint: `soppulse-v13.html`  
-PR: #6 (Draft; do not merge as part of this handoff)
+Status: **v13 source merged into `main`; production service integration still requires staging validation**  
+Primary entrypoint: `index.html`  
+Source snapshot: `soppulse-v13.html`  
+Previous v14.1 snapshot: `legacy-v14.1.html`  
+PR: #6 (merged)
 
 ## 1. What this package contains
 
@@ -13,7 +14,7 @@ PR: #6 (Draft; do not merge as part of this handoff)
 - `wrangler*.toml`: Worker configuration templates. The `*.staging.toml` files use distinct staging Worker names and Durable Object namespace; placeholders must be replaced only with dedicated test-environment values.
 - `docs/`: architecture, deployment gates, Ledger model, reconciliation, and security notes.
 
-The legacy `index.html` is intentionally not replaced by this branch. Do not assume the v13 file is already published on the production GitHub Pages URL.
+The primary `index.html` entrypoint on `main` is v13. The source merge does not by itself confirm that GitHub Pages has published the latest commit; verify the public URL and build marker before announcing release.
 
 ## 2. Run the v13 UI locally
 
@@ -53,7 +54,7 @@ node tests/daily-rollover.test.mjs
 node tests/staging-config.test.mjs
 ```
 
-The workflow also performs JavaScript syntax checks for the app and Workers, validates expected feature wiring, and runs the responsive browser smoke test. For the browser test, install Playwright and Chromium:
+The workflow also performs JavaScript syntax checks for the app and Workers, validates expected feature wiring, and runs the responsive browser smoke test against the primary `index.html` entrypoint. For the browser test, install Playwright and Chromium:
 
 ```sh
 npm install --no-save playwright
@@ -101,7 +102,7 @@ These are material gates, not cosmetic TODOs:
 3. Audit Area / team attribution must remain disabled for point posting until a verified team membership source exists. Do not infer a team from an employee's division or award team findings to one employee.
 4. The Individual Audit legacy baseline is a migration bridge. Reconcile opening state before any leaderboard cutover; do not treat historical client snapshots as cryptographic proof.
 5. The one-time zero-score reset is destructive. Require a full RTDB export, review, dedicated staging rehearsal, and explicit owner approval before any production use.
-6. The app's public production entrypoint remains the existing `index.html`; v13 is on this feature branch and must not be represented as production deployment.
+6. The public repository entrypoint `index.html` is now v13. Confirm GitHub Pages publication separately; a merged source commit is not proof of a completed Pages deployment.
 7. CSV/export, QR attendance, role-specific navigation, reports, and all device layouts still require hands-on acceptance with real test accounts and representative data.
 
 ## 6. Manual prototype acceptance checklist
@@ -134,4 +135,4 @@ These are material gates, not cosmetic TODOs:
 
 The prototype is ready for a controlled stakeholder demo only after the owner records the manual acceptance results and confirms the demo environment/data. Production readiness is a separate decision requiring live staging evidence, security review, backup/restore rehearsal, and explicit approval.
 
-**Never merge PR #6, publish Firebase Rules, deploy Workers, run the score reset, or change production data merely because CI is green.**
+**Do not publish Firebase Rules, deploy Workers, run the score reset, or change production data merely because source CI is green.**
