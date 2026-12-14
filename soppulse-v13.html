@@ -1648,7 +1648,7 @@ const ADMIN_NAV_TARGETS = {'admin-dashboard':'analytics','admin-users':'admin-us
 function setMode(mode) {
   if (mode === 'split') mode = 'spv';
   const employeeModes = ['leaderboard','employee','monthly','performance','requests','profile'];
-  const guestModes = ['leaderboard','monthly','performance'];
+  const guestModes = ['leaderboard'];
   const adminMode = Object.prototype.hasOwnProperty.call(ADMIN_NAV_TARGETS,mode);
   if (adminMode && !(userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional)) {
     showToast('Menu Admin memerlukan sesi Admin Firebase yang terverifikasi.','warning'); return;
@@ -1700,7 +1700,8 @@ function applyLayoutMode() {
   const SELF_MODES = ['employee','leaderboard','monthly','performance','requests','profile'];
   const isSelf = (userRole === 'employee' || userRole === 'guest');
   const rawMode = spViewOverride === 'admin-security' ? 'admin-security' : (currentMode || 'leaderboard');
-  const mode = isSelf ? (SELF_MODES.includes(rawMode) ? rawMode : 'leaderboard')
+  const mode = userRole === 'guest' ? 'leaderboard'
+    : isSelf ? (SELF_MODES.includes(rawMode) ? rawMode : 'leaderboard')
     : rawMode; 
   document.body.dataset.soppulseMode = rawMode;
 
