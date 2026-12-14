@@ -592,7 +592,7 @@ try{
     const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
     globalThis.fetch=async(url,init={})=>{
       assert.ok(String(url).includes('/soppulse_v11/employees/EMP777.json'));
-      if(!init.method)return new Response(JSON.stringify({id:'EMP777',ledgerVersion:3,ledgerBalance:20,ledgerScoreDate:today,ledgerDailyScore:4}),{status:200,headers:{etag:'"employee-etag-3"}});
+      if(!init.method)return new Response(JSON.stringify({id:'EMP777',ledgerVersion:3,ledgerBalance:20,ledgerScoreDate:today,ledgerDailyScore:4}),{status:200,headers:{etag:'"employee-etag-3"'}});
       throw new Error('A same-version collision must not write Firebase');
     };
     try{
