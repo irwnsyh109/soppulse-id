@@ -50,6 +50,13 @@ assert.match(html,/on\(P_MONTHS,/,'monthly UI must subscribe to server-projected
 assert.match(html,/const P_ANNOUNCEMENTS = 'soppulse_announcements_v1'/,'announcement board must use its dedicated Firebase path');
 assert.match(html,/function setupAnnouncementBoardUI\s*\(/,'announcement board UI must be created once');
 assert.match(html,/function renderAnnouncementBoard\s*\(/,'announcement board must render live shared notices');
+assert.match(html,/function renderOnlineQuiz\s*\(/,'announcement board must render the daily online quiz');
+assert.match(html,/function publishOnlineQuiz\s*\(/,'SPV must be able to publish or edit the daily quiz');
+assert.match(html,/function submitOnlineQuizAnswer\s*\(/,'employee must be able to submit an online quiz answer');
+assert.match(html,/api\/spv\/online-quiz/,'SPV quiz management must use the authenticated Worker endpoint');
+assert.match(html,/api\/employee\/online-quiz/,'employee quiz submission must use the authenticated Worker endpoint');
+assert.match(html,/Jawaban benar \+5 poin • Salah 0 poin/,'online quiz must award five points for correct answers and never deduct for wrong answers');
+
 assert.match(html,/function saveAnnouncement\s*\(/,'verified SPV must be able to publish and update announcements');
 assert.match(html,/on\(P_ANNOUNCEMENTS,[\s\S]*?renderAnnouncementBoard\(\)/,'authenticated SPV and employee sessions must subscribe to live announcements');
 assert.match(html,/soppulse_announcements_v1[\s\S]*?"\.write": "\$\{ADMIN_COND\}"/,'announcement writes must remain restricted to verified Firebase admin SPV accounts');
