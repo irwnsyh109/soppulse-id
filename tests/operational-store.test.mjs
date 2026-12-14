@@ -52,6 +52,22 @@ assert.equal((await call({operation:'projector-lock-release',lockId:lockB})).sta
 assert.equal((await call({operation:'projector-lock-release',lockId:lockA})).status,200);
 assert.equal((await call({operation:'projector-lock-release',lockId:lockA})).status,200);
 
+storage.data.set('ledger:outbox:ledger-pending-00000001',{eventId:'ledger-pending-00000001',status:'pending',createdAt:3000});
+storage.data.set('ledger:event:ledger-pending-00000001',{eventId:'ledger-pending-00000001',employeeId:'EMP010',type:'audit_area',delta:-10,scoreDate:'2026-12-14',attributionScope:'brand',division:'Fashion',brand:'Brand A',createdAt:3000,ledgerVersion:4,actorUid:'must-not-leak'});
+storage.data.set('ledger:outbox:ledger-acked-000000001',{eventId:'ledger-acked-000000001',status:'acknowledged',createdAt:2000});
+storage.data.set('ledger:event:ledger-acked-000000001',{eventId:'ledger-acked-000000001',employeeId:'EMP011',type:'audit_area',delta:-5,createdAt:2000});
+const ledgerStatus=await call({operation:'ledger-outbox-status'});
+assert.equal(ledgerStatus.status,200);
+assert.equal(ledgerStatus.body.pendingCount,1);
+assert.equal(ledgerStatus.body.acknowledgedCount,1);
+assert.equal(ledgerStatus.body.pending[0].eventId,'ledger-pending-00000001');
+assert.equal(ledgerStatus.body.pending[0].attributionScope,'brand');
+assert.equal(ledgerStatus.body.pending[0].delta,-10);
+assert.equal(JSON.stringify(ledgerStatus.body).includes('must-not-leak'),false,'Ledger status must not expose actor identity or full event payload');
+storage.data.delete('ledger:outbox:ledger-pending-00000001');
+storage.data.delete('ledger:event:ledger-pending-00000001');
+storage.data.delete('ledger:outbox:ledger-acked-000000001');
+storage.data.delete('ledger:event:ledger-acked-000000001');
 const [a,b]=await Promise.all([call({operation:'claim',uid:uidA}),call({operation:'claim',uid:uidB})]);
 assert.equal(a.status,200);assert.equal(b.status,200);assert.equal(a.body.generation,1);assert.equal(b.body.generation,1);
 const [a2,a3]=await Promise.all([call({operation:'claim',uid:uidA}),call({operation:'claim',uid:uidA})]);
