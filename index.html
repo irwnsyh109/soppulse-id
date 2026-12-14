@@ -1215,23 +1215,23 @@ const FIREBASE_RULES = `{
       },
       "logs": {
         ".read": "${OPERATOR_COND}",
-        "$day": { ".write": "${OPERATOR_COND}" }
+        "$day": { ".write": "${ADMIN_COND}" }
       },
       "requests": {
         ".read": "${OPERATOR_COND}",
-        "$day": { ".write": "${OPERATOR_COND}" }
+        "$day": { ".write": "${ADMIN_COND}" }
       },
       "appeals": {
         ".read": "${OPERATOR_COND}",
-        "$day": { ".write": "${OPERATOR_COND}" }
+        "$day": { ".write": "${ADMIN_COND}" }
       },
       "pointlog": {
         ".read": "${OPERATOR_COND}",
-        "$emp": { "$tx": { ".write": "${OPERATOR_COND}" } }
+        "$emp": { "$tx": { ".write": "${ADMIN_COND}" } }
       },
       "audits": {
         ".read": "${OPERATOR_COND}",
-        "$aid": { ".write": "${OPERATOR_COND}" }
+        "$aid": { ".write": "${ADMIN_COND}" }
       },
       "months": {
         ".read": "${ADMIN_COND}",
@@ -1259,10 +1259,10 @@ const FIREBASE_RULES = `{
             ".validate": "newData.hasChildren(['eventDate','reason','updatedAt','rev']) && newData.child('reason').val().length <= 1000 && newData.child('eventDate').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
           },
           "status": {
-            ".write": "${OPERATOR_COND} || (auth != null && auth.uid === $uid && ((!data.exists() && newData.val() === 'pending') || (data.val() === 'revision' && newData.val() === 'pending')))",
+            ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && ((!data.exists() && newData.val() === 'pending') || (data.val() === 'revision' && newData.val() === 'pending')))",
             ".validate": "newData.val() === 'pending' || newData.val() === 'approved' || newData.val() === 'rejected' || newData.val() === 'revision'"
           },
-          "decisions": { "$did": { ".write": "${OPERATOR_COND} && !data.exists()", ".validate": "newData.hasChildren(['action','by','at'])" } },
+          "decisions": { "$did": { ".write": "${ADMIN_COND} && !data.exists()", ".validate": "newData.hasChildren(['action','by','at'])" } },
           "revisions": { "$n": { ".write": "auth != null && auth.uid === $uid && !data.exists()", ".validate": "$n.matches(/^[0-4]$/) && newData.hasChildren(['reason','at'])" } }
         }
       }
@@ -1291,7 +1291,7 @@ const FIREBASE_RULES = `{
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || ${OPERATOR_COND})",
         "$day": {
-          ".write": "${OPERATOR_COND} || (auth != null && auth.uid === $uid && !data.exists() && $day === newData.child('date').val() && newData.child('status').val() === 'present' && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val())",
+          ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && !data.exists() && $day === newData.child('date').val() && newData.child('status').val() === 'present' && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val())",
           ".validate": "newData.hasChildren(['empId','date','checkIn','status','updatedAt']) && newData.child('date').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('checkIn').val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/) && newData.child('updatedAt').isNumber() && newData.child('updatedAt').val() >= 0 && newData.child('status').val().matches(/^(present|permit|leave|sick|absent|off)$/)"
         }
       }
@@ -1301,7 +1301,7 @@ const FIREBASE_RULES = `{
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || ${OPERATOR_COND})",
         "$rid": {
-          ".write": "${OPERATOR_COND} || (auth != null && auth.uid === $uid && !data.exists() && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val() && newData.child('status').val() === 'pending')",
+          ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && !data.exists() && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val() && newData.child('status').val() === 'pending')",
           ".validate": "newData.hasChildren(['id','uid','empId','type','note','status','ts']) && newData.child('uid').val() === $uid && newData.child('status').val().matches(/^(pending|approved|rejected)$/) && newData.child('type').val().matches(/^(permit|sick|leave|audit-clarify|point-appeal|recheck)$/)"
         }
       }
