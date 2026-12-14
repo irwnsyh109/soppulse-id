@@ -1165,7 +1165,7 @@ const FIREBASE_RULES = `{
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
         "$nid": {
-          ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && data.exists() && newData.child('id').val() === data.child('id').val() && newData.child('title').val() === data.child('title').val() && newData.child('body').val() === data.child('body').val() && newData.child('ts').val() === data.child('ts').val() && newData.child('read').val() === true)",
+          ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && ((!data.exists() && newData.child('uid').val() === auth.uid && newData.child('source').val() === 'announcement' && newData.child('read').val() === false) || (data.exists() && newData.child('id').val() === data.child('id').val() && newData.child('uid').val() === data.child('uid').val() && newData.child('title').val() === data.child('title').val() && newData.child('body').val() === data.child('body').val() && newData.child('ts').val() === data.child('ts').val() && newData.child('source').val() === data.child('source').val() && newData.child('sourceId').val() === data.child('sourceId').val() && (newData.child('read').val() === data.child('read').val() || newData.child('read').val() === true))))",
           ".validate": "newData.hasChildren(['id','title','body','ts','read']) && newData.child('title').val().length <= 100 && newData.child('body').val().length <= 1000"
         }
       }
@@ -2526,6 +2526,24 @@ async function notifyCurrentAdminOnce(eventKey,title,body,target='inbox'){
   const user=firebaseAuth?.currentUser;
   if(!user||user.isAnonymous||!isAdminSession)return false;
   return writeNotificationOnce(user.uid,eventKey,title,body,'operations',target);
+}
+async function notifyOwnAnnouncementOnce(announcement){
+  const user=firebaseAuth?.currentUser;
+  if(!firebaseDb||!user||user.isAnonymous||user.uid!==currentUser?.uid||!announcement||typeof announcement!=='object')return false;
+  const announcementId=String(announcement.id||'');
+  if(!/^[A-Za-z0-9_-]{1,80}$/.test(announcementId)||!['all',isEmpUser(user)?'employee':'spv_admin'].includes(String(announcement.audience||'all')))return false;
+  const ts=Number(announcement.ts);
+  if(!Number.isFinite(ts)||ts<0||ts<Date.now()+firebaseServerOffset-7*24*60*60*1000)return false;
+  const id='ANN_'+announcementId.replace(/[^A-Za-z0-9_-]/g,'_').slice(0,55);
+  const row={id,uid:user.uid,title:announcement.priority==='important'?'Pengumuman penting':'Pengumuman baru',body:String(announcement.title||'Pengumuman').slice(0,100),ts,read:false,source:'announcement',sourceId:announcementId};
+  try{
+    const result=await withTimeout(firebaseDb.ref(P_NOTIFICATIONS+'/'+user.uid+'/'+id).transaction(current=>current||row),10000);
+    return result.committed===true;
+  }catch(error){console.warn('own announcement notification',error);return false;}
+}
+async function notifyVisibleAnnouncements(rows){
+  const values=Object.values(rows||{}).filter(row=>row&&typeof row==='object'&&!Array.isArray(row));
+  await Promise.allSettled(values.map(row=>notifyOwnAnnouncementOnce(row)));
 }
 async function notifyApprovedEmployees(eventKey,title,body){
   if(!firebaseDb||!isAdminSession)return {sent:0,failed:0};
@@ -4981,6 +4999,7 @@ function attachRealtimeListeners() {
     on(P_ANNOUNCEMENTS, v => {
       announcements = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
       renderAnnouncementBoard();
+      notifyVisibleAnnouncements(announcements).catch(error=>console.warn('announcement notifications',error));
     });
   }
   if (isAdminSession) {
