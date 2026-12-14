@@ -207,6 +207,9 @@ async function projectTeamBalance(base,token,event){
     const dailyBalances={...(current.dailyBalances||{})};
     for(const [key,value] of Object.entries(dailyBalances))if(!/^\d{4}-\d{2}-\d{2}$/.test(key)||!Number.isSafeInteger(value)||!Number.isFinite(Date.parse(key+'T00:00:00Z'))||new Date(key+'T00:00:00Z').toISOString().slice(0,10)!==key)throw new Error('Team Ledger daily balance entry is invalid');
     if(current.recentEvents!==undefined&&current.recentEvents!==null&&!Array.isArray(current.recentEvents))throw new Error('Team Ledger recent event history is invalid');
+    if(current.monthlyBalances!==undefined&&current.monthlyBalances!==null&&(typeof current.monthlyBalances!=='object'||Array.isArray(current.monthlyBalances)))throw new Error('Team Ledger monthly balance map is invalid');
+    const monthlyBalances={...(current.monthlyBalances||{})};
+    for(const [key,value] of Object.entries(monthlyBalances))if(!/^\d{4}-\d{2}$/.test(key)||!Number.isSafeInteger(value))throw new Error('Team Ledger monthly balance entry is invalid');
     const currentVersion=Number(current.ledgerVersion||0);
     if(!Number.isSafeInteger(currentVersion)||currentVersion<0)throw new Error('Team Ledger projection version is invalid');
     if(version<=currentVersion){
