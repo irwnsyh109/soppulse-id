@@ -1806,15 +1806,15 @@ function detectRole() {
     $('emp-gate')?.classList.remove('hidden');
     return;
   }
-  if (role === 'admin') { enterAsAdmin(); return; }
+  let adminAuthenticated = false;
+  try { adminAuthenticated = sessionStorage.getItem(LS_ADMIN_AUTH) === 'true'; } catch(_) {}
+  if (role === 'admin' && !adminAuthenticated) { enterAsAdmin(); return; }
   if (role === 'spv') {
     userRole = 'spv'; isSpvUnlocked = false; currentMode = 'spv'; adminDirectSession = false;
     showRoleLanding(false);
     setTimeout(() => { if (!isSpvUnlocked) requestSpvAccess('spv'); }, 150);
     return;
   }
-  let adminAuthenticated = false;
-  try { adminAuthenticated = sessionStorage.getItem(LS_ADMIN_AUTH) === 'true'; } catch(_) {}
   if (adminAuthenticated) {
     adminDirectSession = true; userRole = 'spv'; isSpvUnlocked = false;
     currentMode = 'analytics'; spViewOverride = 'admin-dashboard';
