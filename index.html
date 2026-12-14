@@ -2506,7 +2506,7 @@ function setupNotificationCenter() {
   const authBar = $('auth-bar');
   if (authBar) authBar.insertAdjacentElement('afterend', root); else header.appendChild(root);
   const list = $('notification-list');
-  list?.addEventListener('click', event => {
+  root.addEventListener('click', event => {
     const readButton = event.target.closest('[data-notification-read]');
     if (readButton) { event.preventDefault(); markNotificationRead(readButton.dataset.notificationRead); return; }
     const openButton = event.target.closest('[data-notification-open]');
