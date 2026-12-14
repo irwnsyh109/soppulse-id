@@ -202,6 +202,11 @@ async function projectTeamBalance(base,token,event){
     const read=await firebaseRequest(base,path,token,{headers:{'X-Firebase-ETag':'true'}});
     if(!read.ok)throw new Error('Firebase team Ledger read failed: HTTP '+read.status);
     const current=await read.json()||{};
+    if(!current||typeof current!=='object'||Array.isArray(current))throw new Error('Team Ledger projection record is invalid');
+    if(current.dailyBalances!==undefined&&current.dailyBalances!==null&&(typeof current.dailyBalances!=='object'||Array.isArray(current.dailyBalances)))throw new Error('Team Ledger daily balance map is invalid');
+    const dailyBalances={...(current.dailyBalances||{})};
+    for(const [key,value] of Object.entries(dailyBalances))if(!/^\d{4}-\d{2}-\d{2}$/.test(key)||!Number.isSafeInteger(value)||!Number.isFinite(Date.parse(key+'T00:00:00Z'))||new Date(key+'T00:00:00Z').toISOString().slice(0,10)!==key)throw new Error('Team Ledger daily balance entry is invalid');
+    if(current.recentEvents!==undefined&&current.recentEvents!==null&&!Array.isArray(current.recentEvents))throw new Error('Team Ledger recent event history is invalid');
     const currentVersion=Number(current.ledgerVersion||0);
     if(!Number.isSafeInteger(currentVersion)||currentVersion<0)throw new Error('Team Ledger projection version is invalid');
     if(version<=currentVersion){
@@ -217,7 +222,7 @@ async function projectTeamBalance(base,token,event){
     if(!Number.isSafeInteger(previousMonth)||!Number.isSafeInteger(previousMonth+historyEntry.delta))throw new Error('Team Ledger monthly balance is invalid');
     monthlyBalances[month]=previousMonth+historyEntry.delta;
     const recentEvents=[...(Array.isArray(current.recentEvents)?current.recentEvents:[]).filter(item=>item&&item.eventId!==historyEntry.eventId),historyEntry].slice(-100);
-    const next={...current,teamId,division:String(event.division||''),brand:String(event.brand||''),ledgerBalance:lifetime,ledgerVersion:version,dailyBalances:{...(current.dailyBalances||{}),[day]:daily},monthlyBalances,recentEvents,updatedAt:Number(event.createdAt)||Date.now()};
+    const next={...current,teamId,division:String(event.division||''),brand:String(event.brand||''),ledgerBalance:lifetime,ledgerVersion:version,dailyBalances:{...dailyBalances,[day]:daily},monthlyBalances,recentEvents,updatedAt:Number(event.createdAt)||Date.now()};
     const write=await firebaseRequest(base,path,token,{method:'PUT',headers:{'content-type':'application/json','if-match':etag},body:JSON.stringify(next)});
     if(write.status===412)continue;
     if(!write.ok)throw new Error('Firebase team Ledger projection failed: HTTP '+write.status);
