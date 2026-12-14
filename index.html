@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=5" />
 <meta name="theme-color" content="#0f172a" />
-<meta name="soppulse-build" content="2026-12-13-v13-mobile-rebuild" />
+<meta name="soppulse-build" content="2026-12-14-v13-notification-ui" />
 <meta name="description" content="SOPPulse v13 — platform operasional retail untuk absensi QR, audit SOP, tim, dan laporan." />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -444,6 +444,45 @@ main input:focus,main select:focus,main textarea:focus {
 }
 /* SOPPulse v13: compact SPV audit accordions */
 .audit-accordion{overflow:hidden}.audit-accordion>summary::-webkit-details-marker{display:none}.audit-accordion>summary{min-height:48px}.audit-accordion[open]>summary{border-bottom:1px solid #e2e8f0;background:#f8fafc}.audit-accordion .audit-chevron{transition:transform .18s ease}.audit-accordion[open] .audit-chevron{transform:rotate(180deg)}.audit-accordion>div>section,.audit-accordion>div>div{box-shadow:none}
+
+/* Notification center refresh + responsive operational UI */
+#notification-center { z-index:105; flex:0 0 auto; }
+#notification-bell { transition:background .16s ease,border-color .16s ease,transform .16s ease; }
+#notification-bell:hover { background:#24466f; border-color:#6d87a8; }
+#notification-popover { transform-origin:top right; }
+.notification-backdrop { display:none; }
+.notification-panel { background:#fff; }
+.notification-filters button { min-height:34px; padding:7px 13px; border:1px solid #e5eaf1; border-radius:999px; background:#f8fafc; color:#64748b; font-size:11px; font-weight:700; }
+.notification-filters button.active { border-color:#17345f; background:#17345f; color:#fff; }
+.notification-item { display:flex; gap:11px; padding:13px; margin-bottom:9px; border:1px solid #e8edf4; border-radius:15px; background:#fff; transition:border-color .15s ease,background .15s ease; }
+.notification-item:last-child { margin-bottom:0; }
+.notification-item.is-unread { border-color:#d7e3f2; background:#f5f8fc; }
+.notification-item-mark { display:grid; flex:0 0 25px; width:25px; height:25px; place-items:center; border-radius:9px; background:#eaf0f8; color:#31577f; font-size:17px; font-weight:900; }
+.notification-item.is-read .notification-item-mark { background:#f1f5f9; color:#94a3b8; font-size:12px; }
+.notification-action-muted,.notification-action-primary { min-height:34px; padding:7px 10px; border-radius:9px; font-size:10px; font-weight:800; }
+.notification-action-muted { color:#64748b; background:#f1f5f9; }
+.notification-action-primary { color:#fff; background:#17345f; }
+@media (max-width:767px) {
+  #notification-center { position:static; }
+  #notification-popover { position:fixed; inset:auto 0 0 0; z-index:180; width:100%; max-height:86dvh; border:0; border-radius:22px 22px 0 0; overflow:visible; background:transparent; box-shadow:none; }
+  #notification-popover:not(.hidden) { display:block !important; }
+  #notification-popover .notification-backdrop { display:block; position:fixed; inset:0; z-index:-1; width:100%; height:100dvh; border:0; background:rgba(10,22,40,.48); backdrop-filter:blur(3px); }
+  #notification-popover .notification-panel { position:relative; max-height:86dvh; display:flex; flex-direction:column; overflow:hidden; border:1px solid #e6ebf2; border-bottom:0; border-radius:22px 22px 0 0; padding-bottom:env(safe-area-inset-bottom); box-shadow:0 -12px 36px rgba(16,33,61,.16); }
+  #notification-popover .notification-panel:before { content:""; width:38px; height:4px; margin:9px auto 0; border-radius:99px; background:#d5dce6; flex:0 0 auto; }
+  #notification-list { max-height:none !important; min-height:120px; overflow-y:auto; overscroll-behavior:contain; }
+  .notification-item { padding:12px; gap:9px; }
+  .notification-action-muted,.notification-action-primary { min-height:40px; }
+  #notification-popover .notification-panel > div:last-child { padding-bottom:12px; }
+  header > div > div:nth-child(2) { align-items:center; }
+}
+@media (min-width:768px) {
+  #notification-popover { max-height:min(720px,calc(100vh - 90px)); }
+  #notification-list { max-height:min(500px,calc(100vh - 230px)); }
+  main { padding-top:22px; }
+  #workspace-grid { gap:18px !important; }
+  #workspace-grid > section,#panel-inbox,#panel-analytics,#panel-performance,#panel-monthly,#panel-roster,#panel-leaderboard { border-radius:20px !important; }
+}
+
 </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
@@ -1029,7 +1068,7 @@ const P_ATTENDANCE = 'soppulse_attendance_v11';
 const P_EMP_REQUESTS = 'soppulse_employee_requests_v11';
 const P_ANNOUNCEMENTS = 'soppulse_announcements_v1';
 const P_NOTIFICATIONS = 'soppulse_notifications_v1';
-let personalNotifications = {}; let notificationCenterOpen = false;
+let personalNotifications = {}; let notificationCenterOpen = false; let notificationFilter = "all";
 const EMP_EMAIL_DOMAIN = 'karyawan.soppulse.app';
 
 /* ---------- constants ---------- */
@@ -2463,7 +2502,7 @@ function setupNotificationCenter() {
   const root = document.createElement('div');
   root.id = 'notification-center';
   root.className = 'relative hidden';
-  root.innerHTML = '<button type="button" id="notification-bell" onclick="toggleNotificationCenter()" aria-label="Buka notifikasi" aria-expanded="false" class="relative grid h-9 w-9 place-items-center rounded-xl border border-slate-600 bg-slate-800 text-lg hover:bg-slate-700">🔔<span id="notification-count" class="hidden absolute -right-1 -top-1 min-w-4 h-4 rounded-full bg-rose-500 px-1 text-[9px] font-extrabold leading-4 text-white">0</span></button><section id="notification-popover" class="hidden absolute right-0 top-11 z-[100] w-[min(92vw,360px)] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl"><div class="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-3"><div><b class="text-sm">Notifikasi</b><p id="notification-summary" class="text-[10px] text-slate-500">Pemberitahuan akun Anda</p></div><button type="button" onclick="markAllNotificationsRead()" class="text-[10px] font-bold text-indigo-600">Tandai dibaca</button></div><div id="notification-list" class="max-h-[min(65vh,440px)] overflow-y-auto p-2"></div></section>';
+  root.innerHTML = '<button type="button" id="notification-bell" onclick="toggleNotificationCenter()" aria-label="Buka notifikasi" aria-expanded="false" class="relative grid h-10 w-10 place-items-center rounded-xl border border-slate-600 bg-slate-800 text-lg hover:bg-slate-700">🔔<span id="notification-count" class="hidden absolute -right-1 -top-1 min-w-4 h-4 rounded-full bg-rose-500 px-1 text-[9px] font-extrabold leading-4 text-white">0</span></button><section id="notification-popover" class="hidden absolute right-0 top-12 z-[100] w-[min(94vw,420px)] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl"><button type="button" id="notification-backdrop" class="notification-backdrop" aria-label="Tutup notifikasi" onclick="closeNotificationCenter()"></button><div class="notification-panel"><div class="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-4"><div><div class="flex items-center gap-2"><b class="text-base">Notifikasi</b><span class="rounded-full bg-slate-100 px-2 py-1 text-[9px] font-bold text-slate-500">SOPPULSE</span></div><p id="notification-summary" class="mt-1 text-[11px] text-slate-500">Pemberitahuan akun Anda</p></div><div class="flex items-center gap-2"><button type="button" onclick="markAllNotificationsRead()" class="rounded-lg px-2 py-2 text-[10px] font-bold text-indigo-700 hover:bg-indigo-50">Baca semua</button><button type="button" onclick="closeNotificationCenter()" aria-label="Tutup" class="grid h-9 w-9 place-items-center rounded-lg bg-slate-100 text-slate-600">✕</button></div></div><div class="notification-filters flex gap-2 border-b border-slate-100 px-4 py-3"><button type="button" data-notification-filter="all" class="active">Semua</button><button type="button" data-notification-filter="unread">Belum dibaca</button></div><div id="notification-list" class="max-h-[min(65vh,500px)] overflow-y-auto p-3"></div><div class="border-t border-slate-100 px-4 py-3 text-center text-[10px] text-slate-400">Notifikasi terbaru ditampilkan di sini</div></div></section>';
   const authBar = $('auth-bar');
   if (authBar) authBar.insertAdjacentElement('afterend', root); else header.appendChild(root);
   const list = $('notification-list');
@@ -2471,7 +2510,9 @@ function setupNotificationCenter() {
     const readButton = event.target.closest('[data-notification-read]');
     if (readButton) { event.preventDefault(); markNotificationRead(readButton.dataset.notificationRead); return; }
     const openButton = event.target.closest('[data-notification-open]');
-    if (openButton) { event.preventDefault(); openNotification(openButton.dataset.notificationOpen); }
+    if (openButton) { event.preventDefault(); openNotification(openButton.dataset.notificationOpen); return; }
+    const filterButton = event.target.closest('[data-notification-filter]');
+    if (filterButton) { notificationFilter=filterButton.dataset.notificationFilter==='unread'?'unread':'all'; renderNotificationCenter(); }
   });
   document.addEventListener('click', event => { if (!root.contains(event.target) && notificationCenterOpen) closeNotificationCenter(); });
   renderNotificationCenter();
@@ -2486,9 +2527,17 @@ function renderNotificationCenter() {
   if(!visible){notificationCenterOpen=false;$('notification-popover')?.classList.add('hidden');return;}
   const rows=notificationRows(),unread=rows.filter(row=>row.read!==true).length;
   if(count){count.textContent=unread>99?'99+':String(unread);count.classList.toggle('hidden',unread===0);}
-  if(summary)summary.textContent=unread?unread+' belum dibaca':'Semua sudah dibaca';
+  if(summary)summary.textContent=unread?unread+' notifikasi belum dibaca':'Tidak ada notifikasi baru';
+  document.querySelectorAll('[data-notification-filter]').forEach(button=>{
+    const active=button.dataset.notificationFilter===notificationFilter;
+    button.classList.toggle('active',active);button.setAttribute('aria-pressed',active?'true':'false');
+  });
   if(!list)return;
-  list.innerHTML=rows.length?rows.map(row=>{const date=new Date(Number(row.ts)).toLocaleString('id-ID',{timeZone:WIB_TZ,day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});return '<article class="rounded-xl border '+(row.read===true?'border-slate-100 bg-white':'border-indigo-100 bg-indigo-50/70')+' p-3 mb-2"><div class="flex items-start justify-between gap-2"><b class="text-xs text-slate-800">'+escapeHtml(row.title)+'</b><time class="shrink-0 text-[9px] text-slate-400">'+escapeHtml(date)+'</time></div><p class="mt-1 whitespace-pre-wrap break-words text-[11px] leading-relaxed text-slate-600">'+escapeHtml(row.body)+'</p><div class="mt-2 flex items-center justify-end gap-3">'+(row.read===true?'':'<button type="button" data-notification-read="'+escapeHtml(row.id)+'" class="text-[10px] font-bold text-slate-500">Tandai dibaca</button>')+'<button type="button" data-notification-open="'+escapeHtml(row.id)+'" class="text-[10px] font-bold text-indigo-600">Buka</button></div></article>';}).join(''):'<div class="p-6 text-center"><p class="text-xs font-semibold text-slate-600">Belum ada notifikasi</p><p class="mt-1 text-[10px] text-slate-400">Pemberitahuan penting akan muncul di sini.</p></div>';
+  const visibleRows=notificationFilter==='unread'?rows.filter(row=>row.read!==true):rows;
+  list.innerHTML=visibleRows.length?visibleRows.map(row=>{
+    const date=new Date(Number(row.ts)).toLocaleString('id-ID',{timeZone:WIB_TZ,day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+    return '<article class="notification-item '+(row.read===true?'is-read':'is-unread')+'"><div class="notification-item-mark" aria-hidden="true">'+(row.read===true?'✓':'•')+'</div><div class="min-w-0 flex-1"><div class="flex items-start justify-between gap-2"><b class="text-[13px] leading-snug text-slate-800">'+escapeHtml(row.title)+'</b><time class="shrink-0 pt-0.5 text-[10px] text-slate-400">'+escapeHtml(date)+'</time></div><p class="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-slate-600">'+escapeHtml(row.body)+'</p><div class="mt-3 flex items-center justify-end gap-2">'+(row.read===true?'':'<button type="button" data-notification-read="'+escapeHtml(row.id)+'" class="notification-action-muted">Tandai dibaca</button>')+'<button type="button" data-notification-open="'+escapeHtml(row.id)+'" class="notification-action-primary">Buka detail →</button></div></div></article>';
+  }).join(''):'<div class="px-5 py-12 text-center"><div class="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-slate-100 text-xl">🔔</div><p class="text-sm font-bold text-slate-700">'+(notificationFilter==='unread'?'Semua sudah dibaca':'Belum ada notifikasi')+'</p><p class="mt-1 text-xs text-slate-400">'+(notificationFilter==='unread'?'Notifikasi baru akan muncul di sini.':'Pemberitahuan penting akun Anda akan muncul di sini.')+'</p></div>';
 }
 function openNotification(id){
   const row=personalNotifications?.[id];if(!row)return;
