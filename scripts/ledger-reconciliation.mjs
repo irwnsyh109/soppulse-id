@@ -43,9 +43,9 @@ export function analyze(input) {
       employees: 0, ledgerProjectionIncluded: Object.hasOwn(root,'ledgerProjection'), ledgerEvents: 0, ledgerDelta: 0, datedLedgerEvents: 0,
       undatedLedgerEvents: 0, pointlogEntries: 0, pointlogDelta: 0,
       matchedLedgerPointlogIds: 0, pendingQuiz: 0, pendingIndividualAudit: 0,
-      validDailySnapshots: 0, legacyAverageArchives: 0, warnings: 0
+      validDailySnapshots: 0, legacyAverageArchives: 0, teamProjections: 0, teamLedgerEvents: 0, warnings: 0
     },
-    employees: [],
+    employees: [], teams: [],
     warnings: []
   };
   const globalEventIds = new Map();
@@ -179,6 +179,64 @@ export function analyze(input) {
     report.summary.validDailySnapshots+=snapshots.length;
     report.summary.legacyAverageArchives+=legacyAverageMonths.length;
     for(const warning of localWarnings) report.warnings.push({employeeId,message:warning});
+  }
+  // Reconcile Brand/Team projection from the same immutable Ledger event mirror.
+  const teamEvents=new Map();
+  for(const [employeeId,raw] of Object.entries(employees)){
+    const events=Object.values(object(object(projection[employeeId]).events)).filter(x=>x&&typeof x==='object');
+    for(const event of events){
+      if(event.attributionScope!=='brand'||!['audit_area','area_improvement'].includes(String(event.type||'')))continue;
+      const teamId=safeId(event.teamId);
+      if(!teamId){report.warnings.push({scope:'team',employeeId,message:'Brand Ledger event is missing teamId: '+safeId(event.eventId)});continue;}
+      const rows=teamEvents.get(teamId)||[];
+      rows.push({...event,employeeId:String(event.employeeId||employeeId)});
+      teamEvents.set(teamId,rows);
+    }
+  }
+  const teamProjection=object(root.teamLedgerProjection);
+  for(const [teamId,events] of teamEvents){
+    const localWarnings=[];
+    const versions=events.map(event=>({version:num(event.teamLedgerVersion),event}))
+      .filter(row=>Number.isSafeInteger(row.version)&&row.version>0)
+      .sort((a,b)=>a.version-b.version);
+    let expectedVersion=1,previousBalance=0,chainValid=true;
+    const dailyRunning={},monthlyRunning={};
+    for(const row of versions){
+      const event=row.event,delta=num(event.delta),balanceAfter=num(event.teamBalanceAfter);
+      const day=String(event.scoreDate||''),month=/^\d{4}-\d{2}-\d{2}$/.test(day)?day.slice(0,7):null;
+      if(row.version!==expectedVersion){localWarnings.push('Team Ledger version gap or duplicate: expected '+expectedVersion+' but found '+row.version);chainValid=false;}
+      if(delta===null)localWarnings.push('Team Ledger event has invalid delta: '+safeId(event.eventId));
+      if(balanceAfter===null)localWarnings.push('Team Ledger event has invalid balanceAfter: '+safeId(event.eventId));
+      if(chainValid&&delta!==null&&balanceAfter!==null&&round(balanceAfter)!==round(previousBalance+delta))
+        localWarnings.push('Team balanceAfter does not reconcile at team Ledger version '+row.version);
+      if(balanceAfter!==null)previousBalance=balanceAfter;
+      if(month&&delta!==null){
+        dailyRunning[day]=(dailyRunning[day]||0)+delta;
+        monthlyRunning[month]=(monthlyRunning[month]||0)+delta;
+        const dailyAfter=num(event.teamDailyBalanceAfter);
+        if(dailyAfter!==null&&round(dailyAfter)!==round(dailyRunning[day]))
+          localWarnings.push('Team dailyBalanceAfter does not reconcile at event '+safeId(event.eventId));
+      }
+      expectedVersion=row.version+1;
+    }
+    const stored=teamProjection[teamId];
+    if(!stored||typeof stored!=='object'||Array.isArray(stored)){
+      localWarnings.push('Team Ledger projection record is missing.');
+    }else{
+      const latestVersion=versions.length?versions[versions.length-1].version:0;
+      if(num(stored.ledgerVersion)!==latestVersion)localWarnings.push('Team projection ledgerVersion does not match highest event version.');
+      if(versions.length&&num(stored.ledgerBalance)!==previousBalance)localWarnings.push('Team projection lifetime balance does not match latest event.');
+      if(!versions.length&&num(stored.ledgerBalance)!==0)localWarnings.push('Team projection has a non-zero balance without projected Ledger events.');
+      const storedDaily=object(stored.dailyBalances),storedMonthly=object(stored.monthlyBalances);
+      for(const [day,value] of Object.entries(dailyRunning))if(num(storedDaily[day])!==round(value))localWarnings.push('Team daily rollup does not reconcile for '+day+'.');
+      for(const [month,value] of Object.entries(monthlyRunning))if(num(storedMonthly[month])!==round(value))localWarnings.push('Team monthly rollup does not reconcile for '+month+'.');
+      for(const [day,value] of Object.entries(storedDaily))if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||num(value)===null)localWarnings.push('Team daily rollup contains an invalid entry: '+day);
+      for(const [month,value] of Object.entries(storedMonthly))if(!/^\d{4}-\d{2}$/.test(month)||num(value)===null)localWarnings.push('Team monthly rollup contains an invalid entry: '+month);
+    }
+    report.teams.push({teamId,eventCount:events.length,projectedMaxVersion:versions.length?versions[versions.length-1].version:0,latestProjectedBalance:versions.length?num(versions[versions.length-1].event.teamBalanceAfter):null,deltaByMonth:Object.fromEntries(Object.entries(monthlyRunning).map(([k,v])=>[k,round(v)])),warnings:localWarnings});
+    report.summary.teamLedgerEvents+=events.length;
+    report.summary.teamProjections++;
+    for(const message of localWarnings)report.warnings.push({scope:'team',teamId,message});
   }
   report.summary.ledgerDelta=round(report.summary.ledgerDelta);
   report.summary.pointlogDelta=round(report.summary.pointlogDelta);
