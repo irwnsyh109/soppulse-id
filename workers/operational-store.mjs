@@ -333,23 +333,22 @@ export class OperationalStore {
       return json({ok:true,quiz:result.quiz,updated:result.updated,serverTime:now});
     }
     if(operation==='online-quiz-admin-read'){
-      const day=currentWibScoreDate(),quiz=await this.ctx.storage.get('operation:online-quiz:'+day);
-      if(isWibStoreClosedByClock(now))return json({ok:true,quiz:null,serverTime:now});
-      if(isWibStoreClosedByClock(now))return json({ok:true,quiz:null,serverTime:now});
-      if(!quiz||quiz.active!==true)return json({ok:true,quiz:null,serverTime:now});
+      const day=currentWibScoreDate(),meta=await this.ctx.storage.get('operation:store-meta'),quiz=await this.ctx.storage.get('operation:online-quiz:'+day);
+      if(meta?.isClosed===true||isWibStoreClosedByClock(now)||!quiz||quiz.active!==true)return json({ok:true,quiz:null,serverTime:now});
       return json({ok:true,quiz,serverTime:now});
     }
     if(operation==='online-quiz-read'){
-      const day=currentWibScoreDate(),quiz=await this.ctx.storage.get('operation:online-quiz:'+day);
-      if(!quiz||quiz.active!==true)return json({ok:true,quiz:null,serverTime:now});
+      const day=currentWibScoreDate(),meta=await this.ctx.storage.get('operation:store-meta'),quiz=await this.ctx.storage.get('operation:online-quiz:'+day);
+      if(meta?.isClosed===true||isWibStoreClosedByClock(now)||!quiz||quiz.active!==true)return json({ok:true,quiz:null,serverTime:now});
       return json({ok:true,quiz:{id:quiz.id,title:quiz.title,question:quiz.question,options:quiz.options,scoreDate:quiz.scoreDate,publishedAt:quiz.publishedAt,points:5},serverTime:now});
     }
     if(operation==='employee-online-quiz-read'){
       const employeeId=String(input.employeeId||'');
       if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId))return json({ok:false,error:'Invalid employee quiz identity'},400);
-      const day=currentWibScoreDate(),quiz=await this.ctx.storage.get('operation:online-quiz:'+day);
+      const day=currentWibScoreDate(),meta=await this.ctx.storage.get('operation:store-meta'),quiz=await this.ctx.storage.get('operation:online-quiz:'+day);
+      const activeQuiz=meta?.isClosed===true||isWibStoreClosedByClock(now)?null:quiz;
       const attempt=quiz?await this.ctx.storage.get('operation:online-quiz-attempt:'+day+':'+quiz.id+':'+employeeId):null;
-      const publicQuiz=quiz?.active===true?{id:quiz.id,title:quiz.title,question:quiz.question,options:quiz.options,scoreDate:quiz.scoreDate,publishedAt:quiz.publishedAt,points:5}:null;
+      const publicQuiz=activeQuiz?.active===true?{id:activeQuiz.id,title:activeQuiz.title,question:activeQuiz.question,options:activeQuiz.options,scoreDate:activeQuiz.scoreDate,publishedAt:activeQuiz.publishedAt,points:5}:null;
       return json({ok:true,quiz:publicQuiz,attempt:attempt?{selectedOptionIndex:attempt.selectedOptionIndex,correct:attempt.correct,points:attempt.points,ledgerStatus:attempt.ledgerStatus,submittedAt:attempt.submittedAt}:null,serverTime:now});
     }
     if(operation==='employee-online-quiz-submit'){
