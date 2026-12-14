@@ -408,6 +408,7 @@ assert.equal(assessmentQueued.status,200,'active SPV lease may persist authorita
 const assessmentRecovered=await call({operation:'employee-audit-state-read',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeIds:['EMP001']});
 assert.equal(assessmentRecovered.body.records.EMP001.assessments.pop_quiz.history[1].id,assessmentPending.id,'Pop Quiz history must be recoverable from the server on another device');
 assert.equal(assessmentRecovered.body.records.EMP001.assessments.pop_quiz.history[1].ledgerStatus,'pending','pending Pop Quiz state must survive cross-device recovery');
+assert.equal(assessmentRecovered.body.records.EMP001.assessments.individual_audit.history[0].id,'IAUD-session-0001','Individual Audit history must also be recoverable from the server on another device');
 const assessmentDelete={...assessmentMutation,eventId:'assessment-history-delete-0001',payload:{...assessmentMutation.payload,assessment:{...assessmentMutation.payload.assessment,history:[]}}};
 const assessmentDeleteRejected=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:assessmentDelete});
 assert.equal(assessmentDeleteRejected.status,409,'server must reject deletion of an existing assessment history row');
