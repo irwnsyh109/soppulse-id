@@ -1181,9 +1181,14 @@ const ATT_STATUS = ['present','permit','leave','sick','absent','off'];
 const ATT_LABEL = { present:'Hadir', permit:'Izin', leave:'Cuti', sick:'Sakit', absent:'Alpa', off:'Libur' };
 
 const ADMIN_COND = "root.child('soppulse_admins').child(auth.uid).val() === true";
+const SPV_COND = "root.child('soppulse_spv_uids').child(auth.uid).val() === true";
+const OPERATOR_COND = "(" + ADMIN_COND + " || " + SPV_COND + ")";
 const FIREBASE_RULES = `{
   "rules": {
     "soppulse_admins": {
+      "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": false }
+    },
+    "soppulse_spv_uids": {
       "$uid": { ".read": "auth != null && auth.uid === $uid", ".write": false }
     },
     "soppulse_v11": {
@@ -1376,7 +1381,9 @@ let selfRequestListener = null, selfMembershipListener = null, employeeMembershi
 let serverEmployeeRequests = [], serverLegacyAppeals = [];
 let empIdentity = '', empToken = '';
 let selfEmpId = null;
-let isAdminSession = false;
+let isAdminSession = false; // verified operator session (Admin or SPV)
+let authRole = null; // admin | spv | null
+const isAdminRole = () => authRole === 'admin' && !adminProvisional;
 let adminDirectSession = false; // Admin UID terverifikasi; Dashboard tidak menunggu SPV Worker
 let realtimeRefs = [];
 let syncChannel = null;
@@ -1974,7 +1981,7 @@ async function doLogout() {
     // 2) bersihkan sesi SPV/karyawan lokal (konfigurasi Firebase & data TIDAK dihapus)
     try { pendingListener?.off(); } catch(_) {}
     pendingListener = null; pendingSignups = {};
-    isAdminSession = false; adminProvisional = false; authPhase = 'out'; authReason = ''; forgetAdminUid();
+    isAdminSession = false; authRole = null; adminProvisional = false; authPhase = 'out'; authReason = ''; forgetAdminUid();
     isSpvUnlocked = false; spvName = ''; warnedNoAdmin = false; adminDirectSession = false;
     try { sessionStorage.removeItem(LS_SPV_AUTH); sessionStorage.removeItem(LS_ADMIN_AUTH); } catch(_) {}
     if (wasEmp) {
@@ -4690,7 +4697,7 @@ function teardownFirebaseSession() {
   realtimeRefs = []; listenSig = '';
   try { pendingListener?.off(); } catch(_) {}
   pendingListener = null; pendingSignups = {};
-  isAdminSession = false; adminProvisional = false; authPhase = 'out'; authReason = '';
+  isAdminSession = false; authRole = null; adminProvisional = false; authPhase = 'out'; authReason = '';
   authKnown = false; currentUser = null; lastAuthUid = null;
   authChain = Promise.resolve();
 }
@@ -4780,6 +4787,31 @@ async function probeDbAccess() {
 }
 
 /* Verifikasi hak admin: soppulse_admins/{uid} harus persis boolean true (sama dengan ADMIN_COND di Rules). */
+async function checkWorkerRole(u) {
+  const base = spvLeaseApiUrl();
+  if (!base) return {status:'error',reason:'SPV Auth Worker URL belum diatur di Pengaturan Admin.'};
+  try {
+    const token = await u.getIdToken();
+    const response = await withTimeout(fetch(base + '/api/spv/auth-check', {method:'GET',headers:{authorization:'Bearer ' + token}}),15000);
+    let data = {}; try { data = await response.json(); } catch(_) {}
+    if (!response.ok || data.ok !== true || !['admin','spv'].includes(data.role) || data.uid !== u.uid) {
+      return {status:response.status === 403 ? 'not-admin' : 'error',reason:data.error || 'Worker tidak mengesahkan UID dan peran akun ini.'};
+    }
+    return {status:data.role};
+  } catch(error) { return {status:isNetErr(error)?'unreachable':'error',reason:'Verifikasi Worker gagal: '+fbErr(error)}; }
+}
+async function checkSpvUidRecord(u) {
+  const path = 'soppulse_spv_uids/' + u.uid;
+  try {
+    const snap = await withTimeout(firebaseDb.ref(path).get(),12000);
+    if (snap.val() === true) return {status:'spv'};
+    return {status:'not-admin',reason:'UID SPV belum terdaftar sebagai boolean true di '+path+'. Samakan dengan SPV_UID_ALLOWLIST pada Worker.'};
+  } catch(error) {
+    if (isPermErr(error)) return {status:'error',reason:'Firebase Rules menolak verifikasi '+path+'. Publikasikan Rules versi SPV/Admin setelah ditinjau.'};
+    return {status:isNetErr(error)?'unreachable':'error',reason:'Gagal memeriksa registry SPV: '+fbErr(error)};
+  }
+}
+
 async function checkAdminRecord(u) {
   const path = P_ADMINS + '/' + u.uid;
   try {
@@ -4918,7 +4950,7 @@ async function expireSpvLease(message) {
   spvLeaseEnding = true; stopSpvLeaseHeartbeat(); spvLease = null;
   try { await firebaseAuth?.signOut(); } catch(error) { console.warn('SPV forced sign-out', error); }
   await settleAuthFor(null);
-  isSpvUnlocked = false; isAdminSession = false; adminProvisional = false;
+  isSpvUnlocked = false; isAdminSession = false; authRole = null; adminProvisional = false;
   try { sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
   userRole = null; currentMode = null; spvName = '';
   showRoleLanding(true); renderApp(); showToast(message, 'warning');
@@ -4943,57 +4975,56 @@ function scheduleAnonymous() {
 /* Satu-satunya tempat status auth ditetapkan. Diserialkan lewat authChain + token authSeq. */
 async function handleAuthState(u, epoch) {
   if (epoch !== fbEpoch) return;
-  if (spvLease && (!u || u.uid !== spvLease.uid)) {
-    // Firebase identity changed outside the normal SPV logout flow. Stop the old
-    // device heartbeat locally; the server lease expires naturally if it cannot be released.
-    stopSpvLeaseHeartbeat();
-    spvLease = null;
-  }
+  if (spvLease && (!u || u.uid !== spvLease.uid)) { stopSpvLeaseHeartbeat(); spvLease = null; }
   const seq = ++authSeq;
   authKnown = true;
   currentUser = u || null; lastAuthUid = u ? u.uid : null;
-  isAdminSession = false; adminProvisional = false; authReason = '';
+  isAdminSession = false; authRole = null; adminProvisional = false; authReason = '';
   clearTimeout(authFallbackTimer);
   if (!u) { authPhase = 'out'; pendingSignups = {}; adminDirectSession = false; try { sessionStorage.removeItem(LS_ADMIN_AUTH); } catch(_) {} scheduleAnonymous(); }
   else if (u.isAnonymous) { authPhase = 'out'; pendingSignups = {}; if (adminDirectSession) { adminDirectSession = false; try { sessionStorage.removeItem(LS_ADMIN_AUTH); } catch(_) {} userRole = null; isSpvUnlocked = false; showRoleLanding(true); } }
-  else if (isEmpUser(u)) { authPhase = 'out'; authReason = 'Sesi karyawan aktif di perangkat ini (bukan akun admin SPV).'; pendingSignups = {}; }
+  else if (isEmpUser(u)) { authPhase = 'out'; authReason = 'Sesi karyawan aktif di perangkat ini (bukan akun Admin/SPV).'; pendingSignups = {}; }
   else {
-    authPhase = 'checking';
-    renderAuthButton(); renderSignupQueue();
-    const res = await checkAdminRecord(u);
-    if (seq !== authSeq || epoch !== fbEpoch) return; // hasil basi: ada perubahan auth yang lebih baru
-    if (res.status === 'admin') {
+    authPhase = 'checking'; renderAuthButton(); renderSignupQueue();
+    let res;
+    if (adminDirectSession) res = await checkAdminRecord(u);
+    else {
+      res = await checkWorkerRole(u);
+      if (seq !== authSeq || epoch !== fbEpoch) return;
+      if (res.status === 'admin') {
+        const record = await checkAdminRecord(u);
+        if (record.status !== 'admin') res = record;
+      } else if (res.status === 'spv') res = await checkSpvUidRecord(u);
+    }
+    if (seq !== authSeq || epoch !== fbEpoch) return;
+    if (adminDirectSession && res.status !== 'admin') {
+      authPhase = 'not-admin'; authReason = res.reason || 'Dashboard langsung hanya tersedia untuk UID Admin.';
+      isAdminSession = false; authRole = null; forgetAdminUid();
+    } else if (res.status === 'admin' || res.status === 'spv') {
       if (adminDirectSession) {
-        // Admin can open the Dashboard before SPV Session Worker is configured.
-        // SPV operational writes remain locked until a valid Worker lease exists.
-        authPhase = 'admin'; isAdminSession = true; adminProvisional = false;
+        authPhase = 'admin'; isAdminSession = true; authRole = 'admin';
         isSpvUnlocked = true; userRole = 'spv'; spvName = 'Admin';
-        currentMode = 'analytics'; spViewOverride = 'admin-dashboard';
-        rememberAdminUid(u.uid);
+        currentMode = 'analytics'; spViewOverride = 'admin-dashboard'; rememberAdminUid(u.uid);
       } else try {
         await acquireSpvLease(u);
         if (seq !== authSeq || epoch !== fbEpoch) { await releaseSpvLease(); return; }
-        authPhase = 'admin'; isAdminSession = true; rememberAdminUid(u.uid);
+        authPhase = 'admin'; isAdminSession = true; authRole = res.status; rememberAdminUid(u.uid);
       } catch (leaseError) {
-        authPhase = 'error'; authReason = 'Firebase Auth valid, tetapi Session Lease gagal: ' + leaseError.message;
-        isAdminSession = false; forgetAdminUid();
+        authPhase = 'error'; authReason = 'UID terverifikasi sebagai '+(res.status === 'admin' ? 'Admin' : 'SPV')+', tetapi Session Lease gagal: ' + leaseError.message;
+        isAdminSession = false; authRole = null; forgetAdminUid();
         try { await firebaseAuth.signOut(); } catch(_) {}
       }
-    }
-    else if (res.status === 'unreachable') {
-      // A cached Admin UID is not proof of a live server-side lease.
-      // Fail closed: never restore SPV/Admin privileges while Firebase cannot verify access.
-      authPhase = 'error'; isAdminSession = false; adminProvisional = false;
-      authReason = 'Koneksi ke database terputus. Sesi SPV tidak dapat diverifikasi; sambungkan internet lalu login kembali.';
+    } else if (res.status === 'unreachable') {
+      authPhase = 'error'; isAdminSession = false; authRole = null; adminProvisional = false;
+      authReason = 'Koneksi ke Worker/Firebase terputus. Hak SPV/Admin tidak dapat diverifikasi; sambungkan internet lalu login kembali.';
       forgetAdminUid();
-    }
-    else if (res.status === 'not-admin') { authPhase = 'not-admin'; authReason = res.reason; forgetAdminUid(); }
-    else { authPhase = 'error'; authReason = res.reason; }
+    } else if (res.status === 'not-admin') {
+      authPhase = 'not-admin'; authReason = res.reason; authRole = null; forgetAdminUid();
+    } else { authPhase = 'error'; authReason = res.reason; authRole = null; }
   }
   syncListenersToAuth();
   if (!(authPhase === 'admin' && !adminProvisional)) probeDbAccess();
-  updateFbBadge();
-  renderApp();
+  updateFbBadge(); renderApp();
 }
 function reverifyAuth() {
   if (!firebaseAuth || !firebaseAuth.currentUser) return;
@@ -5027,7 +5058,7 @@ async function signInAdminWithEmail(email, pw) {
     catch (e) { return { ok: false, reason: fbErr(e), code: String(e?.code || '') }; }
     const user = (cred && cred.user) || firebaseAuth.currentUser;
     await settleAuthFor(user);
-    if (isAdminSession && lastAuthUid === user.uid) return { ok: true, uid: user.uid };
+    if (isAdminSession && ['admin','spv'].includes(authRole) && lastAuthUid === user.uid) return { ok: true, uid: user.uid, role:authRole };
     const reason = authReason || 'Akun ini tidak terverifikasi sebagai admin SPV.';
     if (authPhase === 'not-admin') { try { await firebaseAuth.signOut(); } catch(_) {} await settleAuthFor(null); }
     return { ok: false, reason, code: authPhase };
@@ -5050,7 +5081,7 @@ function renderAuthButton() {
     cls = 'bg-slate-600 opacity-80 cursor-wait'; title = 'Memproses autentikasi…';
   } else if (loggedIn) {
     state = 'logout'; label = '🚪 Logout'; cls = 'bg-rose-600 hover:bg-rose-700';
-    title = 'Admin: ' + (currentUser.email || currentUser.uid) + (adminProvisional ? ' — ' + authReason : '');
+    title = (authRole === 'admin' ? 'Admin: ' : 'SPV: ') + (currentUser.email || currentUser.uid) + (adminProvisional ? ' — ' + authReason : '');
   } else {
     state = 'login'; label = '🔐 Login'; cls = 'bg-indigo-600 hover:bg-indigo-700';
     title = authReason || (firebaseAuth ? 'Login admin SPV (Firebase)' : 'Firebase belum tersambung');
@@ -5287,7 +5318,7 @@ async function doLogin() {
   try { sessionStorage.setItem(LS_ADMIN_AUTH, 'true'); sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
   const r = await signInAdminWithEmail(email, pw);
   if (btn) { btn.disabled = false; btn.textContent = 'Login'; }
-  if (r.ok && isAdminSession && adminDirectSession) {
+  if (r.ok && isAdminSession && adminDirectSession && authRole === 'admin') {
     isSpvUnlocked = true; userRole = 'spv'; spvName = 'Admin';
     currentMode = 'analytics'; spViewOverride = 'admin-dashboard';
     document.body.classList.remove('guest-only'); $('guest-app')?.classList.add('hidden'); $('emp-gate')?.classList.add('hidden');
