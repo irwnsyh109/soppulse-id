@@ -2471,10 +2471,16 @@ function setupAnnouncementBoardUI() {
       <div class="flex flex-wrap justify-end gap-2"><button id="announcement-cancel" type="button" onclick="cancelAnnouncementEdit()" class="hidden rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-600">Batal</button><button type="button" onclick="saveAnnouncement()" class="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white">Terbitkan pengumuman</button></div>
       <p class="text-[10px] text-slate-500">Hanya SPV yang sudah login dapat membuat atau memperbarui pengumuman.</p>
     </div>
-    <div id="announcement-list" class="p-3 sm:p-4 space-y-2"><p class="text-xs text-slate-400">Memuat pengumuman…</p></div>`;
+    <div id="announcement-list" class="p-3 sm:p-4 space-y-2"><p class="text-xs text-slate-400">Memuat pengumuman…</p></div>
+    <section id="online-quiz-card" class="border-t border-slate-100">
+      <div class="px-3 py-3 sm:px-4 flex items-center justify-between gap-2"><div><p class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Tantangan harian</p><h3 class="text-sm font-extrabold text-slate-900">🧠 Pop Quiz Online</h3><p class="text-[11px] text-slate-500">Jawaban benar +5 poin • Salah 0 poin</p></div><button type="button" onclick="loadOnlineQuiz(true)" class="rounded-lg border border-slate-200 px-3 py-2 text-[10px] font-bold text-slate-600">Refresh</button></div>
+      <div id="online-quiz-content" class="px-3 pb-4 sm:px-4"><p class="text-xs text-slate-400">Memuat kuis…</p></div>
+    </section>`;
   panel.insertBefore(board, panel.firstChild);
 }
 let editingAnnouncementId = '';
+let onlineQuiz = null, onlineQuizAttempt = null, onlineQuizLoadedFor = '', onlineQuizLoading = false, onlineQuizSelected = -1, onlineQuizResults = [];
+
 function renderAnnouncementBoard() {
   const list = $('announcement-list'), editor = $('announcement-editor'), board = $('announcement-board');
   if (!list) return;
@@ -2500,6 +2506,99 @@ function renderAnnouncementBoard() {
       <div class="mt-2 flex items-center justify-between gap-2"><span class="text-[10px] text-slate-400">Oleh ${escapeHtml(row.by || 'SPV')}</span>${canManage ? `<button type="button" onclick="editAnnouncement('${escapeHtml(row.id)}')" class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-bold text-slate-600">Edit</button>` : ''}</div>
     </article>`;
   }).join('');
+  if (hasAccess) ensureOnlineQuizLoaded();
+  renderOnlineQuiz();
+}
+function onlineQuizApiRequest(path, payload) {
+  const user=firebaseAuth?.currentUser,base=spvLeaseApiUrl();
+  if(!user||user.isAnonymous||!base)throw new Error('Sesi login atau alamat API belum tersedia.');
+  return user.getIdToken().then(token=>fetch(base+path,{method:'POST',headers:{'authorization':'Bearer '+token,'content-type':'application/json'},body:JSON.stringify(payload)})).then(async response=>{
+    let data={};try{data=await response.json();}catch(_){}
+    if(!response.ok||data.ok!==true)throw new Error(data.error||'Permintaan Pop Quiz gagal.');
+    return data;
+  });
+}
+async function ensureOnlineQuizLoaded(force=false) {
+  const user=firebaseAuth?.currentUser;
+  if(!user||user.isAnonymous||onlineQuizLoading)return;
+  const key=user.uid+':'+todayKey();
+  if(!force&&onlineQuizLoadedFor===key)return;
+  onlineQuizLoading=true;
+  try{
+    const spv=userRole==='spv'&&isSpvUnlocked&&isAdminSession&&!adminProvisional;
+    const data=await onlineQuizApiRequest(spv?'/api/spv/online-quiz':'/api/employee/online-quiz',spv?{action:'read'}:{action:'read'});
+    onlineQuiz=data.quiz||null;
+    onlineQuizAttempt=data.attempt||null;
+    onlineQuizLoadedFor=key;
+    onlineQuizSelected=-1;
+    if(spv&&onlineQuiz)loadOnlineQuizResults();
+  }catch(error){console.warn('online quiz load',error);const content=$('online-quiz-content');if(content)content.innerHTML='<p class="text-xs text-rose-600">'+escapeHtml(error.message||'Kuis tidak dapat dimuat.')+'</p>';}
+  finally{onlineQuizLoading=false;renderOnlineQuiz();}
+}
+function renderOnlineQuiz() {
+  const content=$('online-quiz-content');if(!content)return;
+  const canManage=userRole==='spv'&&isSpvUnlocked&&isAdminSession&&!adminProvisional&&!!currentUser&&!currentUser.isAnonymous;
+  const isEmployee=userRole==='employee'&&!!selfEmpId&&isEmpUser(currentUser);
+  if(!canManage&&!isEmployee){content.innerHTML='<p class="text-xs text-slate-400">Login sebagai karyawan atau SPV untuk mengakses kuis.</p>';return;}
+  if(canManage){
+    const q=onlineQuiz;
+    content.innerHTML=`
+      <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+        <p class="text-[11px] font-bold text-slate-700">${q?'Edit kuis hari ini':'Buat kuis hari ini'}</p>
+        <input id="online-quiz-title" maxlength="100" value="${escapeHtml(q?.title||'')}" placeholder="Judul kuis" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">
+        <textarea id="online-quiz-question" maxlength="500" rows="2" placeholder="Tulis pertanyaan pilihan ganda…" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">${escapeHtml(q?.question||'')}</textarea>
+        <textarea id="online-quiz-options" maxlength="700" rows="4" placeholder="Satu pilihan per baris (2–4 pilihan)" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">${escapeHtml((q?.options||['','']).join('\n'))}</textarea>
+        <label class="block text-[11px] font-semibold text-slate-600">Jawaban yang benar
+          <select id="online-quiz-correct" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm">${(q?.options||['Pilihan A','Pilihan B']).map((option,index)=>'<option value="'+index+'" '+(index===Number(q?.correctOptionIndex)?'selected':'')+'>'+String.fromCharCode(65+index)+'. '+escapeHtml(option||('Pilihan '+(index+1)))+'</option>').join('')}</select>
+        </label>
+        <div class="flex flex-wrap items-center justify-between gap-2"><span class="text-[10px] text-slate-500">Benar +5 • Salah 0 • Berlaku hari ini (WIB)</span><button type="button" onclick="publishOnlineQuiz()" class="rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white">${q?'Simpan perubahan':'Terbitkan kuis'}</button></div>
+        ${q?'<p class="text-[10px] text-amber-700">Kuis yang sudah mulai dikerjakan tidak dapat diubah lagi hari ini.</p>':''}
+      </div>
+      <div id="online-quiz-results" class="mt-3"><p class="text-[11px] text-slate-400">Belum ada data partisipasi.</p></div>`;
+    return;
+  }
+  if(!onlineQuiz){content.innerHTML='<div class="rounded-xl border border-dashed border-slate-200 p-4 text-center"><p class="text-xs font-semibold text-slate-500">Belum ada kuis aktif hari ini.</p><p class="mt-1 text-[11px] text-slate-400">Cek kembali papan pengumuman nanti.</p></div>';return;}
+  if(onlineQuizAttempt){
+    const good=onlineQuizAttempt.correct===true;
+    content.innerHTML='<div class="rounded-xl border '+(good?'border-emerald-200 bg-emerald-50':'border-slate-200 bg-slate-50')+' p-4"><p class="text-sm font-extrabold '+(good?'text-emerald-800':'text-slate-800')+'">'+(good?'Benar! Kamu mendapat +5 poin.':'Jawaban sudah dikirim. Tidak ada pengurangan poin.')+'</p><p class="mt-1 text-[11px] text-slate-600">Partisipasi kuis hari ini sudah tercatat. Kamu tidak dapat mengirim ulang.</p></div>';
+    return;
+  }
+  content.innerHTML='<div class="space-y-3"><div><p class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">'+escapeHtml(onlineQuiz.title)+'</p><p class="mt-1 text-sm font-bold leading-relaxed text-slate-900">'+escapeHtml(onlineQuiz.question)+'</p></div><div class="space-y-2">'+onlineQuiz.options.map((option,index)=>'<label class="flex cursor-pointer items-start gap-3 rounded-xl border '+(onlineQuizSelected===index?'border-indigo-400 bg-indigo-50':'border-slate-200 bg-white')+' p-3"><input type="radio" name="online-quiz-choice" value="'+index+'" '+(onlineQuizSelected===index?'checked':'')+' onchange="selectOnlineQuizOption('+index+')" class="mt-0.5"><span class="text-xs leading-relaxed text-slate-700">'+String.fromCharCode(65+index)+'. '+escapeHtml(option)+'</span></label>').join('')+'</div><div class="flex items-center justify-between gap-2"><span class="text-[10px] text-slate-500">Satu kali kesempatan • +5 poin jika benar</span><button type="button" onclick="submitOnlineQuizAnswer()" '+(onlineQuizSelected<0?'disabled':'')+' class="rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white disabled:opacity-40">Kirim jawaban</button></div></div>';
+}
+function selectOnlineQuizOption(index){onlineQuizSelected=Number(index);renderOnlineQuiz();}
+async function publishOnlineQuiz(){
+  if(!(userRole==='spv'&&isSpvUnlocked&&canPush(true))||!spvLease)return;
+  const title=String($('online-quiz-title')?.value||'').trim(),question=String($('online-quiz-question')?.value||'').trim();
+  const options=String($('online-quiz-options')?.value||'').split('\n').map(value=>value.trim()).filter(Boolean);
+  const correctOptionIndex=Number($('online-quiz-correct')?.value);
+  if(!title||!question||options.length<2||options.length>4||!Number.isInteger(correctOptionIndex)||correctOptionIndex>=options.length){showToast('Lengkapi judul, pertanyaan, 2–4 pilihan, dan jawaban benar.','warning');return;}
+  const quiz={id:onlineQuiz?.id||uid('ONLINEQUIZ'),title,question,options,correctOptionIndex};
+  try{
+    const data=await onlineQuizApiRequest('/api/spv/online-quiz',{action:'publish',sessionId:spvLease.sessionId,generation:spvLease.generation,quiz});
+    onlineQuiz=data.quiz;onlineQuizAttempt=null;onlineQuizLoadedFor=(currentUser?.uid||'')+':'+todayKey();
+    showToast(data.updated?'Kuis hari ini diperbarui.':'Kuis hari ini diterbitkan.','success');
+    renderOnlineQuiz();loadOnlineQuizResults();
+  }catch(error){showToast(error.message||'Kuis gagal diterbitkan.','warning');}
+}
+async function loadOnlineQuizResults(){
+  const target=$('online-quiz-results');
+  if(!target||!onlineQuiz||!spvLease)return;
+  try{
+    const data=await onlineQuizApiRequest('/api/spv/online-quiz',{action:'results',sessionId:spvLease.sessionId,generation:spvLease.generation,quizId:onlineQuiz.id});
+    onlineQuizResults=data.attempts||[];
+    target.innerHTML='<div class="rounded-xl border border-slate-200 p-3"><p class="text-[11px] font-bold text-slate-700">Partisipasi: '+onlineQuizResults.length+' karyawan</p>'+(onlineQuizResults.length?'<div class="mt-2 space-y-1">'+onlineQuizResults.map(row=>{const emp=findEmp(row.employeeId);return '<div class="flex items-center justify-between gap-2 border-t border-slate-100 py-2 text-[11px]"><span class="min-w-0 truncate text-slate-600">'+escapeHtml(emp?.name||row.employeeId)+'</span><b class="'+(row.correct?'text-emerald-700':'text-slate-500')+'">'+(row.correct?'Benar • +5':'Salah • 0')+'</b></div>';}).join('')+'</div>':'<p class="mt-2 text-[11px] text-slate-400">Belum ada karyawan yang mengerjakan.</p>')+'</div>';
+  }catch(error){target.innerHTML='<p class="text-[11px] text-rose-600">'+escapeHtml(error.message)+'</p>';}
+}
+async function submitOnlineQuizAnswer(){
+  if(!(userRole==='employee'&&selfEmpId&&isEmpUser(currentUser))||!onlineQuiz||onlineQuizSelected<0)return;
+  const buttons=$('online-quiz-content')?.querySelectorAll('button');buttons?.forEach(button=>button.disabled=true);
+  try{
+    const data=await onlineQuizApiRequest('/api/employee/online-quiz',{action:'submit',selectedOptionIndex:onlineQuizSelected});
+    onlineQuizAttempt=data.attempt||null;
+    if(onlineQuizAttempt?.correct)showToast('Jawaban benar! +5 poin masuk ke antrean Ledger.','success');
+    else showToast('Jawaban belum tepat. Tidak ada pengurangan poin.','info');
+  }catch(error){showToast(error.message||'Jawaban gagal dikirim.','warning');}
+  renderOnlineQuiz();
 }
 function editAnnouncement(id) {
   if (!(userRole === 'spv' && isSpvUnlocked && canPush(true))) return;
