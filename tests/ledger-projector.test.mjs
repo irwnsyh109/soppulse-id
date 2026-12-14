@@ -156,6 +156,7 @@ try{
     if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
     if(target.hostname==='worker.example'){
       if(target.pathname.endsWith('/read'))return new Response(JSON.stringify({ok:true,items:[{event:badEvent}],hasMore:false}),{status:200});
+      if(target.pathname.endsWith('/read'))return new Response(JSON.stringify({ok:true,items:[{outbox:{eventId:rulesEvent.eventId,status:'pending'},event:rulesEvent},{outbox:{eventId:deleteEvent.eventId,status:'pending'},event:deleteEvent},{outbox:{eventId:requestDecisionEvent.eventId,status:'pending'},event:requestDecisionEvent},{outbox:{eventId:signupEvent.eventId,status:'pending'},event:signupEvent},{outbox:{eventId:assessmentEvent.eventId,status:'pending'},event:assessmentEvent},{outbox:{eventId:operationalLogEvent.eventId,status:'pending'},event:operationalLogEvent},{outbox:{eventId:storeMetaEvent.eventId,status:'pending'},event:storeMetaEvent},{outbox:{eventId:legacyAppealEvent.eventId,status:'pending'},event:legacyAppealEvent},{outbox:{eventId:profileEvent.eventId,status:'pending'},event:profileEvent}],hasMore:false,nextCursor:null}),{status:200});
       if(target.pathname.endsWith('/ack')){acked.push(JSON.parse(init.body).eventId);return new Response(JSON.stringify({ok:true}),{status:200});}
     }
     if(target.hostname.endsWith('firebaseio.com')){
@@ -300,8 +301,6 @@ try{
         assert.equal(init.headers['if-match'],'"profile-v1"','employee profile updates must use Firebase ETag compare-and-set');
         profileRecord=JSON.parse(init.body);return new Response('null',{status:200});
       }
-        assert.equal(init.headers['if-match'],'null_etag','monthly archive must be immutable and created only when absent');
-      }
       if(target.pathname==='/soppulse_v11/appeals/2026-12-13.json'&&!init.method)return new Response(JSON.stringify(projectedAppeals),{status:200,headers:{etag:'"appeal-v1"'}});
       if(target.pathname==='/soppulse_v11/appeals/2026-12-13.json'&&init.method==='PUT'){
         assert.equal(init.headers['if-match'],'"appeal-v1"','legacy appeal decisions must use Firebase ETag compare-and-set');
@@ -337,6 +336,9 @@ try{
     throw new Error('Unexpected operational projection fetch: '+url);
   };
   const operationalResult=await runOperationalProjection(env);
+  assert.equal(operationalResult.processed,9,JSON.stringify(operationalResult.failures));
+  assert.equal(operationalResult.acknowledged,9);
+  assert.deepEqual(operationalAck,[rulesEvent.eventId,deleteEvent.eventId,requestDecisionEvent.eventId,signupEvent.eventId,assessmentEvent.eventId,operationalLogEvent.eventId,storeMetaEvent.eventId,legacyAppealEvent.eventId,profileEvent.eventId],'mutations are acknowledged only after Firebase projection succeeds');
   assert.equal(profileRecord.name,'Ayu Updated');
   assert.equal(profileRecord.division,'Display Baru');
   assert.equal(profileRecord.profileRevision,1);
