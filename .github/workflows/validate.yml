@@ -60,7 +60,7 @@ jobs:
           node tests/ledger-transaction-model.test.mjs
           node --check workers/operational-store-model.mjs
           node tests/operational-store-model.test.mjs
-      - name: Check SOPPulse v13 mobile-first entrypoint
+      - name: Check canonical SOPPulse v13 entrypoint
         run: |
           node tests/v13-shell.test.mjs
           python3 - <<'PY'
