@@ -4,12 +4,16 @@ This guide prepares the dedicated staging Workers for the Online Pop Quiz. It do
 
 ## 1. Create an isolated Firebase project
 
-Create a separate Firebase project for testing (for example, `soppulse-staging`). Enable:
-- Firebase Authentication using the same sign-in providers used by the test app.
-- Realtime Database in a dedicated test instance.
-- A small set of test SPV, Admin, and employee accounts only.
+Create a **new Firebase project** for testing (for example, `soppulse-staging`) and keep it on the **Spark plan**. Do not attach a billing account. This is separate from the production project, so it gets its own default Realtime Database without requiring a second database instance inside production.
 
-Do not import production employee records or use the production database URL. Add only synthetic test data. Copy the staging Firebase Project ID, Realtime Database URL, and Web API key.
+In the new project:
+- Enable Firebase Authentication and the sign-in providers used by the staging app (for example, Email/Password).
+- Create its one default Realtime Database in **locked mode**.
+- Register a Web App and copy its Firebase config values.
+- Create only synthetic staging SPV, Admin, and employee accounts; record their Firebase UIDs for the allowlists.
+- Create a staging-only service account for the Ledger projector and grant only the database access it needs.
+
+Do not import production employee records, reuse production credentials, or use the production database URL. Copy the staging Firebase Project ID, default Realtime Database URL, and Web API key. Spark Realtime Database has usage caps (including 100 simultaneous connections); exceeding a Spark quota can temporarily disable that product for the project, rather than automatically charging you.
 
 ## 2. Prepare a dedicated Cloudflare staging environment
 
