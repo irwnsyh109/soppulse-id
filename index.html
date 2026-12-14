@@ -2476,8 +2476,11 @@ function setupAnnouncementBoardUI() {
 }
 let editingAnnouncementId = '';
 function renderAnnouncementBoard() {
-  const list = $('announcement-list'), editor = $('announcement-editor');
+  const list = $('announcement-list'), editor = $('announcement-editor'), board = $('announcement-board');
   if (!list) return;
+  const hasAccess = (userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional) ||
+    (userRole === 'employee' && !!selfEmpId && isEmpUser(currentUser));
+  if (board) board.classList.toggle('hidden', !hasAccess);
   const canManage = userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional && !!currentUser && !currentUser.isAnonymous;
   if (editor) editor.classList.toggle('hidden', !canManage);
   const rows = Object.values(announcements || {}).filter(row =>
