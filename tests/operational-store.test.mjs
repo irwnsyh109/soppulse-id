@@ -522,3 +522,23 @@ assert.equal(bulkOperations.status,200);
 assert.equal(bulkOperations.body.items.filter(item=>item.event.eventId.startsWith('bulk-operation-')).length,1005,
   'operational projector read must include pending events beyond the first 1,000 storage rows');
 assert.equal(bulkOperations.body.hasMore,false,'full operational outbox scan must not report an unprocessed page');
+
+
+// A delayed earlier mutation must block later ready mutations to preserve global revision order.
+const orderedDeferredId='ordered-operation-deferred-0001';
+const orderedLaterId='ordered-operation-ready-0001';
+const orderedNow=Date.now();
+storage.data.set('operation:outbox:'+orderedDeferredId,{eventId:orderedDeferredId,status:'pending',createdAt:orderedNow,sequence:1,nextAttemptAt:orderedNow+60_000});
+storage.data.set('operation:event:'+orderedDeferredId,{eventId:orderedDeferredId,command:'append_operational_log',createdAt:orderedNow,operationSequence:1,payload:{}});
+storage.data.set('operation:outbox:'+orderedLaterId,{eventId:orderedLaterId,status:'pending',createdAt:orderedNow+1,sequence:2});
+storage.data.set('operation:event:'+orderedLaterId,{eventId:orderedLaterId,command:'append_operational_log',createdAt:orderedNow+1,operationSequence:2,payload:{}});
+const blockedOrderedRead=await call({operation:'operations-outbox-read'});
+assert.equal(blockedOrderedRead.body.items.some(item=>item.event.eventId===orderedLaterId),false,
+  'a later ready mutation must not overtake an earlier mutation in retry backoff');
+const restoreClock=Date.now;
+Date.now=()=>orderedNow+60_000;
+const resumedOrderedRead=await call({operation:'operations-outbox-read'});
+Date.now=restoreClock;
+const orderedIds=resumedOrderedRead.body.items.filter(item=>[orderedDeferredId,orderedLaterId].includes(item.event.eventId)).map(item=>item.event.eventId);
+assert.deepEqual(orderedIds,[orderedDeferredId,orderedLaterId],
+  'deferred mutation and later mutation must resume in global acceptance order');
