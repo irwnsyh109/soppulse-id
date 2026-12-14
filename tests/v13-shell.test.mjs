@@ -60,6 +60,10 @@ assert.match(html,/function writeNotificationOnce\s*\(/,'notification creation m
 assert.match(html,/function notifyApprovedEmployees\s*\(/,'employee announcements and quizzes must target approved accounts');
 assert.match(html,/notifyCurrentAdminOnce\('REQUEST_'/,'Admin must be notified when an employee request arrives');
 assert.match(html,/notifyCurrentAdminOnce\('SIGNUP_'/,'Admin must be notified when a new employee registers');
+assert.match(html,/notifyCurrentAdminOnce\('SIGNUP_'\+row\.empId,[\s\S]*?'admin-users'/,'new employee signup notifications must open the Admin employee-management queue');
+assert.match(html,/notifyCurrentAdminOnce\('REQUEST_'\+row\.id,[\s\S]*?'inbox'/,'new employee request notifications must open the SPV Inbox');
+assert.match(html,/const destinations=new Set\(\['inbox','admin-users','admin-access','admin-security','spv','leaderboard'\]\)/,'notification deep links must be restricted to known role destinations');
+assert.match(html,/destinations\.has\(String\(row\.target\|\|''\)\)/,'notification routing must validate persisted target values before navigation');
 assert.match(html,/notifyApprovedEmployees\('QUIZ_'/,'employees must be notified when a new online quiz is published');
 assert.match(html,/P_NOTIFICATIONS\+'\/'\+memberUid/,'announcement notifications must be written to each approved employee inbox');
 assert.match(html,/const notificationId='REQDEC_'\+safeRequestId\+'_'\+nextStatus\.toUpperCase\(\)/,'request decision notification IDs must be stable across retries');
