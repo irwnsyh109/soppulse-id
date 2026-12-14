@@ -29,6 +29,7 @@ globalThis.fetch=async (url,init={})=>{
   }
   if(String(url).startsWith('https://soppulse-beta-12345-default-rtdb.firebaseio.com/')){
     assert.match(init.headers.authorization||'',/^Bearer [A-Za-z0-9._-]+$/,'Firebase ID token must be sent in the Authorization header');
+    if(String(url).includes('/soppulse_members_v11/'))return new Response(JSON.stringify(employeeMembership),{status:200});
     return new Response(JSON.stringify({quizPass:7,quizFail:-4}),{status:200});
   }
   return new Response(JSON.stringify({users:[{localId:'spv-user-12345678',disabled:false,validSince:String(now-60)},{localId:'admin-user-12345678',disabled:false,validSince:String(now-60)},{localId:'employee-user-12345678',disabled:false,validSince:String(now-60)}]}),{status:200});
@@ -191,7 +192,7 @@ try{
 
   const employeeToken=await makeToken('employee-user-12345678','worker@karyawan.soppulse.app');
   const employeeHistory=await worker.fetch(new Request('https://worker.example/api/employee/assessment-history',{method:'POST',headers:{authorization:'Bearer '+employeeToken,'content-type':'application/json'},body:'{}'}),env);
-  assert.equal(employeeHistory.status,200,'approved employee may read their own assessment history');
+  assert.equal(employeeHistory.status,200,'approved employee may read their own assessment history: '+await employeeHistory.clone().text());
   assert.equal(forwarded.operation,'employee-assessment-read','employee history route must use the scoped Durable Object read operation');
   assert.equal(forwarded.employeeId,'EMP001','employee ID must be derived from verified membership, never client input');
   assert.equal(forwarded.uid,'employee-user-12345678','Durable Object request must be bound to the verified employee Firebase UID');
