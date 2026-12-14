@@ -359,6 +359,68 @@ main input:focus,main select:focus,main textarea:focus {
   #panel-performance > div:nth-child(2) { gap:14px !important; }
 }
 
+
+/* SOPPulse v13: compact grouped controls and consistent section rhythm */
+#view-switch {
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:5px;
+  width:max-content;
+  max-width:100%;
+  border:1px solid #e4eaf2;
+  border-radius:14px;
+  background:#fff;
+  box-shadow:0 2px 8px rgba(16,33,61,.035);
+}
+#view-switch button {
+  min-height:36px;
+  padding:8px 14px !important;
+  border:1px solid transparent !important;
+  border-radius:10px !important;
+  background:transparent !important;
+  color:#64748b !important;
+  font-size:12px !important;
+  font-weight:700 !important;
+  white-space:nowrap;
+}
+#view-switch button[aria-pressed="true"],
+#view-switch button.active,
+#view-switch button[style*="background"] {
+  background:#17345f !important;
+  color:#fff !important;
+  box-shadow:0 2px 5px rgba(16,40,75,.16);
+}
+#workspace-grid { align-items:start; }
+#workspace-grid > section { min-width:0; }
+#panel-spv .space-y-3 > :not([hidden]) ~ :not([hidden]),
+#panel-spv .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top:14px; }
+#panel-spv [id*="audit"],#panel-spv [id*="quiz"],#panel-spv [id*="area"] { scroll-margin-top:16px; }
+#panel-inbox,#panel-analytics,#panel-monthly,#panel-performance,#panel-roster {
+  overflow:hidden;
+}
+#panel-analytics > *,#panel-inbox > *,#panel-performance > * { min-width:0; }
+#panel-analytics .overflow-x-auto,#panel-monthly .overflow-x-auto,#panel-roster .overflow-x-auto {
+  -webkit-overflow-scrolling:touch;
+}
+#report-tools,#report-audit-log,#report-team-ledger {
+  border-color:#e6ebf2 !important;
+  border-radius:16px !important;
+  box-shadow:0 3px 12px rgba(16,33,61,.035) !important;
+}
+#report-tools button { min-height:38px; }
+#report-team-ledger-summary > div { border-color:#e6ebf2 !important; }
+#panel-analytics .bg-indigo-50\/60 { background:#f4f7fb !important; border-color:#e4eaf2 !important; }
+@media (max-width:767px) {
+  #view-switch { width:100%; }
+  #view-switch button { flex:1 1 0; padding-inline:8px !important; }
+  #workspace-grid { gap:12px; }
+  #panel-leaderboard table,#panel-monthly table,#panel-roster table { min-width:520px; }
+  #report-tools { align-items:stretch; }
+  #report-tools > div:last-child { width:100%; display:grid; grid-template-columns:1fr 1fr; }
+  #report-tools button { width:100%; min-height:40px; }
+}
+
 </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
