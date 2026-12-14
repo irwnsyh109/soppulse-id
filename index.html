@@ -2494,7 +2494,7 @@ async function refreshAdminMembershipAudit(){
 }
 async function refreshAdminProjectionStatus(){
   const status=$('admin-projection-status'),list=$('admin-projection-pending'),button=$('admin-projection-refresh');
-  const allowed=userRole==='spv'&&isSpvUnlocked&&isAdminSession&&!adminProvisional;
+  const allowed=userRole==='spv'&&isSpvUnlocked&&isAdminRole();
   if(!status||!list)return;
   if(!allowed){status.textContent='Sesi Admin terverifikasi diperlukan.';list.innerHTML='';return;}
   if(button)button.disabled=true;
@@ -2518,7 +2518,7 @@ async function refreshAdminProjectionStatus(){
 }
 async function refreshAdminLedgerQueue(){
   const status=$('admin-ledger-status'),list=$('admin-ledger-pending'),button=$('admin-ledger-refresh');
-  const allowed=userRole==='spv'&&isSpvUnlocked&&isAdminSession&&!adminProvisional;
+  const allowed=userRole==='spv'&&isSpvUnlocked&&isAdminRole();
   if(!status||!list)return;
   if(!allowed){status.textContent='Sesi Admin terverifikasi diperlukan.';list.innerHTML='';return;}
   if(button)button.disabled=true;
@@ -2539,7 +2539,7 @@ async function refreshAdminLedgerQueue(){
 }
 async function refreshDisabledEmployeeArchives(){
   const status=$('admin-disabled-status'),list=$('admin-disabled-list'),button=$('admin-disabled-refresh');
-  const allowed=userRole==='spv'&&isSpvUnlocked&&isAdminSession&&!adminProvisional;
+  const allowed=userRole==='spv'&&isSpvUnlocked&&isAdminRole();
   if(!status||!list)return;
   if(!allowed){status.textContent='Sesi Admin terverifikasi diperlukan.';list.innerHTML='';return;}
   if(!firebaseDb){status.textContent='Firebase belum terhubung.';return;}
