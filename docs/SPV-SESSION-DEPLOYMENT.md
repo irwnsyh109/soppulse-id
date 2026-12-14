@@ -73,3 +73,18 @@ If the staging Firebase project, app origin, Worker names/bindings, and credenti
 
 
 The staging-specific Worker templates are `wrangler.spv-auth.staging.toml` and `wrangler.ledger-projector.staging.toml`. They use distinct Worker names and Durable Object namespaces. They intentionally contain placeholders and empty UID allowlists; they are not deployable until the owner provisions and verifies a dedicated staging Firebase project, staging app origin, test UIDs, and secrets.
+
+## Separate Admin and SPV authorization
+
+The browser now distinguishes the Worker-verified role instead of treating every operator as an Admin.
+
+- **Admin:** UID must be present in the Worker `ADMIN_UID_ALLOWLIST` and `soppulse_admins/{uid} = true` in Firebase RTDB. Admin-only tools include account approval, user/access/security management, membership audit, disabled-account recovery, monthly archives, and score reset.
+- **SPV:** UID must be present in the Worker `SPV_UID_ALLOWLIST` and `soppulse_spv_uids/{uid} = true` in Firebase RTDB. The RTDB registry value must be the boolean `true`, not the string `"true"`. Clients cannot write either role registry.
+- Add or remove the same Firebase Authentication UID in both places. A mismatch intentionally fails closed. Never add an SPV UID to `soppulse_admins` as a workaround.
+- Both roles use the same one-device Session Lease when entering the operational SPV workspace. The separate Admin Dashboard direct-login path remains Admin-only and read-only for operational writes until a lease is claimed.
+- SPV operational access includes employee directory, attendance, daily operational logs, requests/appeals, Ledger read models, notifications, and announcements. SPV may publish announcements. Monthly archives, pending signup approvals, disabled-account recovery, Admin panels, employee account/profile mutations, and score reset remain Admin-only.
+- The Firebase Rules template in the app now contains `SPV_COND` and `OPERATOR_COND`. Review the generated JSON carefully before publishing it in Firebase Console. Editing or deploying the HTML does **not** publish Firebase Rules.
+- The `soppulse_spv_uids` registry is self-readable by the matching UID and client-nonwritable. Provision it through a trusted Firebase Console/Admin SDK process only after the matching Worker allowlist entry is ready.
+
+These source changes do not provision UIDs, publish active Firebase Rules, or deploy Cloudflare Workers. Keep those actions as separate reviewed release gates. Do not test SPV access against production until the Worker origin, allowlists, Firebase registry, and matching Rules have been reviewed together.
+
