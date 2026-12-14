@@ -141,6 +141,15 @@ try{
   assert.equal(forwarded.event.command,'update_employee_profile');
 
 
+  const auditStateRead=await worker.fetch(new Request('https://worker.example/api/spv/operations/employee-audit-state',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,employeeIds:['EMP001','EMP002']})}),env);
+  assert.equal(auditStateRead.status,200,'authorized SPV may recover employee audit state');
+  assert.equal(forwarded.operation,'employee-audit-state-read');
+  assert.deepEqual(forwarded.employeeIds,['EMP001','EMP002']);
+  const malformedAuditStateRead=await worker.fetch(new Request('https://worker.example/api/spv/operations/employee-audit-state',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'short',generation:0,employeeIds:['EMP001']})}),env);
+  assert.equal(malformedAuditStateRead.status,400,'malformed audit recovery tuple must be rejected');
+  const oversizedAuditStateRead=await worker.fetch(new Request('https://worker.example/api/spv/operations/employee-audit-state',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,employeeIds:Array(201).fill('EMP001')})}),env);
+  assert.equal(oversizedAuditStateRead.status,400,'audit recovery batch must be bounded');
+
   const nonAdminAudit=await worker.fetch(new Request('https://worker.example/api/admin/membership/audit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),env);
   assert.equal(nonAdminAudit.status,403,'ordinary SPV must not inspect membership integrity');
   const adminAudit=await worker.fetch(new Request('https://worker.example/api/admin/membership/audit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),{...env,ADMIN_UID_ALLOWLIST:'spv-user-12345678'});
