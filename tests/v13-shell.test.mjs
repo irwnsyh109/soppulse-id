@@ -160,7 +160,7 @@ assert.ok(addImprovementStart>=0&&addImprovementEnd>addImprovementStart,'Area Im
 const addImprovementCode=html.slice(addImprovementStart,addImprovementEnd);
 assert.ok(addImprovementCode.indexOf('const pendingState=JSON.parse(JSON.stringify(e.checks))')<addImprovementCode.indexOf("row.ledgerStatus='committed'"),'new improvement must preserve its pending snapshot until operational projection confirms');
 
-assert.match(v13, /restoreEmployeeAuditStates/);
-assert.match(v13, /api\/spv\/operations\/employee-audit-state/);
-assert.match(v13, /operationalAuditRevision=revision/);
-assert.match(v13, /if \(spvLease\) await restoreEmployeeAuditStates\(\)/);
+assert.match(html, /restoreEmployeeAuditStates/);
+assert.match(html, /api\/spv\/operations\/employee-audit-state/);
+assert.match(html, /operationalAuditRevision=revision/);
+assert.match(html, /if \(spvLease\) await restoreEmployeeAuditStates\(\)/);
