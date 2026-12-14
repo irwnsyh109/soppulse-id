@@ -8,7 +8,7 @@ const scoreResetProjector = fs.readFileSync('workers/ledger-projector.mjs', 'utf
 const adminMatch = v13Html.match(/const ADMIN_COND = ("(?:\\.|[^"])*");/);
 assert(adminMatch, 'ADMIN_COND must exist');
 const adminCondition = JSON.parse(adminMatch[1]);
-const spvMatch = v13Html.match(/const SPV_COND = (\"(?:\\\\.|[^\"])*\");/);
+const spvMatch = v13Html.match(/const SPV_COND = ("(?:\\.|[^"])*");/);
 assert(spvMatch, 'SPV_COND must exist');
 const spvCondition = JSON.parse(spvMatch[1]);
 const operatorMatch = v13Html.match(/const OPERATOR_COND = (.*);/);
@@ -59,7 +59,7 @@ assert.equal(rules.soppulse_v11.months['.read'], adminCondition,
 const v13AdminMatch = v13Html.match(/const ADMIN_COND = ("(?:\\.|[^"])*");/);
 assert(v13AdminMatch, 'v13 ADMIN_COND must exist');
 const v13AdminCondition = JSON.parse(v13AdminMatch[1]);
-const v13SpvMatch = v13Html.match(/const SPV_COND = (\"(?:\\\\.|[^\"])*\");/);
+const v13SpvMatch = v13Html.match(/const SPV_COND = ("(?:\\.|[^"])*");/);
 assert(v13SpvMatch, 'v13 SPV_COND must exist');
 const v13SpvCondition = JSON.parse(v13SpvMatch[1]);
 const v13OperatorCondition = '(' + v13AdminCondition + ' || ' + v13SpvCondition + ')';
