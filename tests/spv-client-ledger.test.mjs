@@ -84,7 +84,7 @@ const authStateEnd = html.indexOf('\nfunction reverifyAuth()', authStateStart);
 assert.ok(authStateStart >= 0 && authStateEnd > authStateStart, 'serialized Firebase auth handler must exist');
 const authStateCode = html.slice(authStateStart, authStateEnd);
 assert.ok(authStateCode.includes("else if (res.status === 'unreachable')"), 'offline Admin verification must be handled explicitly');
-assert.ok(authStateCode.includes('isAdminSession = false; adminProvisional = false;'), 'offline verification must fail closed without Admin privileges');
+assert.ok(authStateCode.includes('isAdminSession = false; authRole = null; adminProvisional = false;'), 'offline verification must fail closed without Admin/SPV privileges');
 assert.ok(!authStateCode.includes("recallAdminUid() === u.uid"), 'remembered Admin UID must not restore privileged access offline');
 assert.ok(authStateCode.includes('await acquireSpvLease(u)'), 'verified Admin login must acquire the server Session Lease before becoming active');
 
