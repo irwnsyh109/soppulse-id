@@ -293,6 +293,72 @@ main input:focus,main select:focus,main textarea:focus {
   #soppulse-role-nav { background:#10284b; }
 }
 
+
+/* Component consolidation: one visual language for operational sections */
+#panel-spv > div:first-child,
+#panel-performance > div:first-child,
+#panel-analytics > .analytics-heading {
+  background:#10284b !important;
+  background-image:none !important;
+}
+#panel-spv [class*="bg-indigo-50"],
+#panel-spv [class*="bg-sky-50"],
+#panel-performance [class*="bg-indigo-50"] {
+  background:#f4f7fb !important;
+}
+#view-switch button {
+  border-color:#e2e8f0 !important;
+  background:#fff !important;
+  color:#52647b !important;
+  border-radius:12px !important;
+}
+#view-switch button[aria-pressed="true"],
+#view-switch button.active,
+#view-switch button.bg-indigo-600 {
+  background:#17345f !important;
+  border-color:#17345f !important;
+  color:#fff !important;
+}
+#workspace-grid > section,
+#panel-inbox,
+#panel-analytics,
+#panel-monthly,
+#panel-roster,
+#panel-leaderboard,
+#panel-performance,
+#panel-employee-att {
+  border-color:#e6ebf2 !important;
+  background:#fff;
+}
+#workspace-grid > section > [class*="border-b"],
+#panel-inbox > [class*="border-b"],
+#panel-performance > [class*="border-b"] {
+  border-color:#e9eef5 !important;
+}
+#panel-spv .text-indigo-600,
+#panel-performance .text-indigo-600,
+#panel-inbox .text-indigo-600 { color:#31577f !important; }
+#panel-spv .bg-indigo-600,
+#panel-performance .bg-indigo-600,
+#panel-inbox .bg-indigo-600 { background:#17345f !important; }
+#panel-spv .border-indigo-200,
+#panel-performance .border-indigo-200 { border-color:#dbe5f0 !important; }
+#panel-spv .rounded-xl,#panel-spv .rounded-2xl,
+#panel-inbox .rounded-xl,#panel-inbox .rounded-2xl,
+#panel-analytics .rounded-xl,#panel-analytics .rounded-2xl {
+  box-shadow:none;
+}
+#sp-more-sheet > div { border:1px solid #e6ebf2; box-shadow:0 -12px 40px rgba(16,33,61,.12); }
+#sp-more-sheet button { background:#f6f8fb; border-color:#e6ebf2; }
+@media (max-width:767px) {
+  #view-switch { padding:3px 0 7px; }
+  #view-switch button { min-height:40px; font-size:12px !important; }
+  #panel-spv > div:first-child,
+  #panel-performance > div:first-child { padding:16px !important; }
+  #panel-spv > div:nth-child(2),
+  #panel-performance > div:nth-child(2) { gap:14px !important; }
+}
+
 </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
