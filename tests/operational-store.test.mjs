@@ -390,9 +390,13 @@ assert.equal(forgedInitialCommit.status,409,'new audit rows must start pending a
 const actualAreaLedger=await call({operation:'ledger-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{eventId:'AREA-finding-000001',employeeId:'EMP001',type:'audit_area',scoreDate:'2026-12-14',division:'Fashion',brand:'Brand A',severity:'sedang',attributionScope:'individual'}});
 assert.equal(actualAreaLedger.status,200,'real server-owned Audit Area transaction must be accepted');
 assert.equal(actualAreaLedger.body.event.delta,-10);
-const committedAuditState=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...auditStateMutation,eventId:'employee-audit-commit-0001',payload:{...auditStateMutation.payload,expectedRevision:1,state:{...auditStateMutation.payload.state,areaFindings:[{...auditStateMutation.payload.state.areaFindings[0],ledgerStatus:'committed',ledgerDelta:-10}]}}}});
-assert.equal(committedAuditState.status,200,'pending Audit Area row may be reconciled only after its exact Ledger event exists');
+const actualImprovementLedger=await call({operation:'ledger-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{eventId:'FIX-improve-000001',employeeId:'EMP001',type:'area_improvement',scoreDate:'2026-12-14',division:'Fashion',brand:'Brand B',attributionScope:'individual'}});
+assert.equal(actualImprovementLedger.status,200,'real server-owned Area Improvement transaction must be accepted');
+assert.equal(actualImprovementLedger.body.event.delta,5,'Area Improvement reward must be derived by the server');
+const committedAuditState=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...auditStateMutation,eventId:'employee-audit-commit-0001',payload:{...auditStateMutation.payload,expectedRevision:1,state:{...auditStateMutation.payload.state,areaFindings:[{...auditStateMutation.payload.state.areaFindings[0],ledgerStatus:'committed',ledgerDelta:-10}],areaImprovements:[{...auditStateMutation.payload.state.areaImprovements[0],ledgerStatus:'committed',ledgerDelta:5}]}}}});
+assert.equal(committedAuditState.status,200,'pending Audit Area and Area Improvement rows may be reconciled only after their exact Ledger events exist');
 assert.equal(committedAuditState.body.event.payload.revision,2);
+assert.equal(committedAuditState.body.event.payload.state.areaImprovements[0].ledgerDelta,5);
 
 const removedAuditHistory=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...auditStateMutation,eventId:'employee-audit-state-0003',payload:{...auditStateMutation.payload,expectedRevision:2,state:{...auditStateMutation.payload.state,areaFindings:[]}}}});
 assert.equal(removedAuditHistory.status,409,'server must reject deletion of an existing Audit Area record');
