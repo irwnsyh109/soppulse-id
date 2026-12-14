@@ -5,11 +5,11 @@ const html = fs.readFileSync('index.html', 'utf8');
 const v13Html = fs.readFileSync('soppulse-v13.html', 'utf8');
 const rolloverWorker = fs.readFileSync('workers/daily-rollover.mjs', 'utf8');
 const scoreResetProjector = fs.readFileSync('workers/ledger-projector.mjs', 'utf8');
-const adminMatch = html.match(/const ADMIN_COND = ("(?:\\.|[^"])*");/);
+const adminMatch = v13Html.match(/const ADMIN_COND = ("(?:\\.|[^"])*");/);
 assert(adminMatch, 'ADMIN_COND must exist');
 const adminCondition = JSON.parse(adminMatch[1]);
 
-const rulesMatch = html.match(/const FIREBASE_RULES = \`([\s\S]*?)\`;/);
+const rulesMatch = v13Html.match(/const FIREBASE_RULES = \`([\s\S]*?)\`;/);
 assert(rulesMatch, 'FIREBASE_RULES template must exist');
 const jsonText = rulesMatch[1].replaceAll('${ADMIN_COND}', adminCondition);
 const config = JSON.parse(jsonText);
