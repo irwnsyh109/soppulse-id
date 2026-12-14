@@ -249,6 +249,7 @@ try{
     if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
     if(target.hostname.endsWith('firebaseio.com')){
       assert.equal(target.searchParams.get('access_token'),'firebase-oauth-token');
+      if(!init.method&&target.pathname==='/soppulse_v11/employees.json')return new Response(JSON.stringify(resetEmployees),{status:200});
       if(!init.method&&target.pathname==='/soppulse_v11/months.json')return new Response(JSON.stringify(resetMonths),{status:200});
       if(!init.method&&target.pathname==='/soppulse_v11/logs.json')return new Response(JSON.stringify(resetLogs),{status:200});
       if(init.method==='PATCH'&&target.pathname==='/.json'){resetPatch={...(resetPatch||{}),...JSON.parse(init.body)};return new Response('null',{status:200});}
