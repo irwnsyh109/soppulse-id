@@ -53,6 +53,12 @@ assert.match(html,/function setupNotificationCenter\s*\(/,'signed-in roles must 
 assert.match(html,/function renderNotificationCenter\s*\(/,'notification center must render unread state');
 assert.match(html,/on\(P_NOTIFICATIONS \+ '\/' \+ currentUser\.uid/,'every authenticated role must subscribe only to its own notifications');
 assert.match(html,/function markNotificationRead\s*\(/,'users must be able to mark their own notifications as read');
+assert.match(html,/function writeNotificationOnce\s*\(/,'notification creation must be idempotent');
+assert.match(html,/function notifyApprovedEmployees\s*\(/,'employee announcements and quizzes must target approved accounts');
+assert.match(html,/notifyCurrentAdminOnce\('REQUEST_'/,'Admin must be notified when an employee request arrives');
+assert.match(html,/notifyCurrentAdminOnce\('SIGNUP_'/,'Admin must be notified when a new employee registers');
+assert.match(html,/notifyApprovedEmployees\('QUIZ_'/,'employees must be notified when a new online quiz is published');
+assert.match(html,/P_NOTIFICATIONS\+'\/'\+memberUid/,'announcement notifications must be written to each approved employee inbox');
 assert.match(html,/auth\.uid === \$uid && data\.exists\(\).*newData\.child\('read'\)\.val\(\) === true/,'notification owners may only update their own read flag');
 assert.match(html,/id="announcement-audience"/,'announcements must support audience targeting');
 assert.match(html,/id="announcement-priority"/,'announcements must support priority selection');
