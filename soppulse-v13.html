@@ -4525,6 +4525,30 @@ async function toggleStoreClosing() {
   }
   renderApp();
 }
+/* ---------- authoritative Audit Area recovery ---------- */
+async function restoreEmployeeAuditStates() {
+  if (!spvLease || !firebaseAuth?.currentUser || firebaseAuth.currentUser.uid !== spvLease.uid) return;
+  const employeeIds=Object.keys(employees||{}).filter(id=>EMP_ID_RE.test(String(id))).slice(0,200);
+  if (!employeeIds.length) return;
+  const response=await fetch(spvLeaseApiUrl()+'/api/spv/operations/employee-audit-state',{
+    method:'POST',
+    headers:{authorization:'Bearer '+await firebaseAuth.currentUser.getIdToken(),'content-type':'application/json'},
+    body:JSON.stringify({sessionId:spvLease.sessionId,generation:spvLease.generation,employeeIds})
+  });
+  let data={};try{data=await response.json();}catch(_){}
+  if(!response.ok||data.ok!==true)throw new Error(data.error||'Pemulihan Audit Area dari server gagal.');
+  const records=data.records&&typeof data.records==='object'?data.records:{};
+  for(const [employeeId,record] of Object.entries(records)){
+    const emp=employees[employeeId],state=record?.state,revision=Number(record?.revision);
+    if(!emp||!state||typeof state!=='object'||!Number.isSafeInteger(revision)||revision<0)continue;
+    emp.checks=defaultChecks(emp.checks);
+    emp.checks.dirtyCount=Math.max(0,Math.min(50,Math.trunc(safeNumber(state.dirtyCount,0))));
+    emp.checks.areaFindings=defaultChecks({areaFindings:state.areaFindings}).areaFindings;
+    emp.checks.areaImprovements=defaultChecks({areaImprovements:state.areaImprovements}).areaImprovements;
+    emp.operationalAuditRevision=revision;
+    lsSet(LS_EMP(employeeId),emp);
+  }
+}
 /* ---------- refresh ---------- */
 async function refreshData(what = 'all') {
   if (refreshing) return;
@@ -4551,6 +4575,7 @@ async function refreshData(what = 'all') {
       appeals = [...serverEmployeeRequests, ...serverLegacyAppeals].sort((a,b) => safeNumber(b.ts,0)-safeNumber(a.ts,0));
       sync.lastOk = Date.now();
     }
+    if (spvLease) await restoreEmployeeAuditStates();
     renderApp();
     showToast('Data diperbarui.', 'success');
   } catch (e) {
