@@ -8,15 +8,21 @@ const scoreResetProjector = fs.readFileSync('workers/ledger-projector.mjs', 'utf
 const adminMatch = v13Html.match(/const ADMIN_COND = ("(?:\\.|[^"])*");/);
 assert(adminMatch, 'ADMIN_COND must exist');
 const adminCondition = JSON.parse(adminMatch[1]);
+const spvMatch = v13Html.match(/const SPV_COND = (\"(?:\\\\.|[^\"])*\");/);
+assert(spvMatch, 'SPV_COND must exist');
+const spvCondition = JSON.parse(spvMatch[1]);
+const operatorMatch = v13Html.match(/const OPERATOR_COND = (.*);/);
+assert(operatorMatch, 'OPERATOR_COND must exist');
+const operatorCondition = '(' + adminCondition + ' || ' + spvCondition + ')';
 
 const rulesMatch = v13Html.match(/const FIREBASE_RULES = \`([\s\S]*?)\`;/);
 assert(rulesMatch, 'FIREBASE_RULES template must exist');
-const jsonText = rulesMatch[1].replaceAll('${ADMIN_COND}', adminCondition);
+const jsonText = rulesMatch[1].replaceAll('${ADMIN_COND}', adminCondition).replaceAll('${OPERATOR_COND}', operatorCondition);
 const config = JSON.parse(jsonText);
 const rules = config.rules;
 
 assert(rules.soppulse_v11, 'soppulse_v11 rules must exist');
-assert.equal(rules.soppulse_v11.ledgerProjection['.read'],adminCondition,'ledger projection reads must be restricted to verified admins');
+assert.equal(rules.soppulse_v11.ledgerProjection['.read'],operatorCondition,'ledger projection reads must be restricted to verified admins');
 assert.equal(rules.soppulse_v11.ledgerProjection['.write'],false,'ledger projection must be server-owned and not client-writable');
 assert.equal(
   Object.hasOwn(rules.soppulse_v11, '.read'),
@@ -25,8 +31,8 @@ assert.equal(
 );
 assert.equal(
   rules.soppulse_v11.employees['.read'],
-  adminCondition,
-  'employee directory reads must be restricted to verified admins'
+  operatorCondition,
+  'employee directory reads must be restricted to verified Admin/SPV operators'
 );
 assert(rules.soppulse_v11.employees['$id']['.read'].includes('soppulse_members_v11'),
   'approved employees may read only their own Firebase profile');
@@ -34,11 +40,13 @@ assert(rules.soppulse_v11.employees['$id']['.read'].includes('soppulse_members_v
 for (const path of ['logs', 'requests', 'appeals', 'pointlog', 'audits']) {
   assert.equal(
     rules.soppulse_v11[path]['.read'],
-    adminCondition,
-    path + ' reads must be restricted to verified admins'
+    operatorCondition,
+    path + ' reads must be restricted to verified Admin/SPV operators'
   );
 }
 
+assert.equal(rules.soppulse_spv_uids['$uid']['.write'], false, 'clients must not grant themselves SPV status');
+assert.equal(rules.soppulse_spv_uids['$uid']['.read'], 'auth != null && auth.uid === $uid', 'SPV UID registry must be self-readable only');
 assert.equal(rules.soppulse_admins['$uid']['.write'], false,
   'clients must not be able to grant themselves admin status');
 assert.equal(Object.hasOwn(rules.soppulse_employee_qr, '.read'), false,
@@ -51,15 +59,19 @@ assert.equal(rules.soppulse_v11.months['.read'], adminCondition,
 const v13AdminMatch = v13Html.match(/const ADMIN_COND = ("(?:\\.|[^"])*");/);
 assert(v13AdminMatch, 'v13 ADMIN_COND must exist');
 const v13AdminCondition = JSON.parse(v13AdminMatch[1]);
+const v13SpvMatch = v13Html.match(/const SPV_COND = (\"(?:\\\\.|[^\"])*\");/);
+assert(v13SpvMatch, 'v13 SPV_COND must exist');
+const v13SpvCondition = JSON.parse(v13SpvMatch[1]);
+const v13OperatorCondition = '(' + v13AdminCondition + ' || ' + v13SpvCondition + ')';
 const v13RulesMatch = v13Html.match(/const FIREBASE_RULES = \`([\s\S]*?)\`;/);
 assert(v13RulesMatch, 'v13 FIREBASE_RULES template must exist');
-const v13Config = JSON.parse(v13RulesMatch[1].replaceAll('${ADMIN_COND}', v13AdminCondition));
+const v13Config = JSON.parse(v13RulesMatch[1].replaceAll('${ADMIN_COND}', v13AdminCondition).replaceAll('${OPERATOR_COND}', v13OperatorCondition));
 const v13Rules = v13Config.rules;
-assert.equal(v13Rules.soppulse_v11.ledgerProjection['.read'], v13AdminCondition,
+assert.equal(v13Rules.soppulse_v11.ledgerProjection['.read'], v13OperatorCondition,
   'v13 ledger projection reads must be restricted to verified admins');
 assert.equal(v13Rules.soppulse_v11.ledgerProjection['.write'], false,
   'v13 ledger projection must be server-owned and not client-writable');
-assert.equal(v13Rules.soppulse_v11.teamLedgerProjection['.read'], v13AdminCondition,
+assert.equal(v13Rules.soppulse_v11.teamLedgerProjection['.read'], v13OperatorCondition,
   'v13 Brand/Team Ledger reads must be restricted to verified admins');
 assert.equal(v13Rules.soppulse_v11.teamLedgerProjection['.write'], false,
   'v13 Brand/Team Ledger projection must be server-owned and not client-writable');
