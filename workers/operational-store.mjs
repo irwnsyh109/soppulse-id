@@ -5,6 +5,7 @@ const SESSION_RE=/^[A-Za-z0-9_-]{20,128}$/;
 const AUDIT_KEYS=['grooming','uniform','hygiene','posture'];
 async function teamLedgerId(division,brand){const normalized=[division,brand].map(value=>String(value||'').trim().toLocaleLowerCase('id-ID'));const bytes=new TextEncoder().encode(JSON.stringify(normalized));const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));return 'team-'+[...digest].map(byte=>byte.toString(16).padStart(2,'0')).join('');}
 function currentWibScoreDate(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
+function isWibStoreClosedByClock(now=Date.now()){const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(now));const hour=Number(parts.find(part=>part.type==='hour')?.value),minute=Number(parts.find(part=>part.type==='minute')?.value);return Number.isInteger(hour)&&Number.isInteger(minute)&&hour*60+minute>=23*60+59;}
 function normalizeIndividualAudit(rawPrevious,rawValues,rawReasons){
   if(!rawPrevious||typeof rawPrevious!=='object'||Array.isArray(rawPrevious)||!rawValues||typeof rawValues!=='object'||Array.isArray(rawValues)||!rawReasons||typeof rawReasons!=='object'||Array.isArray(rawReasons))throw Object.assign(new Error('Individual Audit requires previous values, changed values and reasons'),{status:400});
   const previous={};
@@ -315,7 +316,7 @@ export class OperationalStore {
         const reset=await txn.get('ledger:reset:zero-baseline:v1');
         if(reset?.status==='in_progress')return {resetPending:true};
         const lease=await txn.get(key);if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
-        const meta=await txn.get('operation:store-meta');if(meta?.isClosed===true)return {storeClosed:true};
+        const meta=await txn.get('operation:store-meta');if(meta?.isClosed===true||isWibStoreClosedByClock(now))return {storeClosed:true};
         const previous=await txn.get(storeKey);
         if(previous&&previous.id!==quiz.id)return {conflict:true,existingQuiz:true};
         if(previous){
@@ -333,6 +334,8 @@ export class OperationalStore {
     }
     if(operation==='online-quiz-admin-read'){
       const day=currentWibScoreDate(),quiz=await this.ctx.storage.get('operation:online-quiz:'+day);
+      if(isWibStoreClosedByClock(now))return json({ok:true,quiz:null,serverTime:now});
+      if(isWibStoreClosedByClock(now))return json({ok:true,quiz:null,serverTime:now});
       if(!quiz||quiz.active!==true)return json({ok:true,quiz:null,serverTime:now});
       return json({ok:true,quiz,serverTime:now});
     }
@@ -356,10 +359,11 @@ export class OperationalStore {
       const result=await this.ctx.storage.transaction(async txn=>{
         const reset=await txn.get('ledger:reset:zero-baseline:v1');
         if(reset?.status==='in_progress')return {resetPending:true};
-        const meta=await txn.get('operation:store-meta');if(meta?.isClosed===true)return {storeClosed:true};
+        const meta=await txn.get('operation:store-meta');if(meta?.isClosed===true||isWibStoreClosedByClock(now))return {storeClosed:true};
         if(await txn.get('ledger:employee-disabled:'+employeeId))return {employeeDisabled:true};
         const quiz=await txn.get(quizKey);
         if(!quiz||quiz.active!==true||quiz.scoreDate!==day)return {quizUnavailable:true};
+        if(isWibStoreClosedByClock(now))return {storeClosed:true};
         if(selectedOptionIndex>=quiz.options.length)return {invalidOption:true};
         const attemptKey='operation:online-quiz-attempt:'+day+':'+quiz.id+':'+employeeId;
         const prior=await txn.get(attemptKey);if(prior)return {duplicate:true,attempt:prior};
@@ -374,7 +378,7 @@ export class OperationalStore {
           if(await txn.get('ledger:event:'+eventId))return {duplicate:true,attempt:prior||null};
           const ledgerVersion=previousSequence+1,balanceAfter=previousBalance+5,dailyBalanceAfter=previousDaily+5;
           if(!Number.isSafeInteger(balanceAfter)||!Number.isSafeInteger(dailyBalanceAfter))throw new Error('Employee Ledger balance overflow');
-          const event={eventId,employeeId,delta:5,type:'online_quiz_answer',actorUid:uid,scoreDate:day,quizId:quiz.id,quizTitle:quiz.title,question:quiz.question,selectedOptionIndex,correctOptionIndex:quiz.correctOptionIndex,ledgerVersion,createdAt:now,balanceAfter,dailyBalanceAfter};
+          const event={eventId,employeeId,delta:5,type:'online_quiz_answer',actorUid:uid,scoreDate:day,attributionScope:'individual',teamId:null,division:null,brand:null,reason:'Pop Quiz Online: '+quiz.title,quizId:quiz.id,quizTitle:quiz.title,question:quiz.question,selectedOptionIndex,correctOptionIndex:quiz.correctOptionIndex,ledgerVersion,createdAt:now,balanceAfter,dailyBalanceAfter};
           await txn.put('ledger:sequence:'+employeeId,ledgerVersion);await txn.put(balanceKey,balanceAfter);await txn.put(dailyKey,dailyBalanceAfter);
           await txn.put('ledger:event:'+eventId,event);await txn.put('ledger:outbox:'+eventId,{eventId,status:'pending',createdAt:now});
           attempt.ledgerVersion=ledgerVersion;attempt.balanceAfter=balanceAfter;attempt.dailyBalanceAfter=dailyBalanceAfter;
