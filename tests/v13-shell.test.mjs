@@ -13,6 +13,9 @@ assert.match(html,/#soppulse-role-nav\s*\{/,'role navigation styles must exist')
 assert.match(html,/bottom:\s*calc\(8px \+ env\(safe-area-inset-bottom\)\)/,'mobile navigation must respect device safe area');
 assert.match(html,/#report-team-ledger > div:first-child > div:last-child \{[^}]*flex-wrap:wrap/,'Brand/Team report actions must wrap on narrow mobile screens');
 assert.match(html,/#report-team-ledger-list table \{ min-width:480px; \}/,'Brand/Team balance table must remain readable inside a touch-scroll container on mobile');
+assert.match(html,/#audit-area-inputs input,#audit-area-inputs select,[\s\S]*?#area-improvement-inputs input,#area-improvement-inputs select \{\s*width:100%; min-width:0; min-height:44px; font-size:16px !important;/,'SPV area audit controls must be touch-friendly and fit mobile width');
+assert.match(html,/#audit-area-inputs > div button \{ width:100%; min-height:44px; grid-column:1 \/ -1; \}/,'Audit Area submit action must be full-width on mobile');
+assert.match(html,/#individual-audit-bars > \* \{ min-width:0; \}/,'individual audit cards must shrink without horizontal overflow on mobile');
 assert.match(html,/width:\s*176px/,'desktop navigation must use a fixed side rail');
 assert.match(html,/function buildRoleNav\s*\(/,'existing role navigation behavior must remain wired');
 const domIds=[...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match=>match[1]);
