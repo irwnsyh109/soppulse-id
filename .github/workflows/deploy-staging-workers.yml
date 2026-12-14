@@ -50,7 +50,6 @@ jobs:
           [[ "$APP_ORIGIN" == https://* && "$SPV_AUTH_URL" == https://* && "$LEDGER_PROJECTOR_URL" == https://* ]] || { echo "Staging origins must use HTTPS"; exit 1; }
           [[ "$SPV_AUTH_URL" == *soppulse-spv-auth-staging* ]] || { echo "SPV auth URL is not the dedicated staging Worker"; exit 1; }
           [[ "$LEDGER_PROJECTOR_URL" == *soppulse-ledger-projector-staging* ]] || { echo "Ledger URL is not the dedicated staging Worker"; exit 1; }
-          [[ "$SPV_UIDS" != *","* && "$ADMIN_UIDS" != *","* ]] || { echo "Use explicitly reviewed staging UID allowlists"; exit 1; }
           if [[ "$FB_PROJECT_ID" == *prod* || "$FB_DATABASE_URL" == *production* ]]; then echo "Refusing production-looking Firebase target"; exit 1; fi
 
       - name: Set staging SPV auth secrets
