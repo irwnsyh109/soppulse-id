@@ -215,6 +215,15 @@ export default {
       let data;try{data=await response.json();}catch(_){return json({ok:false,error:'OperationalStore returned an invalid status response'},503,origin||allowedOrigin);}
       return json(data,response.status,origin||allowedOrigin);
     }
+    if(url.pathname==='/api/spv/operations/employee-audit-state'&&request.method==='POST'){
+      const auth=await authorizeSpvRequest(request,env);
+      if(!auth.ok)return json({ok:false,error:auth.reason},auth.status,origin||allowedOrigin);
+      let input;try{input=await jsonBody(request,8192);}catch(error){return json({ok:false,error:error.message},error.status||400,origin||allowedOrigin);}
+      if(!SESSION_ID_RE.test(String(input.sessionId||''))||!Number.isSafeInteger(Number(input.generation))||Number(input.generation)<1||!Array.isArray(input.employeeIds)||input.employeeIds.length>200||input.employeeIds.some(id=>typeof id!=='string'||!/^[A-Za-z0-9_-]{3,20}$/.test(id)))return json({ok:false,error:'Invalid employee audit-state read request'},400,origin||allowedOrigin);
+      const result=await sessionRequest(env,auth.uid,{operation:'employee-audit-state-read',sessionId:input.sessionId,generation:Number(input.generation),employeeIds:input.employeeIds});
+      if(!result.ok)return json({ok:false,error:result.error||'Employee audit state unavailable'},result.status||503,origin||allowedOrigin);
+      return json({ok:true,records:result.records||{},serverTime:result.serverTime},200,origin||allowedOrigin);
+    }
     const routes = new Set(['/api/spv/session/claim','/api/spv/session/heartbeat','/api/spv/session/check','/api/spv/session/release','/api/spv/ledger/commit','/api/spv/ledger/reset','/api/spv/ledger/reset/complete','/api/spv/operations/commit']);
     if (!routes.has(url.pathname) || request.method !== 'POST') return json({ok:false,error:'Not found'},404);
     const auth = await authorizeSpvRequest(request,env);
