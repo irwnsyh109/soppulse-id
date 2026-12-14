@@ -128,13 +128,13 @@ const operationalPatchEnd=html.indexOf('\n}',operationalPatchStart);
 assert.ok(operationalPatchStart>=0&&operationalPatchEnd>operationalPatchStart);
 assert.ok(html.slice(operationalPatchStart,operationalPatchEnd).includes('delete patch.checks'),'generic employee writes must not overwrite command-owned checks');
 assert.ok(html.includes('retain its server-projected records'),'syncEmp must preserve operational Audit Area state');
-const quizSubmitStart=html.indexOf('async function submitPopQuiz()');
-const quizSubmitEnd=html.indexOf('async function retryPendingPopQuizLedger',quizSubmitStart);
-assert.ok(quizSubmitStart>=0&&quizSubmitEnd>quizSubmitStart,'Pop Quiz submit and retry handlers must exist');
-const quizSubmitCode=html.slice(quizSubmitStart,quizSubmitEnd);
-assert.ok(!quizSubmitCode.includes('getRules().pts'),'Pop Quiz client must not calculate authoritative points from local rules');
-assert.ok(quizSubmitCode.includes('points:null'),'pending Pop Quiz history must not display an unverified client-side point estimate');
-assert.ok(quizSubmitCode.includes('ledgerResult.event?.delta'),'Pop Quiz displayed points must come from the committed server Ledger event');
+const quizPendingDisplayStart=html.indexOf('async function submitPopQuiz()');
+const quizPendingDisplayEnd=html.indexOf('async function retryPendingPopQuizLedger',quizPendingDisplayStart);
+assert.ok(quizPendingDisplayStart>=0&&quizPendingDisplayEnd>quizPendingDisplayStart,'Pop Quiz submit and retry handlers must exist');
+const quizPendingDisplayCode=html.slice(quizPendingDisplayStart,quizPendingDisplayEnd);
+assert.ok(!quizPendingDisplayCode.includes('getRules().pts'),'Pop Quiz client must not calculate authoritative points from local rules');
+assert.ok(quizPendingDisplayCode.includes('points:null'),'pending Pop Quiz history must not display an unverified client-side point estimate');
+assert.ok(quizPendingDisplayCode.includes('ledgerResult.event?.delta'),'Pop Quiz displayed points must come from the committed server Ledger event');
 assert.ok(html.includes('Menunggu validasi poin'),'pending Pop Quiz history must clearly distinguish unverified points from committed points');
 const areaUiStart=html.indexOf('id="area-attribution"');
 const areaUiEnd=html.indexOf('</select>',areaUiStart);
@@ -201,12 +201,12 @@ assert.ok(!approveSignupCode.includes('firebaseDb.ref(P_MEMBERS'),'signup approv
 assert.ok(!approveSignupCode.includes('firebaseDb.ref(P_PENDING'),'signup approval must not directly delete pending registration from the browser');
 
 
-const quizSubmitStart=html.indexOf('async function submitPopQuiz() {');
-const quizSubmitEnd=html.indexOf('\nasync function retryPendingPopQuizLedger',quizSubmitStart);
-assert.ok(quizSubmitStart>=0&&quizSubmitEnd>quizSubmitStart,'Pop Quiz submit handler must exist');
-const quizSubmitCode=html.slice(quizSubmitStart,quizSubmitEnd);
-assert.ok(quizSubmitCode.includes("queueAssessmentHistory(emp,'pop_quiz')"),'Pop Quiz history must use the lease-fenced assessment mutation');
-assert.ok(!quizSubmitCode.includes('firebaseDb.ref('),'Pop Quiz submit must not write employee assessment data directly from the browser');
+const quizPendingDisplayStart=html.indexOf('async function submitPopQuiz() {');
+const quizPendingDisplayEnd=html.indexOf('\nasync function retryPendingPopQuizLedger',quizPendingDisplayStart);
+assert.ok(quizPendingDisplayStart>=0&&quizPendingDisplayEnd>quizPendingDisplayStart,'Pop Quiz submit handler must exist');
+const quizPendingDisplayCode=html.slice(quizPendingDisplayStart,quizPendingDisplayEnd);
+assert.ok(quizPendingDisplayCode.includes("queueAssessmentHistory(emp,'pop_quiz')"),'Pop Quiz history must use the lease-fenced assessment mutation');
+assert.ok(!quizPendingDisplayCode.includes('firebaseDb.ref('),'Pop Quiz submit must not write employee assessment data directly from the browser');
 
 const auditSaveStart=html.indexOf('async function saveIndividualAuditDraft(){');
 const auditSaveEnd=html.indexOf('\nasync function retryPendingIndividualAuditLedger',auditSaveStart);
