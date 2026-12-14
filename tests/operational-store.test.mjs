@@ -378,6 +378,17 @@ const auditStateMutation={eventId:'employee-audit-state-0001',command:'update_em
 const auditStateQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:auditStateMutation});
 assert.equal(auditStateQueued.status,200,'active lease may enqueue a revisioned employee audit-state mutation');
 assert.equal(auditStateQueued.body.event.payload.revision,1,'server must assign the next audit-state revision');
+const recoveredAuditState=await call({operation:'employee-audit-state-read',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeIds:['EMP001','EMP002']});
+assert.equal(recoveredAuditState.status,200,'active SPV lease may recover authoritative employee audit state');
+assert.equal(recoveredAuditState.body.records.EMP001.revision,1);
+assert.equal(recoveredAuditState.body.records.EMP001.state.areaFindings[0].id,auditStateMutation.payload.state.areaFindings[0].id);
+assert.equal(recoveredAuditState.body.records.EMP001.state.areaFindings[0].ledgerStatus,'pending','pending Ledger retry state must survive a new client session');
+assert.equal(recoveredAuditState.body.records.EMP001.state.areaImprovements[0].ledgerStatus,'pending');
+assert.equal(recoveredAuditState.body.records.EMP002,undefined,'unknown employee IDs must not disclose another record');
+const staleAuditStateRead=await call({operation:'employee-audit-state-read',uid:uidA,sessionId:stale.sessionId,generation:stale.generation,employeeIds:['EMP001']});
+assert.equal(staleAuditStateRead.status,409,'stale SPV session cannot read employee audit state');
+const badAuditStateRead=await call({operation:'employee-audit-state-read',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeIds:Array(201).fill('EMP001')});
+assert.equal(badAuditStateRead.status,400,'audit-state recovery must enforce a bounded employee batch');
 const auditStateReplay=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:auditStateMutation});
 assert.equal(auditStateReplay.status,200,'identical employee audit-state retry must be idempotent');
 assert.equal(auditStateReplay.body.duplicate,true);
