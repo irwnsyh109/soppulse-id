@@ -2015,12 +2015,12 @@ function setMode(mode) {
   const employeeModes = ['leaderboard','employee','monthly','performance','requests','profile'];
   const guestModes = ['leaderboard'];
   const adminMode = Object.prototype.hasOwnProperty.call(ADMIN_NAV_TARGETS,mode);
-  if (adminMode && !(userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional)) {
+  if (adminMode && !(userRole === 'spv' && isSpvUnlocked && isAdminRole())) {
     showToast('Menu Admin memerlukan sesi Admin Firebase yang terverifikasi.','warning'); return;
   }
   if (userRole === 'guest' && !guestModes.includes(mode)) { showToast('Mode pengunjung hanya dapat melihat leaderboard demo.', 'info'); return; }
   if (userRole === 'employee' && !employeeModes.includes(mode)) { requestSpvAccess(mode); return; }
-  if (mode === 'admin-settings' && !(userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional)) { requestSpvAccess(mode); return; }
+  if (mode === 'admin-settings' && !(userRole === 'spv' && isSpvUnlocked && isAdminRole())) { requestSpvAccess(mode); return; }
   spViewOverride = adminMode ? mode : '';
   currentMode = adminMode ? ADMIN_NAV_TARGETS[mode] : mode;
   document.body.dataset.soppulseMode = mode;
@@ -2099,10 +2099,10 @@ function applyLayoutMode() {
   if (mode === 'roster') ros.classList.remove('hidden');
   if (mode === 'employee' || mode === 'requests' || mode === 'profile') emp.classList.remove('hidden');
   if (mode === 'performance') perf.classList.remove('hidden');
-  if (rawMode === 'admin-settings' && admin && userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional) admin.classList.remove('hidden');
-  if (rawMode === 'admin-security' && security && userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional) security.classList.remove('hidden');
-  if (rawMode === 'admin-access' && access && userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional) access.classList.remove('hidden');
-  if (rawMode === 'admin-users' && users && userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional) users.classList.remove('hidden');
+  if (rawMode === 'admin-settings' && admin && userRole === 'spv' && isSpvUnlocked && isAdminRole()) admin.classList.remove('hidden');
+  if (rawMode === 'admin-security' && security && userRole === 'spv' && isSpvUnlocked && isAdminRole()) security.classList.remove('hidden');
+  if (rawMode === 'admin-access' && access && userRole === 'spv' && isSpvUnlocked && isAdminRole()) access.classList.remove('hidden');
+  if (rawMode === 'admin-users' && users && userRole === 'spv' && isSpvUnlocked && isAdminRole()) users.classList.remove('hidden');
 
   grid.className = 'grid grid-cols-1 gap-4 sm:gap-5 items-start';
   spv.className = (mode === 'spv' ? '' : 'hidden') + ' bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden';
@@ -2151,7 +2151,7 @@ function buildRoleNav() {
   document.body.classList.toggle('sp-has-nav', ready);
   if (!ready) { nav.style.display = 'none'; nav.innerHTML = ''; closeMoreMenu(); return; }
   nav.style.display = '';
-  const isAdmin = userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional;
+  const isAdmin = userRole === 'spv' && isSpvUnlocked && isAdminRole();
   if (!isAdmin && String(spViewOverride).startsWith('admin-')) { spViewOverride=''; currentMode='leaderboard'; }
   const items = isEmployee ? [
     ['leaderboard','⌂','Beranda'],['employee','◷','Absensi'],['performance','↗','Skor'],['requests','▤','Pengajuan'],['profile','◎','Profil']
@@ -2330,7 +2330,7 @@ async function runZeroScoreResetMigration(){
   try{
     if(!window.confirm('Reset seluruh skor lama dan mulai semua karyawan dari 0 poin? Tindakan ini menghapus riwayat penilaian lama dan tidak dapat dibatalkan.'))return;
     if(window.prompt('Ketik RESET SKOR 0 untuk melanjutkan:')!=='RESET SKOR 0')return;
-    if(!firebaseDb||!firebaseAuth?.currentUser||!isAdminSession||adminProvisional||userRole!=='spv'||!isSpvUnlocked)
+    if(!firebaseDb||!firebaseAuth?.currentUser||!isAdminRole()||userRole!=='spv'||!isSpvUnlocked)
       throw new Error('Login Admin Firebase diperlukan. Akun SPV biasa tidak memiliki izin reset.');
     if(!spvLease||!await validateSpvLease())throw new Error('Session Lease SPV tidak valid. Login ulang sebelum reset.');
     const adminSnap=await firebaseDb.ref(P_ADMINS+'/'+firebaseAuth.currentUser.uid).get();
@@ -2378,7 +2378,7 @@ function applyZeroScoreResetAccess(){
   const button=$('btn-zero-score-reset');
   if(!button)return;
   const completed=meta?.scoreReset?.status==='completed';
-  button.disabled=completed||!(firebaseDb&&isAdminSession&&!adminProvisional&&userRole==='spv'&&isSpvUnlocked);
+  button.disabled=completed||!(firebaseDb&&isAdminRole()&&userRole==='spv'&&isSpvUnlocked);
   const status=$('score-reset-status');
   if(status&&completed)status.textContent='Reset skor versi '+ZERO_SCORE_RESET_VERSION+' sudah selesai. Semua saldo dimulai dari 0.';
 }
@@ -2401,7 +2401,7 @@ function setupAdminUsersPanel() {
 }
 function renderAdminUsersPanel() {
   const root=$('admin-users-list');if(!root)return;
-  const allowed=userRole==='spv'&&isSpvUnlocked&&isAdminSession&&!adminProvisional;
+  const allowed=userRole==='spv'&&isSpvUnlocked&&isAdminRole();
   if(!allowed){root.innerHTML='<p class="text-xs text-amber-700">Sesi Admin terverifikasi diperlukan.</p>';return;}
   const all=empList().slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'id'));
   const divisions=[...new Set(all.map(e=>String(e.division||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
@@ -2555,7 +2555,7 @@ async function refreshDisabledEmployeeArchives(){
   finally{if(button)button.disabled=false;}
 }
 async function reopenRejectedSignupFromPanel(){
-  if(userRole!=='spv'||!isSpvUnlocked||!isAdminSession||adminProvisional||!canPush())return showToast('Pembukaan ulang hanya tersedia pada sesi Admin terverifikasi.','warning');
+  if(userRole!=='spv'||!isSpvUnlocked||!isAdminRole()||!canPush())return showToast('Pembukaan ulang hanya tersedia pada sesi Admin terverifikasi.','warning');
   const employeeId=String($('admin-reopen-empid')?.value||'').trim().toUpperCase(),employeeUid=String($('admin-reopen-uid')?.value||'').trim(),name=String($('admin-reopen-name')?.value||'').trim(),division=String($('admin-reopen-division')?.value||'').trim();
   if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!/^[A-Za-z0-9_-]{8,128}$/.test(employeeUid)||name.length<2||name.length>60||division.length<2||division.length>80)return showToast('Periksa Employee ID, UID, nama, dan divisi.','warning');
   if(!window.confirm('Buka kembali pendaftaran '+employeeId+' untuk UID yang sama? Status menjadi pending dan tetap memerlukan persetujuan Admin.'))return;
@@ -2785,7 +2785,7 @@ function renderAnnouncementBoard() {
   const hasAccess = (userRole === 'spv' && isSpvUnlocked && !!spvLease) ||
     (userRole === 'employee' && !!selfEmpId && isEmpUser(currentUser));
   if (board) board.classList.toggle('hidden', !hasAccess);
-  const canManage = userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional && !!currentUser && !currentUser.isAnonymous;
+  const canManage = userRole === 'spv' && isSpvUnlocked && isAdminSession && !!spvLease && !!currentUser && !currentUser.isAnonymous;
   if (editor) editor.classList.toggle('hidden', !canManage);
   const audienceRole = userRole === 'employee' ? 'employee' : 'spv_admin';
   const rows = Object.values(announcements || {}).filter(row =>
@@ -3227,7 +3227,7 @@ async function decideAppeal(id, ok) {
 
 /* ---------- signup queue ---------- *//* ---------- signup queue ---------- */
 function attachPendingListener() {
-  if (!firebaseDb || !isAdminSession) return;
+  if (!firebaseDb || !isAdminRole()) return;
   try { pendingListener?.off(); } catch(_) {}
   pendingListener = firebaseDb.ref(P_PENDING);
   pendingListener.on('value', snap => applyPending(snap.val()), e => { sync.lastErr = 'Antrean registrasi: ' + fbErr(e); updateNetBadge(); });
@@ -3245,7 +3245,7 @@ function applyPending(v) {
 function renderSignupQueue() {
   const list = $('signup-list'), count = $('signup-count');
   if (!list) return;
-  if (!isAdminSession || adminProvisional || userRole !== 'spv' || !isSpvUnlocked) {
+  if (!isAdminRole() || userRole !== 'spv' || !isSpvUnlocked) {
     if (count) count.textContent = '';
     const u = firebaseAuth?.currentUser;
     list.innerHTML = !firebaseDb ? '<p class="text-[11px] text-emerald-800">Firebase belum tersambung.</p>'
@@ -3276,7 +3276,7 @@ function renderSignupQueue() {
 }
 
 async function approveSignup(empId, ok) {
-  if (!isAdminSession || adminProvisional || !firebaseDb) { showToast('Butuh sesi admin Firebase SPV yang sudah terverifikasi.', 'warning'); return false; }
+  if (!isAdminRole() || !firebaseDb) { showToast('Butuh sesi admin Firebase SPV yang sudah terverifikasi.', 'warning'); return false; }
   const id=String(empId||''),p=pendingSignups[id];
   if (!p || !p.uid || signupDecisionQueued.has(id)) return false;
   signupDecisionQueued.add(id);
@@ -3305,7 +3305,7 @@ async function approveSignup(empId, ok) {
 }
 
 async function approveAllSignups() {
-  if (!isAdminSession) { showToast('Butuh login admin Firebase.', 'warning'); return; }
+  if (!isAdminRole()) { showToast('Butuh login admin Firebase.', 'warning'); return; }
   const ids = Object.keys(pendingSignups || {});
   if (!ids.length) return;
   const yes = await openConfirm('Setujui semua?', ids.length + ' pendaftaran akan disetujui.');
@@ -3371,7 +3371,7 @@ function openEmployeeModal(id) {
   const emp = findEmp(id); if (!emp) return;
   const b = scoreBreakdown(emp), checked = !!todayAttendanceByEmp[id];
   const box = $('modal-content'); if (!box) return;
-  const canEdit=isAdminSession&&!adminProvisional&&userRole==='spv'&&isSpvUnlocked;
+  const canEdit=isAdminSession&&userRole==='spv'&&isSpvUnlocked&&!!spvLease;
   box.innerHTML = '<div class="flex items-start justify-between gap-2 mb-3"><div class="min-w-0"><p class="text-[11px] font-bold text-indigo-700">' + escapeHtml(emp.id) + ' • ' + escapeHtml(emp.division) + '</p><h3 class="text-lg font-extrabold text-slate-900 truncate">' + escapeHtml(emp.name) + '</h3></div><button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 font-bold shrink-0">✕</button></div>' +
     '<div class="grid grid-cols-3 gap-2 text-center mb-3"><div class="p-2 rounded-xl bg-slate-50 border"><p class="text-[10px] text-slate-500">Dasar</p><p class="text-base font-black">' + b.base + '</p></div><div class="p-2 rounded-xl bg-slate-50 border"><p class="text-[10px] text-slate-500">Delta</p><p class="text-base font-black ' + (b.delta>=0?'text-emerald-600':'text-rose-600') + '">' + (b.delta>=0?'+':'') + b.delta + '</p></div><div class="p-2 rounded-xl bg-indigo-50 border border-indigo-200"><p class="text-[10px] text-indigo-700">Skor</p><p class="text-base font-black text-indigo-700">' + (checked?b.score:'—') + '</p></div></div>' +
     '<div class="space-y-1 text-[11px] text-slate-600"><p>Kehadiran: <b>' + (checked?'Check-in terverifikasi':'Belum check-in') + '</b></p><p>Waktu check-in: <b>' + (checked?escapeHtml(emp.checkIn || '—'):'—') + '</b></p><p>Area kotor: <b>' + b.checks.dirtyCount + '</b> • Quiz ✓: <b>' + b.checks.quizPassCount + '</b> • Quiz ✗: <b>' + b.checks.quizFailCount + '</b></p></div>' +
@@ -3380,7 +3380,7 @@ function openEmployeeModal(id) {
   $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
 }
 async function saveEmployeeProfile(id) {
-  if(!isAdminSession||adminProvisional||userRole!=='spv'||!isSpvUnlocked||!canPush()) {
+  if(!isAdminSession||userRole!=='spv'||!isSpvUnlocked||!canPush()) {
     showToast('Sesi Admin dan Session Lease aktif diperlukan.','warning');return false;
   }
   const emp=findEmp(id);if(!emp)return false;
@@ -3419,12 +3419,12 @@ window.closeEmployeeModal = closeEmployeeModal;
 function startDailyRolloverWatch() {
   if (rolloverTimerStarted) return;
   rolloverTimerStarted = true;
-  setInterval(() => { if (isAdminSession && meta.date !== todayKey()) maybeRolloverDay(); }, 30000);
+  setInterval(() => { if (isAdminRole() && meta.date !== todayKey()) maybeRolloverDay(); }, 30000);
 }
 async function maybeRolloverDay() {
   // The scheduled Worker is the sole rollover writer. The browser only observes
   // the authoritative WIB date and refreshes its read model after the server commits.
-  if (!isAdminSession || !firebaseDb || rolloverBusy) return;
+  if (!isAdminRole() || !firebaseDb || rolloverBusy) return;
   const nextDate = todayKey();
   const priorDate = String(meta.date || '');
   if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(priorDate) || priorDate >= nextDate) return;
@@ -3633,7 +3633,7 @@ function exportArchivesJson() {
   if (!canExportOperationalData()) return;
   const data = { schemaVersion: 2, app: 'SOPPulse', exportedAt: new Date().toISOString(),
     meta, employees, logs, requests, appeals, teamLedgerReports,
-    pendingSignups: isAdminSession ? pendingSignups : undefined,
+    pendingSignups: isAdminRole() ? pendingSignups : undefined,
     monthlyArchives: Object.keys(localStorage).filter(k => k.startsWith(LS_MONTH(''))).reduce((o,k)=>{ try{o[k]=JSON.parse(localStorage.getItem(k));}catch(_){} return o; },{})
   };
   downloadBlob(`soppulse_archive_${todayKey()}.json`, JSON.stringify(data, null, 2), 'application/json');
@@ -3693,7 +3693,7 @@ function renderIndividualAuditEmpty(){
   const root=$('individual-audit-bars'); if(!root)return;
   const total=$('individual-audit-total'); if(total)total.textContent='0';
   const [text,action,label] = !firebaseDb ? ['Perangkat ini belum tersambung ke Firebase, jadi data karyawan belum dimuat.',"spNavigate('admin-settings')",'⚙ Buka Pengaturan Firebase']
-    : !isAdminSession ? ['Login admin SPV diperlukan untuk menilai dan menyimpan audit.','openLoginModal()','🔐 Login admin SPV']
+    : !isAdminSession ? ['Login SPV atau Admin diperlukan untuk menilai dan menyimpan audit.','openLoginModal()','🔐 Login SPV / Admin']
     : ['Belum ada karyawan, atau data masih dimuat.',"refreshData('all')",'🔄 Muat ulang data'];
   root.innerHTML=`<div class="rounded-2xl border border-dashed border-violet-300 bg-white p-4 text-center"><p class="text-xs text-slate-600 mb-3">Bar penilaian tampil setelah karyawan tersedia. ${text}</p><button type="button" onclick="${action}" class="px-4 py-3 rounded-xl bg-violet-600 text-white text-xs font-bold">${label}</button></div>`;
 }
@@ -3925,7 +3925,7 @@ async function saveRules() {
 
 /* ---------- destructive ---------- *//* ---------- destructive ---------- */
 async function deleteEmployee(id) {
-  if (userRole !== 'spv' || !isAdminSession || adminProvisional || !isSpvUnlocked || !canPush()) {
+  if (userRole !== 'spv' || !isAdminRole() || !isSpvUnlocked || !canPush()) {
     showToast('Penghapusan profil hanya dapat dilakukan Admin dengan sesi terverifikasi.', 'warning');
     return;
   }
@@ -4365,7 +4365,7 @@ function makeEmployeeQrToken() {
 }
 async function ensureEmployeeQrToken(forceNew = false) {
   if (!firebaseDb || !dbConnected) throw new Error('Firebase Realtime Database belum terhubung.');
-  if (!isAdminSession || adminProvisional || !currentUser || currentUser.isAnonymous) {
+  if (!isAdminSession || !currentUser || currentUser.isAnonymous || !spvLease) {
     throw new Error('Login menggunakan akun admin Firebase SPV terlebih dahulu. PIN SPV saja belum cukup untuk memperbarui QR.');
   }
   const ref = firebaseDb.ref(P_EMP_QR);
@@ -5179,7 +5179,7 @@ async function refreshTodayAttendance() {
 }
 function attachRealtimeListeners() {
   if (!firebaseDb) return;
-  if (isAdminSession) startDailyRolloverWatch();
+  if (isAdminRole()) startDailyRolloverWatch();
   realtimeRefs.forEach(r => { try { r.off(); } catch(_) {} });
   realtimeRefs = []; lastMetaDateSeen = '';
   const serverClockRef = firebaseDb.ref('.info/serverTimeOffset');
@@ -5267,11 +5267,11 @@ function attachRealtimeListeners() {
 /* Listener dipasang ulang setiap identitas/hak auth berubah (listener yang ditolak Rules tidak hidup lagi sendiri). */
 function syncListenersToAuth() {
   if (!firebaseDb) return;
-  const sig = (lastAuthUid || '-') + '|' + (isAdminSession ? 'A' : 'U');
+  const sig = (lastAuthUid || '-') + '|' + (authRole || 'U');
   if (sig === listenSig) return;
   listenSig = sig;
   attachRealtimeListeners();
-  if (isAdminSession) attachPendingListener();
+  if (isAdminRole()) attachPendingListener();
   else { try { pendingListener?.off(); } catch(_) {} pendingListener = null; }
 }
 
