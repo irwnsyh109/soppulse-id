@@ -72,6 +72,18 @@ jobs:
           print(f"Found {sum(bool(s.strip()) for s in scripts)} v13 inline script block(s)")
           PY
           node --check /tmp/soppulse-v13-inline.js
+      - name: Run v13 responsive browser smoke test
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/soppulse-v13-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for attempt in {1..20}; do
+            if curl --silent --fail http://127.0.0.1:4173/soppulse-v13.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/v13-browser-smoke.mjs
       - name: Check Firebase Rules security structure
         run: node tests/security-rules.js
       - name: Check expected feature wiring
