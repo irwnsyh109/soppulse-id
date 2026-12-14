@@ -3076,7 +3076,15 @@ function downloadBlob(name, content, mime = 'text/plain') {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function toCSV(rows) {
-  return rows.map(r => r.map(c => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const cell = value => {
+    const isNumber = typeof value === 'number' && Number.isFinite(value);
+    let text = String(value ?? '');
+    // Prevent spreadsheet formula execution from untrusted text fields.
+    if (!isNumber && /^[\u0000-\u0020]*[=+\-@]/.test(text)) text = "'" + text;
+    return \`"\${text.replace(/"/g, '""')}"\`;
+  };
+  // UTF-8 BOM keeps Indonesian names readable in desktop spreadsheet apps.
+  return '\uFEFF' + rows.map(r => r.map(cell).join(',')).join('\r\n');
 }
 function exportLeaderboardCsv() {
   const list = getSortedEmployees();
