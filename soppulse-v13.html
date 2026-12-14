@@ -185,6 +185,10 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
   #panel-leaderboard td:nth-child(3),#panel-monthly td:nth-child(3) { display:none; }
   #panel-inbox #inbox-queues { grid-template-columns:minmax(0,1fr); }
   #report-tools { align-items:flex-start; }
+  #report-team-ledger > div:first-child > div:last-child { display:flex; flex:1 1 100%; flex-wrap:wrap; min-width:0; }
+  #report-team-ledger > div:first-child > div:last-child button { flex:1 1 130px; min-width:0; white-space:normal; }
+  #report-team-ledger-list { max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+  #report-team-ledger-list table { min-width:480px; }
   #guest-checkin-btn { display:none !important; }
   #panel-spv,#panel-employee-att,#panel-performance,#panel-monthly,#panel-roster,#panel-analytics,#panel-admin-settings { border-radius:16px; }
   #employee-modal,#spv-pin-modal,#login-modal { align-items:flex-end !important; padding:8px !important; }
