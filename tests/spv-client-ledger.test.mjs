@@ -147,7 +147,7 @@ for(const [name,fn,type] of [['Audit Area','addAreaFinding','audit_area'],['Perb
   assert.ok(code.includes('attributionScope});'),name+' must send attribution to the server Ledger');
 }
 const retryAreaStart=html.indexOf('async function retryAreaLedger(kind,id)');
-const retryAreaEnd=html.indexOf('\nfunction removeAreaImprovement',retryAreaStart);
+const retryAreaEnd=html.indexOf('function removeAreaImprovement',retryAreaStart);
 assert.ok(retryAreaStart>=0&&retryAreaEnd>retryAreaStart,'pending Area Ledger retry must exist');
 const retryAreaCode=html.slice(retryAreaStart,retryAreaEnd);
 assert.ok(retryAreaCode.includes('eventId:row.id'),'Area retry must reuse the stable event ID to prevent duplicate points');
