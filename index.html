@@ -1275,8 +1275,9 @@ const FIREBASE_RULES = `{
       }
     },
     "soppulse_members_v11": {
+      ".read": "${OPERATOR_COND}",
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || ${ADMIN_COND})",
+        ".read": "auth != null && (auth.uid === $uid || ${OPERATOR_COND})",
         ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && !data.exists() && newData.child('status').val() === 'pending')",
         ".validate": "newData.hasChildren(['status','empId','ts'])"
       }
