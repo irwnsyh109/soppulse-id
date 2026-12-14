@@ -4554,6 +4554,40 @@ async function restoreEmployeeAuditStates() {
     lsSet(LS_EMP(employeeId),emp);
   }
 }
+async function recoverPendingAreaLedger() {
+  if(!spvLease||!canPush())return {recovered:0,remaining:0};
+  let recovered=0,remaining=0;
+  for(const emp of Object.values(employees||{})){
+    if(!emp||!EMP_ID_RE.test(String(emp.id||'')))continue;
+    emp.checks=defaultChecks(emp.checks);
+    const pending=[
+      ...emp.checks.areaFindings.map(row=>({kind:'audit_area',row})),
+      ...emp.checks.areaImprovements.map(row=>({kind:'area_improvement',row}))
+    ].filter(item=>item.row&&item.row.ledgerStatus!=='committed');
+    for(const item of pending){
+      const row=item.row,pendingState=JSON.parse(JSON.stringify(emp.checks));
+      try{
+        const scoreDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Number(row.ts)||Date.now()));
+        const result=await commitSpvLedgerEvent({
+          eventId:String(row.id),employeeId:String(emp.id),type:item.kind,scoreDate,
+          division:row.division,brand:row.brand,severity:row.severity,
+          attributionScope:row.attributionScope||'individual'
+        });
+        row.ledgerStatus='committed';
+        row.ledgerDelta=Number(result.event?.delta)||0;
+        await commitEmployeeAuditState(emp,pendingState);
+        recovered++;
+      }catch(error){
+        emp.checks=pendingState;
+        lsSet(LS_EMP(emp.id),emp);
+        remaining++;
+        // Revision conflicts require a fresh server read before another write for this employee.
+        break;
+      }
+    }
+  }
+  return {recovered,remaining};
+}
 /* ---------- refresh ---------- */
 async function refreshData(what = 'all') {
   if (refreshing) return;
@@ -4580,9 +4614,10 @@ async function refreshData(what = 'all') {
       appeals = [...serverEmployeeRequests, ...serverLegacyAppeals].sort((a,b) => safeNumber(b.ts,0)-safeNumber(a.ts,0));
       sync.lastOk = Date.now();
     }
-    if (spvLease) await restoreEmployeeAuditStates();
+    let areaRecovery={recovered:0,remaining:0};
+    if (spvLease) { await restoreEmployeeAuditStates(); areaRecovery=await recoverPendingAreaLedger(); }
     renderApp();
-    showToast('Data diperbarui.', 'success');
+    showToast(areaRecovery.recovered||areaRecovery.remaining ? 'Refresh selesai. '+areaRecovery.recovered+' transaksi Area dipulihkan'+(areaRecovery.remaining?' • '+areaRecovery.remaining+' masih pending, aman untuk dicoba ulang.':'.') : 'Data diperbarui.', areaRecovery.remaining?'warning':'success');
   } catch (e) {
     showToast('Gagal refresh: ' + fbErr(e), 'warning');
   } finally {
