@@ -4,8 +4,6 @@ SOPPulse is a mobile-first retail operations prototype.
 
 - **Primary app entrypoint:** `index.html` (SOPPulse v13)
 - **Public URL:** https://irwnsyh109.github.io/soppulse-id/
-- **Previous v14.1 snapshot:** `legacy-v14.1.html`
-- **v13 source snapshot:** `soppulse-v13.html`
 - **Prototype handoff and release gates:** [docs/PROTOTYPE-V13-HANDOFF.md](docs/PROTOTYPE-V13-HANDOFF.md)
 - **Worker architecture:** [workers/README.md](workers/README.md)
 - **SPV session deployment guide:** [docs/SPV-SESSION-DEPLOYMENT.md](docs/SPV-SESSION-DEPLOYMENT.md)
