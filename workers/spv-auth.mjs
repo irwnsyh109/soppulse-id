@@ -288,7 +288,7 @@ export default {
       let input;try{input=await jsonBody(request,4096);}catch(error){return json({ok:false,error:error.message},error.status||400,origin||allowedOrigin);}
       const action=String(input.action||'read');
       let result;
-      if(action==='read')result=await sessionRequest(env,auth.uid,{operation:'online-quiz-read'});
+      if(action==='read')result=await sessionRequest(env,auth.uid,{operation:'online-quiz-admin-read'});
       else if(action==='publish')result=await sessionRequest(env,auth.uid,{operation:'online-quiz-publish',sessionId:input.sessionId,generation:input.generation,quiz:input.quiz});
       else if(action==='results')result=await sessionRequest(env,auth.uid,{operation:'online-quiz-results-read',sessionId:input.sessionId,generation:input.generation,quizId:input.quizId});
       else return json({ok:false,error:'Unknown SPV quiz action'},400,origin||allowedOrigin);
