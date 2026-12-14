@@ -4604,12 +4604,14 @@ async function restoreEmployeeAuditStates() {
   }
   for(const [employeeId,record] of Object.entries(records)){
     const emp=employees[employeeId],state=record?.state,revision=Number(record?.revision);
-    if(!emp||!state||typeof state!=='object'||!Number.isSafeInteger(revision)||revision<0)continue;
+    if(!emp||(state&&typeof state!=='object')||!Number.isSafeInteger(revision)||revision<0)continue;
     emp.checks=defaultChecks(emp.checks);
-    emp.checks.dirtyCount=Math.max(0,Math.min(50,Math.trunc(safeNumber(state.dirtyCount,0))));
-    emp.checks.areaFindings=defaultChecks({areaFindings:state.areaFindings}).areaFindings;
-    emp.checks.areaImprovements=defaultChecks({areaImprovements:state.areaImprovements}).areaImprovements;
-    emp.operationalAuditRevision=revision;
+    if(state){
+      emp.checks.dirtyCount=Math.max(0,Math.min(50,Math.trunc(safeNumber(state.dirtyCount,0))));
+      emp.checks.areaFindings=defaultChecks({areaFindings:state.areaFindings}).areaFindings;
+      emp.checks.areaImprovements=defaultChecks({areaImprovements:state.areaImprovements}).areaImprovements;
+      emp.operationalAuditRevision=revision;
+    }
     const assessments=record?.assessments&&typeof record.assessments==='object'?record.assessments:{};
     if(assessments.individual_audit&&Array.isArray(assessments.individual_audit.history)){
       emp.checks.individualAuditHistory=assessments.individual_audit.history.slice(-100);
