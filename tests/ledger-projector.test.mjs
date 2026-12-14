@@ -639,6 +639,12 @@ try{
       await assert.rejects(()=>projectTeamBalance('https://soppulse-beta-12345-default-rtdb.firebaseio.com','firebase-oauth-token',event('team-event-jan-000003','2027-01-01',7,3,13,7)),/version collision/,'same team version with a different lifetime balance must fail closed');
       stored={...stored,ledgerBalance:13,dailyBalances:{...stored.dailyBalances,'2027-01-01':8}};
       await assert.rejects(()=>projectTeamBalance('https://soppulse-beta-12345-default-rtdb.firebaseio.com','firebase-oauth-token',event('team-event-jan-000003','2027-01-01',7,3,13,7)),/version collision/,'same team version with a different daily balance must fail closed');
+      stored={...stored,ledgerBalance:13,dailyBalances:{...stored.dailyBalances,'2027-01-01':7},monthlyBalances:{'2027-01':'corrupt'}};
+      await assert.rejects(()=>projectTeamBalance('https://soppulse-beta-12345-default-rtdb.firebaseio.com','firebase-oauth-token',event('team-event-jan-000003','2027-01-01',7,3,13,7)),/monthly balance entry is invalid/,'same-version replay must not hide a malformed monthly rollup');
+      stored={...stored,monthlyBalances:{'2027-01':7},dailyBalances:[]};
+      await assert.rejects(()=>projectTeamBalance('https://soppulse-beta-12345-default-rtdb.firebaseio.com','firebase-oauth-token',event('team-event-jan-000003','2027-01-01',7,3,13,7)),/daily balance map is invalid/,'same-version replay must not hide a malformed daily rollup');
+      stored={...stored,dailyBalances:{'2027-01-01':7},recentEvents:{}};
+      await assert.rejects(()=>projectTeamBalance('https://soppulse-beta-12345-default-rtdb.firebaseio.com','firebase-oauth-token',event('team-event-jan-000003','2027-01-01',7,3,13,7)),/recent event history is invalid/,'projection must not silently erase malformed history');
       await assert.rejects(()=>projectTeamBalance('https://x.firebaseio.com','firebase-oauth-token',{...event('team-event-jan-000004','2027-01-02',1,4,14,8),scoreDate:'2027-13-02'}),/payload is invalid/);
       await assert.rejects(()=>projectTeamBalance('https://x.firebaseio.com','firebase-oauth-token',{...event('team-event-jan-000004','2027-01-02',1,4,14,8),attributionScope:'individual'}),/payload is invalid/);
       await assert.rejects(()=>projectTeamBalance('https://x.firebaseio.com','firebase-oauth-token',{...event('team-event-jan-000004','2027-01-02',1,4,14,8),type:'pop_quiz_session'}),/payload is invalid/);
