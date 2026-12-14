@@ -47,6 +47,13 @@ for(const src of [...html.matchAll(/<script[^>]+src="([^"]+)"/gi)].map(m=>m[1]))
   if(src.startsWith('./'))assert.ok(fs.existsSync(new URL('../'+src.slice(2),import.meta.url)),'local script must resolve: '+src);
 }
 assert.match(html,/on\(P_MONTHS,/,'monthly UI must subscribe to server-projected archives');
+assert.match(html,/const P_ANNOUNCEMENTS = 'soppulse_announcements_v1'/,'announcement board must use its dedicated Firebase path');
+assert.match(html,/function setupAnnouncementBoardUI\s*\(/,'announcement board UI must be created once');
+assert.match(html,/function renderAnnouncementBoard\s*\(/,'announcement board must render live shared notices');
+assert.match(html,/function saveAnnouncement\s*\(/,'verified SPV must be able to publish and update announcements');
+assert.match(html,/on\(P_ANNOUNCEMENTS,[\s\S]*?renderAnnouncementBoard\(\)/,'authenticated SPV and employee sessions must subscribe to live announcements');
+assert.match(html,/soppulse_announcements_v1[\s\S]*?"\\.write": "\$\{ADMIN_COND\}"/,'announcement writes must remain restricted to verified Firebase admin SPV accounts');
+
 assert.doesNotMatch(html,/closeMonth|monthly-spv-actions|generateDemoMonthly|clearDemoMonthly/,'obsolete month-close and demo controls must be absent');
 assert.doesNotMatch(html,/function saveEmp\s*\(/,'generic employee writer must remain retired');
 const signupFlow=html.match(/async function submitEmployeeSignup\s*\([\s\S]*?(?=async function submitSelfRequest)/)?.[0]||'';
