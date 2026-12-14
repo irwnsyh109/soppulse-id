@@ -260,14 +260,9 @@ assert.ok(!html.includes('monthly-spv-actions'), 'obsolete month-close action co
 assert.ok(html.includes('on(P_MONTHS,'), 'monthly UI must continue subscribing to server monthly archives');
 assert.ok(html.includes("source:'server_archive'"), 'monthly ranking must continue supporting server-projected archive data');
 
-// Store closing is server-enforced; it must not fan out stale employee profile writes.
-const storeCloseStart = html.indexOf('async function toggleStoreClosing() {');
-const storeCloseEnd = html.indexOf('\n/* ---------- refresh ---------- */', storeCloseStart);
-assert.ok(storeCloseStart >= 0 && storeCloseEnd > storeCloseStart, 'store close handler must exist');
-const storeCloseCode = html.slice(storeCloseStart, storeCloseEnd);
-assert.ok(storeCloseCode.includes('await saveMeta()'), 'store close state must use the typed store metadata command');
-assert.ok(!storeCloseCode.includes('saveEmp('), 'store close must not write employee profiles directly');
-assert.ok(!storeCloseCode.includes('upsertDailySnapshot('), 'store close must not pretend local snapshots are server persisted');
+// Store opening/closing is automatic from the WIB day boundary; no manual UI or client toggle remains.
+assert.ok(!html.includes('id="btn-close-store"'), 'manual close-store button must be absent');
+assert.ok(!html.includes('toggleStoreClosing'), 'manual store toggle handler/export must be absent');
 
 // Manual point corrections are additive Ledger events, never employee profile writes.
 const correctionStart = html.indexOf('async function applyPointCorrection() {');
