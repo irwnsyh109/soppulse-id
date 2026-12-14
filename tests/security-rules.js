@@ -1,8 +1,8 @@
 const fs = require('node:fs');
 const assert = require('node:assert/strict');
 
-const html = fs.readFileSync('index.html', 'utf8');
-const v13Html = fs.readFileSync('soppulse-v13.html', 'utf8');
+const html = fs.readFileSync('soppulse-v13.html', 'utf8');
+const v13Html = html;
 const rolloverWorker = fs.readFileSync('workers/daily-rollover.mjs', 'utf8');
 const scoreResetProjector = fs.readFileSync('workers/ledger-projector.mjs', 'utf8');
 const adminMatch = v13Html.match(/const ADMIN_COND = ("(?:\\.|[^"])*");/);
