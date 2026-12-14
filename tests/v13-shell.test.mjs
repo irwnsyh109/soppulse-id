@@ -187,6 +187,9 @@ assert.ok(addImprovementCode.indexOf('const pendingState=JSON.parse(JSON.stringi
 assert.match(html, /restoreEmployeeAuditStates/);
 assert.match(html,/assessments\.individual_audit\.history/,'SPV refresh must hydrate Individual Audit history from server-owned assessment snapshots');
 assert.match(html,/assessments\.pop_quiz\.history/,'SPV refresh must hydrate Pop Quiz history from server-owned assessment snapshots');
+assert.match(html,/api\/employee\/assessment-history/,'employee login must hydrate its own read-only assessment history from the scoped server endpoint');
+assert.match(html,/restoreOwnAssessmentHistory\(emp\)/,'employee login must restore the employee-scoped assessment snapshot before rendering');
+
 
 assert.match(html, /api\/spv\/operations\/employee-audit-state/);
 assert.match(html, /operationalAuditRevision=revision/);
