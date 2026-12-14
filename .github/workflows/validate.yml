@@ -80,10 +80,10 @@ jobs:
           SERVER_PID=$!
           trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
           for attempt in {1..20}; do
-            if curl --silent --fail http://127.0.0.1:4173/soppulse-v13.html >/dev/null; then break; fi
+            if curl --silent --fail http://127.0.0.1:4173/index.html >/dev/null; then break; fi
             sleep 1
           done
-          node tests/v13-browser-smoke.mjs
+          SOPPULSE_V13_URL=http://127.0.0.1:4173/index.html node tests/v13-browser-smoke.mjs
       - name: Check Firebase Rules security structure
         run: node tests/security-rules.js
       - name: Check expected feature wiring
