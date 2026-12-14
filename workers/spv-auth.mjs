@@ -215,6 +215,19 @@ export default {
       let data;try{data=await response.json();}catch(_){return json({ok:false,error:'OperationalStore returned an invalid status response'},503,origin||allowedOrigin);}
       return json(data,response.status,origin||allowedOrigin);
     }
+    if(url.pathname==='/api/admin/ledger/status'){
+      if(request.method!=='POST')return json({ok:false,error:'Method not allowed'},405,origin||allowedOrigin);
+      const auth=await authorizeSpvRequest(request,env);
+      if(!auth.ok)return json({ok:false,error:auth.reason},auth.status,origin||allowedOrigin);
+      if(auth.role!=='admin')return json({ok:false,error:'Only an authorized Firebase admin may inspect the Ledger queue'},403,origin||allowedOrigin);
+      if(!env.OPERATIONAL_STORE)return json({ok:false,error:'OperationalStore is not configured'},503,origin||allowedOrigin);
+      try{await jsonBody(request,256);}catch(error){return json({ok:false,error:error.message},error.status||400,origin||allowedOrigin);}
+      const id=env.OPERATIONAL_STORE.idFromName('soppulse-single-installation-v1');
+      const stub=env.OPERATIONAL_STORE.get(id);
+      const response=await stub.fetch('https://operational-store.internal/outbox',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({operation:'ledger-outbox-status',uid:auth.uid})});
+      let data;try{data=await response.json();}catch(_){return json({ok:false,error:'OperationalStore returned an invalid Ledger status response'},503,origin||allowedOrigin);}
+      return json(data,response.status,origin||allowedOrigin);
+    }
     if(url.pathname==='/api/spv/operations/employee-audit-state'&&request.method==='POST'){
       const auth=await authorizeSpvRequest(request,env);
       if(!auth.ok)return json({ok:false,error:auth.reason},auth.status,origin||allowedOrigin);
