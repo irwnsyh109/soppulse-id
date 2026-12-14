@@ -59,7 +59,7 @@ assert.match(html,/notifyCurrentAdminOnce\('REQUEST_'/,'Admin must be notified w
 assert.match(html,/notifyCurrentAdminOnce\('SIGNUP_'/,'Admin must be notified when a new employee registers');
 assert.match(html,/notifyApprovedEmployees\('QUIZ_'/,'employees must be notified when a new online quiz is published');
 assert.match(html,/P_NOTIFICATIONS\+'\/'\+memberUid/,'announcement notifications must be written to each approved employee inbox');
-assert.match(html,/const notificationId='REQDEC_'\+safeRequestId\+'_ '\+nextStatus/,'request decision notification IDs must be stable across retries');
+assert.match(html,/const notificationId='REQDEC_'\+safeRequestId\+'_\+nextStatus/,'request decision notification IDs must be stable across retries');
 assert.match(html,/const notificationId = 'ANN_' \+ String\(id\)\.replace\(\/\[\^A-Za-z0-9_-\]\/g,'_'\)/,'announcement notification IDs must be stable across retries');
 assert.match(html,/auth\.uid === \$uid && data\.exists\(\).*newData\.child\('read'\)\.val\(\) === true/,'notification owners may only update their own read flag');
 assert.match(html,/id="announcement-audience"/,'announcements must support audience targeting');
