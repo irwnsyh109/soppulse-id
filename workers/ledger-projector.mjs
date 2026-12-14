@@ -664,49 +664,6 @@ export async function runOperationalProjection(env){
           saved=true;break;
         }
         if(!saved)throw new Error('Store metadata remained contended after five compare-and-set attempts');
-      }else if(event.command==='close_month'){
-        const month=String(event.payload?.month||'');
-        if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw new Error('Invalid monthly archive key');
-        const employeesRead=await firebaseRequest(base,'soppulse_v11/employees',token);
-        if(!employeesRead.ok)throw new Error('Monthly archive employee read failed: HTTP '+employeesRead.status);
-        const employees=await employeesRead.json()||{};
-        if(!employees||typeof employees!=='object'||Array.isArray(employees))throw new Error('Monthly archive employee roster is malformed');
-        const archivedEmployees={};
-        for(const [employeeId,employee] of Object.entries(employees)){
-          if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!employee||typeof employee!=='object'||Array.isArray(employee))continue;
-          const snapshots=Object.values(employee.dailySnapshots||{}).filter(row=>row&&row.schemaVersion>=2&&row.source==='qr_attendance_v2'&&String(row.date||'').slice(0,7)===month&&Number.isFinite(Number(row.netScore)));
-          archivedEmployees[employeeId]={
-            name:String(employee.name||'').slice(0,60),
-            division:String(employee.division||'').slice(0,80),
-            days:snapshots.filter(row=>row.countedDay===true).length,
-            net:Number(snapshots.reduce((sum,row)=>sum+Number(row.netScore),0).toFixed(2)),
-            snapshotCount:snapshots.length
-          };
-        }
-        const archive={schemaVersion:2,source:'server_daily_snapshots',month,closedAt:Number(event.createdAt)||Date.now(),closedBy:String(event.actorUid||''),employees:archivedEmployees};
-        const archivePath='soppulse_v11/months/'+month;
-        const archiveWrite=await firebaseRequest(base,archivePath,token,{method:'PUT',headers:{'content-type':'application/json','if-match':'null_etag'},body:JSON.stringify(archive)});
-        if(!archiveWrite.ok){
-          if(archiveWrite.status!==412)throw new Error('Monthly archive write failed: HTTP '+archiveWrite.status);
-          const archiveRead=await firebaseRequest(base,archivePath,token);
-          if(!archiveRead.ok)throw new Error('Monthly archive replay read failed: HTTP '+archiveRead.status);
-          if(canonical(await archiveRead.json())!==canonical(archive))throw new Error('Monthly archive already exists with different content; immutable archive collision');
-        }
-        let metaSaved=false;
-        for(let attempt=0;attempt<5;attempt++){
-          const metaRead=await firebaseRequest(base,'soppulse_v11/meta',token,{headers:{'X-Firebase-ETag':'true'}});
-          if(!metaRead.ok)throw new Error('Monthly close metadata read failed: HTTP '+metaRead.status);
-          const currentMeta=await metaRead.json()||{};
-          if(typeof currentMeta!=='object'||Array.isArray(currentMeta))throw new Error('Monthly close metadata is malformed');
-          const etag=metaRead.headers.get('etag');
-          if(!etag)throw new Error('Monthly close metadata compare-and-set token is missing');
-          const nextMeta={...currentMeta,isClosed:true,lastUpdated:Number(event.createdAt)||Date.now(),closedMonth:month,closeReason:'month'};
-          const metaWrite=await firebaseRequest(base,'soppulse_v11/meta',token,{method:'PUT',headers:{'content-type':'application/json','if-match':etag},body:JSON.stringify(nextMeta)});
-          if(metaWrite.status===412)continue;
-          if(!metaWrite.ok)throw new Error('Monthly close metadata projection failed: HTTP '+metaWrite.status);
-          metaSaved=true;break;
-        }
-        if(!metaSaved)throw new Error('Monthly close metadata remained contended after five compare-and-set attempts');
       }else if(event.command==='append_operational_log'){
         const day=String(event.payload?.day||''),entry=event.payload?.entry;
         if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!entry||typeof entry!=='object'||!/^[A-Za-z0-9_-]{8,128}$/.test(String(entry.id||'')))throw new Error('Invalid operational log projection identity');
