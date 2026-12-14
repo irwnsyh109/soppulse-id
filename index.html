@@ -2498,29 +2498,34 @@ function openNotification(id){
   if(userRole==='employee'){
     if(row.source==='request_decision')target='requests';
     else if(row.source==='ledger_event')target='performance';
+    else if(row.source==='announcement'||row.source==='system')target='leaderboard';
   }else if(userRole==='spv'&&isSpvUnlocked){
-    if(row.source==='operations')target=isAdminSession?'admin-access':'inbox';
+    const destinations=new Set(['inbox','admin-users','admin-access','admin-security','spv','leaderboard']);
+    if(destinations.has(String(row.target||'')))target=row.target;
+    else if(row.source==='operations')target='inbox';
     else if(row.source==='ledger_event')target='spv';
     else if(row.source==='request')target='inbox';
     else if(row.source==='security')target='admin-security';
+    else if(row.source==='announcement')target='leaderboard';
   }
   if(typeof window.setMode==='function')window.setMode(target);
   window.scrollTo({top:0,behavior:'smooth'});
 }
 function toggleNotificationCenter(){notificationCenterOpen=!notificationCenterOpen;$('notification-popover')?.classList.toggle('hidden',!notificationCenterOpen);$('notification-bell')?.setAttribute('aria-expanded',notificationCenterOpen?'true':'false');}
 function closeNotificationCenter(){notificationCenterOpen=false;$('notification-popover')?.classList.add('hidden');$('notification-bell')?.setAttribute('aria-expanded','false');}
-async function writeNotificationOnce(targetUid,eventKey,title,body,source='system'){
+async function writeNotificationOnce(targetUid,eventKey,title,body,source='system',target=''){
   if(!firebaseDb||!isAdminSession||!currentUser||currentUser.isAnonymous||!/^[-A-Za-z0-9_]{8,128}$/.test(String(targetUid)))return false;
   const id='EVT_'+String(eventKey||'').replace(/[^A-Za-z0-9_-]/g,'_').slice(0,55);
   if(!/^[-A-Za-z0-9_]{4,64}$/.test(id))return false;
-  const row={id,uid:targetUid,title:String(title||'Pemberitahuan').slice(0,100),body:String(body||'').slice(0,1000),ts:Date.now()+firebaseServerOffset,read:false,source};
+  const safeTarget=['inbox','admin-users','admin-access','admin-security','spv','leaderboard'].includes(String(target))?String(target):'';
+  const row={id,uid:targetUid,title:String(title||'Pemberitahuan').slice(0,100),body:String(body||'').slice(0,1000),ts:Date.now()+firebaseServerOffset,read:false,source,...(safeTarget?{target:safeTarget}:{})};
   const result=await withTimeout(firebaseDb.ref(P_NOTIFICATIONS+'/'+targetUid+'/'+id).transaction(current=>current||row),10000);
   return result.committed===true;
 }
-async function notifyCurrentAdminOnce(eventKey,title,body){
+async function notifyCurrentAdminOnce(eventKey,title,body,target='inbox'){
   const user=firebaseAuth?.currentUser;
   if(!user||user.isAnonymous||!isAdminSession)return false;
-  return writeNotificationOnce(user.uid,eventKey,title,body,'operations');
+  return writeNotificationOnce(user.uid,eventKey,title,body,'operations',target);
 }
 async function notifyApprovedEmployees(eventKey,title,body){
   if(!firebaseDb||!isAdminSession)return {sent:0,failed:0};
@@ -3036,7 +3041,7 @@ function applyPending(v) {
   const out = {};
   Object.keys(v || {}).forEach(k => { const p = v[k]; if (p && p.uid && p.empId === k && EMP_ID_RE.test(k)) out[k] = p; });
   pendingSignups = out;
-  Object.values(out).forEach(row=>notifyCurrentAdminOnce('SIGNUP_'+row.empId,'Pendaftaran karyawan baru',row.name+' ('+row.empId+') menunggu persetujuan Admin.').catch(error=>console.warn('signup notification',error)));
+  Object.values(out).forEach(row=>notifyCurrentAdminOnce('SIGNUP_'+row.empId,'Pendaftaran karyawan baru',row.name+' ('+row.empId+') menunggu persetujuan Admin.','admin-users').catch(error=>console.warn('signup notification',error)));
   // Keep a queued decision locked until Firebase confirms that the pending record disappeared.
   signupDecisionQueued.forEach(id => { if (!Object.prototype.hasOwnProperty.call(out,id)) signupDecisionQueued.delete(id); });
   renderSignupQueue();
@@ -5026,7 +5031,7 @@ function attachRealtimeListeners() {
       }));
       // Gabungkan dua sumber tanpa saling menimpa ketika listener Firebase datang pada waktu berbeda.
       serverEmployeeRequests = rows;
-      rows.filter(row=>row.status==='pending').forEach(row=>notifyCurrentAdminOnce('REQUEST_'+row.id,'Pengajuan karyawan baru',row.empId+' mengirim pengajuan '+row.type+'.').catch(error=>console.warn('request notification',error)));
+      rows.filter(row=>row.status==='pending').forEach(row=>notifyCurrentAdminOnce('REQUEST_'+row.id,'Pengajuan karyawan baru',row.empId+' mengirim pengajuan '+row.type+'.','inbox').catch(error=>console.warn('request notification',error)));
       appeals = [...serverEmployeeRequests, ...serverLegacyAppeals].sort((a,b) => safeNumber(b.ts,0)-safeNumber(a.ts,0));
       renderApprovalQueue(); renderKPI();
     });
