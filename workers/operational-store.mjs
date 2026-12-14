@@ -296,6 +296,16 @@ export class OperationalStore {
       });
       return json({ok:true,sessionId:lease.sessionId,generation:lease.generation,expiresAt:lease.expiresAt,serverTime:now});
     }
+    if(operation==='employee-assessment-read'){
+      const employeeId=String(input.employeeId||'');
+      if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId))return json({ok:false,error:'Invalid employee assessment identity'},400);
+      const assessments={};
+      for(const kind of ['pop_quiz','individual_audit']){
+        const assessment=await this.ctx.storage.get('operation:employee-assessment:'+employeeId+':'+kind);
+        if(assessment)assessments[kind]=assessment;
+      }
+      return json({ok:true,employeeId,assessments,serverTime:Date.now()});
+    }
     if(operation==='employee-audit-state-read'){
       const sessionId=String(input.sessionId||''),generation=Number(input.generation),employeeIds=input.employeeIds;
       if(!SESSION_RE.test(sessionId)||!Number.isSafeInteger(generation)||generation<1||!Array.isArray(employeeIds)||employeeIds.length>200||employeeIds.some(id=>!/^[A-Za-z0-9_-]{3,20}$/.test(String(id))))return json({ok:false,error:'Invalid employee audit-state read request'},400);
