@@ -653,5 +653,56 @@ try{
     }finally{globalThis.fetch=original;}
   }
 
+
+  // End-to-end approved signup projection: pending registration -> reserved ID ->
+  // approved membership + employee profile -> outbox acknowledgement.
+  {
+    const approvalEvent={eventId:'signup-approved-e2e-0001',command:'approve_signup',actorUid:'admin-user-12345678',
+      payload:{employeeId:'EMP021',employeeUid:'employee-user-021',status:'approved',
+        employee:{id:'EMP021',name:'Nadia Test',division:'Fashion',attendanceStatus:'off',checks:{},history:[]}},
+      createdAt:19000,sessionId:'session-id-placeholder',generation:4};
+    const approvalAcks=[],writes=[];
+    const approvalEnv={...env};
+    const restoreFetch=globalThis.fetch;
+    globalThis.fetch=async(url,init={})=>{
+      const target=new URL(String(url));
+      if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
+      if(target.hostname==='worker.example'){
+        assert.equal(init.headers['x-ledger-projector-token'],'projector-secret');
+        if(target.pathname.endsWith('/read'))return new Response(JSON.stringify({ok:true,items:[{outbox:{eventId:approvalEvent.eventId,status:'pending'},event:approvalEvent}],hasMore:false,nextCursor:null}),{status:200});
+        if(target.pathname.endsWith('/ack')){approvalAcks.push(JSON.parse(init.body).eventId);return new Response(JSON.stringify({ok:true}),{status:200});}
+      }
+      if(target.hostname.endsWith('firebaseio.com')){
+        assert.equal(target.searchParams.get('access_token'),'firebase-oauth-token');
+        if(target.pathname==='/soppulse_pending_v11/EMP021.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-021',empId:'EMP021',name:'Nadia Test',division:'Fashion'}),{status:200});
+        if(target.pathname==='/soppulse_members_v11/employee-user-021.json'&&!init.method)return new Response(JSON.stringify({status:'pending',empId:'EMP021'}),{status:200});
+        if(target.pathname==='/soppulse_v11/employees/EMP021.json'&&!init.method)return new Response('null',{status:200});
+        if(target.pathname==='/soppulse_members_v11.json'&&!init.method)return new Response(JSON.stringify({'employee-user-021':{status:'pending',empId:'EMP021'}}),{status:200});
+        if(target.pathname==='/soppulse_employee_id_claims/EMP021.json'&&!init.method)return new Response('null',{status:200});
+        if(target.pathname==='/soppulse_employee_id_claims/EMP021.json'&&init.method==='PUT'){
+          assert.equal(init.headers['if-match'],'null_etag','approved signup must reserve the employee ID before publishing membership');
+          writes.push({kind:'claim',value:JSON.parse(init.body)});
+          return new Response('null',{status:200});
+        }
+        if(target.pathname==='/.json'&&init.method==='PATCH'){
+          const patch=JSON.parse(init.body);writes.push({kind:'patch',value:patch});
+          return new Response('null',{status:200});
+        }
+      }
+      throw new Error('Unexpected approved signup E2E request: '+url);
+    };
+    try{
+      const result=await runOperationalProjection(approvalEnv);
+      assert.equal(result.processed,1,JSON.stringify(result.failures));
+      assert.equal(result.acknowledged,1);
+      assert.deepEqual(approvalAcks,[approvalEvent.eventId],'approval outbox item must be acknowledged after Firebase projection succeeds');
+      assert.deepEqual(writes[0],{kind:'claim',value:{uid:'employee-user-021',empId:'EMP021',status:'approved',createdAt:19000}});
+      assert.equal(writes[1].kind,'patch');
+      assert.deepEqual(writes[1].value['soppulse_members_v11/employee-user-021'],{status:'approved',empId:'EMP021',ts:19000});
+      assert.equal(writes[1].value['soppulse_pending_v11/EMP021'],null);
+      assert.deepEqual(writes[1].value['soppulse_v11/employees/EMP021'],approvalEvent.payload.employee);
+    }finally{globalThis.fetch=restoreFetch;}
+  }
+
   console.log('Ledger projector tests passed: Firebase event idempotency, duplicate replay, failed-ack recovery, concurrent projector CAS and fail-closed collision isolation.');
 }finally{globalThis.fetch=originalFetch;}
