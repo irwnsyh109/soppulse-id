@@ -250,7 +250,7 @@ export default {
       if(member?.status!=='approved'||!/^[A-Z0-9_-]{3,20}$/.test(employeeId))return json({ok:false,error:'Active approved employee membership required'},403,origin||allowedOrigin);
       if(!env.OPERATIONAL_STORE)return json({ok:false,error:'OperationalStore is not configured'},503,origin||allowedOrigin);
       const id=env.OPERATIONAL_STORE.idFromName('soppulse-single-installation-v1'),stub=env.OPERATIONAL_STORE.get(id);
-      const response=await stub.fetch('https://operational-store.internal/session',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({operation:'employee-assessment-read',employeeId})});
+      const response=await stub.fetch('https://operational-store.internal/session',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({operation:'employee-assessment-read',uid:claims.sub,employeeId})});
       let data;try{data=await response.json();}catch(_){return json({ok:false,error:'Assessment history service returned an invalid response'},503,origin||allowedOrigin);}
       if(!response.ok||data.ok!==true)return json({ok:false,error:data.error||'Assessment history unavailable'},response.status||503,origin||allowedOrigin);
       return json({ok:true,employeeId,assessments:data.assessments||{},serverTime:data.serverTime},200,origin||allowedOrigin);
