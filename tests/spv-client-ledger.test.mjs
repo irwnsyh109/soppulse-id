@@ -238,7 +238,7 @@ assert.ok(!appealDecisionCode.includes('firebaseDb.ref('),'appeal decision handl
 
 // Daily rollover is owned by the scheduled Worker; browser code only observes meta.
 const rolloverStart = html.indexOf('async function maybeRolloverDay() {');
-const rolloverEnd = html.indexOf('\n/* ---------- function monthAggregate(mon)', rolloverStart);
+const rolloverEnd = html.indexOf('\\nfunction monthAggregate(mon)', rolloverStart);
 assert.ok(rolloverStart >= 0 && rolloverEnd > rolloverStart, 'daily rollover observer must exist');
 const rolloverCode = html.slice(rolloverStart, rolloverEnd);
 assert.ok(rolloverCode.includes('firebaseDb.ref(P_META).get()'), 'browser must read server rollover metadata');
