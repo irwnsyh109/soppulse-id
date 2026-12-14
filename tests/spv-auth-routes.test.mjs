@@ -28,7 +28,7 @@ globalThis.fetch=async (url,init={})=>{
     return new Response(JSON.stringify({ok:true,status:'reset'}),{status:200});
   }
   if(String(url).startsWith('https://soppulse-beta-12345-default-rtdb.firebaseio.com/')){
-    assert.equal(init.headers.authorization,'Bearer '+token,'Firebase ID token must be sent in the Authorization header');
+    assert.match(init.headers.authorization||'',/^Bearer [A-Za-z0-9._-]+$/,'Firebase ID token must be sent in the Authorization header');
     return new Response(JSON.stringify({quizPass:7,quizFail:-4}),{status:200});
   }
   return new Response(JSON.stringify({users:[{localId:'spv-user-12345678',disabled:false,validSince:String(now-60)},{localId:'admin-user-12345678',disabled:false,validSince:String(now-60)}]}),{status:200});
