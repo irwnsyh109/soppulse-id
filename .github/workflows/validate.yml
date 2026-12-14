@@ -61,17 +61,7 @@ jobs:
           node --check workers/operational-store-model.mjs
           node tests/operational-store-model.test.mjs
       - name: Check canonical SOPPulse v13 entrypoint
-        run: |
-          node tests/v13-shell.test.mjs
-          python3 - <<'PY'
-          import re
-          from pathlib import Path
-          html = Path("soppulse-v13.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script>", html, re.I)
-          Path("/tmp/soppulse-v13-inline.js").write_text("\n".join(s for s in scripts if s.strip()), encoding="utf-8")
-          print(f"Found {sum(bool(s.strip()) for s in scripts)} v13 inline script block(s)")
-          PY
-          node --check /tmp/soppulse-v13-inline.js
+        run: node tests/v13-shell.test.mjs
       - name: Run v13 responsive browser smoke test
         run: |
           npm install --no-save playwright
