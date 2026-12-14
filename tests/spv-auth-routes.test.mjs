@@ -194,6 +194,7 @@ try{
   assert.equal(employeeHistory.status,200,'approved employee may read their own assessment history');
   assert.equal(forwarded.operation,'employee-assessment-read','employee history route must use the scoped Durable Object read operation');
   assert.equal(forwarded.employeeId,'EMP001','employee ID must be derived from verified membership, never client input');
+  assert.equal(forwarded.uid,'employee-user-12345678','Durable Object request must be bound to the verified employee Firebase UID');
   assert.equal(employeeHistory.status===200?((await employeeHistory.json()).assessments.pop_quiz.history[0].id):'', 'QUIZ-test-0001');
   employeeMembership={status:'pending',empId:'EMP001'};
   const pendingEmployeeHistory=await worker.fetch(new Request('https://worker.example/api/employee/assessment-history',{method:'POST',headers:{authorization:'Bearer '+employeeToken,'content-type':'application/json'},body:'{}'}),env);
