@@ -128,6 +128,31 @@ const operationalPatchEnd=html.indexOf('\n}',operationalPatchStart);
 assert.ok(operationalPatchStart>=0&&operationalPatchEnd>operationalPatchStart);
 assert.ok(html.slice(operationalPatchStart,operationalPatchEnd).includes('delete patch.checks'),'generic employee writes must not overwrite command-owned checks');
 assert.ok(html.includes('retain its server-projected records'),'syncEmp must preserve operational Audit Area state');
+const areaUiStart=html.indexOf('id="area-attribution"');
+const areaUiEnd=html.indexOf('</select>',areaUiStart);
+assert.ok(areaUiStart>=0&&areaUiEnd>areaUiStart,'Audit Area attribution selector must exist');
+assert.match(html.slice(areaUiStart,areaUiEnd),/<option value="individual">Bagikan ke Individu<\/option>/,'Audit Area must default to individual attribution');
+assert.match(html.slice(areaUiStart,areaUiEnd),/<option value="brand">Bagikan ke Brand\/Tim<\/option>/,'Audit Area must offer Brand/Tim attribution');
+const improveUiStart=html.indexOf('id="improve-attribution"');
+const improveUiEnd=html.indexOf('</select>',improveUiStart);
+assert.ok(improveUiStart>=0&&improveUiEnd>improveUiStart,'Area Improvement attribution selector must exist');
+assert.match(html.slice(improveUiStart,improveUiEnd),/<option value="individual">Bagikan ke Individu<\/option>/,'Area Improvement must default to individual attribution');
+assert.match(html.slice(improveUiStart,improveUiEnd),/<option value="brand">Bagikan ke Brand\/Tim<\/option>/,'Area Improvement must offer Brand/Tim attribution');
+for(const [name,fn,type] of [['Audit Area','addAreaFinding','audit_area'],['Perbaikan Area','addAreaImprovement','area_improvement']]){
+  const start=html.indexOf('async function '+fn+'()');
+  const end=html.indexOf('\n}',start);
+  const code=html.slice(start,end<0?html.length:end);
+  assert.ok(code.includes('attributionScope'),name+' must read the SPV attribution choice');
+  assert.ok(code.includes("type:'"+type+"'"),name+' must use its typed server Ledger event');
+  assert.ok(code.includes('attributionScope});'),name+' must send attribution to the server Ledger');
+}
+const retryAreaStart=html.indexOf('async function retryAreaLedger(kind,id)');
+const retryAreaEnd=html.indexOf('\nfunction removeAreaImprovement',retryAreaStart);
+assert.ok(retryAreaStart>=0&&retryAreaEnd>retryAreaStart,'pending Area Ledger retry must exist');
+const retryAreaCode=html.slice(retryAreaStart,retryAreaEnd);
+assert.ok(retryAreaCode.includes('eventId:row.id'),'Area retry must reuse the stable event ID to prevent duplicate points');
+assert.ok(retryAreaCode.includes("row.attributionScope||'individual'"),'Area retry must preserve the original attribution scope');
+assert.ok(retryAreaCode.includes('e.checks=pendingState'),'failed retry must restore pending state for safe recovery');
 
 const operationalHelperStart=html.indexOf('async function commitSpvOperationalMutation(event)');
 const operationalHelperEnd=html.indexOf('async function commitSpvLedgerEvent(event)',operationalHelperStart);
