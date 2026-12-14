@@ -142,6 +142,14 @@ assert(v13Rules.soppulse_employee_requests_v11['$uid']['$rid']['.write'].include
   'v13 employee-created requests must enter as pending and cannot self-approve');
 assert.equal(v13Rules.soppulse_admins['$uid']['.write'], false,
   'v13 clients must not be able to grant themselves admin status');
+const notificationWriteRule=v13Rules.soppulse_notifications_v1['$uid']['$nid']['.write'];
+assert(notificationWriteRule.includes("newData.child('source').val() === 'announcement'") &&
+  notificationWriteRule.includes("newData.child('uid').val() === auth.uid") &&
+  notificationWriteRule.includes("!data.exists()"),
+  'users may create only their own announcement notifications');
+assert(notificationWriteRule.includes("newData.child('sourceId').val() === data.child('sourceId').val()") &&
+  notificationWriteRule.includes("newData.child('read').val() === true"),
+  'users may not alter notification content and may only mark their own existing notification as read');
 
 for (const path of ['soppulse_members_v11', 'soppulse_attendance_v11', 'soppulse_employee_requests_v11', 'soppulse_notifications_v1']) {
   assert(rules[path], path + ' rules must exist');
