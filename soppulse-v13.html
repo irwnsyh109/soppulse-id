@@ -4656,6 +4656,55 @@ async function restoreEmployeeAuditStates() {
     lsSet(LS_EMP(employeeId),emp);
   }
 }
+async function recoverPendingAssessmentLedger() {
+  if(!spvLease||!canPush())return {recovered:0,remaining:0};
+  let recovered=0,remaining=0;
+  for(const emp of Object.values(employees||{})){
+    if(!emp||!EMP_ID_RE.test(String(emp.id||'')))continue;
+    emp.checks=defaultChecks(emp.checks);
+    const pending=[
+      ...emp.checks.individualAuditHistory.map(row=>({kind:'individual_audit',row})),
+      ...emp.checks.quizSessions.map(row=>({kind:'pop_quiz',row}))
+    ].filter(item=>item.row&&item.row.ledgerStatus==='pending');
+    for(const item of pending){
+      const row=item.row;
+      if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(String(row.scoreDate||''))){remaining++;continue;}
+      const pendingState=JSON.parse(JSON.stringify(emp.checks));
+      try{
+        let result;
+        if(item.kind==='individual_audit'){
+          if(!row.previousValues||!row.values||!row.reasons)throw new Error('Data Audit Individu pending tidak lengkap.');
+          result=await commitSpvLedgerEvent({
+            eventId:String(row.id),employeeId:String(emp.id),type:'individual_audit_session',
+            scoreDate:String(row.scoreDate),previousValues:row.previousValues,values:row.values,reasons:row.reasons
+          });
+          row.ledgerDelta=Number(result.event?.delta)||0;
+        }else{
+          if(!Number.isInteger(Number(row.passCount))||!Number.isInteger(Number(row.failCount)))throw new Error('Data Pop-Quiz pending tidak lengkap.');
+          result=await commitSpvLedgerEvent({
+            eventId:String(row.id),employeeId:String(emp.id),type:'pop_quiz_session',
+            scoreDate:String(row.scoreDate),passCount:Number(row.passCount),failCount:Number(row.failCount),
+            question:String(row.question||'')
+          });
+          row.ledgerTransactionId=String(result.event?.eventId||row.id);
+          row.ledgerDelta=Number.isSafeInteger(Number(result.event?.delta))?Number(result.event.delta):0;
+          row.points=row.ledgerDelta;
+        }
+        row.ledgerStatus='committed';
+        delete row.ledgerError;
+        await queueAssessmentHistory(emp,item.kind);
+        recovered++;
+      }catch(error){
+        emp.checks=pendingState;
+        lsSet(LS_EMP(emp.id),emp);
+        remaining++;
+        // Keep later assessments behind the first failed row for this employee.
+        break;
+      }
+    }
+  }
+  return {recovered,remaining};
+}
 async function recoverPendingAreaLedger() {
   if(!spvLease||!canPush())return {recovered:0,remaining:0};
   let recovered=0,remaining=0;
@@ -4717,7 +4766,7 @@ async function refreshData(what = 'all') {
       sync.lastOk = Date.now();
     }
     let areaRecovery={recovered:0,remaining:0};
-    if (spvLease) { await restoreEmployeeAuditStates(); areaRecovery=await recoverPendingAreaLedger(); }
+    if (spvLease) { await restoreEmployeeAuditStates(); const assessmentRecovery=await recoverPendingAssessmentLedger(); areaRecovery=await recoverPendingAreaLedger(); areaRecovery.recovered+=assessmentRecovery.recovered; areaRecovery.remaining+=assessmentRecovery.remaining; }
     renderApp();
     showToast(areaRecovery.recovered||areaRecovery.remaining ? 'Refresh selesai. '+areaRecovery.recovered+' transaksi Area dipulihkan'+(areaRecovery.remaining?' • '+areaRecovery.remaining+' masih pending, aman untuk dicoba ulang.':'.') : 'Data diperbarui.', areaRecovery.remaining?'warning':'success');
   } catch (e) {
