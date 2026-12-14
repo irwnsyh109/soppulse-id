@@ -674,6 +674,7 @@ try{
       }
       if(target.hostname.endsWith('firebaseio.com')){
         assert.equal(target.searchParams.get('access_token'),'firebase-oauth-token');
+        if(target.pathname.includes('/operationalMutationLog/')&&init.method==='PUT')return new Response('null',{status:200});
         if(target.pathname==='/soppulse_pending_v11/EMP021.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-021',empId:'EMP021',name:'Nadia Test',division:'Fashion'}),{status:200});
         if(target.pathname==='/soppulse_members_v11/employee-user-021.json'&&!init.method)return new Response(JSON.stringify({status:'pending',empId:'EMP021'}),{status:200});
         if(target.pathname==='/soppulse_v11/employees/EMP021.json'&&!init.method)return new Response('null',{status:200});
