@@ -169,6 +169,14 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
   }
   #spv-employee-pills { max-height:220px !important; }
   #individual-audit-bars { gap:12px !important; }
+  #individual-audit-bars > * { min-width:0; }
+  #audit-area-inputs input,#audit-area-inputs select,
+  #area-improvement-inputs input,#area-improvement-inputs select {
+    width:100%; min-width:0; min-height:44px; font-size:16px !important;
+  }
+  #audit-area-inputs > div button { width:100%; min-height:44px; grid-column:1 / -1; }
+  #audit-area-inputs label,#area-improvement-inputs label { display:block; min-width:0; }
+  #panel-spv #spv-selected-card { overflow-wrap:anywhere; }
   #panel-spv button,#panel-employee-att button,#panel-admin-settings button { min-height:44px; }
   #panel-leaderboard .overflow-x-auto,#panel-monthly .overflow-x-auto { overflow-x:auto; -webkit-overflow-scrolling:touch; }
   #panel-leaderboard table,#panel-monthly table { min-width:420px; }
