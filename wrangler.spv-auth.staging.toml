@@ -1,0 +1,30 @@
+# Dedicated non-production SPV auth Worker.
+# Replace every SET_* value before deployment. Never point this file at production Firebase.
+name = "soppulse-spv-auth-staging"
+main = "workers/spv-auth.mjs"
+compatibility_date = "2026-12-11"
+workers_dev = true
+
+[durable_objects]
+bindings = [
+  { name = "OPERATIONAL_STORE", class_name = "OperationalStore" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SpvSessionLease"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["OperationalStore"]
+
+[observability]
+enabled = true
+
+[vars]
+APP_ORIGIN = "https://SET_STAGING_APP_ORIGIN"
+FIREBASE_PROJECT_ID = "SET_STAGING_FIREBASE_PROJECT_ID"
+FIREBASE_DATABASE_URL = "https://SET_STAGING_FIREBASE_DATABASE_HOST"
+LEDGER_PROJECTOR_URL = "https://SET_STAGING_LEDGER_PROJECTOR_WORKER_HOST"
+SPV_UID_ALLOWLIST = ""
+ADMIN_UID_ALLOWLIST = ""
