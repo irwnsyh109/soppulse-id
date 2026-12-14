@@ -2330,7 +2330,7 @@ function renderPopQuizPanel(emp=getSelectedEmployee()) {
   if(submit){submit.classList.toggle('hidden',locked);submit.disabled=!allowed||!c.quizQuestion.trim()||c.quizDraftPassCount+c.quizDraftFailCount===0;}
   if(next)next.classList.toggle('hidden',!locked);
   const history=$('pop-quiz-history');if(history){const rows=c.quizSessions.slice().reverse().slice(0,8);
-    history.innerHTML=rows.length?'<p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Riwayat kuis</p>'+rows.map(x=>'<div class="rounded-lg border border-slate-200 bg-white p-2 text-[10px]"><div class="flex justify-between gap-2"><b>'+escapeHtml(x.question||'Kuis tanpa judul')+'</b><span class="text-slate-400">'+(x.ts?new Date(x.ts).toLocaleString('id-ID'):'')+'</span></div><p class="mt-1 text-slate-600">Tepat '+Number(x.passCount||0)+' • Gagal '+Number(x.failCount||0)+' • <b>'+(Number(x.points)>0?'+':'')+Number(x.points||0)+' poin</b></p><div class="mt-1 flex items-center justify-between gap-2"><span class="text-[9px] '+(x.ledgerStatus==='committed'?'text-emerald-700':'text-amber-700')+'">'+(x.ledgerStatus==='committed'?'Ledger tersimpan':x.ledgerStatus==='pending'?'Ledger menunggu':'Status Ledger belum tersedia')+'</span>'+(x.ledgerStatus==='pending'?'<button type="button" class="rounded-md bg-amber-100 px-2 py-1 font-bold text-amber-800" onclick="retryPendingPopQuizLedger(&quot;'+escapeHtml(x.id)+'&quot;)">Coba ulang</button>':'')+'</div></div>').join(''):'<p class="text-[10px] text-slate-400">Belum ada kuis yang disubmit.</p>';
+    history.innerHTML=rows.length?'<p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Riwayat kuis</p>'+rows.map(x=>'<div class="rounded-lg border border-slate-200 bg-white p-2 text-[10px]"><div class="flex justify-between gap-2"><b>'+escapeHtml(x.question||'Kuis tanpa judul')+'</b><span class="text-slate-400">'+(x.ts?new Date(x.ts).toLocaleString('id-ID'):'')+'</span></div><p class="mt-1 text-slate-600">Tepat '+Number(x.passCount||0)+' • Gagal '+Number(x.failCount||0)+' • <b>'+(x.ledgerStatus==='pending'?'Menunggu validasi poin':((Number(x.points)>0?'+':'')+Number(x.points||0)+' poin'))+'</b></p><div class="mt-1 flex items-center justify-between gap-2"><span class="text-[9px] '+(x.ledgerStatus==='committed'?'text-emerald-700':'text-amber-700')+'">'+(x.ledgerStatus==='committed'?'Ledger tersimpan':x.ledgerStatus==='pending'?'Ledger menunggu':'Status Ledger belum tersedia')+'</span>'+(x.ledgerStatus==='pending'?'<button type="button" class="rounded-md bg-amber-100 px-2 py-1 font-bold text-amber-800" onclick="retryPendingPopQuizLedger(&quot;'+escapeHtml(x.id)+'&quot;)">Coba ulang</button>':'')+'</div></div>').join(''):'<p class="text-[10px] text-slate-400">Belum ada kuis yang disubmit.</p>';
   }
 }
 async function queueAssessmentHistory(emp,kind){
@@ -2348,9 +2348,9 @@ async function submitPopQuiz() {
   const question=String(c.quizQuestion||'').trim(),pass=Number(c.quizDraftPassCount||0),fail=Number(c.quizDraftFailCount||0);
   if(!question){showToast('Isi pertanyaan kuis sebelum submit.','warning');$('pop-quiz-question')?.focus();return;}
   if(pass+fail<1){showToast('Isi jumlah jawaban tepat atau gagal terlebih dahulu.','warning');return;}
-  const before=JSON.parse(JSON.stringify(emp)),oldScore=Number(emp.finalScore),ts=Date.now(),points=pass*getRules().pts.quizPass+fail*getRules().pts.quizFail;
+  const before=JSON.parse(JSON.stringify(emp)),ts=Date.now();
   c.quizPassCount=Math.min(50,Number(c.quizPassCount||0)+pass);c.quizFailCount=Math.min(50,Number(c.quizFailCount||0)+fail);
-  const quizSessionId=uid('QUIZ'),scoreDate=String(emp.scoreDate||todayKey());const quizEntry={id:quizSessionId,scoreDate,question,passCount:pass,failCount:fail,points,ts,by:currentUser?.email||spvName||'SPV',ledgerStatus:'pending'};c.quizSessions.push(quizEntry);
+  const quizSessionId=uid('QUIZ'),scoreDate=String(emp.scoreDate||todayKey());const quizEntry={id:quizSessionId,scoreDate,question,passCount:pass,failCount:fail,points:null,ts,by:currentUser?.email||spvName||'SPV',ledgerStatus:'pending'};c.quizSessions.push(quizEntry);
   c.quizSessions=c.quizSessions.slice(-100);c.quizDraftPassCount=0;c.quizDraftFailCount=0;c.quizQuestion='';c.quizLocked=true;
   const reason='Submit kuis: '+question+' • Tepat '+pass+' • Gagal '+fail;
   pointMeta = {category:'Pop-Quiz',reason,kind:'auto', txId: quizSessionId};syncEmp(emp);
@@ -2361,7 +2361,7 @@ async function submitPopQuiz() {
       const ledgerResult=await commitSpvLedgerEvent({eventId:quizSessionId,employeeId:String(emp.id),type:'pop_quiz_session',scoreDate,passCount:pass,failCount:fail,question});
       quizEntry.ledgerStatus='committed';
       quizEntry.ledgerTransactionId=String(ledgerResult.event?.eventId||quizSessionId);
-      quizEntry.ledgerDelta=Number.isSafeInteger(Number(ledgerResult.event?.delta))?Number(ledgerResult.event.delta):points;
+      quizEntry.ledgerDelta=Number.isSafeInteger(Number(ledgerResult.event?.delta))?Number(ledgerResult.event.delta):0;
       quizEntry.points=quizEntry.ledgerDelta;
       await queueAssessmentHistory(emp,'pop_quiz');
       showToast('Pop Quiz tersimpan; hasil poin tervalidasi server dan masuk Ledger.','success');
