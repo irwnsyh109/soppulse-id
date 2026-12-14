@@ -409,7 +409,7 @@ const badAuditState=await call({operation:'operational-commit',uid:uidA,sessionI
 assert.equal(badAuditState.status,400,'employee audit-state command must reject unknown fields');
 const staleLeaseAuditState=await call({operation:'operational-commit',uid:uidA,sessionId:stale.sessionId,generation:stale.generation,event:{...auditStateMutation,eventId:'employee-audit-state-0004'}});
 assert.equal(staleLeaseAuditState.status,409,'stale SPV session must not enqueue employee audit-state mutations');
-const auditStateMutation2={...auditStateMutation,eventId:'employee-audit-state-0005',payload:{...auditStateMutation.payload,expectedRevision:2,state:{...auditStateMutation.payload.state,dirtyCount:3,areaFindings:[{...auditStateMutation.payload.state.areaFindings[0],ledgerStatus:'committed',ledgerDelta:-10}]}}};
+const auditStateMutation2={...auditStateMutation,eventId:'employee-audit-state-0005',payload:{...auditStateMutation.payload,expectedRevision:2,state:{...auditStateMutation.payload.state,dirtyCount:3,areaFindings:[{...auditStateMutation.payload.state.areaFindings[0],ledgerStatus:'committed',ledgerDelta:-10}],areaImprovements:[{...auditStateMutation.payload.state.areaImprovements[0],ledgerStatus:'committed',ledgerDelta:5}]}}};
 const auditStateQueued2=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:auditStateMutation2});
 assert.equal(auditStateQueued2.status,200,'next audit-state revision may queue before the previous projection is acknowledged');
 const pendingAuditItems=(await call({operation:'operations-outbox-read'})).body.items;
