@@ -20,6 +20,10 @@ assert.match(html,/#panel-spv #pop-quiz-question \{ min-height:88px; line-height
 assert.match(html,/#panel-spv \[data-quiz-control\] \{ min-width:48px; min-height:48px;/,'Pop-Quiz counter controls must meet mobile touch target sizing');
 assert.match(html,/#panel-spv #pop-quiz-history > div > div:first-child > b \{ flex:1 1 100%; min-width:0; \}/,'long Pop-Quiz history questions must wrap above their timestamps');
 assert.match(html,/#panel-spv #pop-quiz-history > div > div:last-child \{ flex-wrap:wrap; \}/,'Pop-Quiz history status and retry action must wrap on narrow screens');
+assert.match(html,/\['pending','committed'\]\.includes\(row\?\.ledgerStatus\)/,'committed Individual Audit and Pop-Quiz history must survive employee normalization');
+assert.match(html,/function renderIndividualAuditHistory\(emp,canRetry\)/,'Individual Audit must render a committed and pending history timeline');
+assert.match(html,/renderIndividualAuditHistory\(emp,false\)/,'read-only employee audit view must retain history visibility');
+assert.match(html,/renderIndividualAuditHistory\(emp,true\)/,'SPV audit view must show history and pending retry action');
 assert.match(html,/width:\s*176px/,'desktop navigation must use a fixed side rail');
 assert.match(html,/function buildRoleNav\s*\(/,'existing role navigation behavior must remain wired');
 const domIds=[...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match=>match[1]);
