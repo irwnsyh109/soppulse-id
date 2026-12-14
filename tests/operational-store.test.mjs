@@ -109,6 +109,9 @@ assert.equal(storage.data.get('ledger:sequence:EMP003'),1,'repeat submissions ca
 const quizResults=await call({operation:'online-quiz-results-read',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,quizId:onlineQuiz.id});
 assert.equal(quizResults.status,200);
 assert.equal(quizResults.body.attempts.length,2,'SPV can inspect the daily quiz participation list');
+const onlineQuizEventId='ONLINEQUIZ_'+todayWib.replace(/-/g,'')+'_'+onlineQuiz.id+'_EMP003';
+assert.equal((await call({operation:'outbox-ack',eventId:onlineQuizEventId})).status,200,'online quiz award must enter the durable Ledger outbox');
+
 
 const event={eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_session',scoreDate:'2026-12-12',passCount:1,failCount:2,question:'SOP kasir',delta:9999};
 const quizRules={quizPass:5,quizFail:-5};
