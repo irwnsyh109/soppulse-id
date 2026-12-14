@@ -3250,9 +3250,11 @@ function renderSignupQueue() {
     if (count) count.textContent = '';
     const u = firebaseAuth?.currentUser;
     list.innerHTML = !firebaseDb ? '<p class="text-[11px] text-emerald-800">Firebase belum tersambung.</p>'
-      : (u && !u.isAnonymous && !isEmpUser(u))
-        ? '<p class="text-[11px] text-emerald-800">' + (authReason ? escapeHtml(authReason) : 'Akun ini belum terverifikasi sebagai admin. Pastikan <code>soppulse_admins/' + escapeHtml(u.uid) + ' = true</code> ada di Realtime Database.') + '</p>'
-        : '<p class="text-[11px] text-emerald-800">Login email SPV (Firebase) diperlukan untuk melihat pendaftaran.</p>';
+      : authRole === 'spv'
+        ? '<p class="text-[11px] text-emerald-800">Antrean pendaftaran karyawan hanya dapat diakses Admin.</p>'
+        : (u && !u.isAnonymous && !isEmpUser(u))
+          ? '<p class="text-[11px] text-emerald-800">' + (authReason ? escapeHtml(authReason) : 'Akun ini belum terverifikasi sebagai Admin. Pastikan UID terdaftar di soppulse_admins dan Worker Admin allowlist.') + '</p>'
+          : '<p class="text-[11px] text-emerald-800">Login Admin Firebase diperlukan untuk melihat pendaftaran.</p>';
     return;
   }
   const q = ($('signup-search')?.value || '').trim().toLowerCase();
