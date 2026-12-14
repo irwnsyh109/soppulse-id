@@ -31,7 +31,7 @@ globalThis.fetch=async (url,init={})=>{
     assert.equal(init.headers.authorization,'Bearer '+token,'Firebase ID token must be sent in the Authorization header');
     return new Response(JSON.stringify({quizPass:7,quizFail:-4}),{status:200});
   }
-  return new Response(JSON.stringify({users:[{localId:'spv-user-12345678',disabled:false,validSince:String(now-60)}]}),{status:200});
+  return new Response(JSON.stringify({users:[{localId:'spv-user-12345678',disabled:false,validSince:String(now-60)},{localId:'admin-user-12345678',disabled:false,validSince:String(now-60)}]}),{status:200});
 };
 let forwarded=null, namespaceUid=null, forwardedCount=0;
 const env={
