@@ -2,13 +2,11 @@
 
 Status: **v13 source merged into `main`; production service integration still requires staging validation**  
 Primary entrypoint: `index.html`  
-Source snapshot: `soppulse-v13.html`  
-Previous v14.1 snapshot: `legacy-v14.1.html`  
 PR: #6 (merged)
 
 ## 1. What this package contains
 
-- `soppulse-v13.html`: mobile-first v13 application entrypoint.
+- `index.html`: sole mobile-first v13 application entrypoint.
 - `workers/`: SPV authentication/session coordinator, operational store, Ledger projector, and daily rollover Workers.
 - `tests/`: unit, route, security-structure, Ledger reconciliation, shell, and responsive browser smoke tests.
 - `wrangler*.toml`: Worker configuration templates. The `*.staging.toml` files use distinct staging Worker names and Durable Object namespace; placeholders must be replaced only with dedicated test-environment values.
@@ -27,7 +25,7 @@ python3 -m http.server 4173
 Open:
 
 ```
-http://127.0.0.1:4173/soppulse-v13.html
+http://127.0.0.1:4173/index.html
 ```
 
 The page loads Firebase compat SDKs and other front-end libraries from their public CDN URLs, so an internet connection is needed for those dependencies. Use only a dedicated test Firebase project and test accounts when exercising authenticated features. Do not paste credentials into source files or commit local environment files.
@@ -100,9 +98,9 @@ These are material gates, not cosmetic TODOs:
 1. Live Firebase + Cloudflare staging integration has not been established by repository CI. Automated mocks do not prove real credentials, Rules, network behavior, or Worker bindings.
 2. The Ledger projector/outbox and SPV session Worker must be deployed and tested together in a disposable staging environment before treating the server Ledger as a live score source.
 3. Audit Area / team attribution must remain disabled for point posting until a verified team membership source exists. Do not infer a team from an employee's division or award team findings to one employee.
-4. The Individual Audit legacy baseline is a migration bridge. Reconcile opening state before any leaderboard cutover; do not treat historical client snapshots as cryptographic proof.
+4. The active Individual Audit baseline and all new point outcomes must follow the v13 server-owned Ledger contract. Do not reintroduce legacy client-side scoring.
 5. The one-time zero-score reset is destructive. Require a full RTDB export, review, dedicated staging rehearsal, and explicit owner approval before any production use.
-6. The public repository entrypoint `index.html` is now v13. Confirm GitHub Pages publication separately; a merged source commit is not proof of a completed Pages deployment.
+6. The public repository has one application entrypoint: `index.html` (v13). Confirm GitHub Pages publication separately; a merged source commit is not proof of a completed Pages deployment.
 7. CSV/export, QR attendance, role-specific navigation, reports, and all device layouts still require hands-on acceptance with real test accounts and representative data.
 
 ## 6. Manual prototype acceptance checklist
