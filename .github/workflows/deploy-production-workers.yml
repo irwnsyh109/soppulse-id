@@ -1,0 +1,117 @@
+name: Deploy SOPPulse production Workers
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production_deploy:
+        description: Type DEPLOY SOPPULSE PRODUCTION to authorize deployment
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: soppulse-production-workers
+  cancel-in-progress: false
+
+jobs:
+  deploy-production:
+    if: ${{ inputs.confirm_production_deploy == 'DEPLOY SOPPULSE PRODUCTION' }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Wrangler
+        run: npm install --global wrangler
+
+      - name: Validate production configuration
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+          FB_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          FB_DATABASE_URL: ${{ vars.FIREBASE_DATABASE_URL }}
+          SPV_AUTH_URL: ${{ vars.SPV_AUTH_URL }}
+          LEDGER_PROJECTOR_URL: ${{ vars.LEDGER_PROJECTOR_URL }}
+          SPV_UIDS: ${{ vars.SPV_UID_ALLOWLIST }}
+          ADMIN_UIDS: ${{ vars.ADMIN_UID_ALLOWLIST }}
+          FB_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FB_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          PROJECTOR_TOKEN: ${{ secrets.LEDGER_PROJECTOR_TOKEN }}
+        run: |
+          set -euo pipefail
+          for name in CF_API_TOKEN CF_ACCOUNT_ID APP_ORIGIN FB_PROJECT_ID FB_DATABASE_URL SPV_AUTH_URL LEDGER_PROJECTOR_URL SPV_UIDS ADMIN_UIDS FB_API_KEY FB_SERVICE_ACCOUNT PROJECTOR_TOKEN; do
+            if [ -z "${!name}" ]; then echo "Missing production setting: $name"; exit 1; fi
+          done
+          [[ "$FB_PROJECT_ID" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || { echo "Invalid Firebase Project ID"; exit 1; }
+          [[ "$FB_DATABASE_URL" =~ ^https://[^/]+\.(firebaseio\.com|firebasedatabase\.app)/?$ ]] || { echo "Firebase Database URL must be a Firebase RTDB root"; exit 1; }
+          [[ "$APP_ORIGIN" == https://* && "$SPV_AUTH_URL" == https://* && "$LEDGER_PROJECTOR_URL" == https://* ]] || { echo "All origins must use HTTPS"; exit 1; }
+          [[ "$SPV_AUTH_URL" == *soppulse-spv-auth* && "$SPV_AUTH_URL" != *staging* ]] || { echo "SPV Auth URL must target the production Worker"; exit 1; }
+          [[ "$LEDGER_PROJECTOR_URL" == *soppulse-ledger-projector* && "$LEDGER_PROJECTOR_URL" != *staging* ]] || { echo "Ledger URL must target the production Worker"; exit 1; }
+          [[ "$SPV_UIDS" != "$ADMIN_UIDS" ]] || { echo "SPV and Admin allowlists must be reviewed separately"; exit 1; }
+          node -e "const x=JSON.parse(process.env.FB_SERVICE_ACCOUNT);if(!x.client_email||!x.private_key)process.exit(1)" || { echo "Firebase service-account JSON is invalid"; exit 1; }
+
+      - name: Set production SPV Auth secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          PROJECTOR_TOKEN: ${{ secrets.LEDGER_PROJECTOR_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$FIREBASE_API_KEY" | npx wrangler secret put FIREBASE_API_KEY --config wrangler.spv-auth.toml
+          printf '%s' "$PROJECTOR_TOKEN" | npx wrangler secret put LEDGER_PROJECTOR_TOKEN --config wrangler.spv-auth.toml
+
+      - name: Set production Ledger projector secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          FB_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          PROJECTOR_TOKEN: ${{ secrets.LEDGER_PROJECTOR_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$FB_SERVICE_ACCOUNT" | npx wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON --config wrangler.ledger-projector.toml
+          printf '%s' "$PROJECTOR_TOKEN" | npx wrangler secret put LEDGER_PROJECTOR_TOKEN --config wrangler.ledger-projector.toml
+
+      - name: Deploy production Ledger projector Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          FB_DATABASE_URL: ${{ vars.FIREBASE_DATABASE_URL }}
+          SPV_AUTH_URL: ${{ vars.SPV_AUTH_URL }}
+        run: |
+          npx wrangler deploy --config wrangler.ledger-projector.toml \
+            --var "FIREBASE_DATABASE_URL:$FB_DATABASE_URL" \
+            --var "LEDGER_OUTBOX_API_URL:$SPV_AUTH_URL"
+
+      - name: Deploy production SPV Auth Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+          FB_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          FB_DATABASE_URL: ${{ vars.FIREBASE_DATABASE_URL }}
+          LEDGER_PROJECTOR_URL: ${{ vars.LEDGER_PROJECTOR_URL }}
+          SPV_UIDS: ${{ vars.SPV_UID_ALLOWLIST }}
+          ADMIN_UIDS: ${{ vars.ADMIN_UID_ALLOWLIST }}
+        run: |
+          npx wrangler deploy --config wrangler.spv-auth.toml \
+            --var "APP_ORIGIN:$APP_ORIGIN" \
+            --var "FIREBASE_PROJECT_ID:$FB_PROJECT_ID" \
+            --var "FIREBASE_DATABASE_URL:$FB_DATABASE_URL" \
+            --var "LEDGER_PROJECTOR_URL:$LEDGER_PROJECTOR_URL" \
+            --var "SPV_UID_ALLOWLIST:$SPV_UIDS" \
+            --var "ADMIN_UID_ALLOWLIST:$ADMIN_UIDS"
+
+      - name: Deployment summary
+        run: |
+          echo "Production Workers deployed. This does not execute the score reset."
+          echo "Do not run the Admin reset until the Firebase read-only backup and endpoint checks are complete."
