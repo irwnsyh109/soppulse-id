@@ -2970,16 +2970,18 @@ async function decideAppeal(id, ok) {
   const reviewedAt = new Date().toISOString(), reviewedBy = spvName;
   try {
     if (a.uid) {
-      const notificationId=uid('NOTIF');
+      // Stable identifiers make a retried decision idempotent in the operational outbox.
+      const safeRequestId=String(a.id).replace(/[^A-Za-z0-9_-]/g,'_').slice(0,64);
+      const notificationId='REQDEC_'+safeRequestId+'_'+nextStatus.toUpperCase();
       const nextRequest={...a,status:nextStatus,reviewedAt,reviewedBy};
       const notification={
         id:notificationId,uid:a.uid,
         title:'Pengajuan '+(nextStatus==='approved'?'disetujui':'ditolak'),
         body:'Pengajuan '+a.type+' Anda untuk karyawan '+a.empId+' telah '+(nextStatus==='approved'?'disetujui':'ditolak')+'.',
-        ts:Date.now(),read:false
+        ts:Date.now(),read:false,source:'request_decision',sourceId:String(a.id)
       };
       await commitSpvOperationalMutation({
-        eventId:uid('OPR'),command:'decide_employee_request',
+        eventId:'REQDEC_EVT_'+safeRequestId+'_'+nextStatus.toUpperCase(),command:'decide_employee_request',
         payload:{requestId:String(a.id),request:nextRequest,notification}
       });
     } else {
