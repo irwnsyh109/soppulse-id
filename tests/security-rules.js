@@ -41,8 +41,12 @@ for (const path of ['logs', 'requests', 'appeals', 'pointlog', 'audits']) {
 
 assert.equal(rules.soppulse_admins['$uid']['.write'], false,
   'clients must not be able to grant themselves admin status');
-assert.equal(rules.soppulse_employee_qr['.read'], true,
-  'public QR token read is intentional for the employee QR entry flow');
+assert.equal(Object.hasOwn(rules.soppulse_employee_qr, '.read'), false,
+  'public QR access must not be granted at the entire node');
+assert.equal(rules.soppulse_employee_qr.current['.read'], true,
+  'only the current QR token is public for the employee QR entry flow');
+assert.equal(rules.soppulse_v11.months['.read'], adminCondition,
+  'monthly archives must be restricted to verified admins');
 
 const v13AdminMatch = v13Html.match(/const ADMIN_COND = ("(?:\\.|[^"])*");/);
 assert(v13AdminMatch, 'v13 ADMIN_COND must exist');
@@ -59,6 +63,12 @@ assert.equal(v13Rules.soppulse_v11.teamLedgerProjection['.read'], v13AdminCondit
   'v13 Brand/Team Ledger reads must be restricted to verified admins');
 assert.equal(v13Rules.soppulse_v11.teamLedgerProjection['.write'], false,
   'v13 Brand/Team Ledger projection must be server-owned and not client-writable');
+assert.equal(Object.hasOwn(v13Rules.soppulse_employee_qr, '.read'), false,
+  'v13 public QR read must be scoped to current token only');
+assert.equal(v13Rules.soppulse_employee_qr.current['.read'], true,
+  'v13 employee QR entry must retain public current-token read');
+assert.equal(v13Rules.soppulse_v11.months['.read'], v13AdminCondition,
+  'v13 monthly archive reads must be restricted to verified admins');
 assert.equal(v13Rules.soppulse_disabled_employees_v1['.write'], false,
   'v13 disabled employee recovery archive must not be client-writable');
 assert(v13Rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes('!data.exists()'),
