@@ -3301,6 +3301,33 @@ async function validateEmployeeQr() {
     return { ok:false, reason:'Gagal memvalidasi QR ke Firebase: ' + fbErr(e) };
   }
 }
+async function restoreOwnAssessmentHistory(emp){
+  if(!emp?.id||!firebaseAuth?.currentUser||!firebaseDb)return false;
+  const token=await firebaseAuth.currentUser.getIdToken();
+  const response=await fetch(spvLeaseApiUrl()+'/api/employee/assessment-history',{
+    method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'
+  });
+  let data={};try{data=await response.json();}catch(_){}
+  if(!response.ok||data.ok!==true||String(data.employeeId||'').toUpperCase()!==String(emp.id).toUpperCase())throw new Error(data.error||'Riwayat penilaian karyawan tidak dapat dimuat.');
+  const assessments=data.assessments&&typeof data.assessments==='object'?data.assessments:{};
+  emp.checks=defaultChecks(emp.checks);
+  if(assessments.individual_audit&&Array.isArray(assessments.individual_audit.history)){
+    emp.checks.individualAuditHistory=assessments.individual_audit.history.slice(-100);
+    emp.checks.individualAudit={...(assessments.individual_audit.values||{grooming:0,uniform:0,hygiene:0,posture:0})};
+  }
+  if(assessments.pop_quiz&&Array.isArray(assessments.pop_quiz.history)){
+    emp.checks.quizSessions=assessments.pop_quiz.history.slice(-100);
+    emp.checks.quizLocked=!!assessments.pop_quiz.locked;
+    emp.checks.quizPassCount=Number(assessments.pop_quiz.passCount||0);
+    emp.checks.quizFailCount=Number(assessments.pop_quiz.failCount||0);
+    emp.checks.quizQuestion=String(assessments.pop_quiz.question||'');
+  }
+  syncEmp(emp);
+  // Preserve the server's session lock state after normalization.
+  if(assessments.pop_quiz)emp.checks.quizLocked=!!assessments.pop_quiz.locked||emp.checks.quizSessions.some(row=>row?.ledgerStatus==='pending');
+  lsSet(LS_EMP(emp.id),emp);
+  return true;
+}
 async function resolveEmployeeAccess() {
   const msg = $('emp-gate-msg'), form = $('emp-gate-form');
   if (!msg || !form) return;
@@ -3394,6 +3421,8 @@ async function submitEmployeeId() {
       }
     }
     if (!emp) { await firebaseAuth.signOut(); await settleAuthFor(null); showToast('Data karyawan tidak ditemukan di Firebase. Minta SPV periksa profil karyawan.', 'warning'); return; }
+    try{await restoreOwnAssessmentHistory(emp);}
+    catch(historyError){console.warn('Employee assessment history recovery',historyError);showToast('Riwayat penilaian belum dapat disinkronkan: '+fbErr(historyError), 'warning');}
     // Login melalui QR SPV sekaligus check-in otomatis. Satu catatan per UID/tanggal WIB.
     const attendanceDate = todayKey();
     const attendanceRef = firebaseDb.ref(P_ATTENDANCE + '/' + signedUser.uid + '/' + attendanceDate);
