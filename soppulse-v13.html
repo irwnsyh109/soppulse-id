@@ -4528,16 +4528,21 @@ async function toggleStoreClosing() {
 /* ---------- authoritative Audit Area recovery ---------- */
 async function restoreEmployeeAuditStates() {
   if (!spvLease || !firebaseAuth?.currentUser || firebaseAuth.currentUser.uid !== spvLease.uid) return;
-  const employeeIds=Object.keys(employees||{}).filter(id=>EMP_ID_RE.test(String(id))).slice(0,200);
+  const employeeIds=Object.keys(employees||{}).filter(id=>EMP_ID_RE.test(String(id)));
   if (!employeeIds.length) return;
-  const response=await fetch(spvLeaseApiUrl()+'/api/spv/operations/employee-audit-state',{
-    method:'POST',
-    headers:{authorization:'Bearer '+await firebaseAuth.currentUser.getIdToken(),'content-type':'application/json'},
-    body:JSON.stringify({sessionId:spvLease.sessionId,generation:spvLease.generation,employeeIds})
-  });
-  let data={};try{data=await response.json();}catch(_){}
-  if(!response.ok||data.ok!==true)throw new Error(data.error||'Pemulihan Audit Area dari server gagal.');
-  const records=data.records&&typeof data.records==='object'?data.records:{};
+  const token=await firebaseAuth.currentUser.getIdToken();
+  const records={};
+  for(let offset=0;offset<employeeIds.length;offset+=60){
+    const batch=employeeIds.slice(offset,offset+60);
+    const response=await fetch(spvLeaseApiUrl()+'/api/spv/operations/employee-audit-state',{
+      method:'POST',
+      headers:{authorization:'Bearer '+token,'content-type':'application/json'},
+      body:JSON.stringify({sessionId:spvLease.sessionId,generation:spvLease.generation,employeeIds:batch})
+    });
+    let data={};try{data=await response.json();}catch(_){}
+    if(!response.ok||data.ok!==true)throw new Error(data.error||'Pemulihan Audit Area dari server gagal.');
+    Object.assign(records,data.records&&typeof data.records==='object'?data.records:{});
+  }
   for(const [employeeId,record] of Object.entries(records)){
     const emp=employees[employeeId],state=record?.state,revision=Number(record?.revision);
     if(!emp||!state||typeof state!=='object'||!Number.isSafeInteger(revision)||revision<0)continue;
