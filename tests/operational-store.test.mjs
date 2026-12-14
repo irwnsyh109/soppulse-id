@@ -99,13 +99,13 @@ const correctAnswer=await call({operation:'employee-online-quiz-submit',uid:uidB
 assert.equal(correctAnswer.status,200);
 assert.equal(correctAnswer.body.attempt.correct,true);
 assert.equal(correctAnswer.body.attempt.points,5,'correct online quiz answer earns exactly five points');
-assert.equal(storage.data.get('ledger:balance:EMP003'),0,'correct online quiz reward adds five to the employee balance');
+assert.equal(storage.data.get('ledger:balance:EMP003'),5,'correct online quiz reward adds five to the employee balance');
 assert.equal(storage.data.get('ledger:daily-balance:EMP003:'+todayWib),5,'correct online quiz reward is recorded in the current WIB daily balance');
 assert.equal(storage.data.get('ledger:event:ONLINEQUIZ_'+todayWib.replace(/-/g,'')+'_'+onlineQuiz.id+'_EMP003').type,'online_quiz_answer');
 const repeatedAnswer=await call({operation:'employee-online-quiz-submit',uid:uidB,employeeId:'EMP003',selectedOptionIndex:0});
 assert.equal(repeatedAnswer.status,200);
 assert.equal(repeatedAnswer.body.alreadySubmitted,true,'an employee can submit only once for a daily quiz');
-assert.equal(storage.data.get('ledger:sequence:EMP003'),2,'repeat submissions cannot issue duplicate Ledger events');
+assert.equal(storage.data.get('ledger:sequence:EMP003'),1,'repeat submissions cannot issue duplicate Ledger events');
 const quizResults=await call({operation:'online-quiz-results-read',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,quizId:onlineQuiz.id});
 assert.equal(quizResults.status,200);
 assert.equal(quizResults.body.attempts.length,2,'SPV can inspect the daily quiz participation list');
