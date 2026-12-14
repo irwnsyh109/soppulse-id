@@ -255,6 +255,46 @@ export default {
       if(!response.ok||data.ok!==true)return json({ok:false,error:data.error||'Assessment history unavailable'},response.status||503,origin||allowedOrigin);
       return json({ok:true,employeeId,assessments:data.assessments||{},serverTime:data.serverTime},200,origin||allowedOrigin);
     }
+    if(url.pathname==='/api/employee/online-quiz'&&request.method==='POST'){
+      const header=request.headers.get('authorization')||'',match=header.match(/^Bearer ([^\\s]+)$/i);
+      if(!match)return json({ok:false,error:'Bearer token required'},401,origin||allowedOrigin);
+      let claims;
+      try{
+        claims=await verifyFirebaseIdToken(match[1],env);
+        if(claims.firebase?.sign_in_provider==='anonymous'||typeof claims.email!=='string'||!claims.email.toLowerCase().endsWith('@karyawan.soppulse.app'))return json({ok:false,error:'Employee account required'},403,origin||allowedOrigin);
+        await verifyAccountStatus(match[1],claims,env);
+      }catch(error){return json({ok:false,error:error?.message||'Employee authentication failed'},error?.status||401,origin||allowedOrigin);}
+      let databaseUrl;
+      try{databaseUrl=new URL(String(env.FIREBASE_DATABASE_URL||''));}catch(_){return json({ok:false,error:'Firebase Database URL is not configured'},503,origin||allowedOrigin);}
+      if(databaseUrl.protocol!=='https:'||databaseUrl.username||databaseUrl.password||databaseUrl.search||databaseUrl.hash||databaseUrl.pathname!=='/'||!(databaseUrl.hostname.toLowerCase().endsWith('.firebaseio.com')||databaseUrl.hostname.toLowerCase().endsWith('.firebasedatabase.app')))return json({ok:false,error:'Firebase Database URL is invalid'},503,origin||allowedOrigin);
+      let member;
+      try{
+        const response=await fetch(databaseUrl.origin+'/soppulse_members_v11/'+encodeURIComponent(claims.sub)+'.json',{headers:{accept:'application/json',authorization:'Bearer '+match[1]}});
+        if(!response.ok)return json({ok:false,error:'Employee membership could not be verified'},503,origin||allowedOrigin);
+        member=await response.json();
+      }catch(_){return json({ok:false,error:'Employee membership could not be verified'},503,origin||allowedOrigin);}
+      const employeeId=String(member?.empId||'').toUpperCase();
+      if(member?.status!=='approved'||!/^[A-Z0-9_-]{3,20}$/.test(employeeId))return json({ok:false,error:'Active approved employee membership required'},403,origin||allowedOrigin);
+      let input;try{input=await jsonBody(request,1024);}catch(error){return json({ok:false,error:error.message},error.status||400,origin||allowedOrigin);}
+      const action=String(input.action||'read');
+      if(!['read','submit'].includes(action))return json({ok:false,error:'Unknown employee quiz action'},400,origin||allowedOrigin);
+      const result=await sessionRequest(env,claims.sub,{operation:action==='read'?'employee-online-quiz-read':'employee-online-quiz-submit',employeeId,...(action==='submit'?{selectedOptionIndex:input.selectedOptionIndex}:{})});
+      if(!result.ok)return json({ok:false,error:result.error||'Online quiz unavailable'},result.status||503,origin||allowedOrigin);
+      return json({ok:true,quiz:result.quiz??null,attempt:result.attempt??null,alreadySubmitted:result.alreadySubmitted===true,serverTime:result.serverTime},200,origin||allowedOrigin);
+    }
+    if(url.pathname==='/api/spv/online-quiz'&&request.method==='POST'){
+      const auth=await authorizeSpvRequest(request,env);
+      if(!auth.ok)return json({ok:false,error:auth.reason},auth.status,origin||allowedOrigin);
+      let input;try{input=await jsonBody(request,4096);}catch(error){return json({ok:false,error:error.message},error.status||400,origin||allowedOrigin);}
+      const action=String(input.action||'read');
+      let result;
+      if(action==='read')result=await sessionRequest(env,auth.uid,{operation:'online-quiz-read'});
+      else if(action==='publish')result=await sessionRequest(env,auth.uid,{operation:'online-quiz-publish',sessionId:input.sessionId,generation:input.generation,quiz:input.quiz});
+      else if(action==='results')result=await sessionRequest(env,auth.uid,{operation:'online-quiz-results-read',sessionId:input.sessionId,generation:input.generation,quizId:input.quizId});
+      else return json({ok:false,error:'Unknown SPV quiz action'},400,origin||allowedOrigin);
+      if(!result.ok)return json({ok:false,error:result.error||'Online quiz unavailable'},result.status||503,origin||allowedOrigin);
+      return json({ok:true,quiz:result.quiz??null,attempts:result.attempts??[],updated:result.updated===true,serverTime:result.serverTime},200,origin||allowedOrigin);
+    }
     if(url.pathname==='/api/spv/operations/employee-audit-state'&&request.method==='POST'){
       const auth=await authorizeSpvRequest(request,env);
       if(!auth.ok)return json({ok:false,error:auth.reason},auth.status,origin||allowedOrigin);
