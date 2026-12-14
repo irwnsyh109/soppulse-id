@@ -1258,9 +1258,11 @@ function employeeOperationalPatch(emp) {
   // Checks are owned by typed assessment/audit commands. Generic profile writes must never replace them.
   delete patch.checks;
   delete patch.operationalAuditRevision;
-  // Preserve legacy score history during the v13 transition.
-  // The Ledger projector may take ownership of new balances, but generic profile
-  // writes must never erase point logs or historical records before a reviewed migration.
+  // v13 uses the new server-owned Ledger as the sole scoring source.
+  // Retire legacy score logs from the employee projection; operational records
+  // such as attendance, requests, and membership remain separate and untouched.
+  patch.pointlog = null;
+  patch.history = null;
   return patch;
 }
 
