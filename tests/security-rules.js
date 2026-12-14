@@ -217,7 +217,7 @@ const monthlyUiCode = v13Html.slice(monthlyEnd, monthlyUiEnd);
 assert(monthlyUiCode.includes('if (aRankable !== bRankable)'), 'employees without snapshots must not outrank employees with negative net totals');
 assert(monthlyUiCode.includes('a.days > 0') && monthlyUiCode.includes('r.days > 0'), 'employees with no verified check-in days must not receive monthly ranks');
 assert(monthlyUiCode.includes("r.rank || '—'"), 'only employees with a monthly snapshot may receive a rank number');
-assert(html.includes('function upsertDailySnapshot(emp, date = todayKey())'), 'daily snapshot read model helper must remain available');
+assert(rolloverWorker.includes('export function buildRolloverEmployee(') && rolloverWorker.includes('snapshots[priorDate] ='), 'server rollover must build and persist the daily snapshot read model');
 assert(rolloverWorker.includes('snapshots[priorDate] ='), 'scheduled rollover worker must persist the date being closed');
 assert(rolloverWorker.includes('calculateNetScore(emp,hasAttendancePrior && emp.scoreDate === priorDate,priorDate)'), 'rollover snapshot must derive from the dated server Ledger balance');
 assert(html.includes("const checkedInToday = !!todayAttendanceByEmp[emp.id]"), 'daily score must require a verified QR check-in');
