@@ -1,0 +1,218 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const html=fs.readFileSync(new URL('../soppulse-v13.html',import.meta.url),'utf8');
+assert.match(html,/<title>SOPPulse v13 — Retail Operations<\/title>/,'v13 entrypoint title must identify the new build');
+assert.match(html,/2026-12-13-v13-mobile-rebuild/,'v13 build marker must be explicit');
+assert.doesNotMatch(html,/v14\.1/,'v13 prototype must not retain v14.1 branding');
+assert.match(html,/live-indicator"><\/span> LIVE/,'header live indicator label must remain LIVE');
+assert.match(html,/Absensi otomatis diproses setelah karyawan masuk melalui QR SPV/,'employee banner must not promise legacy attendance points');
+assert.match(html,/<meta name="viewport"[^>]*width=device-width/,'mobile viewport must be configured');
+assert.equal((html.match(/<style>/g)||[]).length,1,'v13 must use one consolidated stylesheet');
+assert.match(html,/#soppulse-role-nav\s*\{/,'role navigation styles must exist');
+assert.match(html,/bottom:\s*calc\(8px \+ env\(safe-area-inset-bottom\)\)/,'mobile navigation must respect device safe area');
+assert.match(html,/#report-team-ledger > div:first-child > div:last-child \{[^}]*flex-wrap:wrap/,'Brand/Team report actions must wrap on narrow mobile screens');
+assert.match(html,/#report-team-ledger-list table \{ min-width:480px; \}/,'Brand/Team balance table must remain readable inside a touch-scroll container on mobile');
+assert.match(html,/#audit-area-inputs input,#audit-area-inputs select,[\s\S]*?#area-improvement-inputs input,#area-improvement-inputs select \{\s*width:100%; min-width:0; min-height:44px; font-size:16px !important;/,'SPV area audit controls must be touch-friendly and fit mobile width');
+assert.match(html,/#audit-area-inputs > div button \{ width:100%; min-height:44px; grid-column:1 \/ -1; \}/,'Audit Area submit action must be full-width on mobile');
+assert.match(html,/#individual-audit-bars > \* \{ min-width:0; \}/,'individual audit cards must shrink without horizontal overflow on mobile');
+assert.match(html,/#panel-spv #pop-quiz-question \{ min-height:88px; line-height:1\.45; \}/,'Pop-Quiz question field must remain comfortable to edit on mobile');
+assert.match(html,/#panel-spv \[data-quiz-control\] \{ min-width:48px; min-height:48px;/,'Pop-Quiz counter controls must meet mobile touch target sizing');
+assert.match(html,/#panel-spv #pop-quiz-history > div > div:first-child > b \{ flex:1 1 100%; min-width:0; \}/,'long Pop-Quiz history questions must wrap above their timestamps');
+assert.match(html,/#panel-spv #pop-quiz-history > div > div:last-child \{ flex-wrap:wrap; \}/,'Pop-Quiz history status and retry action must wrap on narrow screens');
+assert.match(html,/\['pending','committed'\]\.includes\(row\?\.ledgerStatus\)/,'committed Individual Audit and Pop-Quiz history must survive employee normalization');
+assert.match(html,/function renderIndividualAuditHistory\(emp,canRetry\)/,'Individual Audit must render a committed and pending history timeline');
+assert.match(html,/renderIndividualAuditHistory\(emp,false\)/,'read-only employee audit view must retain history visibility');
+assert.match(html,/renderIndividualAuditHistory\(emp,true\)/,'SPV audit view must show history and pending retry action');
+assert.match(html,/width:\s*176px/,'desktop navigation must use a fixed side rail');
+assert.match(html,/function buildRoleNav\s*\(/,'existing role navigation behavior must remain wired');
+const domIds=[...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match=>match[1]);
+assert.equal(new Set(domIds).size,domIds.length,'v13 DOM must not contain duplicate IDs');
+const inlineHandlers=[...html.matchAll(/onclick=["']\s*([A-Za-z_$][\w$]*)\s*\(/g)].map(match=>match[1]);
+const declaredHandlers=new Set([...html.matchAll(/(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/g)].map(match=>match[1]));
+for(const handler of new Set(inlineHandlers)){
+  const assigned=new RegExp('(?:const|let|var)\\s+'+handler+'\\s*=').test(html);
+  assert.ok(declaredHandlers.has(handler)||assigned,'inline action must resolve to a declared handler: '+handler);
+}
+assert.match(html,/\['leaderboard','⌂','Beranda'\],\['spv','✓','Audit'\],\['roster','♙','Tim'\],\['inbox','▣','Inbox'\],\['analytics','▥','Laporan'\]/,'SPV bottom navigation must include Beranda, Audit, Tim, Inbox, and Laporan');
+assert.match(html,/\['leaderboard','⌂','Beranda'\],\['employee','◷','Absensi'\],\['performance','↗','Skor'\],\['requests','▤','Pengajuan'\],\['profile','◎','Profil'\]/,'employee bottom navigation must include all five operational destinations');
+assert.match(html,/function applyLayoutMode\s*\(/,'existing panel routing must remain wired');
+assert.match(html,/const guestModes = \['leaderboard'\]/,'guest mode must be restricted to the read-only demo leaderboard');
+assert.match(html,/const mode = userRole === 'guest' \? 'leaderboard'/,'guest panel rendering must clamp every requested route back to the leaderboard');
+assert.match(html,/function runZeroScoreResetMigration\s*\(/,'admin reset workflow must remain present');
+assert.match(html,/function closeMonth\s*\(/,'monthly close workflow must remain present');
+const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
+assert.ok(scripts.length>=2,'v13 must retain its inline application scripts');
+for(const src of [...html.matchAll(/<script[^>]+src="([^"]+)"/gi)].map(m=>m[1])){
+  if(src.startsWith('./'))assert.ok(fs.existsSync(new URL('../'+src.slice(2),import.meta.url)),'local script must resolve: '+src);
+}
+assert.match(html,/on\(P_MONTHS,/,'monthly UI must subscribe to server-projected archives');
+const closeMonth=html.match(/async function closeMonth\s*\(\)[\s\S]*?(?=function generateDemoMonthly)/)?.[0]||'';
+assert.match(closeMonth,/command:'close_month'/,'monthly close must use the lease-fenced server archive command');
+assert.doesNotMatch(closeMonth,/saveMeta\s*\(/,'monthly close must not write metadata directly from the browser');
+assert.doesNotMatch(html,/function saveEmp\s*\(/,'generic employee writer must remain retired');
+const signupFlow=html.match(/async function submitEmployeeSignup\s*\([\s\S]*?(?=async function submitSelfRequest)/)?.[0]||'';
+assert.match(signupFlow,/const signupUpdates = \{/,'employee signup must build one atomic multi-location update');
+assert.match(signupFlow,/\[P_PENDING \+ '\/' \+ id\]/,'atomic signup update must include the pending registration node');
+assert.match(signupFlow,/\[P_MEMBERS \+ '\/' \+ u\.uid\]/,'atomic signup update must include the Firebase membership node');
+assert.match(signupFlow,/firebaseDb\.ref\(\)\.update\(signupUpdates\)/,'employee signup must commit pending and membership state atomically');
+assert.match(signupFlow,/catch \(writeErr\)[\s\S]*?firebaseDb\.ref\(\)\.update\(signupUpdates\)/,'employee signup must retry the exact atomic payload after an ambiguous write failure');
+assert.match(signupFlow,/P_PENDING \+ '\/' \+ id[\s\S]*?P_MEMBERS \+ '\/' \+ u\.uid[\s\S]*?pendingMatches && memberMatches/,'employee signup must verify both server nodes before treating an ambiguous write as successful');
+assert.match(signupFlow,/Akun Auth dipertahankan agar tidak menghapus identitas saat hasil write masih ambigu/,'employee signup must not delete a Firebase Auth account when RTDB write outcome is uncertain');
+const employeeLoginFlow=html.match(/async function submitEmployeeId\s*\([\s\S]*?(?=async function submitEmployeeSignup)/)?.[0]||'';
+assert.match(employeeLoginFlow,/catch \(readErr\)[\s\S]*?firebaseAuth\.signOut\(\)[\s\S]*?Sesi login ditutup/,'employee login must close Firebase Auth if the official profile cannot be loaded');
+assert.match(employeeLoginFlow,/member\?\.status === 'rejected'[\s\S]*?Pendaftaran ditolak[\s\S]*?Hubungi Admin/,'rejected employee membership must receive an explicit recovery message');
+assert.match(employeeLoginFlow,/!member[\s\S]*?Data keanggotaan akun belum ditemukan/,'missing employee membership must be distinguished from an ID mismatch');
+assert.match(employeeLoginFlow,/member\?\.status === 'disabled'[\s\S]*?Akses akun dinonaktifkan/,'disabled employee membership must receive an explicit access message');
+assert.match(employeeLoginFlow,/member(?:\?\.|\.)status === 'pending'[\s\S]*?menunggu persetujuan Admin/,'pending employee membership must retain a clear waiting message');
+assert.match(html,/if \(userRole !== 'spv' \|\| !isAdminSession \|\| adminProvisional \|\| !isSpvUnlocked \|\| !canPush\(\)\)/,'employee profile deletion UI must require a verified Admin session');
+assert.doesNotMatch(signupFlow,/ref\(P_PENDING[\s\S]*?\.set\([\s\S]*?ref\(P_MEMBERS/,'employee signup must not write registration nodes in separate requests');
+assert.match(html,/const ADMIN_NAV_TARGETS = \{'admin-dashboard':'analytics','admin-users':'admin-users','admin-access':'admin-access','admin-settings':'admin-settings','admin-security':'admin-security'\}/,'Admin navigation must route to dedicated Admin panels');
+assert.match(html,/function setupAdminAccessPanel\s*\(/,'Admin access center must be created');
+assert.match(html,/function renderAdminAccessPanel\s*\(/,'Admin access center must show the current verified identity');
+assert.match(html,/function refreshAdminProjectionStatus\s*\(/,'Admin must be able to inspect server-side signup projection status');
+assert.ok(html.includes('/api/admin/operations/status'),'projection status must come from the Admin-authenticated Worker endpoint');
+assert.match(html,/Menunggu proyeksi server/,'pending approval projection must be clearly distinguished from completed Firebase sync');
+assert.match(html,/failedApprovalCount/,'Admin status must expose failed signup projection count');
+assert.match(html,/Alasan terakhir:/,'Admin must see the last safe projection failure reason');
+assert.match(html,/Percobaan gagal terakhir:/,'Admin must see when the last projection attempt failed');
+assert.match(html,/item\.requestedStatus==='approved'[\s\S]*?Keputusan: setujui[\s\S]*?Keputusan: tolak/,'Admin must distinguish approved and rejected decisions still awaiting projection');
+assert.match(html,/Terakhir diperiksa/,'Admin must show when the server projection status was checked');
+assert.match(html,/Antrean #/,'Admin must show the queue sequence for pending approvals');
+assert.match(html,/Coba ulang paling cepat/,'Admin approval queue should show the next automatic retry time');
+assert.match(html,/Siap dicoba ulang pada jadwal Worker berikutnya/,'Admin approval queue should distinguish due retries');
+assert.ok(html.includes('item.failureCount'),'Admin must distinguish failed retries from a new pending projection');
+assert.match(html,/refreshAdminProjectionStatus\(\);/,'signup decisions must refresh the server projection status');
+assert.match(html,/if \(!isAdminSession \|\| adminProvisional \|\| userRole !== 'spv' \|\| !isSpvUnlocked\)/,'signup queue must fail closed outside a verified Admin SPV session');
+assert.match(html,/ADMIN_UID_ALLOWLIST[\s\S]*SPV_UID_ALLOWLIST/,'Admin UI must disclose that privileged roles are governed by server environment allowlists');
+assert.match(html,/admin-access-signup-host[\s\S]*appendChild\(legacy\)/,'existing employee signup approval queue must be moved into Admin access center, not duplicated');
+assert.match(html,/onclick="openEmployeeModal\(&quot;'/,'employee directory rows must open the existing employee detail view');
+assert.equal((html.match(/id="signup-list"/g)||[]).length,1,'employee signup list must not be duplicated in DOM source');
+assert.match(html,/userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional/,'Admin menu must require a verified Firebase Admin session and unlocked SPV lease');
+assert.match(html,/\['admin-dashboard','⌂','Dashboard'\][\s\S]*?\['admin-security','🔒','Keamanan'\]/,'Admin navigation must expose Dashboard, Pengguna, Manajemen Akses, Pengaturan, and Keamanan');
+assert.match(html,/function setupAdminSecurityPanel\s*\(/,'Admin security status panel must be created');
+assert.match(html,/\['admin-users','♙','Pengguna'\]/,'Admin navigation must expose a dedicated employee directory');
+assert.match(html,/function setupAdminUsersPanel\s*\(/,'Admin employee directory panel must be created');
+assert.match(html,/function renderAdminUsersPanel\s*\(/,'Admin employee directory must render current employee data');
+assert.match(html,/admin-users-search[\s\S]*renderAdminUsersPanel/,'Admin employee directory must support live search');
+assert.match(html,/admin-users-division[\s\S]*renderAdminUsersPanel/,'Admin employee directory must support division filtering');
+assert.match(html,/data-open-employee/,'Admin employee directory rows must open the existing employee detail view');
+assert.match(html,/userRole==='spv'&&isSpvUnlocked&&isAdminSession&&!adminProvisional/,'Admin employee directory must require a verified Admin SPV session');
+assert.match(html,/const ADMIN_NAV_TARGETS = \{'admin-dashboard':'analytics','admin-users':'admin-users'/,'Pengguna navigation must route to its dedicated Admin panel');
+assert.match(html,/function renderAdminSecurityPanel\s*\(/,'Admin security status panel must render live auth and lease state');
+assert.match(html,/\['Session Lease',spvLease\?/,'security panel must display Session Lease state');
+assert.doesNotMatch(html,/\['history','🗂','Riwayat'\],\['admin-settings'/,'ordinary SPV extra menu must not expose Admin settings');
+
+assert.match(html,/const pendingAudit=\(e\.checks\?\.individualAuditHistory\|\|\[\]\)\.some\(row=>row\?\.ledgerStatus==='pending'[\s\S]*?if\(pendingAudit\)\{showToast\('Masih ada Audit Individu yang belum masuk Ledger/,'a new Individual Audit must be blocked until any prior Ledger event is reconciled');
+assert.match(html,/function refreshAdminLedgerQueue\s*\(/,'Admin must be able to inspect pending Ledger projections');
+assert.ok(html.includes('/api/admin/ledger/status'),'Ledger queue status must use an Admin-authenticated Worker endpoint');
+assert.match(html,/admin-ledger-pending/,'Admin access panel must render pending Ledger events');
+assert.match(html,/Worker akan mencoba ulang pada jadwal berikutnya/,'Ledger queue monitor must explain scheduled idempotent retries');
+assert.match(html,/Riwayat dan nilai poin tidak dapat diubah dari panel ini/,'Admin Ledger monitor must remain read-only');
+console.log('SOPPulse v13 shell tests passed: build marker, consolidated responsive navigation, and core workflow wiring.');
+
+assert.match(html,/membership Firebase dinonaktifkan/,'Admin must be told employee membership is disabled during profile removal');
+
+assert.match(html,/if \(spvLease && \(!u \|\| u\.uid !== spvLease\.uid\)\)[\s\S]*?stopSpvLeaseHeartbeat\(\)[\s\S]*?spvLease = null/,'Firebase identity changes must stop the previous SPV heartbeat and clear its local lease');
+assert.match(html,/function attachSelfMembershipListener\s*\(/,'Employee session must watch live membership state');
+assert.match(html,/function spvLeaseRequest\([\s\S]*?withTimeout\(fetch\(base \+ '\/api\/spv\/session\/' \+ operation[\s\S]*?\), 15000\)/,'SPV lease heartbeat and validation requests must have a network timeout');
+assert.match(html,/function acquireSpvLease\([\s\S]*?withTimeout\(fetch\(spvLeaseApiUrl\(\) \+ '\/api\/spv\/session\/claim'[\s\S]*?\), 15000\)/,'SPV lease claim must not hang login indefinitely');
+assert.match(html,/if \(spvLease\) \{[\s\S]*?withTimeout\(releaseSpvLease\(\), 5000\)[\s\S]*?server lease will expire automatically/,'logout must continue if lease release is unreachable');
+
+assert.match(html,/member\.status !== 'approved'/,'Employee session must be revoked when membership is no longer approved');
+assert.match(html,/memberSnap\.val\(\)[\s\S]{0,180}member\.status !== 'approved'/,'employee login must verify approved membership before activating a session');
+assert.match(html,/member\?\.status === 'rejected'[\s\S]{0,220}member\?\.status === 'disabled'/,'rejected and disabled memberships must receive distinct access-denied guidance');
+
+assert.match(html,/attachSelfMembershipListener\(firebaseAuth\.currentUser\.uid\)/,'Membership listener must attach after successful employee login');
+assert.match(html,/function refreshDisabledEmployeeArchives\s*\(/,'Admin must be able to load disabled employee recovery archives');
+assert.match(html,/function restoreArchivedEmployeeFromPanel\s*\(/,'Admin recovery panel must submit a typed restore command');
+assert.match(html,/command:'restore_employee'/,'profile recovery must use the server-projected Admin command');
+assert.match(html,/soppulse_disabled_employees_v1[\s\S]*?\.read[\s\S]*?ADMIN_COND/,'recovery archives must be readable only by Admin in the published rules template');
+assert.match(html,/Pulihkan profil/,'Admin recovery panel must provide an explicit profile restoration action');
+assert.match(html,/function refreshAdminMembershipAudit\s*\(/,'Admin must have a read-only membership integrity audit');
+assert.ok(html.includes('/api/admin/membership/audit'),'membership audit must use an Admin-authenticated Worker endpoint');
+assert.match(html,/Tidak ada data yang diubah oleh audit/,'membership audit UI must disclose that it is read-only');
+assert.match(html,/function membershipAuditGuidance\s*\(/,'membership audit findings must include safe review guidance');
+assert.match(html,/Prioritas tinggi/,'high-risk membership conflicts must be visually identified');
+assert.match(html,/Tidak ada perbaikan otomatis/,'membership audit guidance must not imply automatic repair');
+assert.match(html,/malformed_employee_profile/,'malformed employee profiles must have safe review guidance');
+assert.match(html,/profileRecoveryHints/,'Admin audit must render guarded profile recovery hints from the read-only report');
+assert.match(html,/Tidak ada profil yang dibuat atau ditimpa otomatis/,'Admin recovery guidance must explicitly confirm no automatic profile writes');
+assert.match(html,/function reopenRejectedSignupFromPanel\s*\(/,'Admin must have a controlled workflow to reopen a rejected signup');
+assert.match(html,/command:'reopen_rejected_signup'/,'rejected signup reopening must use the typed server command');
+assert.match(html,/admin-reopen-uid/,'reopening must require the original Firebase UID');
+assert.match(html,/reopen_rejected_signup/,'Admin panel must wire rejected signup reopening');
+
+
+
+
+assert.ok(html.includes('admin-access-signup-host') && html.includes('appendChild(legacy)'), 'signup approval queue must remain hosted in Admin access center');
+const unifiedStart=html.indexOf('function setupUnifiedPanels()');
+const unifiedEnd=html.indexOf('function renderReportLog()',unifiedStart);
+const unifiedPanels=unifiedStart>=0&&unifiedEnd>unifiedStart?html.slice(unifiedStart,unifiedEnd):'';
+assert.ok(unifiedPanels.includes("['spv-approval-queue']"), 'operational request approvals must be placed in the SPV Inbox');
+assert.ok(!unifiedPanels.includes('spv-signup-queue'), 'employee signup approvals must not be moved out of Admin access center into the SPV Inbox');
+assert.ok(unifiedPanels.includes('report-team-ledger'), 'Reports must include a separate Brand/Team Ledger panel');
+assert.ok(unifiedPanels.includes('exportTeamLedgerCsv'), 'Brand/Team Ledger report must provide a dedicated CSV export');
+assert.ok(html.includes("firebaseDb.ref('soppulse_v11/teamLedgerProjection').get()"), 'Brand/Team report must read the server-projected Firebase team balances');
+assert.ok(html.includes('function renderTeamLedgerReport()'), 'Brand/Team Ledger report must render its own balance table');
+assert.ok(html.includes('Saldo gabungan'), 'Brand/Team report must show an aggregate balance summary');
+assert.ok(html.includes('report-team-ledger-history'), 'Brand/Team report must show recent transactions');
+assert.ok(html.includes('function exportTeamLedgerHistoryCsv()'), 'Brand/Team transaction history must be exportable');
+assert.ok(html.includes('recentEvents'), 'Brand/Team report must render server-projected transaction history');
+
+assert.ok(html.includes("if (rawMode === 'inbox' && inbox) inbox.classList.remove('hidden')"), 'SPV Inbox must be independently routed');
+assert.ok(html.includes("if (rawMode === 'admin-access' && access && userRole === 'spv'"), 'Admin access center must be independently routed');
+
+assert.match(html,/monthlyBalances/,'team Ledger projection must expose server-owned monthly totals');
+assert.match(html,/report-team-leaderboard/,'team report must render a Brand/Team leaderboard');
+assert.doesNotMatch(html,/onclick="removeAreaFinding\('/,'committed Audit Area history must not expose a destructive delete action');
+assert.doesNotMatch(html,/onclick="removeAreaImprovement\('/,'committed Area Improvement history must not expose a destructive delete action');
+assert.match(html,/Catatan Audit Area tersimpan sebagai riwayat Ledger dan tidak dapat dihapus/,'Audit Area history must be immutable in the UI');
+assert.match(html,/Catatan Perbaikan Area tersimpan sebagai riwayat Ledger dan tidak dapat dihapus/,'Area Improvement history must be immutable in the UI');
+assert.match(html,/exportTeamMonthlyCsv/,'team report must export monthly Brand/Team totals');
+
+const improvementRetryStart=html.indexOf('async function retryAreaLedger(kind,id)');
+const improvementRetryEnd=html.indexOf('\nasync function removeAreaImprovement',improvementRetryStart);
+assert.ok(improvementRetryStart>=0&&improvementRetryEnd>improvementRetryStart,'Area Ledger retry handler must exist');
+const areaRetryCode=html.slice(improvementRetryStart,improvementRetryEnd);
+assert.ok(areaRetryCode.indexOf('const pendingState=JSON.parse(JSON.stringify(e.checks))')<areaRetryCode.indexOf("row.ledgerStatus='committed'"),'retry must snapshot pending state before marking a row committed');
+assert.ok(areaRetryCode.includes('eventId:row.id'),'retry must reuse the original stable Ledger event ID to prevent duplicate rewards');
+assert.ok(areaRetryCode.includes('e.checks=pendingState'),'failed operational projection must restore the local pending state');
+assert.ok(areaRetryCode.includes('lsSet(LS_EMP(e.id),e)'),'restored pending state must survive a page reload');
+const addImprovementStart=html.indexOf('async function addAreaImprovement()');
+const addImprovementEnd=html.indexOf('\nasync function retryAreaLedger',addImprovementStart);
+assert.ok(addImprovementStart>=0&&addImprovementEnd>addImprovementStart,'Area Improvement creation handler must exist');
+const addImprovementCode=html.slice(addImprovementStart,addImprovementEnd);
+assert.ok(addImprovementCode.indexOf('const pendingState=JSON.parse(JSON.stringify(e.checks))')<addImprovementCode.indexOf("row.ledgerStatus='committed'"),'new improvement must preserve its pending snapshot until operational projection confirms');
+
+assert.match(html, /restoreEmployeeAuditStates/);
+assert.match(html,/assessments\.individual_audit\.history/,'SPV refresh must hydrate Individual Audit history from server-owned assessment snapshots');
+assert.match(html,/assessments\.pop_quiz\.history/,'SPV refresh must hydrate Pop Quiz history from server-owned assessment snapshots');
+assert.match(html,/api\/employee\/assessment-history/,'employee login must hydrate its own read-only assessment history from the scoped server endpoint');
+assert.match(html,/restoreOwnAssessmentHistory\(emp\)/,'employee login must restore the employee-scoped assessment snapshot before rendering');
+
+
+assert.match(html, /api\/spv\/operations\/employee-audit-state/);
+assert.match(html, /operationalAuditRevision=revision/);
+assert.match(html, /if \(spvLease\) \{ await restoreEmployeeAuditStates\(\); const assessmentRecovery=await recoverPendingAssessmentLedger\(\); areaRecovery=await recoverPendingAreaLedger\(\);/);
+const assessmentRecoveryStart=html.indexOf('async function recoverPendingAssessmentLedger()');
+const assessmentRecoveryEnd=html.indexOf('async function recoverPendingAreaLedger()',assessmentRecoveryStart);
+assert.ok(assessmentRecoveryStart>=0&&assessmentRecoveryEnd>assessmentRecoveryStart,'pending Individual Audit and Pop Quiz Ledger recovery must exist');
+const assessmentRecoveryCode=html.slice(assessmentRecoveryStart,assessmentRecoveryEnd);
+assert.ok(assessmentRecoveryCode.includes("ledgerStatus==='pending'"),'assessment recovery must only retry pending rows');
+assert.ok(assessmentRecoveryCode.includes("type:'individual_audit_session'"),'assessment recovery must reconcile Individual Audit through the server-owned Ledger');
+assert.ok(assessmentRecoveryCode.includes("type:'pop_quiz_session'"),'assessment recovery must reconcile Pop Quiz through the server-owned Ledger');
+assert.ok(assessmentRecoveryCode.includes('eventId:String(row.id)'), 'assessment recovery must reuse stable event IDs for idempotent retries');
+assert.ok(assessmentRecoveryCode.includes('await queueAssessmentHistory(emp,item.kind)'), 'recovered assessment state must be persisted to the server snapshot');
+assert.ok(assessmentRecoveryCode.includes('emp.checks=pendingState'), 'failed assessment recovery must retain pending history');
+assert.match(html,/assessmentRecovery=await recoverPendingAssessmentLedger\(\)/,'SPV refresh must automatically recover pending assessment Ledger events');
+const areaRecoveryStart=html.indexOf('async function recoverPendingAreaLedger()');
+const areaRecoveryEnd=html.indexOf('/* ---------- refresh ---------- */',areaRecoveryStart);
+assert.ok(areaRecoveryStart>=0&&areaRecoveryEnd>areaRecoveryStart,'cross-session Area Ledger recovery must run after authoritative state hydration');
+const areaRecoveryCode=html.slice(areaRecoveryStart,areaRecoveryEnd);
+assert.ok(areaRecoveryCode.includes("ledgerStatus!=='committed'"),'recovery must only retry pending audit rows');
+assert.ok(areaRecoveryCode.includes('eventId:String(row.id)'), 'recovery must reuse stable event IDs for idempotent Ledger commits');
+assert.ok(areaRecoveryCode.includes('await commitEmployeeAuditState(emp,pendingState)'), 'recovery must reconcile server-owned operational state after Ledger commit');
+assert.ok(areaRecoveryCode.includes('emp.checks=pendingState'), 'failed recovery must retain pending state for a later retry');
+

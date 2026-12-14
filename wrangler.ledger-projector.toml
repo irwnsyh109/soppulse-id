@@ -1,0 +1,11 @@
+name = "soppulse-ledger-projector"
+main = "workers/ledger-projector.mjs"
+compatibility_date = "2026-12-11"
+workers_dev = true
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+FIREBASE_DATABASE_URL = "https://SET_FIREBASE_DATABASE_HOST"
+LEDGER_OUTBOX_API_URL = "https://SET_SPV_AUTH_WORKER_HOST"

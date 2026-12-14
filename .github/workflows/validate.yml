@@ -2,9 +2,10 @@ name: SOPPulse validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, security-hardening-v0.9, feature/session-lease-ledger-ui-v1]
   pull_request:
-    branches: [main]
+    branches: [main, security-hardening-v0.9]
+  workflow_dispatch:
 
 jobs:
   syntax-and-links:
@@ -16,8 +17,6 @@ jobs:
           node-version: 22
       - name: Check JavaScript syntax
         run: |
-          node --check operational-history.js
-          node --check shift-management-p1.js
           python3 - <<'PY'
           import re
           from pathlib import Path
@@ -40,11 +39,61 @@ jobs:
           print("Global inline-handler exports resolved")
           PY
           node --check /tmp/soppulse-inline.js
+      - name: Check SPV authentication gate
+        run: |
+          node --check workers/spv-auth.mjs
+          node --check workers/operational-store.mjs
+          node --check workers/ledger-projector.mjs
+          node --check scripts/ledger-reconciliation.mjs
+          node tests/ledger-reconciliation.test.mjs
+          node tests/ledger-projector.test.mjs
+          node tests/operational-store.test.mjs
+          node tests/spv-auth.test.mjs
+          node tests/spv-auth-routes.test.mjs
+          node tests/quiz-scoring.test.mjs
+          node --check workers/quiz-scoring.mjs
+          node tests/spv-client-session.test.mjs
+          node tests/spv-client-ledger.test.mjs
+          node --check workers/spv-session-lease.mjs
+          node tests/spv-session-lease.test.mjs
+          node --check workers/ledger-transaction-model.mjs
+          node tests/ledger-transaction-model.test.mjs
+          node --check workers/operational-store-model.mjs
+          node tests/operational-store-model.test.mjs
+      - name: Check SOPPulse v13 mobile-first entrypoint
+        run: |
+          node tests/v13-shell.test.mjs
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("soppulse-v13.html").read_text(encoding="utf-8")
+          scripts = re.findall(r"<script(?:\s[^>]*)?>([\s\S]*?)</script>", html, re.I)
+          Path("/tmp/soppulse-v13-inline.js").write_text("\n".join(s for s in scripts if s.strip()), encoding="utf-8")
+          print(f"Found {sum(bool(s.strip()) for s in scripts)} v13 inline script block(s)")
+          PY
+          node --check /tmp/soppulse-v13-inline.js
+      - name: Run v13 responsive browser smoke test
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/soppulse-v13-http.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for attempt in {1..20}; do
+            if curl --silent --fail http://127.0.0.1:4173/soppulse-v13.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/v13-browser-smoke.mjs
+      - name: Check Firebase Rules security structure
+        run: node tests/security-rules.js
       - name: Check expected feature wiring
         run: |
-          grep -q 'shift-management-p1.js' index.html
-          grep -q 'soppulse_shift_management_p1' index.html
-          grep -q 'soppulse_shift_schedule_v1' index.html
+          grep -q 'spv_qr_login' index.html
+          grep -q 'todayAttendanceByEmp' index.html
+          grep -q 'maybeRolloverDay' index.html
+          grep -q 'Asia/Jakarta' index.html
+          node --check --input-type=module < workers/daily-rollover.mjs
+          node tests/daily-rollover.test.mjs
+          node tests/staging-config.test.mjs
           grep -q 'soppulse_notifications_v1' index.html
           grep -q 'soppulse_announcements_v1' index.html
-          grep -q 'v18-calendar-grid' operational-history.js
