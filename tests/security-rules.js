@@ -65,8 +65,19 @@ assert.equal(rules.soppulse_announcements_v1['$id']['.write'], operatorCondition
   'verified SPV and Admin operators may publish announcements');
 assert.equal(rules.soppulse_v11.employees['.write'], adminCondition,
   'employee directory mutations remain Admin-only and go through trusted server projection');
-assert.equal(rules.soppulse_v11.logs['$day']['.write'], operatorCondition,
-  'verified SPV and Admin operators may write operational logs');
+assert.equal(rules.soppulse_v11.logs['$day']['.write'], adminCondition,
+  'operational log writes must remain behind the trusted server projector');
+for (const path of ['requests', 'appeals', 'pointlog', 'audits']) {
+  const branch = rules.soppulse_v11[path];
+  const writeRule = path === 'pointlog' ? branch['$emp']['$tx']['.write'] : path === 'audits' ? branch['$aid']['.write'] : branch['$day']['.write'];
+  assert.equal(writeRule, adminCondition, path + ' writes must remain behind trusted server projection');
+}
+assert.equal(rules.soppulse_employee_requests_v11['$uid']['$rid']['.write'].startsWith(adminCondition), true,
+  'employee request decisions must be projected by the trusted server; employees may only create their own pending requests');
+assert.equal(rules.soppulse_attendance_v11['$uid']['$day']['.write'].startsWith(adminCondition), true,
+  'attendance corrections must remain Admin/server controlled; employees may only self-create check-in');
+assert.equal(rules.soppulse_v11.employees['.write'], adminCondition,
+  'employee profile writes must remain Admin/server controlled');
 
 assert.match(v13Html,/async function checkWorkerRole\(u\)[\s\S]*?\/api\/spv\/auth-check/,
   'SPV and Admin role must be verified by the trusted Worker');
