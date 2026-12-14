@@ -53,6 +53,9 @@ assert.match(html,/function setupNotificationCenter\s*\(/,'signed-in roles must 
 assert.match(html,/function renderNotificationCenter\s*\(/,'notification center must render unread state');
 assert.match(html,/on\(P_NOTIFICATIONS \+ '\/' \+ currentUser\.uid/,'every authenticated role must subscribe only to its own notifications');
 assert.match(html,/function markNotificationRead\s*\(/,'users must be able to mark their own notifications as read');
+assert.match(html,/function openNotification\s*\(/,'notification cards must open the relevant operational destination');
+assert.match(html,/data-notification-open=/,'notification center must provide a safe delegated open action');
+assert.match(html,/data-notification-read=/,'notification read actions must use delegated event handling');
 assert.match(html,/function writeNotificationOnce\s*\(/,'notification creation must be idempotent');
 assert.match(html,/function notifyApprovedEmployees\s*\(/,'employee announcements and quizzes must target approved accounts');
 assert.match(html,/notifyCurrentAdminOnce\('REQUEST_'/,'Admin must be notified when an employee request arrives');
