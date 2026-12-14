@@ -1229,13 +1229,13 @@ const FIREBASE_RULES = `{
         "$aid": { ".write": "${ADMIN_COND}" }
       },
       "months": {
-        ".read": "auth != null",
+        ".read": "${ADMIN_COND}",
         "$mon": { ".write": "${ADMIN_COND}" }
       }
     },
     "soppulse_employee_qr": {
-      ".read": true,
       "current": {
+        ".read": true,
         ".write": "${ADMIN_COND}",
         ".validate": "newData.hasChildren(['token','updatedAt']) && newData.child('token').isString() && newData.child('token').val().matches(/^[A-Za-z0-9_-]{12,64}$/)"
       }
