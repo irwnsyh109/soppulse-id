@@ -411,6 +411,7 @@ assert.equal(assessmentRecovered.body.records.EMP001.assessments.pop_quiz.histor
 const assessmentDelete={...assessmentMutation,eventId:'assessment-history-delete-0001',payload:{...assessmentMutation.payload,assessment:{...assessmentMutation.payload.assessment,history:[]}}};
 const assessmentDeleteRejected=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:assessmentDelete});
 assert.equal(assessmentDeleteRejected.status,409,'server must reject deletion of an existing assessment history row');
+assert.equal((await call({operation:'operations-outbox-ack',eventId:assessmentMutation.eventId})).status,200,'assessment snapshot mutation must be acknowledged after server recovery verification');
 
 const staleAuditStateRead=await call({operation:'employee-audit-state-read',uid:uidA,sessionId:stale.sessionId,generation:stale.generation,employeeIds:['EMP001']});
 assert.equal(staleAuditStateRead.status,409,'stale SPV session cannot read employee audit state');
