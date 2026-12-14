@@ -514,15 +514,15 @@ export class OperationalStore {
           const nextById=new Map(nextRows.map(row=>[row.id,row]));
           for(const prior of priorRows){
             const next=nextById.get(prior.id);
-            if(!next)return json({ok:false,error:'Assessment history is immutable; rows cannot be deleted'},409);
-            if(prior.ledgerStatus==='committed'&&JSON.stringify(prior)!==JSON.stringify(next))return json({ok:false,error:'Committed assessment history cannot be changed'},409);
+            if(!next)return {assessmentConflict:'Assessment history is immutable; rows cannot be deleted'};
+            if(prior.ledgerStatus==='committed'&&JSON.stringify(prior)!==JSON.stringify(next))return {assessmentConflict:'Committed assessment history cannot be changed'};
             if(prior.ledgerStatus==='pending'&&next.ledgerStatus==='committed'){
               const ledgerEvent=await txn.get('ledger:event:'+prior.id);
               const expectedType=normalizedPayload.kind==='pop_quiz'?'pop_quiz_session':'individual_audit_session';
-              if(!ledgerEvent||ledgerEvent.employeeId!==normalizedPayload.employeeId||ledgerEvent.type!==expectedType||!Number.isSafeInteger(Number(next.ledgerDelta))||ledgerEvent.delta!==Number(next.ledgerDelta))return json({ok:false,error:'Assessment history cannot be committed without its matching Ledger event'},409);
-            }else if(prior.ledgerStatus!==next.ledgerStatus||JSON.stringify(prior)!==JSON.stringify(next))return json({ok:false,error:'Pending assessment history may only transition to a verified committed state'},409);
+              if(!ledgerEvent||ledgerEvent.employeeId!==normalizedPayload.employeeId||ledgerEvent.type!==expectedType||!Number.isSafeInteger(Number(next.ledgerDelta))||ledgerEvent.delta!==Number(next.ledgerDelta))return {assessmentConflict:'Assessment history cannot be committed without its matching Ledger event'};
+            }else if(prior.ledgerStatus!==next.ledgerStatus||JSON.stringify(prior)!==JSON.stringify(next))return {assessmentConflict:'Pending assessment history may only transition to a verified committed state'};
           }
-          for(const next of nextRows)if(!priorById.has(next.id)&&next.ledgerStatus!=='pending')return json({ok:false,error:'New assessment history must begin pending'},409);
+          for(const next of nextRows)if(!priorById.has(next.id)&&next.ledgerStatus!=='pending')return {assessmentConflict:'New assessment history must begin pending'};
           await txn.put(historyKey,{...normalizedPayload.assessment,history:nextRows});
         }
         if(command==='update_store_meta'){const previousStoreMeta=await txn.get('operation:store-meta')||{};await txn.put('operation:store-meta',{isClosed:normalizedPayload.isClosed,lastUpdated:normalizedPayload.lastUpdated,updatedAt:now,closedMonth:previousStoreMeta.closedMonth||null,closeReason:normalizedPayload.isClosed?'store':'open'});}
@@ -536,6 +536,7 @@ export class OperationalStore {
         return {duplicate:false,event:acceptedEvent};
       });
       if(result.resetPending)return json({ok:false,error:'Score reset migration is in progress; operational mutations are temporarily locked'},423);
+      if(result.assessmentConflict)return json({ok:false,error:result.assessmentConflict},409);
       if(result.conflict)return json({ok:false,error:result.duplicateConflict?'Mutation event ID already used with a different payload':result.pendingEmployeeLedger?'Employee Ledger projections must finish before deactivation or restoration':result.employeeTransitionPending?'Employee deactivation or restoration is already pending; wait for its Firebase projection':result.employeeNotDisabled?'Employee must be deactivated before restoration':result.revisionConflict?'Employee audit state changed; refresh before retrying':result.auditHistoryConflict?'Audit Area and Perbaikan Area Plus history is immutable':result.profileRevisionConflict?'Employee profile changed; refresh before retrying':'SPV session is no longer active'},409);
       return json({ok:true,...result,serverTime:now});
     }
