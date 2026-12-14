@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
-import {runLedgerProjection,resetLedgerProjection,completeScoreResetProjection,runOperationalProjection,runScheduledProjection,summarizeMembershipIntegrity,projectTeamBalance} from '../workers/ledger-projector.mjs';
+import {runLedgerProjection,resetLedgerProjection,completeScoreResetProjection,runOperationalProjection,runScheduledProjection,summarizeMembershipIntegrity,projectTeamBalance,projectEmployeeBalance} from '../workers/ledger-projector.mjs';
 
 const membershipAudit=summarizeMembershipIntegrity({
   members:{uidApproved123:{empId:'EMP001',status:'approved'},uidPending123:{empId:'EMP002',status:'pending'},uidRejected123:{empId:'EMP003',status:'rejected'}},
@@ -585,6 +585,27 @@ try{
   assert.equal(retryApprovalPending,null);
   assert.equal(retryApprovalProfile.name,'Retry Employee');
 
+
+  // Employee projection must fail closed when the same version carries a different balance.
+  {
+    const original=globalThis.fetch;
+    const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+    globalThis.fetch=async(url,init={})=>{
+      assert.ok(String(url).includes('/soppulse_v11/employees/EMP777.json'));
+      if(!init.method)return new Response(JSON.stringify({id:'EMP777',ledgerVersion:3,ledgerBalance:20,ledgerScoreDate:today,ledgerDailyScore:4}),{status:200,headers:{etag:'"employee-etag-3"}});
+      throw new Error('A same-version collision must not write Firebase');
+    };
+    try{
+      await assert.rejects(()=>projectEmployeeBalance('https://soppulse-beta-12345-default-rtdb.firebaseio.com','firebase-oauth-token',{
+        eventId:'employee-collision-00001',employeeId:'EMP777',type:'pop_quiz_session',scoreDate:today,
+        dailyBalanceAfter:4,balanceAfter:19,ledgerVersion:3
+      }),/lifetime balance differs/);
+      await assert.rejects(()=>projectEmployeeBalance('https://soppulse-beta-12345-default-rtdb.firebaseio.com','firebase-oauth-token',{
+        eventId:'employee-collision-00002',employeeId:'EMP777',type:'pop_quiz_session',scoreDate:today,
+        dailyBalanceAfter:5,balanceAfter:20,ledgerVersion:3
+      }),/daily balance differs/);
+    }finally{globalThis.fetch=original;}
+  }
 
   // Brand monthly rollups: positive/negative events, month boundary and replay idempotency.
   {
