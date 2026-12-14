@@ -2473,7 +2473,7 @@ function setupAnnouncementBoardUI() {
     </div>
     <div id="announcement-list" class="p-3 sm:p-4 space-y-2"><p class="text-xs text-slate-400">Memuat pengumuman…</p></div>
     <section id="online-quiz-card" class="border-t border-slate-100">
-      <div class="px-3 py-3 sm:px-4 flex items-center justify-between gap-2"><div><p class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Tantangan harian</p><h3 class="text-sm font-extrabold text-slate-900">🧠 Pop Quiz Online</h3><p class="text-[11px] text-slate-500">Jawaban benar +5 poin • Salah 0 poin</p></div><button type="button" onclick="loadOnlineQuiz(true)" class="rounded-lg border border-slate-200 px-3 py-2 text-[10px] font-bold text-slate-600">Refresh</button></div>
+      <div class="px-3 py-3 sm:px-4 flex items-center justify-between gap-2"><div><p class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Tantangan harian</p><h3 class="text-sm font-extrabold text-slate-900">🧠 Pop Quiz Online</h3><p class="text-[11px] text-slate-500">Jawaban benar +5 poin • Salah 0 poin</p></div><button type="button" onclick="ensureOnlineQuizLoaded(true)" class="rounded-lg border border-slate-200 px-3 py-2 text-[10px] font-bold text-slate-600">Refresh</button></div>
       <div id="online-quiz-content" class="px-3 pb-4 sm:px-4"><p class="text-xs text-slate-400">Memuat kuis…</p></div>
     </section>`;
   panel.insertBefore(board, panel.firstChild);
