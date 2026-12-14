@@ -33,18 +33,26 @@ The page loads Firebase compat SDKs and other front-end libraries from their pub
 
 ## 3. Run automated checks
 
-Core Node tests (no live Firebase write required):
+Requires Node.js 22. The validation workflow runs the full repository test set; the commands below mirror its automated Node checks and do not require production credentials:
 
 ```sh
-node tests/v13-shell.test.mjs
-node tests/spv-auth-routes.test.mjs
-node tests/operational-store.test.mjs
-node tests/ledger-projector.test.mjs
 node tests/ledger-reconciliation.test.mjs
+node tests/ledger-projector.test.mjs
+node tests/operational-store.test.mjs
+node tests/spv-auth.test.mjs
+node tests/spv-auth-routes.test.mjs
+node tests/quiz-scoring.test.mjs
+node tests/spv-client-session.test.mjs
+node tests/spv-client-ledger.test.mjs
+node tests/spv-session-lease.test.mjs
+node tests/ledger-transaction-model.test.mjs
+node tests/operational-store-model.test.mjs
+node tests/v13-shell.test.mjs
 node tests/security-rules.js
+node tests/daily-rollover.test.mjs
 ```
 
-Run the full validation workflow locally by following the commands in `.github/workflows/validate.yml`. The responsive browser test requires Playwright and Chromium:
+The workflow also performs JavaScript syntax checks for the app and Workers, validates expected feature wiring, and runs the responsive browser smoke test. For the browser test, install Playwright and Chromium:
 
 ```sh
 npm install --no-save playwright
