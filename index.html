@@ -452,7 +452,6 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
         </div>
         <div class="pt-2 border-t border-slate-200 space-y-2.5">
           <div class="flex flex-wrap items-center gap-2">
-            <button id="btn-close-store" onclick="toggleStoreClosing()" class="flex-1 py-2.5 px-3 rounded-xl font-bold text-xs text-white bg-emerald-600 hover:bg-emerald-700">🔒 Tutup Toko</button>
           </div>
           <div class="flex flex-wrap items-center justify-between text-[11px] text-slate-500 gap-2">
           </div>
@@ -4552,25 +4551,6 @@ async function doLogin() {
 }
 
 /* ---------- demo / reset ---------- */
-async function toggleStoreClosing() {
-  if (userRole !== 'spv' || !canPush()) return;
-  if (!meta.isClosed) {
-    const yes = await openConfirm('Tutup toko?', 'Leaderboard hari ini akan dikunci.');
-    if (!yes) return;
-    meta.isClosed = true;
-
-    try { await saveMeta(); } catch(error) { showToast('Penutupan toko gagal disimpan: '+fbErr(error),'warning'); return; }
-    addLog('CLOSE_STORE', '—', 'Toko dikunci');
-    showToast('Toko ditutup. Skor dikunci.', 'success');
-  } else {
-    meta.isClosed = false;
-
-    try { await saveMeta(); } catch(error) { showToast('Pembukaan toko gagal disimpan: '+fbErr(error),'warning'); return; }
-    addLog('OPEN_STORE', '—', 'Toko dibuka');
-    showToast('Toko dibuka kembali.', 'info');
-  }
-  renderApp();
-}
 /* ---------- authoritative Audit Area recovery ---------- */
 async function restoreEmployeeAuditStates() {
   if (!spvLease || !firebaseAuth?.currentUser || firebaseAuth.currentUser.uid !== spvLease.uid) return;
@@ -4902,7 +4882,7 @@ Object.assign(window, {
   submitSelfRequest, openShareEmployeeModal, closeShareEmployeeModal,
   openGuestShareModal, closeGuestShareModal, copyEmployeeLink, copyGuestLink, copySpvLink,
   printEmpQr, printGuestQr, regenerateEmpQr, regenerateGuestQr, saveFirebaseConfig,
-  clearFirebaseConfig, copyFirebaseRules, toggleStoreClosing,
+  clearFirebaseConfig, copyFirebaseRules,
   refreshData, selectEmployeeForSpv, renderSpvEmployeeList, renderPerformanceTimeline, setIndividualAuditDraft, saveIndividualAuditDraft, setIndividualAuditReason, selectPerformanceEmployee, renderApp, spNavigate, openMoreMenu, closeMoreMenu
 });
 
