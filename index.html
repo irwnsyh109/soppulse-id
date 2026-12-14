@@ -5304,7 +5304,7 @@ function openLoginModal(mode = 'admin') {
   const badge = $('login-modal-badge'), title = $('login-modal-title'), help = $('login-modal-help'), email = $('login-email');
   if (badge) { badge.textContent = isAdminLogin ? 'LOGIN ADMIN' : 'LOGIN SPV'; badge.className = 'px-2 py-0.5 text-[11px] font-bold rounded ' + (isAdminLogin ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'); }
   if (title) title.textContent = isAdminLogin ? 'Akun Firebase Admin' : 'Akun Firebase SPV';
-  if (help) help.textContent = isAdminLogin ? 'Hanya UID yang terdaftar di soppulse_admins yang dapat masuk.' : 'Gunakan akun Firebase SPV yang telah diberi akses.';
+  if (help) help.textContent = isAdminLogin ? 'Dashboard Admin memerlukan UID di soppulse_admins; akses operasional juga memerlukan Worker ADMIN_UID_ALLOWLIST.' : 'UID SPV harus terdaftar di Worker SPV_UID_ALLOWLIST dan soppulse_spv_uids/{uid} = true di Firebase.';
   if (email) email.placeholder = isAdminLogin ? 'Email Admin' : 'Email SPV';
   const err = $('login-error'); if (err) { err.textContent = ''; err.classList.add('hidden'); }
   $('login-modal')?.classList.remove('hidden'); $('login-modal')?.classList.add('flex');
