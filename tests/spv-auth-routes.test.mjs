@@ -191,7 +191,7 @@ try{
   assert.equal(forwardedCount,forwardsBeforeMalformed,'malformed tuples must not reach the coordinator');
 
   const employeeToken=await makeToken('employee-user-12345678','worker@karyawan.soppulse.app');
-  const employeeHistory=await worker.fetch(new Request('https://worker.example/api/employee/assessment-history',{method:'POST',headers:{authorization:'Bearer '+employeeToken,'content-type':'application/json'},body:'{}'}),env);
+  const employeeHistory=await worker.fetch(new Request('https://worker.example/api/employee/assessment-history',{method:'POST',headers:{authorization:'Bearer '+employeeToken,'content-type':'application/json'},body:JSON.stringify({employeeId:'EMP002'})}),env);
   assert.equal(employeeHistory.status,200,'approved employee may read their own assessment history: '+await employeeHistory.clone().text());
   assert.equal(forwarded.operation,'employee-assessment-read','employee history route must use the scoped Durable Object read operation');
   assert.equal(forwarded.employeeId,'EMP001','employee ID must be derived from verified membership, never client input');
