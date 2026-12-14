@@ -55,6 +55,23 @@ assert.equal(rules.soppulse_employee_qr.current['.read'], true,
   'only the current QR token is public for the employee QR entry flow');
 assert.equal(rules.soppulse_v11.months['.read'], adminCondition,
   'monthly archives must be restricted to verified admins');
+assert.equal(rules.soppulse_pending_v11['.read'], adminCondition,
+  'employee signup queue must remain Admin-only');
+assert.equal(rules.soppulse_disabled_employees_v1['.read'], adminCondition,
+  'disabled employee recovery archive must remain Admin-only');
+assert.equal(rules.soppulse_members_v11['.read'], operatorCondition,
+  'verified SPV and Admin operators may read membership records for operations');
+assert.equal(rules.soppulse_announcements_v1['$id']['.write'], operatorCondition,
+  'verified SPV and Admin operators may publish announcements');
+assert.equal(rules.soppulse_v11.employees['.write'], adminCondition,
+  'employee directory mutations remain Admin-only and go through trusted server projection');
+assert.equal(rules.soppulse_v11.logs['$day']['.write'], operatorCondition,
+  'verified SPV and Admin operators may write operational logs');
+
+assert.match(v13Html,/async function checkWorkerRole\(u\)[\\s\\S]*?\/api\/spv\/auth-check/,
+  'SPV and Admin role must be verified by the trusted Worker');
+assert.match(v13Html,/async function checkSpvUidRecord\(u\)[\\s\\S]*?soppulse_spv_uids/,
+  'SPV UID must also exist in the read-only Firebase SPV registry');
 
 const v13AdminMatch = v13Html.match(/const ADMIN_COND = ("(?:\\.|[^"])*");/);
 assert(v13AdminMatch, 'v13 ADMIN_COND must exist');
