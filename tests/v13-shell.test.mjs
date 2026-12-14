@@ -15,10 +15,10 @@ assert.match(html,/width:\s*176px/,'desktop navigation must use a fixed side rai
 assert.match(html,/function buildRoleNav\s*\(/,'existing role navigation behavior must remain wired');
 const domIds=[...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match=>match[1]);
 assert.equal(new Set(domIds).size,domIds.length,'v13 DOM must not contain duplicate IDs');
-const inlineHandlers=[...html.matchAll(/onclick=["']\\s*([A-Za-z_$][\\w$]*)\\s*\\(/g)].map(match=>match[1]);
-const declaredHandlers=new Set([...html.matchAll(/(?:async\\s+)?function\\s+([A-Za-z_$][\\w$]*)\\s*\\(/g)].map(match=>match[1]));
+const inlineHandlers=[...html.matchAll(/onclick=["']\s*([A-Za-z_$][\w$]*)\s*\(/g)].map(match=>match[1]);
+const declaredHandlers=new Set([...html.matchAll(/(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/g)].map(match=>match[1]));
 for(const handler of new Set(inlineHandlers)){
-  const assigned=new RegExp('(?:const|let|var)\\\\s+'+handler+'\\\\s*=').test(html);
+  const assigned=new RegExp('(?:const|let|var)\\s+'+handler+'\\s*=').test(html);
   assert.ok(declaredHandlers.has(handler)||assigned,'inline action must resolve to a declared handler: '+handler);
 }
 assert.match(html,/\['leaderboard','⌂','Beranda'\],\['spv','✓','Audit'\],\['roster','♙','Tim'\],\['inbox','▣','Inbox'\],\['analytics','▥','Laporan'\]/,'SPV bottom navigation must include Beranda, Audit, Tim, Inbox, and Laporan');
