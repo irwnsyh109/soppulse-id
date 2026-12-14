@@ -331,6 +331,11 @@ export class OperationalStore {
       if(result.conflict)return json({ok:false,error:result.quizAlreadyAttempted?'Kuis sudah dikerjakan karyawan dan tidak dapat diubah lagi hari ini.':result.existingQuiz?'Kuis harian sudah memiliki identitas berbeda.':'Sesi SPV tidak aktif'},409);
       return json({ok:true,quiz:result.quiz,updated:result.updated,serverTime:now});
     }
+    if(operation==='online-quiz-admin-read'){
+      const day=currentWibScoreDate(),quiz=await this.ctx.storage.get('operation:online-quiz:'+day);
+      if(!quiz||quiz.active!==true)return json({ok:true,quiz:null,serverTime:now});
+      return json({ok:true,quiz,serverTime:now});
+    }
     if(operation==='online-quiz-read'){
       const day=currentWibScoreDate(),quiz=await this.ctx.storage.get('operation:online-quiz:'+day);
       if(!quiz||quiz.active!==true)return json({ok:true,quiz:null,serverTime:now});
