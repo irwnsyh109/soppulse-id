@@ -40,16 +40,14 @@ assert.match(html,/function applyLayoutMode\s*\(/,'existing panel routing must r
 assert.match(html,/const guestModes = \['leaderboard'\]/,'guest mode must be restricted to the read-only demo leaderboard');
 assert.match(html,/const mode = userRole === 'guest' \? 'leaderboard'/,'guest panel rendering must clamp every requested route back to the leaderboard');
 assert.match(html,/function runZeroScoreResetMigration\s*\(/,'admin reset workflow must remain present');
-assert.match(html,/function closeMonth\s*\(/,'monthly close workflow must remain present');
+assert.doesNotMatch(html,/function closeMonth\s*\(/,'manual month close workflow must be removed for real-time reporting');
 const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
 assert.ok(scripts.length>=2,'v13 must retain its inline application scripts');
 for(const src of [...html.matchAll(/<script[^>]+src="([^"]+)"/gi)].map(m=>m[1])){
   if(src.startsWith('./'))assert.ok(fs.existsSync(new URL('../'+src.slice(2),import.meta.url)),'local script must resolve: '+src);
 }
 assert.match(html,/on\(P_MONTHS,/,'monthly UI must subscribe to server-projected archives');
-const closeMonth=html.match(/async function closeMonth\s*\(\)[\s\S]*?(?=function generateDemoMonthly)/)?.[0]||'';
-assert.match(closeMonth,/command:'close_month'/,'monthly close must use the lease-fenced server archive command');
-assert.doesNotMatch(closeMonth,/saveMeta\s*\(/,'monthly close must not write metadata directly from the browser');
+assert.doesNotMatch(html,/closeMonth|monthly-spv-actions|generateDemoMonthly|clearDemoMonthly/,'obsolete month-close and demo controls must be absent');
 assert.doesNotMatch(html,/function saveEmp\s*\(/,'generic employee writer must remain retired');
 const signupFlow=html.match(/async function submitEmployeeSignup\s*\([\s\S]*?(?=async function submitSelfRequest)/)?.[0]||'';
 assert.match(signupFlow,/const signupUpdates = \{/,'employee signup must build one atomic multi-location update');
