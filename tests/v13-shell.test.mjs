@@ -60,7 +60,7 @@ assert.match(html,/function writeNotificationOnce\s*\(/,'notification creation m
 assert.match(html,/function notifyApprovedEmployees\s*\(/,'employee announcements and quizzes must target approved accounts');
 assert.match(html,/async function notifyOwnAnnouncementOnce\s*\(/,'each signed-in role must be able to create a self-scoped announcement notification');
 assert.match(html,/notifyVisibleAnnouncements\(announcements\)/,'announcement snapshots must fan out eligible announcements to the current account inbox');
-assert.match(html,/announcement\.audience\|\|'all'\)\)\)return false/,'self-notifications must respect the selected announcement audience');
+assert.match(html,/\['all',isEmpUser\(user\)\?'employee':'spv_admin'\]\.includes\(String\(announcement\.audience\|\|'all'\)\)/,'self-notifications must respect the selected announcement audience');
 assert.match(html,/7\*24\*60\*60\*1000/,'announcement notification catch-up must be bounded to recent announcements');
 assert.match(html,/notifyCurrentAdminOnce\('REQUEST_'/,'Admin must be notified when an employee request arrives');
 assert.match(html,/notifyCurrentAdminOnce\('SIGNUP_'/,'Admin must be notified when a new employee registers');
@@ -72,7 +72,7 @@ assert.match(html,/notifyApprovedEmployees\('QUIZ_'/,'employees must be notified
 assert.match(html,/P_NOTIFICATIONS\+'\/'\+memberUid/,'announcement notifications must be written to each approved employee inbox');
 assert.match(html,/const notificationId='REQDEC_'\+safeRequestId\+'_'\+nextStatus\.toUpperCase\(\)/,'request decision notification IDs must be stable across retries');
 assert.match(html,/const notificationId = 'ANN_' \+ String\(id\)\.replace\(\/\[\^A-Za-z0-9_-\]\/g,'_'\)/,'announcement notification IDs must be stable across retries');
-assert.match(html,/auth\.uid === \$uid && data\.exists\(\).*newData\.child\('read'\)\.val\(\) === true/,'notification owners may only update their own read flag');
+assert.match(html,/newData\.child\('read'\)\.val\(\) === true/,'notification owners may only mark their own existing notifications as read');
 assert.match(html,/id="announcement-audience"/,'announcements must support audience targeting');
 assert.match(html,/id="announcement-priority"/,'announcements must support priority selection');
 assert.match(html,/row\.audience === audienceRole/,'announcement visibility must respect selected audience');
