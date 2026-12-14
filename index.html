@@ -2484,7 +2484,7 @@ let onlineQuiz = null, onlineQuizAttempt = null, onlineQuizLoadedFor = '', onlin
 function renderAnnouncementBoard() {
   const list = $('announcement-list'), editor = $('announcement-editor'), board = $('announcement-board');
   if (!list) return;
-  const hasAccess = (userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional) ||
+  const hasAccess = (userRole === 'spv' && isSpvUnlocked && !!spvLease) ||
     (userRole === 'employee' && !!selfEmpId && isEmpUser(currentUser));
   if (board) board.classList.toggle('hidden', !hasAccess);
   const canManage = userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional && !!currentUser && !currentUser.isAnonymous;
@@ -2525,7 +2525,7 @@ async function ensureOnlineQuizLoaded(force=false) {
   if(!force&&onlineQuizLoadedFor===key)return;
   onlineQuizLoading=true;
   try{
-    const spv=userRole==='spv'&&isSpvUnlocked&&isAdminSession&&!adminProvisional;
+    const spv=userRole==='spv'&&isSpvUnlocked&&!!spvLease;
     const data=await onlineQuizApiRequest(spv?'/api/spv/online-quiz':'/api/employee/online-quiz',spv?{action:'read'}:{action:'read'});
     onlineQuiz=data.quiz||null;
     onlineQuizAttempt=data.attempt||null;
@@ -2533,11 +2533,11 @@ async function ensureOnlineQuizLoaded(force=false) {
     onlineQuizSelected=-1;
     if(spv&&onlineQuiz)loadOnlineQuizResults();
   }catch(error){console.warn('online quiz load',error);const content=$('online-quiz-content');if(content)content.innerHTML='<p class="text-xs text-rose-600">'+escapeHtml(error.message||'Kuis tidak dapat dimuat.')+'</p>';}
-  finally{onlineQuizLoading=false;renderOnlineQuiz();}
+  finally{onlineQuizLoading=false;renderOnlineQuiz();if(userRole==='spv'&&onlineQuiz)loadOnlineQuizResults();}
 }
 function renderOnlineQuiz() {
   const content=$('online-quiz-content');if(!content)return;
-  const canManage=userRole==='spv'&&isSpvUnlocked&&isAdminSession&&!adminProvisional&&!!currentUser&&!currentUser.isAnonymous;
+  const canManage=userRole==='spv'&&isSpvUnlocked&&!!spvLease&&!!currentUser&&!currentUser.isAnonymous;
   const isEmployee=userRole==='employee'&&!!selfEmpId&&isEmpUser(currentUser);
   if(!canManage&&!isEmployee){content.innerHTML='<p class="text-xs text-slate-400">Login sebagai karyawan atau SPV untuk mengakses kuis.</p>';return;}
   if(canManage){
@@ -2567,7 +2567,7 @@ function renderOnlineQuiz() {
 }
 function selectOnlineQuizOption(index){onlineQuizSelected=Number(index);renderOnlineQuiz();}
 async function publishOnlineQuiz(){
-  if(!(userRole==='spv'&&isSpvUnlocked&&canPush(true))||!spvLease)return;
+  if(!(userRole==='spv'&&isSpvUnlocked&&!!spvLease&&!!currentUser&&!currentUser.isAnonymous))return;
   const title=String($('online-quiz-title')?.value||'').trim(),question=String($('online-quiz-question')?.value||'').trim();
   const options=String($('online-quiz-options')?.value||'').split('\n').map(value=>value.trim()).filter(Boolean);
   const correctOptionIndex=Number($('online-quiz-correct')?.value);
