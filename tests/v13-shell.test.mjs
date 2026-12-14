@@ -194,6 +194,17 @@ assert.match(html,/restoreOwnAssessmentHistory\(emp\)/,'employee login must rest
 assert.match(html, /api\/spv\/operations\/employee-audit-state/);
 assert.match(html, /operationalAuditRevision=revision/);
 assert.match(html, /if \(spvLease\) \{ await restoreEmployeeAuditStates\(\); areaRecovery=await recoverPendingAreaLedger\(\); \}/);
+const assessmentRecoveryStart=html.indexOf('async function recoverPendingAssessmentLedger()');
+const assessmentRecoveryEnd=html.indexOf('async function recoverPendingAreaLedger()',assessmentRecoveryStart);
+assert.ok(assessmentRecoveryStart>=0&&assessmentRecoveryEnd>assessmentRecoveryStart,'pending Individual Audit and Pop Quiz Ledger recovery must exist');
+const assessmentRecoveryCode=html.slice(assessmentRecoveryStart,assessmentRecoveryEnd);
+assert.ok(assessmentRecoveryCode.includes("ledgerStatus==='pending'"),'assessment recovery must only retry pending rows');
+assert.ok(assessmentRecoveryCode.includes("type:'individual_audit_session'"),'assessment recovery must reconcile Individual Audit through the server-owned Ledger');
+assert.ok(assessmentRecoveryCode.includes("type:'pop_quiz_session'"),'assessment recovery must reconcile Pop Quiz through the server-owned Ledger');
+assert.ok(assessmentRecoveryCode.includes('eventId:String(row.id)'), 'assessment recovery must reuse stable event IDs for idempotent retries');
+assert.ok(assessmentRecoveryCode.includes('await queueAssessmentHistory(emp,item.kind)'), 'recovered assessment state must be persisted to the server snapshot');
+assert.ok(assessmentRecoveryCode.includes('emp.checks=pendingState'), 'failed assessment recovery must retain pending history');
+assert.match(html,/assessmentRecovery=await recoverPendingAssessmentLedger\(\)/,'SPV refresh must automatically recover pending assessment Ledger events');
 const areaRecoveryStart=html.indexOf('async function recoverPendingAreaLedger()');
 const areaRecoveryEnd=html.indexOf('/* ---------- refresh ---------- */',areaRecoveryStart);
 assert.ok(areaRecoveryStart>=0&&areaRecoveryEnd>areaRecoveryStart,'cross-session Area Ledger recovery must run after authoritative state hydration');
