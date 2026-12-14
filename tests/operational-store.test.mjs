@@ -409,10 +409,10 @@ const assessmentRecovered=await call({operation:'employee-audit-state-read',uid:
 assert.equal(assessmentRecovered.body.records.EMP001.assessments.pop_quiz.history[1].id,assessmentPending.id,'Pop Quiz history must be recoverable from the server on another device');
 assert.equal(assessmentRecovered.body.records.EMP001.assessments.pop_quiz.history[1].ledgerStatus,'pending','pending Pop Quiz state must survive cross-device recovery');
 assert.equal(assessmentRecovered.body.records.EMP001.assessments.individual_audit.history[0].id,'IAUD-session-0001','Individual Audit history must also be recoverable from the server on another device');
-const employeeScopedAssessmentRead=await call({operation:'employee-assessment-read',employeeId:'EMP001'});
+const employeeScopedAssessmentRead=await call({operation:'employee-assessment-read',uid:uidA,employeeId:'EMP001'});
 assert.equal(employeeScopedAssessmentRead.status,200,'employee-scoped read operation must expose only the requested employee assessment snapshot');
 assert.equal(employeeScopedAssessmentRead.body.assessments.pop_quiz.history[1].id,assessmentPending.id);
-const invalidEmployeeScopedRead=await call({operation:'employee-assessment-read',employeeId:'bad'});
+const invalidEmployeeScopedRead=await call({operation:'employee-assessment-read',uid:uidA,employeeId:'bad'});
 assert.equal(invalidEmployeeScopedRead.status,400,'employee-scoped assessment read must reject malformed employee IDs');
 
 const assessmentDelete={...assessmentMutation,eventId:'assessment-history-delete-0001',payload:{...assessmentMutation.payload,assessment:{...assessmentMutation.payload.assessment,history:[]}}};
