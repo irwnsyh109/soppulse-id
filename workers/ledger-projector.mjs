@@ -174,7 +174,12 @@ async function projectEmployeeBalance(base,token,event){
     if(!employee||String(employee.id||'')!==String(event.employeeId))throw new Error('Ledger event references an employee profile that does not exist');
     const currentVersion=Number(employee.ledgerVersion||0);
     if(!Number.isSafeInteger(currentVersion)||currentVersion<0)throw new Error('Employee Ledger projection version is invalid');
-    if(version<=currentVersion)return {status:'already-current',employeeId:event.employeeId,ledgerVersion:currentVersion};
+    if(version<currentVersion)return {status:'already-current',employeeId:event.employeeId,ledgerVersion:currentVersion};
+    if(version===currentVersion){
+      if(Number(employee.ledgerBalance)!==lifetime)throw new Error('Employee Ledger projection version collision: lifetime balance differs');
+      if(String(employee.ledgerScoreDate||'')===day&&Number(employee.ledgerDailyScore)!==daily)throw new Error('Employee Ledger projection version collision: daily balance differs');
+      return {status:'already-current',employeeId:event.employeeId,ledgerVersion:currentVersion};
+    }
     if(version!==currentVersion+1)throw new Error('Ledger projection sequence gap for '+event.employeeId+': expected '+(currentVersion+1)+' but received '+version);
     const patch={ledgerBalance:lifetime,ledgerVersion:version};
     const snapshot=employee.dailySnapshots?.[day];
