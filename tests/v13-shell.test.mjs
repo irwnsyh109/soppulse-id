@@ -83,6 +83,11 @@ assert.match(html,/\['Session Lease',spvLease\?/,'security panel must display Se
 assert.doesNotMatch(html,/\['history','🗂','Riwayat'\],\['admin-settings'/,'ordinary SPV extra menu must not expose Admin settings');
 
 assert.match(html,/const pendingAudit=\(e\.checks\?\.individualAuditHistory\|\|\[\]\)\.some\(row=>row\?\.ledgerStatus==='pending'[\s\S]*?if\(pendingAudit\)\{showToast\('Masih ada Audit Individu yang belum masuk Ledger/,'a new Individual Audit must be blocked until any prior Ledger event is reconciled');
+assert.match(html,/function refreshAdminLedgerQueue\s*\(/,'Admin must be able to inspect pending Ledger projections');
+assert.ok(html.includes('/api/admin/ledger/status'),'Ledger queue status must use an Admin-authenticated Worker endpoint');
+assert.match(html,/admin-ledger-pending/,'Admin access panel must render pending Ledger events');
+assert.match(html,/Worker akan mencoba ulang pada jadwal berikutnya/,'Ledger queue monitor must explain scheduled idempotent retries');
+assert.match(html,/Riwayat dan nilai poin tidak dapat diubah dari panel ini/,'Admin Ledger monitor must remain read-only');
 console.log('SOPPulse v13 shell tests passed: build marker, consolidated responsive navigation, and core workflow wiring.');
 
 assert.match(html,/membership Firebase dinonaktifkan/,'Admin must be told employee membership is disabled during profile removal');
