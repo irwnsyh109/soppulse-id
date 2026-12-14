@@ -552,6 +552,11 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
           <select id="monthly-dept" onchange="onMonthlyFilter()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white outline-none"><option value="ALL">Semua</option><option>Kasir</option><option>Display</option><option>Gudang</option><option>Admin</option><option>Layanan</option></select>
           <button type="button" onclick="exportMonthlyCsv()" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">📥</button>
         </div>
+      </div>
+      <div id="monthly-spv-actions" class="hidden px-3 sm:px-5 py-2.5 bg-slate-50 border-b border-slate-200">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="closeMonth()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">🔒 Tutup Bulan</button>
+        </div>
       </div><div id="monthly-podium" class="p-3 sm:p-5 grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 bg-gradient-to-b from-slate-50 to-white border-b border-slate-200"></div>
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
