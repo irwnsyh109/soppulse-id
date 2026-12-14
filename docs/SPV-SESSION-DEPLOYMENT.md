@@ -4,7 +4,7 @@ The SPV browser client requires this Worker URL in Admin Settings â†’ Firebase â
 
 ## Configure and deploy
 
-1. Use a **dedicated staging Firebase project** and a **staging-only app origin**. Edit `wrangler.spv-auth.staging.toml` and replace all placeholders: `SET_FIREBASE_PROJECT_ID`, `SET_FIREBASE_DATABASE_HOST`, `SET_LEDGER_PROJECTOR_WORKER_HOST`, and `SET_STAGING_APP_ORIGIN`. Set `APP_ORIGIN` to the exact HTTPS origin serving the staging copy of the app (scheme + hostname only; no path or trailing slash). The template intentionally has no production origin as its default.
+1. Use a **dedicated staging Firebase project** and a **staging-only app origin**. Edit `wrangler.spv-auth.staging.toml` and replace all placeholders: `SET_STAGING_FIREBASE_PROJECT_ID`, `SET_STAGING_FIREBASE_DATABASE_HOST`, `SET_STAGING_LEDGER_PROJECTOR_WORKER_HOST`, and `SET_STAGING_APP_ORIGIN`. Set `APP_ORIGIN` to the exact HTTPS origin serving the staging copy of the app (scheme + hostname only; no path or trailing slash). The template intentionally has no production origin as its default.
 2. Keep `workers_dev = true` for the isolated test endpoint. Do not add production routes or point this Worker at the production Firebase project.
 3. Install/authenticate Wrangler in the deployment environment, then set the Firebase Web API key for the **staging project** as a Worker secret:
 
@@ -31,22 +31,9 @@ The SPV browser client requires this Worker URL in Admin Settings â†’ Firebase â
 
 The Worker is not deployed by committing this configuration. Deployment and the Firebase UID allowlists must be completed in the Cloudflare account before SPV login is enabled.
 
-## Optional one-click GitHub Actions deployment
+## Deployment workflow safety
 
-The existing manual GitHub Actions deployment workflow targets the default SPV auth configuration and is **not the staging workflow**. Do not use it for staging. For this handoff, deploy only with the explicit `wrangler.spv-auth.staging.toml` configuration after verifying every staging value and secret.
-
-**Secrets**
-- `CLOUDFLARE_API_TOKEN`: Cloudflare API token with permission to deploy Workers and manage Worker secrets for this account.
-- `FIREBASE_API_KEY`: the Firebase Web API key for the project.
-
-**Repository variables**
-- `CLOUDFLARE_ACCOUNT_ID`: Cloudflare account ID.
-- `FIREBASE_PROJECT_ID`: exact Firebase project ID.
-- `SPV_UID_ALLOWLIST`: comma-separated Firebase UIDs allowed to log in as SPV.
-- `ADMIN_UID_ALLOWLIST`: comma-separated Firebase UIDs allowed to log in as Admin (these accounts can also use SPV routes).
-
-Run the workflow manually after saving these settings. It validates required values, uploads the Firebase API key as a Worker secret, and deploys the Worker with the project ID and UID allowlists. Never paste Cloudflare tokens, Firebase passwords, or private keys into chat or commit them to the repository.
-
+The repository's existing manual GitHub Actions deployment workflow is not the staging workflow. Do not run it as part of staging setup; it targets the default Worker configuration. Use the explicit staging TOML files and the Wrangler commands below only after all staging values and secrets are provisioned and reviewed. Never add secrets to Git or chat.
 
 ## Ledger projector staging deployment
 
