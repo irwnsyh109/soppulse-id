@@ -163,4 +163,13 @@ assert.ok(addImprovementCode.indexOf('const pendingState=JSON.parse(JSON.stringi
 assert.match(html, /restoreEmployeeAuditStates/);
 assert.match(html, /api\/spv\/operations\/employee-audit-state/);
 assert.match(html, /operationalAuditRevision=revision/);
-assert.match(html, /if \(spvLease\) await restoreEmployeeAuditStates\(\)/);
+assert.match(html, /if \(spvLease\) \{ await restoreEmployeeAuditStates\(\); areaRecovery=await recoverPendingAreaLedger\(\); \}/);
+const areaRecoveryStart=html.indexOf('async function recoverPendingAreaLedger()');
+const areaRecoveryEnd=html.indexOf('/* ---------- refresh ---------- */',areaRecoveryStart);
+assert.ok(areaRecoveryStart>=0&&areaRecoveryEnd>areaRecoveryStart,'cross-session Area Ledger recovery must run after authoritative state hydration');
+const areaRecoveryCode=html.slice(areaRecoveryStart,areaRecoveryEnd);
+assert.ok(areaRecoveryCode.includes("ledgerStatus!=='committed'"),'recovery must only retry pending audit rows');
+assert.ok(areaRecoveryCode.includes('eventId:String(row.id)'), 'recovery must reuse stable event IDs for idempotent Ledger commits');
+assert.ok(areaRecoveryCode.includes('await commitEmployeeAuditState(emp,pendingState)'), 'recovery must reconcile server-owned operational state after Ledger commit');
+assert.ok(areaRecoveryCode.includes('emp.checks=pendingState'), 'failed recovery must retain pending state for a later retry');
+
