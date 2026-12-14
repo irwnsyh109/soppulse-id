@@ -2485,6 +2485,26 @@ function renderNotificationCenter() {
 }
 function toggleNotificationCenter(){notificationCenterOpen=!notificationCenterOpen;$('notification-popover')?.classList.toggle('hidden',!notificationCenterOpen);$('notification-bell')?.setAttribute('aria-expanded',notificationCenterOpen?'true':'false');}
 function closeNotificationCenter(){notificationCenterOpen=false;$('notification-popover')?.classList.add('hidden');$('notification-bell')?.setAttribute('aria-expanded','false');}
+async function writeNotificationOnce(targetUid,eventKey,title,body,source='system'){
+  if(!firebaseDb||!isAdminSession||!currentUser||currentUser.isAnonymous||!/^[-A-Za-z0-9_]{8,128}$/.test(String(targetUid)))return false;
+  const id='EVT_'+String(eventKey||'').replace(/[^A-Za-z0-9_-]/g,'_').slice(0,55);
+  if(!/^[-A-Za-z0-9_]{4,64}$/.test(id))return false;
+  const row={id,uid:targetUid,title:String(title||'Pemberitahuan').slice(0,100),body:String(body||'').slice(0,1000),ts:Date.now()+firebaseServerOffset,read:false,source};
+  const result=await withTimeout(firebaseDb.ref(P_NOTIFICATIONS+'/'+targetUid+'/'+id).transaction(current=>current||row),10000);
+  return result.committed===true;
+}
+async function notifyCurrentAdminOnce(eventKey,title,body){
+  const user=firebaseAuth?.currentUser;
+  if(!user||user.isAnonymous||!isAdminSession)return false;
+  return writeNotificationOnce(user.uid,eventKey,title,body,'operations');
+}
+async function notifyApprovedEmployees(eventKey,title,body){
+  if(!firebaseDb||!isAdminSession)return {sent:0,failed:0};
+  const snapshot=await withTimeout(firebaseDb.ref(P_MEMBERS).get(),12000),members=snapshot.val()||{};
+  const recipients=Object.entries(members).filter(([uid,member])=>/^[-A-Za-z0-9_]{8,128}$/.test(uid)&&member?.status==='approved');
+  const results=await Promise.allSettled(recipients.map(([uid])=>writeNotificationOnce(uid,eventKey,title,body,'system')));
+  return {sent:results.filter(row=>row.status==='fulfilled'&&row.value).length,failed:results.filter(row=>row.status==='rejected').length};
+}
 async function markNotificationRead(id){
   const user=firebaseAuth?.currentUser;if(!user||user.isAnonymous||user.uid!==currentUser?.uid||! /^[A-Za-z0-9_-]{1,64}$/.test(String(id)))return;
   const row=personalNotifications?.[id];if(!row||row.read===true)return;
@@ -2638,6 +2658,7 @@ async function publishOnlineQuiz(){
   try{
     const data=await onlineQuizApiRequest('/api/spv/online-quiz',{action:'publish',sessionId:spvLease.sessionId,generation:spvLease.generation,quiz});
     onlineQuiz=data.quiz;onlineQuizAttempt=null;onlineQuizLoadedFor=(currentUser?.uid||'')+':'+todayKey();
+    if(!data.updated)notifyApprovedEmployees('QUIZ_'+onlineQuiz.id,'Pop Quiz baru tersedia',onlineQuiz.title+' — kerjakan hari ini untuk mendapatkan +5 poin jika benar.').catch(error=>console.warn('quiz notification',error));
     showToast(data.updated?'Kuis hari ini diperbarui.':'Kuis hari ini diterbitkan.','success');
     renderOnlineQuiz();loadOnlineQuizResults();
   }catch(error){showToast(error.message||'Kuis gagal diterbitkan.','warning');}
@@ -2988,6 +3009,7 @@ function applyPending(v) {
   const out = {};
   Object.keys(v || {}).forEach(k => { const p = v[k]; if (p && p.uid && p.empId === k && EMP_ID_RE.test(k)) out[k] = p; });
   pendingSignups = out;
+  Object.values(out).forEach(row=>notifyCurrentAdminOnce('SIGNUP_'+row.empId,'Pendaftaran karyawan baru',row.name+' ('+row.empId+') menunggu persetujuan Admin.').catch(error=>console.warn('signup notification',error)));
   // Keep a queued decision locked until Firebase confirms that the pending record disappeared.
   signupDecisionQueued.forEach(id => { if (!Object.prototype.hasOwnProperty.call(out,id)) signupDecisionQueued.delete(id); });
   renderSignupQueue();
@@ -4977,6 +4999,7 @@ function attachRealtimeListeners() {
       }));
       // Gabungkan dua sumber tanpa saling menimpa ketika listener Firebase datang pada waktu berbeda.
       serverEmployeeRequests = rows;
+      rows.filter(row=>row.status==='pending').forEach(row=>notifyCurrentAdminOnce('REQUEST_'+row.id,'Pengajuan karyawan baru',row.empId+' mengirim pengajuan '+row.type+'.').catch(error=>console.warn('request notification',error)));
       appeals = [...serverEmployeeRequests, ...serverLegacyAppeals].sort((a,b) => safeNumber(b.ts,0)-safeNumber(a.ts,0));
       renderApprovalQueue(); renderKPI();
     });
