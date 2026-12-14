@@ -11,9 +11,9 @@ const pair = await webcrypto.subtle.generateKey(
 const jwk = await webcrypto.subtle.exportKey('jwk',pair.publicKey);
 Object.assign(jwk,{kid:'route-test-key',alg:'RS256',use:'sig'});
 const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
-async function makeToken(sub='spv-user-12345678'){
+async function makeToken(sub='spv-user-12345678',email=null){
   const header=b64({alg:'RS256',typ:'JWT',kid:'route-test-key'});
-  const payload=b64({aud:projectId,iss:'https://securetoken.google.com/'+projectId,sub,iat:now,exp:now+3600,auth_time:now,firebase:{sign_in_provider:'password'}});
+  const claims={aud:projectId,iss:'https://securetoken.google.com/'+projectId,sub,iat:now,exp:now+3600,auth_time:now,firebase:{sign_in_provider:'password'}};if(email)claims.email=email;const payload=b64(claims);
   const data=new TextEncoder().encode(header+'.'+payload);
   const sig=await webcrypto.subtle.sign('RSASSA-PKCS1-v1_5',pair.privateKey,data);
   return header+'.'+payload+'.'+Buffer.from(sig).toString('base64url');
@@ -31,16 +31,16 @@ globalThis.fetch=async (url,init={})=>{
     assert.match(init.headers.authorization||'',/^Bearer [A-Za-z0-9._-]+$/,'Firebase ID token must be sent in the Authorization header');
     return new Response(JSON.stringify({quizPass:7,quizFail:-4}),{status:200});
   }
-  return new Response(JSON.stringify({users:[{localId:'spv-user-12345678',disabled:false,validSince:String(now-60)},{localId:'admin-user-12345678',disabled:false,validSince:String(now-60)}]}),{status:200});
+  return new Response(JSON.stringify({users:[{localId:'spv-user-12345678',disabled:false,validSince:String(now-60)},{localId:'admin-user-12345678',disabled:false,validSince:String(now-60)},{localId:'employee-user-12345678',disabled:false,validSince:String(now-60)}]}),{status:200});
 };
-let forwarded=null, namespaceUid=null, forwardedCount=0;
+let forwarded=null, namespaceUid=null, forwardedCount=0,employeeMembership={status:'approved',empId:'EMP001'};
 const env={
   FIREBASE_PROJECT_ID:projectId,FIREBASE_API_KEY:'test-api-key',LEDGER_PROJECTOR_TOKEN:'projector-test-secret',FIREBASE_DATABASE_URL:'https://soppulse-beta-12345-default-rtdb.firebaseio.com',
   SPV_UID_ALLOWLIST:'spv-user-12345678',ADMIN_UID_ALLOWLIST:'',
   APP_ORIGIN:'https://irwnsyh109.github.io',LEDGER_PROJECTOR_URL:'https://projector.example',
   OPERATIONAL_STORE:{
     idFromName(name){namespaceUid=name;return name;},
-    get(id){assert.equal(id,'soppulse-single-installation-v1');return {async fetch(_url,init){forwarded=JSON.parse(init.body);forwardedCount++;return new Response(JSON.stringify({ok:true,sessionId:'a'.repeat(32),generation:7,expiresAt:Date.now()+300000,active:true}),{status:200});}};}
+    get(id){assert.equal(id,'soppulse-single-installation-v1');return {async fetch(_url,init){forwarded=JSON.parse(init.body);forwardedCount++;return new Response(JSON.stringify(JSON.parse(init.body).operation==='employee-assessment-read'?{ok:true,employeeId:'EMP001',assessments:{pop_quiz:{history:[{id:'QUIZ-test-0001',ledgerStatus:'committed'}]},individual_audit:{history:[]}}}:{ok:true,sessionId:'a'.repeat(32),generation:7,expiresAt:Date.now()+300000,active:true}),{status:200});}};}
   }
 };
 try{
@@ -189,6 +189,19 @@ try{
   assert.equal(malformed.status,400);
   assert.equal(forwardedCount,forwardsBeforeMalformed,'malformed tuples must not reach the coordinator');
 
+  const employeeToken=await makeToken('employee-user-12345678','worker@karyawan.soppulse.app');
+  const employeeHistory=await worker.fetch(new Request('https://worker.example/api/employee/assessment-history',{method:'POST',headers:{authorization:'Bearer '+employeeToken,'content-type':'application/json'},body:'{}'}),env);
+  assert.equal(employeeHistory.status,200,'approved employee may read their own assessment history');
+  assert.equal(forwarded.operation,'employee-assessment-read','employee history route must use the scoped Durable Object read operation');
+  assert.equal(forwarded.employeeId,'EMP001','employee ID must be derived from verified membership, never client input');
+  assert.equal(employeeHistory.status===200?((await employeeHistory.json()).assessments.pop_quiz.history[0].id):'', 'QUIZ-test-0001');
+  employeeMembership={status:'pending',empId:'EMP001'};
+  const pendingEmployeeHistory=await worker.fetch(new Request('https://worker.example/api/employee/assessment-history',{method:'POST',headers:{authorization:'Bearer '+employeeToken,'content-type':'application/json'},body:'{}'}),env);
+  assert.equal(pendingEmployeeHistory.status,403,'pending employee membership must not read assessment history');
+  employeeMembership={status:'approved',empId:'EMP001'};
+  const spvOnlyToken=await makeToken('spv-user-12345678','spv@example.com');
+  const wrongRoleHistory=await worker.fetch(new Request('https://worker.example/api/employee/assessment-history',{method:'POST',headers:{authorization:'Bearer '+spvOnlyToken,'content-type':'application/json'},body:'{}'}),env);
+  assert.equal(wrongRoleHistory.status,403,'SPV account must not use employee history endpoint');
   const badOrigin=await worker.fetch(new Request('https://worker.example/api/spv/session/claim',{method:'POST',headers:{origin:'https://evil.example',authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),env);
   assert.equal(badOrigin.status,403);
   console.log('SPV auth route tests passed: CORS, authentication gate, UID binding, lease forwarding and tuple validation.');
