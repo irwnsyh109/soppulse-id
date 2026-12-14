@@ -2106,12 +2106,14 @@ function renderTeamLedgerReport(){
   if(status)status.textContent='Versi Ledger tersinkron • diperbarui '+(teamLedgerReportsLoadedAt?new Date(teamLedgerReportsLoadedAt).toLocaleTimeString('id-ID'):'—')+'.';
 }
 function exportTeamLedgerHistoryCsv(){
+  if (!canExportOperationalData()) return;
   const rows=Object.entries(teamLedgerReports||{}).flatMap(([id,team])=>(Array.isArray(team?.recentEvents)?team.recentEvents:[]).map(event=>[event.scoreDate||'',event.createdAt?new Date(Number(event.createdAt)).toISOString():'',team.brand||'',team.division||'',id,event.type||'',event.severity||'',event.employeeId||'',Number(event.delta||0),event.eventId||''])).sort((a,b)=>String(b[1]).localeCompare(String(a[1])));
   if(!rows.length){showToast('Belum ada riwayat Brand/Tim untuk diekspor.','warning');return;}
   downloadBlob('soppulse_brand_team_history_'+todayKey()+'.csv',toCSV([['Tanggal Skor','Waktu Transaksi','Brand','Divisi','Team ID','Jenis','Tingkat','Referensi Karyawan','Perubahan Poin','Event ID'],...rows]),'text/csv;charset=utf-8');
   showToast('Riwayat Brand/Tim diunduh.','success');
 }
 function exportTeamLedgerCsv(){
+  if (!canExportOperationalData()) return;
   const rows=Object.entries(teamLedgerReports||{}).map(([id,row])=>[row.brand||'',row.division||'',id,Number(row.dailyBalances?.[todayKey()]||0),Number(row.ledgerBalance||0),Number(row.ledgerVersion||0),row.updatedAt?new Date(Number(row.updatedAt)).toISOString():'']);
   if(!rows.length){showToast('Belum ada saldo Brand/Tim untuk diekspor.','warning');return;}
   downloadBlob('soppulse_brand_team_ledger_'+todayKey()+'.csv',toCSV([['Brand','Divisi','Team ID','Poin Hari Ini','Saldo Ledger','Versi Ledger','Diperbarui'],...rows]),'text/csv;charset=utf-8');
@@ -2119,6 +2121,7 @@ function exportTeamLedgerCsv(){
 }
 
 function exportTeamMonthlyCsv(){
+  if (!canExportOperationalData()) return;
   const month=todayKey().slice(0,7),rows=Object.entries(teamLedgerReports||{}).map(([id,row])=>[row.brand||'',row.division||'',id,Number(row.monthlyBalances?.[month]||0),Number(row.ledgerBalance||0),Number(row.ledgerVersion||0)]).sort((a,b)=>Number(b[3])-Number(a[3]));
   if(!rows.length){showToast('Belum ada data Brand/Tim untuk rekap bulanan.','warning');return;}
   downloadBlob('soppulse_brand_team_monthly_'+month+'.csv',toCSV([['Brand','Divisi','Team ID','Poin Bulan '+month,'Saldo Ledger','Versi Ledger'],...rows]),'text/csv;charset=utf-8');
@@ -3075,6 +3078,11 @@ function downloadBlob(name, content, mime = 'text/plain') {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+function canExportOperationalData() {
+  if (userRole === 'spv' && isSpvUnlocked) return true;
+  showToast('Ekspor data operasional hanya tersedia untuk SPV yang sudah login.', 'warning');
+  return false;
+}
 function toCSV(rows) {
   const cell = value => {
     const isNumber = typeof value === 'number' && Number.isFinite(value);
@@ -3087,6 +3095,7 @@ function toCSV(rows) {
   return '\uFEFF' + rows.map(r => r.map(cell).join(',')).join('\r\n');
 }
 function exportLeaderboardCsv() {
+  if (!canExportOperationalData()) return;
   const list = getSortedEmployees();
   const rows = [['Rank','ID','Nama','Divisi','Total Poin Bersih']];
   list.forEach((e, i) => { const b = scoreBreakdown(e); rows.push([i+1, e.id, e.name, e.division, b.score]); });
@@ -3094,6 +3103,7 @@ function exportLeaderboardCsv() {
   showToast('Rekap CSV diunduh.', 'success');
 }
 function exportMonthlyCsv() {
+  if (!canExportOperationalData()) return;
   const agg = monthAggregate(monthlyMonth);
   const rows = [['ID','Nama','Divisi','Hari Tercatat','Total Poin Bersih','Sumber']];
   empList().forEach(e => { const a = agg[e.id] || {days:0,net:0,source:'empty'}; rows.push([e.id, e.name, e.division, a.days || 0, a.net === null ? '' : Number(a.net || 0).toFixed(1), a.source]); });
@@ -3101,6 +3111,7 @@ function exportMonthlyCsv() {
   showToast('Bulanan CSV diunduh.', 'success');
 }
 function exportArchivesJson() {
+  if (!canExportOperationalData()) return;
   const data = { schemaVersion: 2, app: 'SOPPulse', exportedAt: new Date().toISOString(),
     meta, employees, logs, requests, appeals, teamLedgerReports,
     pendingSignups: isAdminSession ? pendingSignups : undefined,
