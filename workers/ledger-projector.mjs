@@ -233,7 +233,41 @@ async function projectTeamBalance(base,token,event){
   }
   throw new Error('Team Ledger projection remained contended after five compare-and-set attempts');
 }
-async function projectEvent(base,token,event){
+async function projectEmployeeLedgerNotification(base,token,event){
+  const type=String(event.type||''),scope=String(event.attributionScope||'individual');
+  const eligible=new Set(['pop_quiz_session','online_quiz_answer','individual_audit_session','individual_audit_reward','spv_appreciation','point_adjustment','audit_area','area_improvement']);
+  if(!eligible.has(type)||(['audit_area','area_improvement'].includes(type)&&scope!=='individual'))return {status:'skipped'};
+  const employeeId=String(event.employeeId||'');
+  if(!EMP_RE.test(employeeId)||!ID_RE.test(String(event.eventId||'')))throw new Error('Ledger notification identity is invalid');
+  const claimRead=await firebaseRequest(base,'soppulse_employee_id_claims/'+encodeURIComponent(employeeId),token);
+  if(!claimRead.ok)throw new Error('Employee notification identity lookup failed: HTTP '+claimRead.status);
+  const claim=await claimRead.json();
+  const targetUid=String(claim?.uid||'');
+  if(claim?.status!=='approved'||String(claim?.empId||'')!==employeeId||!/^[-A-Za-z0-9_]{8,128}$/.test(targetUid))throw new Error('Ledger notification target is not a uniquely approved employee membership');
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(event.eventId))));
+  const id='LEDGER_'+Array.from(digest.slice(0,16),byte=>byte.toString(16).padStart(2,'0')).join('');
+  const delta=Number(event.delta)||0;
+  let title='Poin diperbarui',body='';
+  if(type==='individual_audit_session'){
+    title='Audit individu selesai';
+    body=delta>0?'Hasil audit meningkatkan skor Anda '+delta+' poin.':delta<0?'Hasil audit mengurangi skor Anda '+Math.abs(delta)+' poin.':'Audit individu selesai. Total poin Anda tidak berubah.';
+  }else if(type==='audit_area'||type==='area_improvement'){
+    title=type==='audit_area'?'Audit area memengaruhi poin':'Perbaikan area mendapat poin';
+    body=delta>0?'Poin Anda bertambah '+delta+'.':'Poin Anda berkurang '+Math.abs(delta)+'.';
+  }else if(delta>0)body='Poin Anda bertambah '+delta+' dari '+(type==='online_quiz_answer'?'Pop Quiz Online':'aktivitas operasional')+'.';
+  else if(delta<0)body='Poin Anda berkurang '+Math.abs(delta)+' dari aktivitas operasional.';
+  else body='Aktivitas operasional selesai. Total poin Anda tidak berubah.';
+  const notification={id,uid:targetUid,title,body:body.slice(0,500),ts:Number(event.createdAt)||Date.now(),read:false,source:'ledger_event',sourceId:String(event.eventId)};
+  const path='soppulse_notifications_v1/'+encodeURIComponent(targetUid)+'/'+id;
+  const write=await firebaseRequest(base,path,token,{method:'PUT',headers:{'content-type':'application/json','if-match':'null_etag'},body:JSON.stringify(notification)});
+  if(write.ok)return {status:'written',uid:targetUid,notificationId:id};
+  if(write.status!==412)throw new Error('Employee Ledger notification write failed: HTTP '+write.status);
+  const verify=await firebaseRequest(base,path,token);
+  if(!verify.ok)throw new Error('Employee Ledger notification replay verification failed: HTTP '+verify.status);
+  if(canonical(await verify.json())!==canonical(notification))throw new Error('Employee Ledger notification ID collision');
+  return {status:'already-written',uid:targetUid,notificationId:id};
+}
+async function projectEvent(base,token,event,env={}){
   const path=projectionPath(event),headers={'content-type':'application/json'};
   const put=await firebaseRequest(base,path,token,{method:'PUT',headers:{...headers,'if-match':'null_etag'},body:JSON.stringify(event)});
   let status='written';
@@ -247,7 +281,9 @@ async function projectEvent(base,token,event){
   }
   const employeeProjection=await projectEmployeeBalance(base,token,event);
   const teamProjection=event.attributionScope==='brand'?await projectTeamBalance(base,token,event):{status:'skipped'};
-  return {status,employeeProjection,teamProjection};
+  const notificationProjection=String(env.ENABLE_LEDGER_NOTIFICATIONS||'').toLowerCase()==='true'
+    ?await projectEmployeeLedgerNotification(base,token,event):{status:'disabled'};
+  return {status,employeeProjection,teamProjection,notificationProjection};
 }
 async function callOutbox(apiRoot,route,token,payload={}){
   const url=new URL(route,apiRoot.endsWith('/')?apiRoot:apiRoot+'/');
