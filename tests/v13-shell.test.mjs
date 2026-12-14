@@ -16,10 +16,10 @@ assert.match(html,/#report-team-ledger-list table \{ min-width:480px; \}/,'Brand
 assert.match(html,/#audit-area-inputs input,#audit-area-inputs select,[\s\S]*?#area-improvement-inputs input,#area-improvement-inputs select \{\s*width:100%; min-width:0; min-height:44px; font-size:16px !important;/,'SPV area audit controls must be touch-friendly and fit mobile width');
 assert.match(html,/#audit-area-inputs > div button \{ width:100%; min-height:44px; grid-column:1 \/ -1; \}/,'Audit Area submit action must be full-width on mobile');
 assert.match(html,/#individual-audit-bars > \* \{ min-width:0; \}/,'individual audit cards must shrink without horizontal overflow on mobile');
-assert.match(html,/#panel-spv #pop-quiz-question \\{ min-height:88px; line-height:1\\.45; \\}/,'Pop-Quiz question field must remain comfortable to edit on mobile');
-assert.match(html,/#panel-spv \\[data-quiz-control\\] \\{ min-width:48px; min-height:48px;/,'Pop-Quiz counter controls must meet mobile touch target sizing');
-assert.match(html,/#panel-spv #pop-quiz-history > div > div:first-child > b \\{ flex:1 1 100%; min-width:0; \\}/,'long Pop-Quiz history questions must wrap above their timestamps');
-assert.match(html,/#panel-spv #pop-quiz-history > div > div:last-child \\{ flex-wrap:wrap; \\}/,'Pop-Quiz history status and retry action must wrap on narrow screens');
+assert.match(html,/#panel-spv #pop-quiz-question \{ min-height:88px; line-height:1\.45; \}/,'Pop-Quiz question field must remain comfortable to edit on mobile');
+assert.match(html,/#panel-spv \[data-quiz-control\] \{ min-width:48px; min-height:48px;/,'Pop-Quiz counter controls must meet mobile touch target sizing');
+assert.match(html,/#panel-spv #pop-quiz-history > div > div:first-child > b \{ flex:1 1 100%; min-width:0; \}/,'long Pop-Quiz history questions must wrap above their timestamps');
+assert.match(html,/#panel-spv #pop-quiz-history > div > div:last-child \{ flex-wrap:wrap; \}/,'Pop-Quiz history status and retry action must wrap on narrow screens');
 assert.match(html,/width:\s*176px/,'desktop navigation must use a fixed side rail');
 assert.match(html,/function buildRoleNav\s*\(/,'existing role navigation behavior must remain wired');
 const domIds=[...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match=>match[1]);
