@@ -4610,6 +4610,18 @@ async function restoreEmployeeAuditStates() {
     emp.checks.areaFindings=defaultChecks({areaFindings:state.areaFindings}).areaFindings;
     emp.checks.areaImprovements=defaultChecks({areaImprovements:state.areaImprovements}).areaImprovements;
     emp.operationalAuditRevision=revision;
+    const assessments=record?.assessments&&typeof record.assessments==='object'?record.assessments:{};
+    if(assessments.individual_audit&&Array.isArray(assessments.individual_audit.history)){
+      emp.checks.individualAuditHistory=assessments.individual_audit.history.slice(-100);
+      emp.checks.individualAudit={...(assessments.individual_audit.values||{grooming:0,uniform:0,hygiene:0,posture:0})};
+    }
+    if(assessments.pop_quiz&&Array.isArray(assessments.pop_quiz.history)){
+      emp.checks.quizSessions=assessments.pop_quiz.history.slice(-100);
+      emp.checks.quizLocked=!!assessments.pop_quiz.locked;
+      emp.checks.quizPassCount=Number(assessments.pop_quiz.passCount||0);
+      emp.checks.quizFailCount=Number(assessments.pop_quiz.failCount||0);
+      emp.checks.quizQuestion=String(assessments.pop_quiz.question||'');
+    }
     lsSet(LS_EMP(employeeId),emp);
   }
 }
