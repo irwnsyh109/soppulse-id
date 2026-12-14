@@ -347,7 +347,13 @@ export class OperationalStore {
       if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId))return json({ok:false,error:'Invalid employee quiz identity'},400);
       const day=currentWibScoreDate(),meta=await this.ctx.storage.get('operation:store-meta'),quiz=await this.ctx.storage.get('operation:online-quiz:'+day);
       const activeQuiz=meta?.isClosed===true||isWibStoreClosedByClock(now)?null:quiz;
-      const attempt=quiz?await this.ctx.storage.get('operation:online-quiz-attempt:'+day+':'+quiz.id+':'+employeeId):null;
+      const storedAttempt=quiz?await this.ctx.storage.get('operation:online-quiz-attempt:'+day+':'+quiz.id+':'+employeeId):null;
+      let attempt=storedAttempt;
+      if(storedAttempt?.correct===true){
+        const eventId='ONLINEQUIZ_'+day.replace(/-/g,'')+'_'+quiz.id+'_'+employeeId;
+        const outbox=await this.ctx.storage.get('ledger:outbox:'+eventId);
+        if(outbox?.status==='acknowledged')attempt={...storedAttempt,ledgerStatus:'committed'};
+      }
       const publicQuiz=activeQuiz?.active===true?{id:activeQuiz.id,title:activeQuiz.title,question:activeQuiz.question,options:activeQuiz.options,scoreDate:activeQuiz.scoreDate,publishedAt:activeQuiz.publishedAt,points:5}:null;
       return json({ok:true,quiz:publicQuiz,attempt:attempt?{selectedOptionIndex:attempt.selectedOptionIndex,correct:attempt.correct,points:attempt.points,ledgerStatus:attempt.ledgerStatus,submittedAt:attempt.submittedAt}:null,serverTime:now});
     }
@@ -401,7 +407,16 @@ export class OperationalStore {
       const quiz=await this.ctx.storage.get('operation:online-quiz:'+day);
       if(!quiz||quiz.id!==quizId)return json({ok:false,error:'Quiz not found'},404);
       const rows=await this.ctx.storage.list({prefix:'operation:online-quiz-attempt:'+day+':'+quizId+':',limit:500});
-      const attempts=[...rows.values()].map(row=>({employeeId:row.employeeId,correct:row.correct,points:row.points,submittedAt:row.submittedAt,ledgerStatus:row.ledgerStatus}));
+      const attempts=[];
+      for(const row of rows.values()){
+        let ledgerStatus=row.ledgerStatus;
+        if(row.correct===true){
+          const eventId='ONLINEQUIZ_'+day.replace(/-/g,'')+'_'+quizId+'_'+row.employeeId;
+          const outbox=await this.ctx.storage.get('ledger:outbox:'+eventId);
+          if(outbox?.status==='acknowledged')ledgerStatus='committed';
+        }
+        attempts.push({employeeId:row.employeeId,correct:row.correct,points:row.points,submittedAt:row.submittedAt,ledgerStatus});
+      }
       return json({ok:true,quiz:{id:quiz.id,title:quiz.title,question:quiz.question,scoreDate:day,points:5},attempts,serverTime:now});
     }
     if(operation==='employee-audit-state-read'){
