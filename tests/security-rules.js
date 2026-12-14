@@ -193,12 +193,12 @@ const employeePatchEnd=v13Html.indexOf('async function commitEmployeeAuditState'
 const employeePatchCode=v13Html.slice(employeePatchStart,employeePatchEnd);
 assert(employeePatchCode.includes("'ledgerEpochStartedAt'") && employeePatchCode.includes("'ledgerEpochStartDate'"),
   'generic employee profile writes must not overwrite server-owned Ledger epoch metadata');
-const snapshotStart = html.indexOf('function upsertDailySnapshot');
-assert(snapshotStart >= 0, 'daily snapshot upsert must exist');
-const snapshotCode = html.slice(snapshotStart, html.indexOf('function monthAggregate', snapshotStart));
-assert(snapshotCode.includes('snapshots[date] = snapshot'), 'daily snapshot must use a stable employee/date key');
-assert(snapshotCode.includes('netScore: checkedIn && breakdown.checkedInToday'), 'daily snapshot must capture net score only for a verified attendance day');
-assert(snapshotCode.includes('schemaVersion: 2') && snapshotCode.includes("source: 'qr_attendance_v2'"), 'new snapshots must be tagged as QR attendance v2');
+assert(!html.includes('function upsertDailySnapshot'), 'browser-side daily snapshot writer must remain retired; snapshots are server-owned');
+const snapshotAggregateStart = v13Html.indexOf('function monthAggregate');
+const snapshotAggregateEnd = v13Html.indexOf('function renderMonthly', snapshotAggregateStart);
+const snapshotAggregateCode = v13Html.slice(snapshotAggregateStart, snapshotAggregateEnd);
+assert(snapshotAggregateStart >= 0 && snapshotAggregateEnd > snapshotAggregateStart, 'monthly reporting must read server-provided daily snapshots');
+assert(snapshotAggregateCode.includes("s.source === 'qr_attendance_v2'") && snapshotAggregateCode.includes('emp.dailySnapshots'), 'monthly reporting must consume verified QR-attendance snapshots from employee projections');
 const monthlyStart = v13Html.indexOf('function monthAggregate');
 const monthlyEnd = v13Html.indexOf('function renderMonthly', monthlyStart);
 const monthlyCode = v13Html.slice(monthlyStart, monthlyEnd);
