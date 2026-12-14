@@ -2468,7 +2468,7 @@ function membershipAuditGuidance(code){
 }
 async function refreshAdminMembershipAudit(){
   const status=$('admin-membership-audit-status'),results=$('admin-membership-audit-results'),button=$('admin-membership-audit');
-  const allowed=userRole==='spv'&&isSpvUnlocked&&isAdminSession&&!adminProvisional;
+  const allowed=userRole==='spv'&&isSpvUnlocked&&isAdminRole();
   if(!status||!results)return;
   if(!allowed){status.textContent='Sesi Admin terverifikasi diperlukan.';results.innerHTML='';return;}
   if(button)button.disabled=true;status.textContent='Membaca data akun dari Firebase (read-only)…';results.innerHTML='';
@@ -2571,7 +2571,7 @@ async function reopenRejectedSignupFromPanel(){
 async function restoreArchivedEmployeeFromPanel(ev){
   const button=ev.target.closest('[data-restore-employee]');
   if(!button)return;
-  if(userRole!=='spv'||!isSpvUnlocked||!isAdminSession||adminProvisional||!canPush())return showToast('Pemulihan hanya tersedia pada sesi Admin terverifikasi.','warning');
+  if(userRole!=='spv'||!isSpvUnlocked||!isAdminRole()||!canPush())return showToast('Pemulihan hanya tersedia pada sesi Admin terverifikasi.','warning');
   const employeeId=button.getAttribute('data-restore-employee'),employeeUid=button.getAttribute('data-restore-uid');
   const confirmed=window.confirm('Pulihkan profil '+employeeId+'? Profil akan kembali dengan saldo poin 0. Akun Firebase Auth tetap menggunakan UID yang sama.');
   if(!confirmed)return;
@@ -2588,7 +2588,7 @@ function renderAdminAccessPanel() {
   const email=$('admin-access-email'),uidEl=$('admin-access-uid'),role=$('admin-access-role');
   if(email)email.textContent=user?.email||'Tidak ada akun Firebase aktif';
   if(uidEl)uidEl.textContent='UID: '+(user?.uid||'—');
-  if(role)role.textContent=isAdminSession&&!adminProvisional?'Hak Admin terverifikasi oleh server':'Hak Admin tidak aktif';
+  if(role)role.textContent=isAdminRole()?'Hak Admin terverifikasi oleh server':authRole==='spv'?'Hak SPV terverifikasi oleh Worker':'Hak istimewa tidak aktif';
 }
 function setupAdminSecurityPanel() {
   if ($('panel-admin-security')) return;
@@ -2602,7 +2602,7 @@ function renderAdminSecurityPanel() {
   const root=$('admin-security-status');if(!root)return;
   const rows=[
     ['Firebase Auth',firebaseAuth?.currentUser?'Terautentikasi':'Tidak terautentikasi',!!firebaseAuth?.currentUser],
-    ['Hak Admin',isAdminSession&&!adminProvisional?'Terverifikasi':'Tidak aktif',isAdminSession&&!adminProvisional],
+    ['Peran server',isAdminRole()?'Admin':authRole==='spv'?'SPV':'Tidak aktif',!!authRole],
     ['Session Lease',spvLease?'Lease tersedia':'Lease tidak aktif',!!spvLease],
     ['Koneksi database',dbConnected?'Terhubung':'Tidak terhubung',!!dbConnected],
     ['Status reset skor',meta?.scoreReset?.status==='completed'?'Selesai':meta?.scoreReset?.status==='running'?'Sedang berjalan':'Belum dijalankan',meta?.scoreReset?.status==='completed']
@@ -2691,7 +2691,7 @@ function openNotification(id){
 function toggleNotificationCenter(){notificationCenterOpen=!notificationCenterOpen;$('notification-popover')?.classList.toggle('hidden',!notificationCenterOpen);$('notification-bell')?.setAttribute('aria-expanded',notificationCenterOpen?'true':'false');}
 function closeNotificationCenter(){notificationCenterOpen=false;$('notification-popover')?.classList.add('hidden');$('notification-bell')?.setAttribute('aria-expanded','false');}
 async function writeNotificationOnce(targetUid,eventKey,title,body,source='system',target=''){
-  if(!firebaseDb||!isAdminSession||!currentUser||currentUser.isAnonymous||!/^[-A-Za-z0-9_]{8,128}$/.test(String(targetUid)))return false;
+  if(!firebaseDb||!isAdminSession||!currentUser||currentUser.isAnonymous||!spvLease||!/^[-A-Za-z0-9_]{8,128}$/.test(String(targetUid)))return false;
   const id='EVT_'+String(eventKey||'').replace(/[^A-Za-z0-9_-]/g,'_').slice(0,55);
   if(!/^[-A-Za-z0-9_]{4,64}$/.test(id))return false;
   const safeTarget=['inbox','admin-users','admin-access','admin-security','spv','leaderboard'].includes(String(target))?String(target):'';
@@ -2701,7 +2701,7 @@ async function writeNotificationOnce(targetUid,eventKey,title,body,source='syste
 }
 async function notifyCurrentAdminOnce(eventKey,title,body,target='inbox'){
   const user=firebaseAuth?.currentUser;
-  if(!user||user.isAnonymous||!isAdminSession)return false;
+  if(!user||user.isAnonymous||!isAdminSession||!spvLease)return false;
   return writeNotificationOnce(user.uid,eventKey,title,body,'operations',target);
 }
 async function notifyOwnAnnouncementOnce(announcement){
@@ -2723,7 +2723,7 @@ async function notifyVisibleAnnouncements(rows){
   await Promise.allSettled(values.map(row=>notifyOwnAnnouncementOnce(row)));
 }
 async function notifyApprovedEmployees(eventKey,title,body){
-  if(!firebaseDb||!isAdminSession)return {sent:0,failed:0};
+  if(!firebaseDb||!isAdminSession||!spvLease)return {sent:0,failed:0};
   const snapshot=await withTimeout(firebaseDb.ref(P_MEMBERS).get(),12000),members=snapshot.val()||{};
   const recipients=Object.entries(members).filter(([uid,member])=>/^[-A-Za-z0-9_]{8,128}$/.test(uid)&&member?.status==='approved');
   const results=await Promise.allSettled(recipients.map(([uid])=>writeNotificationOnce(uid,eventKey,title,body,'system')));
@@ -2939,7 +2939,7 @@ async function saveAnnouncement() {
   const wasEditing = !!editingAnnouncementId;
   const id = editingAnnouncementId || uid('ANN');
   const audience=['all','employee','spv_admin'].includes($('announcement-audience')?.value)?$('announcement-audience').value:'all';
-  const record = {id,title,body,audience,priority:$('announcement-priority')?.value==='important'?'important':'normal',ts:Date.now()+firebaseServerOffset,by:String(spvName || currentUser?.email || (isAdminSession?'Admin':'SPV')).slice(0,80)};
+  const record = {id,title,body,audience,priority:$('announcement-priority')?.value==='important'?'important':'normal',ts:Date.now()+firebaseServerOffset,by:String(spvName || currentUser?.email || (authRole==='admin'?'Admin':'SPV')).slice(0,80)};
   try {
     const updates = {};
     updates[P_ANNOUNCEMENTS+'/'+id] = record;
@@ -5210,8 +5210,8 @@ function attachRealtimeListeners() {
       notifyVisibleAnnouncements(announcements).catch(error=>console.warn('announcement notifications',error));
     });
   }
+  if (isAdminRole()) on(P_MONTHS, v => { monthlyArchives = v && typeof v === 'object' && !Array.isArray(v) ? v : {}; renderMonthly(); });
   if (isAdminSession) {
-    on(P_MONTHS, v => { monthlyArchives = v && typeof v === 'object' && !Array.isArray(v) ? v : {}; renderMonthly(); });
     on(P_EMP, v => {
       // Admin reads the authoritative directory; employee never subscribes to all employees.
       applyEmployeeDirectorySnapshot(v);
