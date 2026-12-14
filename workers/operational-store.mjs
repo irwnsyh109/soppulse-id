@@ -305,7 +305,12 @@ export class OperationalStore {
         for(const employeeId of [...new Set(employeeIds.map(String))]){
           const state=await txn.get('operation:employee-audit-state:'+employeeId);
           const revision=Number(await txn.get('operation:employee-audit-revision:'+employeeId)||0);
-          if(state)records[employeeId]={state,revision:Number.isSafeInteger(revision)&&revision>=0?revision:0};
+          const assessments={};
+          for(const kind of ['pop_quiz','individual_audit']){
+            const assessment=await txn.get('operation:employee-assessment:'+employeeId+':'+kind);
+            if(assessment)assessments[kind]=assessment;
+          }
+          if(state||Object.keys(assessments).length)records[employeeId]={state:state||null,revision:Number.isSafeInteger(revision)&&revision>=0?revision:0,assessments};
         }
         return {records};
       });
@@ -499,6 +504,26 @@ export class OperationalStore {
           }
           await txn.put(historyKey,normalizedPayload.state);
           await txn.put(revisionKey,normalizedPayload.revision);
+        }
+        if(command==='save_assessment_history'){
+          const historyKey='operation:employee-assessment:'+normalizedPayload.employeeId+':'+normalizedPayload.kind;
+          const previous=await txn.get(historyKey);
+          const priorRows=Array.isArray(previous?.history)?previous.history:[];
+          const nextRows=normalizedPayload.assessment.history;
+          const priorById=new Map(priorRows.map(row=>[row.id,row]));
+          const nextById=new Map(nextRows.map(row=>[row.id,row]));
+          for(const prior of priorRows){
+            const next=nextById.get(prior.id);
+            if(!next)return json({ok:false,error:'Assessment history is immutable; rows cannot be deleted'},409);
+            if(prior.ledgerStatus==='committed'&&JSON.stringify(prior)!==JSON.stringify(next))return json({ok:false,error:'Committed assessment history cannot be changed'},409);
+            if(prior.ledgerStatus==='pending'&&next.ledgerStatus==='committed'){
+              const ledgerEvent=await txn.get('ledger:event:'+prior.id);
+              const expectedType=normalizedPayload.kind==='pop_quiz'?'pop_quiz_session':'individual_audit_session';
+              if(!ledgerEvent||ledgerEvent.employeeId!==normalizedPayload.employeeId||ledgerEvent.type!==expectedType||!Number.isSafeInteger(Number(next.ledgerDelta))||ledgerEvent.delta!==Number(next.ledgerDelta))return json({ok:false,error:'Assessment history cannot be committed without its matching Ledger event'},409);
+            }else if(prior.ledgerStatus!==next.ledgerStatus||JSON.stringify(prior)!==JSON.stringify(next))return json({ok:false,error:'Pending assessment history may only transition to a verified committed state'},409);
+          }
+          for(const next of nextRows)if(!priorById.has(next.id)&&next.ledgerStatus!=='pending')return json({ok:false,error:'New assessment history must begin pending'},409);
+          await txn.put(historyKey,{...normalizedPayload.assessment,history:nextRows});
         }
         if(command==='update_store_meta'){const previousStoreMeta=await txn.get('operation:store-meta')||{};await txn.put('operation:store-meta',{isClosed:normalizedPayload.isClosed,lastUpdated:normalizedPayload.lastUpdated,updatedAt:now,closedMonth:previousStoreMeta.closedMonth||null,closeReason:normalizedPayload.isClosed?'store':'open'});}
         if(command==='update_point_rules')await txn.put('operation:point-rules',normalizedPayload.pts);
