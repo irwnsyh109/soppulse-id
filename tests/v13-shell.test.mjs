@@ -48,6 +48,15 @@ for(const src of [...html.matchAll(/<script[^>]+src="([^"]+)"/gi)].map(m=>m[1]))
 }
 assert.match(html,/on\(P_MONTHS,/,'monthly UI must subscribe to server-projected archives');
 assert.match(html,/const P_ANNOUNCEMENTS = 'soppulse_announcements_v1'/,'announcement board must use its dedicated Firebase path');
+assert.match(html,/const P_NOTIFICATIONS = 'soppulse_notifications_v1'/,'personal notifications must use the dedicated Firebase path');
+assert.match(html,/function setupNotificationCenter\s*\(/,'signed-in roles must receive a notification center');
+assert.match(html,/function renderNotificationCenter\s*\(/,'notification center must render unread state');
+assert.match(html,/on\(P_NOTIFICATIONS \+ '\/' \+ currentUser\.uid/,'every authenticated role must subscribe only to its own notifications');
+assert.match(html,/function markNotificationRead\s*\(/,'users must be able to mark their own notifications as read');
+assert.match(html,/auth\.uid === \$uid && data\.exists\(\).*newData\.child\('read'\)\.val\(\) === true/,'notification owners may only update their own read flag');
+assert.match(html,/id="announcement-audience"/,'announcements must support audience targeting');
+assert.match(html,/id="announcement-priority"/,'announcements must support priority selection');
+assert.match(html,/row\.audience === audienceRole/,'announcement visibility must respect selected audience');
 assert.match(html,/function setupAnnouncementBoardUI\s*\(/,'announcement board UI must be created once');
 assert.match(html,/function renderAnnouncementBoard\s*\(/,'announcement board must render live shared notices');
 assert.match(html,/function renderOnlineQuiz\s*\(/,'announcement board must render the daily online quiz');
