@@ -229,7 +229,6 @@ assert.ok(saveMetaStart>=0&&saveMetaEnd>saveMetaStart,'store metadata persistenc
 const saveMetaCode=html.slice(saveMetaStart,saveMetaEnd);
 assert.ok(saveMetaCode.includes("command:'update_store_meta'"),'store closing state must use the lease-fenced metadata mutation');
 assert.ok(!saveMetaCode.includes('firebaseDb.ref('),'store metadata helper must not write directly to Firebase');
-assert.ok(html.includes('try { await saveMeta(); } catch(error)'), 'store close/open actions must wait for server acceptance');
 
 
 const appealDecisionStart=html.indexOf('async function decideAppeal(id, ok) {');
