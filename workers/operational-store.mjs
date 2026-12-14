@@ -157,12 +157,19 @@ export class OperationalStore {
       return json({ok:true,pendingCount,pendingApprovalCount,failedApprovalCount,pending,acknowledgedCount,serverTime:now});
     }
     if(operation==='operations-outbox-read'){
-      const rows=await this.ctx.storage.list({prefix:'operation:outbox:',limit:1000});
       const items=[];
-      for(const row of rows.values()){
-        if(row?.status!=='pending')continue;
-        const event=await this.ctx.storage.get('operation:event:'+row.eventId);
-        if(event)items.push({outbox:row,event});
+      let cursor='';
+      while(true){
+        const options={prefix:'operation:outbox:',limit:1000};
+        if(cursor)options.startAfter=cursor;
+        const rows=await this.ctx.storage.list(options);
+        for(const row of rows.values()){
+          if(row?.status!=='pending')continue;
+          const event=await this.ctx.storage.get('operation:event:'+row.eventId);
+          if(event)items.push({outbox:row,event});
+        }
+        if(rows.size<1000)break;
+        cursor=[...rows.keys()].at(-1);
       }
       items.sort((a,b)=>Number(a.outbox.sequence||a.event.operationSequence||0)-Number(b.outbox.sequence||b.event.operationSequence||0)||Number(a.event.createdAt)-Number(b.event.createdAt)||String(a.event.eventId).localeCompare(String(b.event.eventId)));
       // Preserve global acceptance order: a delayed earlier mutation blocks later
