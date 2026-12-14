@@ -251,17 +251,14 @@ assert.ok(!rolloverCode.includes('.transaction('), 'browser must not acquire or 
 assert.ok(!rolloverCode.includes('firebaseDb.ref().update('), 'browser must not write rollover employee or metadata batches');
 assert.ok(!rolloverCode.includes('saveEmp('), 'browser rollover observer must not write employee profiles');
 
-// Month close uses the typed global store metadata command, not per-employee legacy writes.
-const monthCloseStart = html.indexOf('async function closeMonth() {');
-const monthCloseEnd = html.indexOf('\nfunction generateDemoMonthly()', monthCloseStart);
-assert.ok(monthCloseStart >= 0 && monthCloseEnd > monthCloseStart, 'month close handler must exist');
-const monthCloseCode = html.slice(monthCloseStart, monthCloseEnd);
-assert.ok(monthCloseCode.includes("command:'close_month'"), 'month close must use the lease-fenced monthly archive command');
-assert.ok(!monthCloseCode.includes('saveMeta()'), 'month close must not bypass the server-owned archive command');
-assert.ok(!monthCloseCode.includes('saveEmp('), 'month close must not write employee profiles directly');
-assert.ok(!monthCloseCode.includes('upsertDailySnapshot('), 'month close must not pretend local snapshots are server persisted');
-assert.ok(html.includes('on(P_MONTHS,'), 'admin UI must subscribe to immutable server monthly archives');
-assert.ok(html.includes("source:'server_archive'"), 'monthly ranking must prefer immutable server archive after month close');
+// Monthly reporting remains live; manual month closure and synthetic demo data are retired.
+assert.ok(!html.includes('function closeMonth()'), 'manual month close handler must be removed for real-time reporting');
+assert.ok(!html.includes("command:'close_month'"), 'client must not issue manual month-close commands');
+assert.ok(!html.includes('generateDemoMonthly'), 'synthetic monthly demo generator must be removed');
+assert.ok(!html.includes('clearDemoMonthly'), 'local demo-clearing handler must be removed');
+assert.ok(!html.includes('monthly-spv-actions'), 'obsolete month-close action container must be removed');
+assert.ok(html.includes('on(P_MONTHS,'), 'monthly UI must continue subscribing to server monthly archives');
+assert.ok(html.includes("source:'server_archive'"), 'monthly ranking must continue supporting server-projected archive data');
 
 // Store closing is server-enforced; it must not fan out stale employee profile writes.
 const storeCloseStart = html.indexOf('async function toggleStoreClosing() {');
