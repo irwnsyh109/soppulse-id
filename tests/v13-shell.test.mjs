@@ -58,6 +58,10 @@ assert.match(html,/data-notification-open=/,'notification center must provide a 
 assert.match(html,/data-notification-read=/,'notification read actions must use delegated event handling');
 assert.match(html,/function writeNotificationOnce\s*\(/,'notification creation must be idempotent');
 assert.match(html,/function notifyApprovedEmployees\s*\(/,'employee announcements and quizzes must target approved accounts');
+assert.match(html,/async function notifyOwnAnnouncementOnce\s*\(/,'each signed-in role must be able to create a self-scoped announcement notification');
+assert.match(html,/notifyVisibleAnnouncements\(announcements\)/,'announcement snapshots must fan out eligible announcements to the current account inbox');
+assert.match(html,/announcement\.audience\|\|'all'\)\)\)return false/,'self-notifications must respect the selected announcement audience');
+assert.match(html,/7\*24\*60\*60\*1000/,'announcement notification catch-up must be bounded to recent announcements');
 assert.match(html,/notifyCurrentAdminOnce\('REQUEST_'/,'Admin must be notified when an employee request arrives');
 assert.match(html,/notifyCurrentAdminOnce\('SIGNUP_'/,'Admin must be notified when a new employee registers');
 assert.match(html,/notifyCurrentAdminOnce\('SIGNUP_'\+row\.empId,[\s\S]*?'admin-users'/,'new employee signup notifications must open the Admin employee-management queue');
