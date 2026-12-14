@@ -1,4 +1,4 @@
-import {deriveQuizDelta,normalizeQuizRules} from './quiz-scoring.mjs';
+import {deriveQuizDelta,normalizeQuizRules,normalizeOnlineQuiz} from './quiz-scoring.mjs';
 const LEASE_TTL_MS=5*60*1000;
 const UID_RE=/^[A-Za-z0-9_-]{8,128}$/;
 const SESSION_RE=/^[A-Za-z0-9_-]{20,128}$/;
@@ -305,6 +305,96 @@ export class OperationalStore {
         if(assessment)assessments[kind]=assessment;
       }
       return json({ok:true,employeeId,assessments,serverTime:Date.now()});
+    }
+    if(operation==='online-quiz-publish'){
+      const sessionId=String(input.sessionId||''),generation=Number(input.generation);
+      if(!SESSION_RE.test(sessionId)||!Number.isSafeInteger(generation)||generation<1)return json({ok:false,error:'Invalid SPV session tuple'},400);
+      let quiz;try{quiz=normalizeOnlineQuiz(input.quiz);}catch(error){return json({ok:false,error:error.message||'Invalid quiz'},error.status||400);}
+      const day=currentWibScoreDate(),storeKey='operation:online-quiz:'+day;
+      const result=await this.ctx.storage.transaction(async txn=>{
+        const reset=await txn.get('ledger:reset:zero-baseline:v1');
+        if(reset?.status==='in_progress')return {resetPending:true};
+        const lease=await txn.get(key);if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
+        const meta=await txn.get('operation:store-meta');if(meta?.isClosed===true)return {storeClosed:true};
+        const previous=await txn.get(storeKey);
+        if(previous&&previous.id!==quiz.id)return {conflict:true,existingQuiz:true};
+        if(previous){
+          const attempts=await txn.list({prefix:'operation:online-quiz-attempt:'+day+':'+quiz.id+':',limit:500});
+          if(attempts.size>0)return {conflict:true,quizAlreadyAttempted:true};
+        }
+        const published={...quiz,scoreDate:day,publishedAt:now,publishedBy:uid,active:true};
+        await txn.put(storeKey,published);
+        return {quiz:published,updated:!!previous};
+      });
+      if(result.resetPending)return json({ok:false,error:'Score reset is in progress'},423);
+      if(result.storeClosed)return json({ok:false,error:'Toko sedang tutup; kuis tidak dapat diterbitkan'},423);
+      if(result.conflict)return json({ok:false,error:result.quizAlreadyAttempted?'Kuis sudah dikerjakan karyawan dan tidak dapat diubah lagi hari ini.':result.existingQuiz?'Kuis harian sudah memiliki identitas berbeda.':'Sesi SPV tidak aktif'},409);
+      return json({ok:true,quiz:result.quiz,updated:result.updated,serverTime:now});
+    }
+    if(operation==='online-quiz-read'){
+      const day=currentWibScoreDate(),quiz=await this.ctx.storage.get('operation:online-quiz:'+day);
+      if(!quiz||quiz.active!==true)return json({ok:true,quiz:null,serverTime:now});
+      return json({ok:true,quiz:{id:quiz.id,title:quiz.title,question:quiz.question,options:quiz.options,scoreDate:quiz.scoreDate,publishedAt:quiz.publishedAt,points:5},serverTime:now});
+    }
+    if(operation==='employee-online-quiz-read'){
+      const employeeId=String(input.employeeId||'');
+      if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId))return json({ok:false,error:'Invalid employee quiz identity'},400);
+      const day=currentWibScoreDate(),quiz=await this.ctx.storage.get('operation:online-quiz:'+day);
+      const attempt=quiz?await this.ctx.storage.get('operation:online-quiz-attempt:'+day+':'+quiz.id+':'+employeeId):null;
+      const publicQuiz=quiz?.active===true?{id:quiz.id,title:quiz.title,question:quiz.question,options:quiz.options,scoreDate:quiz.scoreDate,publishedAt:quiz.publishedAt,points:5}:null;
+      return json({ok:true,quiz:publicQuiz,attempt:attempt?{selectedOptionIndex:attempt.selectedOptionIndex,correct:attempt.correct,points:attempt.points,ledgerStatus:attempt.ledgerStatus,submittedAt:attempt.submittedAt}:null,serverTime:now});
+    }
+    if(operation==='employee-online-quiz-submit'){
+      const employeeId=String(input.employeeId||''),selectedOptionIndex=Number(input.selectedOptionIndex);
+      if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!Number.isInteger(selectedOptionIndex)||selectedOptionIndex<0||selectedOptionIndex>3)return json({ok:false,error:'Invalid employee quiz answer'},400);
+      const day=currentWibScoreDate(),quizKey='operation:online-quiz:'+day;
+      const result=await this.ctx.storage.transaction(async txn=>{
+        const reset=await txn.get('ledger:reset:zero-baseline:v1');
+        if(reset?.status==='in_progress')return {resetPending:true};
+        const meta=await txn.get('operation:store-meta');if(meta?.isClosed===true)return {storeClosed:true};
+        if(await txn.get('ledger:employee-disabled:'+employeeId))return {employeeDisabled:true};
+        const quiz=await txn.get(quizKey);
+        if(!quiz||quiz.active!==true||quiz.scoreDate!==day)return {quizUnavailable:true};
+        if(selectedOptionIndex>=quiz.options.length)return {invalidOption:true};
+        const attemptKey='operation:online-quiz-attempt:'+day+':'+quiz.id+':'+employeeId;
+        const prior=await txn.get(attemptKey);if(prior)return {duplicate:true,attempt:prior};
+        const correct=selectedOptionIndex===quiz.correctOptionIndex,points=correct?5:0;
+        const attempt={quizId:quiz.id,employeeId,scoreDate:day,selectedOptionIndex,correct,points,submittedAt:now,ledgerStatus:correct?'pending':'not_applicable'};
+        if(correct){
+          const eventId='ONLINEQUIZ_'+day.replace(/-/g,'')+'_'+quiz.id+'_'+employeeId;
+          const sequenceKey='ledger:sequence:'+employeeId,previousSequence=Number(await txn.get(sequenceKey)||0);
+          const balanceKey='ledger:balance:'+employeeId,previousBalance=Number(await txn.get(balanceKey)||0);
+          const dailyKey='ledger:daily-balance:'+employeeId+':'+day,previousDaily=Number(await txn.get(dailyKey)||0);
+          if(!Number.isSafeInteger(previousSequence)||previousSequence<0||previousSequence>=Number.MAX_SAFE_INTEGER||!Number.isSafeInteger(previousBalance)||!Number.isSafeInteger(previousDaily))throw new Error('Employee Ledger state is invalid');
+          if(await txn.get('ledger:event:'+eventId))return {duplicate:true,attempt:prior||null};
+          const ledgerVersion=previousSequence+1,balanceAfter=previousBalance+5,dailyBalanceAfter=previousDaily+5;
+          if(!Number.isSafeInteger(balanceAfter)||!Number.isSafeInteger(dailyBalanceAfter))throw new Error('Employee Ledger balance overflow');
+          const event={eventId,employeeId,delta:5,type:'online_quiz_answer',actorUid:uid,scoreDate:day,quizId:quiz.id,quizTitle:quiz.title,question:quiz.question,selectedOptionIndex,correctOptionIndex:quiz.correctOptionIndex,ledgerVersion,createdAt:now,balanceAfter,dailyBalanceAfter};
+          await txn.put('ledger:sequence:'+employeeId,ledgerVersion);await txn.put(balanceKey,balanceAfter);await txn.put(dailyKey,dailyBalanceAfter);
+          await txn.put('ledger:event:'+eventId,event);await txn.put('ledger:outbox:'+eventId,{eventId,status:'pending',createdAt:now});
+          attempt.ledgerVersion=ledgerVersion;attempt.balanceAfter=balanceAfter;attempt.dailyBalanceAfter=dailyBalanceAfter;
+        }
+        await txn.put(attemptKey,attempt);
+        return {attempt};
+      });
+      if(result.resetPending)return json({ok:false,error:'Score reset migration is in progress'},423);
+      if(result.storeClosed)return json({ok:false,error:'Toko sudah tutup; kuis telah berakhir'},423);
+      if(result.employeeDisabled)return json({ok:false,error:'Akun karyawan tidak aktif'},403);
+      if(result.quizUnavailable)return json({ok:false,error:'Kuis hari ini belum tersedia atau sudah kedaluwarsa'},404);
+      if(result.invalidOption)return json({ok:false,error:'Pilihan jawaban tidak valid'},400);
+      if(result.duplicate)return json({ok:true,alreadySubmitted:true,attempt:result.attempt,serverTime:now});
+      return json({ok:true,alreadySubmitted:false,attempt:result.attempt,serverTime:now});
+    }
+    if(operation==='online-quiz-results-read'){
+      const sessionId=String(input.sessionId||''),generation=Number(input.generation),quizId=String(input.quizId||''),day=currentWibScoreDate();
+      if(!SESSION_RE.test(sessionId)||!Number.isSafeInteger(generation)||generation<1||!/^[A-Za-z0-9_-]{16,64}$/.test(quizId))return json({ok:false,error:'Invalid quiz result request'},400);
+      const valid=await this.ctx.storage.get(key);
+      if(!validTuple(valid,{sessionId,generation},now))return json({ok:false,error:'SPV session lease is no longer active'},409);
+      const quiz=await this.ctx.storage.get('operation:online-quiz:'+day);
+      if(!quiz||quiz.id!==quizId)return json({ok:false,error:'Quiz not found'},404);
+      const rows=await this.ctx.storage.list({prefix:'operation:online-quiz-attempt:'+day+':'+quizId+':',limit:500});
+      const attempts=[...rows.values()].map(row=>({employeeId:row.employeeId,correct:row.correct,points:row.points,submittedAt:row.submittedAt,ledgerStatus:row.ledgerStatus}));
+      return json({ok:true,quiz:{id:quiz.id,title:quiz.title,question:quiz.question,scoreDate:day,points:5},attempts,serverTime:now});
     }
     if(operation==='employee-audit-state-read'){
       const sessionId=String(input.sessionId||''),generation=Number(input.generation),employeeIds=input.employeeIds;
