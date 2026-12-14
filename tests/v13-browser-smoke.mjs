@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 
-const baseUrl = process.env.SOPPULSE_V13_URL || 'http://127.0.0.1:4173/soppulse-v13.html';
+const baseUrl = process.env.SOPPULSE_V13_URL || 'http://127.0.0.1:4173/index.html';
 const browser = await chromium.launch({ headless: true });
 const failures = [];
 try {
