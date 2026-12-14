@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const html = readFileSync(new URL('../soppulse-v13.html', import.meta.url), 'utf8');
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const checks = [
   ['Ledger endpoint', '/api/spv/ledger/commit'],
   ['Ledger uses active session id', 'sessionId:spvLease.sessionId'],
