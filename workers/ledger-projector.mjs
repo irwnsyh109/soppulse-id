@@ -162,7 +162,7 @@ async function firebaseRequest(base,path,token,init={}){
 function todayWib(){
   return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 }
-async function projectEmployeeBalance(base,token,event){
+export async function projectEmployeeBalance(base,token,event){
   const day=String(event.scoreDate||''),daily=Number(event.dailyBalanceAfter),lifetime=Number(event.balanceAfter),version=Number(event.ledgerVersion);
   if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day)||!Number.isSafeInteger(daily)||!Number.isSafeInteger(lifetime)||!Number.isSafeInteger(version)||version<1)return {status:'skipped'};
   if(!['pop_quiz_session','individual_audit_session','audit_area','area_improvement','individual_audit_reward','spv_appreciation','point_adjustment','employee_ledger_reset'].includes(String(event.type)))return {status:'skipped'};
