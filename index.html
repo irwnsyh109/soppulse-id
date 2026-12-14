@@ -2725,7 +2725,8 @@ async function saveAnnouncement() {
       const memberRows = memberSnap.val() || {};
       Object.entries(memberRows).forEach(([memberUid,member]) => {
         if (member?.status !== 'approved' || !/^[A-Za-z0-9_-]{8,128}$/.test(memberUid)) return;
-        const notificationId = uid('NOTIF');
+        // Stable per announcement + recipient: retries cannot create duplicate inbox entries.
+        const notificationId = 'ANN_' + String(id).replace(/[^A-Za-z0-9_-]/g,'_').slice(0,55);
         updates[P_NOTIFICATIONS+'/'+memberUid+'/'+notificationId] = {
           id:notificationId,uid:memberUid,title:record.priority==='important'?'Pengumuman penting':'Pengumuman baru',
           body:record.title,ts:record.ts,read:false,source:'announcement',sourceId:id
