@@ -511,6 +511,72 @@ main input:focus,main select:focus,main textarea:focus {
   .notification-item:hover { border-color:#cbd8e8; }
 }
 
+
+/* SOPPulse v13 visual consistency pass */
+:root { color-scheme:light; --sp-surface:#fff; --sp-line:#e7edf4; --sp-muted:#64748b; --sp-navy:#17345f; }
+html { scroll-behavior:smooth; }
+body { background:#f3f6fa; color:#172033; -webkit-font-smoothing:antialiased; }
+button,input,select,textarea { font:inherit; }
+button { touch-action:manipulation; }
+:where(input,select,textarea):focus-visible { outline:3px solid rgba(59,130,246,.22); outline-offset:1px; border-color:#6b91c4 !important; }
+:where(button,a,[role="button"]):focus-visible { outline:3px solid rgba(96,165,250,.55); outline-offset:2px; }
+#role-landing { background:radial-gradient(ellipse at 50% 12%,#243e68 0%,#101d34 48%,#080f1d 100%); }
+#role-landing > div { padding:clamp(18px,4vw,30px); border:1px solid rgba(255,255,255,.1); border-radius:26px; background:rgba(255,255,255,.045); box-shadow:0 24px 70px rgba(0,0,0,.25); backdrop-filter:blur(12px); }
+#role-landing [data-role-action] { min-height:76px; border:1px solid #e9eef6; border-radius:17px; transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease; }
+#role-landing [data-role-action]:hover { transform:translateY(-1px); border-color:#b8c9df; box-shadow:0 10px 25px rgba(0,0,0,.12); }
+header { box-shadow:0 5px 22px rgba(15,23,42,.12); }
+header > div { min-height:64px; }
+main { min-width:0; }
+#workspace-grid { align-items:start; }
+#workspace-grid > section { min-width:0; border-color:var(--sp-line); box-shadow:0 5px 20px rgba(23,52,95,.045); }
+#workspace-grid > section > :first-child { min-width:0; }
+#workspace-grid h2,#workspace-grid h3 { letter-spacing:-.015em; }
+#workspace-grid input:not([type=checkbox]):not([type=radio]),
+#workspace-grid select,#workspace-grid textarea,
+#panel-admin-settings input,#panel-admin-settings select,#panel-admin-settings textarea {
+  border-color:#dbe3ed; border-radius:11px; background-color:#fff;
+}
+#workspace-grid button:not([data-quiz-control]),#panel-admin-settings button { transition:filter .15s ease,transform .15s ease; }
+#workspace-grid button:active,#panel-admin-settings button:active { transform:translateY(1px); }
+#notification-bell { box-shadow:0 2px 8px rgba(0,0,0,.12); }
+#notification-popover { color:#172033; }
+#notification-popover .notification-panel { min-width:0; }
+#notification-popover .notification-panel > div:first-child { gap:12px; }
+#notification-popover .notification-panel > div:first-child > div:last-child { flex-shrink:0; }
+#notification-list { scrollbar-width:thin; scrollbar-color:#cbd5e1 transparent; }
+.notification-item { min-width:0; overflow-wrap:anywhere; }
+.notification-item b { overflow-wrap:anywhere; }
+@media (max-width:767px) {
+  body { background:#f5f7fb; }
+  header { position:sticky; }
+  header > div { align-items:center; }
+  header > div > div:first-child { padding-bottom:1px; }
+  header > div > div:nth-child(2) { gap:7px !important; }
+  #role-badge-container { flex:1 1 auto; overflow:hidden; }
+  #net-status { flex:0 0 auto; }
+  #btn-refresh,#btn-auth-toggle { min-height:42px; }
+  #notification-center { margin-left:auto; }
+  #notification-popover .notification-panel > div:first-child { align-items:center; }
+  #notification-popover .notification-panel > div:first-child > div:first-child { min-width:0; }
+  #notification-popover .notification-panel > div:first-child > div:last-child { gap:5px; }
+  #notification-popover .notification-panel > div:first-child button { min-height:40px; }
+  #workspace-grid > section { box-shadow:0 3px 14px rgba(23,52,95,.04); }
+  #role-landing > div { padding:22px 17px; }
+  #role-landing h1 { letter-spacing:-.035em; }
+  #role-landing [data-role-action] { min-height:72px; padding:13px; }
+  .notification-item > div:nth-child(2) > div:last-child { gap:7px; }
+}
+@media (min-width:768px) {
+  body { background:#f1f5f9; }
+  main { width:min(100%,1440px); margin-inline:auto; }
+  #workspace-grid > section { border-radius:20px; }
+  #role-landing > div { padding:30px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  html { scroll-behavior:auto; }
+  *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+}
+
 </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
