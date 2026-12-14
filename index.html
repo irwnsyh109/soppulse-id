@@ -1028,6 +1028,8 @@ const P_EMP_QR = 'soppulse_employee_qr/current';
 const P_ATTENDANCE = 'soppulse_attendance_v11';
 const P_EMP_REQUESTS = 'soppulse_employee_requests_v11';
 const P_ANNOUNCEMENTS = 'soppulse_announcements_v1';
+const P_NOTIFICATIONS = 'soppulse_notifications_v1';
+let personalNotifications = {}; let notificationCenterOpen = false;
 const EMP_EMAIL_DOMAIN = 'karyawan.soppulse.app';
 
 /* ---------- constants ---------- */
@@ -2443,6 +2445,7 @@ function renderAdminSecurityPanel() {
 }
 function setupV13UI() {
   setupAnnouncementBoardUI();
+  setupNotificationCenter();
   setupAdminSettingsPanel();
   setupAdminUsersPanel();
   setupAdminAccessPanel();
@@ -2452,6 +2455,49 @@ function setupV13UI() {
 }
 
 
+
+/* ---------- pusat notifikasi personal ---------- */
+function setupNotificationCenter() {
+  const header = document.querySelector('header .max-w-7xl > div');
+  if (!header || $('notification-center')) return;
+  const root = document.createElement('div');
+  root.id = 'notification-center';
+  root.className = 'relative hidden';
+  root.innerHTML = '<button type="button" id="notification-bell" onclick="toggleNotificationCenter()" aria-label="Buka notifikasi" aria-expanded="false" class="relative grid h-9 w-9 place-items-center rounded-xl border border-slate-600 bg-slate-800 text-lg hover:bg-slate-700">🔔<span id="notification-count" class="hidden absolute -right-1 -top-1 min-w-4 h-4 rounded-full bg-rose-500 px-1 text-[9px] font-extrabold leading-4 text-white">0</span></button><section id="notification-popover" class="hidden absolute right-0 top-11 z-[100] w-[min(92vw,360px)] overflow-hidden rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-2xl"><div class="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-3"><div><b class="text-sm">Notifikasi</b><p id="notification-summary" class="text-[10px] text-slate-500">Pemberitahuan akun Anda</p></div><button type="button" onclick="markAllNotificationsRead()" class="text-[10px] font-bold text-indigo-600">Tandai dibaca</button></div><div id="notification-list" class="max-h-[min(65vh,440px)] overflow-y-auto p-2"></div></section>';
+  const authBar = $('auth-bar');
+  if (authBar) authBar.insertAdjacentElement('afterend', root); else header.appendChild(root);
+  document.addEventListener('click', event => { if (!root.contains(event.target) && notificationCenterOpen) closeNotificationCenter(); });
+  renderNotificationCenter();
+}
+function notificationRows() {
+  return Object.values(personalNotifications || {}).filter(row => row && typeof row === 'object' && typeof row.id === 'string' && typeof row.title === 'string' && typeof row.body === 'string' && Number.isFinite(Number(row.ts))).sort((a,b) => Number(b.ts)-Number(a.ts)).slice(0,50);
+}
+function renderNotificationCenter() {
+  const root=$('notification-center'),list=$('notification-list'),count=$('notification-count'),summary=$('notification-summary'),user=firebaseAuth?.currentUser;
+  const visible=!!user&&!user.isAnonymous&&!!currentUser&&currentUser.uid===user.uid;
+  root?.classList.toggle('hidden',!visible);
+  if(!visible){notificationCenterOpen=false;$('notification-popover')?.classList.add('hidden');return;}
+  const rows=notificationRows(),unread=rows.filter(row=>row.read!==true).length;
+  if(count){count.textContent=unread>99?'99+':String(unread);count.classList.toggle('hidden',unread===0);}
+  if(summary)summary.textContent=unread?unread+' belum dibaca':'Semua sudah dibaca';
+  if(!list)return;
+  list.innerHTML=rows.length?rows.map(row=>{const date=new Date(Number(row.ts)).toLocaleString('id-ID',{timeZone:WIB_TZ,day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});return '<article class="rounded-xl border '+(row.read===true?'border-slate-100 bg-white':'border-indigo-100 bg-indigo-50/70')+' p-3 mb-2"><div class="flex items-start justify-between gap-2"><b class="text-xs text-slate-800">'+escapeHtml(row.title)+'</b><time class="shrink-0 text-[9px] text-slate-400">'+escapeHtml(date)+'</time></div><p class="mt-1 whitespace-pre-wrap break-words text-[11px] leading-relaxed text-slate-600">'+escapeHtml(row.body)+'</p>'+(row.read===true?'':'<button type="button" onclick="markNotificationRead(\''+escapeHtml(row.id)+'\')" class="mt-2 text-[10px] font-bold text-indigo-600">Tandai dibaca</button>')+'</article>';}).join(''):'<div class="p-6 text-center"><p class="text-xs font-semibold text-slate-600">Belum ada notifikasi</p><p class="mt-1 text-[10px] text-slate-400">Pemberitahuan penting akan muncul di sini.</p></div>';
+}
+function toggleNotificationCenter(){notificationCenterOpen=!notificationCenterOpen;$('notification-popover')?.classList.toggle('hidden',!notificationCenterOpen);$('notification-bell')?.setAttribute('aria-expanded',notificationCenterOpen?'true':'false');}
+function closeNotificationCenter(){notificationCenterOpen=false;$('notification-popover')?.classList.add('hidden');$('notification-bell')?.setAttribute('aria-expanded','false');}
+async function markNotificationRead(id){
+  const user=firebaseAuth?.currentUser;if(!user||user.isAnonymous||user.uid!==currentUser?.uid||! /^[A-Za-z0-9_-]{1,64}$/.test(String(id)))return;
+  const row=personalNotifications?.[id];if(!row||row.read===true)return;
+  try{await withTimeout(firebaseDb.ref(P_NOTIFICATIONS+'/'+user.uid+'/'+id).update({read:true}),10000);personalNotifications={...personalNotifications,[id]:{...row,read:true}};renderNotificationCenter();}
+  catch(error){showToast('Status notifikasi belum dapat diperbarui: '+fbErr(error),'warning');}
+}
+async function markAllNotificationsRead(){
+  const user=firebaseAuth?.currentUser;if(!user||user.isAnonymous||user.uid!==currentUser?.uid)return;
+  const updates={};notificationRows().filter(row=>row.read!==true).forEach(row=>{if(/^[A-Za-z0-9_-]{1,64}$/.test(row.id))updates[row.id+'/read']=true;});
+  if(!Object.keys(updates).length)return;
+  try{await withTimeout(firebaseDb.ref(P_NOTIFICATIONS+'/'+user.uid).update(updates),12000);personalNotifications=Object.fromEntries(Object.entries(personalNotifications).map(([id,row])=>[id,{...row,read:true}]));renderNotificationCenter();showToast('Semua notifikasi ditandai sudah dibaca.','success');}
+  catch(error){showToast('Notifikasi belum dapat diperbarui: '+fbErr(error),'warning');}
+}
 
 /* ---------- papan pengumuman ---------- */
 function setupAnnouncementBoardUI() {
@@ -4845,6 +4891,9 @@ function attachRealtimeListeners() {
     realtimeRefs.push(ref);
   };
   on(P_META, v => { if (v && typeof v === 'object') { const incomingDate=String(v.date || meta.date || ''); const dateChanged=!!incomingDate && incomingDate!==lastMetaDateSeen; meta = { ...meta, ...v }; if(meta.scoreReset?.status==='completed'&&Number(meta.scoreReset.version)>=ZERO_SCORE_RESET_VERSION)applyZeroScoreResetCache(); if(dateChanged){ lastMetaDateSeen=incomingDate; if(meta.date !== todayKey()) maybeRolloverDay(); else if(isAdminSession) refreshTodayAttendance(); } renderApp(); } });
+  if (currentUser && !currentUser.isAnonymous) {
+    on(P_NOTIFICATIONS + '/' + currentUser.uid, v => { personalNotifications = v && typeof v === 'object' && !Array.isArray(v) ? v : {}; renderNotificationCenter(); });
+  } else { personalNotifications = {}; renderNotificationCenter(); }
   if (currentUser && !currentUser.isAnonymous && (isAdminSession || isEmpUser(currentUser))) {
     on(P_ANNOUNCEMENTS, v => {
       announcements = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
