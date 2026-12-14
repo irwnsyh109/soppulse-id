@@ -84,14 +84,14 @@ const pair=await webcrypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusL
 const der=new Uint8Array(await webcrypto.subtle.exportKey('pkcs8',pair.privateKey));
 const pem='-----BEGIN PRIVATE KEY-----\n'+Buffer.from(der).toString('base64').match(/.{1,64}/g).join('\n')+'\n-----END PRIVATE KEY-----';
 const serviceAccount={client_email:'ledger-projector@soppulse-beta-12345.iam.gserviceaccount.com',private_key:pem};
-const env={FIREBASE_DATABASE_URL:'https://soppulse-beta-12345-default-rtdb.firebaseio.com',LEDGER_OUTBOX_API_URL:'https://worker.example',LEDGER_PROJECTOR_TOKEN:'projector-secret',FIREBASE_SERVICE_ACCOUNT_JSON:JSON.stringify(serviceAccount)};
+const env={FIREBASE_DATABASE_URL:'https://soppulse-beta-12345-default-rtdb.firebaseio.com',LEDGER_OUTBOX_API_URL:'https://worker.example',LEDGER_PROJECTOR_TOKEN:'projector-secret',FIREBASE_SERVICE_ACCOUNT_JSON:JSON.stringify(serviceAccount),ENABLE_LEDGER_NOTIFICATIONS:'true'};
 const scoreDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const events=[
   {eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_session',delta:5,scoreDate,dailyBalanceAfter:5,createdAt:1000,balanceAfter:5,ledgerVersion:1},
   {eventId:'quiz-event-00000002',employeeId:'EMP001',type:'pop_quiz_session',delta:-5,scoreDate,dailyBalanceAfter:0,createdAt:2000,balanceAfter:0,ledgerVersion:2}
 ];
 const originalFetch=globalThis.fetch;
-let acked=[],writes=0,duplicateReads=0,employeePatches=[],coordinatorCalls=[];
+let acked=[],writes=0,duplicateReads=0,employeePatches=[],coordinatorCalls=[],ledgerNotifications=[];
 let employeeRecord={id:'EMP001',name:'Test Employee',division:'Kasir',ledgerVersion:0,dailySnapshots:{[scoreDate]:{date:scoreDate,netScore:0,countedDay:true,attendanceStatus:'present',schemaVersion:2,source:'qr_attendance_v2'}}};
 globalThis.fetch=async(url,init={})=>{
   const target=new URL(String(url));
@@ -108,6 +108,10 @@ globalThis.fetch=async(url,init={})=>{
   }
   if(target.hostname.endsWith('firebaseio.com')){
     assert.equal(target.searchParams.get('access_token'),'firebase-oauth-token');
+    if(target.pathname==='/soppulse_employee_id_claims/EMP001.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-uid-000001',empId:'EMP001',status:'approved'}),{status:200});
+    if(target.pathname.startsWith('/soppulse_notifications_v1/employee-uid-000001/')&&init.method==='PUT'){
+      ledgerNotifications.push(JSON.parse(init.body));return new Response('null',{status:200});
+    }
     if(target.pathname.endsWith('/employees/EMP001.json')&&init.method==='PATCH'){
       const patch=JSON.parse(init.body);employeePatches.push(patch);
       for(const [key,value] of Object.entries(patch)){
@@ -148,6 +152,11 @@ try{
   assert.equal(employeePatches[0].ledgerVersion,1);
   assert.equal(employeePatches[1].ledgerVersion,2);
   assert.equal(employeeRecord.dailySnapshots[scoreDate].netScore,0,'daily snapshot net score must follow the committed Ledger balance');
+  assert.equal(ledgerNotifications.length,2,'each committed employee Ledger event must create one notification');
+  assert.equal(new Set(ledgerNotifications.map(row=>row.id)).size,2,'Ledger notification IDs must be unique per event');
+  assert.ok(ledgerNotifications.every(row=>row.uid==='employee-uid-000001'&&row.read===false&&row.source==='ledger_event'),'Ledger notifications must target the approved employee UID');
+  assert.match(ledgerNotifications[0].body,/bertambah 5/);
+  env.ENABLE_LEDGER_NOTIFICATIONS='false';
   await assert.rejects(()=>runLedgerProjection({...env,FIREBASE_DATABASE_URL:'http://insecure.example'}),/HTTPS Firebase RTDB root/);
   const badEvent={...events[0],eventId:'quiz-event-00000003'};
   acked=[];
