@@ -553,11 +553,7 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
           <button type="button" onclick="exportMonthlyCsv()" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">📥</button>
         </div>
       </div>
-      <div id="monthly-spv-actions" class="hidden px-3 sm:px-5 py-2.5 bg-slate-50 border-b border-slate-200">
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="closeMonth()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">🔒 Tutup Bulan</button>
-        </div>
-      </div><div id="monthly-podium" class="p-3 sm:p-5 grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 bg-gradient-to-b from-slate-50 to-white border-b border-slate-200"></div>
+<div id="monthly-podium" class="p-3 sm:p-5 grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-3 bg-gradient-to-b from-slate-50 to-white border-b border-slate-200"></div>
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead><tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -2833,20 +2829,6 @@ function onLbFilter() { lbPage = 1; renderLeaderboard(); }
 function onMonthlyFilter() { monthlyPage = 1; renderMonthly(); }
 function changeMonth() { monthlyMonth = $('monthly-select')?.value || thisMonth(); monthlyPage = 1; renderMonthly(); }
 function changeMonthlyPage(d) { monthlyPage += d; renderMonthly(); }
-async function closeMonth() {
-  if (userRole !== 'spv' || !canPush()) return;
-  const month=String(monthlyMonth||thisMonth());
-  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)){showToast('Periode bulan tidak valid.','warning');return;}
-  const yes=await openConfirm('Tutup dan arsipkan bulan?', 'Toko akan dikunci dan arsip poin bersih '+month+' dibuat dari snapshot QR harian yang sudah diproyeksikan server. Arsip bersifat permanen.');
-  if(!yes)return;
-  try {
-    await commitSpvOperationalMutation({eventId:uid('OPR'),command:'close_month',payload:{month}});
-  } catch(error) { showToast('Penutupan dan arsip bulan gagal diterima server: '+fbErr(error),'warning'); return; }
-  meta.isClosed = true;
-  addLog('CLOSE_MONTH', month, 'Perintah tutup bulan diterima; arsip server menunggu proyeksi');
-  renderApp();
-  showToast('Perintah tutup bulan diterima. Toko dikunci; arsip sedang disinkronkan server.', 'success');
-}
 /* ---------- roster ---------- */
 /* ---------- roster ---------- */
 function renderRoster() {
@@ -4914,7 +4896,7 @@ Object.assign(window, {
   copyText, showToast, adjustDirtyCount, addAreaFinding,retryAreaLedger, removeAreaFinding, addAreaImprovement, removeAreaImprovement, openIndividualAudit, adjustQuizPassCount,
   adjustQuizFailCount, updateQuizQuestion, retryPendingPopQuizLedger, retryPendingIndividualAuditLedger, approveAppeal,
   approveSignup, approveAllSignups, openEmployeeModal, closeEmployeeModal,
-  changeLbPage, changeMonth, changeMonthlyPage, closeMonth,
+  changeLbPage, changeMonth, changeMonthlyPage,
   exportLeaderboardCsv, exportMonthlyCsv, exportArchivesJson, exportTeamLedgerCsv, exportTeamLedgerHistoryCsv, loadTeamLedgerReports, openExportHub,
   openAuditHub, auditTab, openClaimsList, openPointCorrection, applyPointCorrection,
   openPointHistory, openRulesEditor, saveRules, deleteEmployee, resetEmployeePassword,
