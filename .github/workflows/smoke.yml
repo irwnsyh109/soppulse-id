@@ -1,8 +1,10 @@
-name: SOPPulse browser smoke test
+name: SOPPulse v13 browser smoke test
+
 on:
   workflow_dispatch:
   push:
     branches: [main]
+
 jobs:
   smoke:
     runs-on: ubuntu-latest
@@ -14,6 +16,17 @@ jobs:
       - name: Install Playwright
         run: |
           npm install --no-save playwright
-          npx playwright install chromium
-      - name: Test deployed mobile interactions
-        run: node tests/smoke.js
+          npx playwright install --with-deps chromium
+      - name: Serve merged app entrypoint
+        run: |
+          python3 -m http.server 4173 --bind 127.0.0.1 >/tmp/soppulse-http.log 2>&1 &
+          echo $! > /tmp/soppulse-http.pid
+          for attempt in {1..20}; do
+            if curl --silent --fail http://127.0.0.1:4173/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --silent --fail http://127.0.0.1:4173/index.html >/dev/null
+      - name: Test mobile and desktop interactions
+        env:
+          SOPPULSE_V13_URL: http://127.0.0.1:4173/index.html
+        run: node tests/v13-browser-smoke.mjs
