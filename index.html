@@ -483,6 +483,34 @@ main input:focus,main select:focus,main textarea:focus {
   #workspace-grid > section,#panel-inbox,#panel-analytics,#panel-performance,#panel-monthly,#panel-roster,#panel-leaderboard { border-radius:20px !important; }
 }
 
+
+/* Notification center polish: clearer hierarchy and responsive action layout */
+#notification-popover .notification-panel { color:var(--sp-ink); }
+#notification-popover .notification-panel > div:first-child { background:#fff; }
+#notification-summary { line-height:1.45; }
+.notification-filters { overflow-x:auto; scrollbar-width:none; }
+.notification-filters::-webkit-scrollbar { display:none; }
+.notification-item { align-items:flex-start; box-shadow:0 1px 2px rgba(16,33,61,.025); }
+.notification-item.is-unread { box-shadow:inset 3px 0 0 #31577f; }
+.notification-item > div:nth-child(2) { min-width:0; }
+.notification-item time { white-space:nowrap; }
+.notification-action-muted,.notification-action-primary { white-space:nowrap; }
+@media (max-width:767px) {
+  #notification-popover .notification-panel > div:first-child { padding:14px 16px; }
+  #notification-list { padding:12px; }
+  .notification-item { border-radius:13px; margin-bottom:8px; }
+  .notification-item > div:nth-child(2) > div:first-child { flex-wrap:wrap; }
+  .notification-item time { flex-basis:100%; padding-top:0 !important; }
+  .notification-item > div:nth-child(2) > div:last-child { justify-content:stretch; flex-wrap:wrap; }
+  .notification-item > div:nth-child(2) > div:last-child button { flex:1 1 auto; }
+  #notification-popover .notification-panel > div:last-child { font-size:10px; }
+}
+@media (min-width:768px) {
+  #notification-popover { border-radius:18px; }
+  #notification-list { padding:14px; }
+  .notification-item:hover { border-color:#cbd8e8; }
+}
+
 </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
@@ -885,7 +913,7 @@ main input:focus,main select:focus,main textarea:focus {
               </div>
               <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Database URL</label><input type="text" id="fb-db-url" placeholder="https://xxx-default-rtdb.asia-southeast1.firebasedatabase.app" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /></div>
               <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Storage Bucket <span class="font-normal text-slate-400">(opsional, untuk foto audit)</span></label><input type="text" id="fb-bucket" placeholder="xxx.firebasestorage.app atau xxx.appspot.com (salin dari Firebase Console → Storage)" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /></div>
-              <div><label class="block text-[11px] font-bold text-slate-700 mb-1">SPV Session API URL <span class="font-normal text-rose-600">(wajib untuk login SPV)</span></label><input type="url" id="fb-spv-auth-url" placeholder="https://nama-worker.workers.dev" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /><p class="text-[10px] text-slate-500 mt-1">URL Worker SOPPulse untuk verifikasi Firebase ID token dan Session Lease.</p></div>
+              <div><label class="block text-[11px] font-bold text-slate-700 mb-1">SPV Session API URL <span class="font-normal text-slate-500">(diatur satu kali oleh Admin)</span></label><input type="url" id="fb-spv-auth-url" placeholder="https://nama-worker.workers.dev" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /><p class="text-[10px] text-slate-500 mt-1">Masukkan alamat Worker SPV Auth setelah Worker dipasang. Setelah disimpan, SPV tidak perlu mengisi URL ini lagi saat login.</p></div>
               <div class="flex flex-wrap items-center gap-2 pt-1">
                 <button onclick="saveFirebaseConfig()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">☁️ Hubungkan</button>
                 <button onclick="copySpvLink()" class="px-3 py-1.5 rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold">📋 Link SPV</button>
@@ -925,7 +953,7 @@ main input:focus,main select:focus,main textarea:focus {
     <input type="password" id="spv-pin-input" maxlength="8" onkeydown="if(event.key==='Enter')verifySpvPin()" placeholder="PIN" class="w-full px-3.5 py-3 text-center tracking-widest font-mono text-base font-bold rounded-xl border border-slate-300 outline-none" />
     <div id="spv-fb-fields" class="hidden space-y-2 pt-1">
       <p class="text-[11px] font-bold text-slate-500 text-center">Login Firebase SPV (wajib)</p>
-      <input type="url" id="spv-session-api-url" placeholder="https://soppulse-spv-auth.workers.dev" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
+      <p class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-500">Koneksi server sudah diatur oleh Admin. Kamu tidak perlu memasukkan URL Worker saat login.</p>
       <input type="email" id="spv-fb-email" placeholder="Email SPV" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
       <input type="password" id="spv-fb-pass" placeholder="Password" onkeydown="if(event.key==='Enter')verifySpvPin()" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
     </div>
@@ -1717,7 +1745,6 @@ function requestSpvAccess(mode = 'spv') {
   if ($('spv-name-input')) $('spv-name-input').value = '';
   if ($('spv-pin-input')) $('spv-pin-input').value = '';
   $('spv-fb-fields')?.classList.toggle('hidden', !firebaseAuth);
-  if ($('spv-session-api-url')) $('spv-session-api-url').value = spvLeaseApiUrl();
   $('spv-pin-lock-msg')?.classList.add('hidden');
   modal?.classList.remove('hidden'); modal?.classList.add('flex');
   setTimeout(() => $('spv-name-input')?.focus(), 80);
@@ -1761,16 +1788,14 @@ async function verifySpvPin() {
     if (name.length < 2) { msg.textContent = 'Nama SPV wajib diisi (min 2 karakter).'; msg.classList.remove('hidden'); return; }
     const val = ($('spv-pin-input')?.value || '').trim();
     const fbEmail = ($('spv-fb-email')?.value || '').trim(), fbPass = $('spv-fb-pass')?.value || '';
-    const sessionApi = ($('spv-session-api-url')?.value || spvLeaseApiUrl()).trim().replace(/[/]$/, '');
-    try { const api = new URL(sessionApi); if (api.protocol !== 'https:') throw new Error(); }
-    catch(_) { msg.textContent = 'Masukkan URL HTTPS Worker Session API yang valid.'; msg.classList.remove('hidden'); return; }
     if (!firebaseAuth || !firebaseDb) {
       msg.textContent = 'Firebase Auth dan Realtime Database wajib dikonfigurasi sebelum SPV dapat masuk.';
       msg.classList.remove('hidden'); return;
     }
-    const savedConfig = lsGet(LS_FB_CONFIG, null) || {};
-    savedConfig.spvAuthApiUrl = sessionApi;
-    lsSet(LS_FB_CONFIG, savedConfig);
+    if (!spvLeaseApiUrl()) {
+      msg.textContent = 'Koneksi SPV belum disiapkan Admin. Hubungi Admin untuk menyelesaikan pengaturan server satu kali.';
+      msg.classList.remove('hidden'); return;
+    }
     if (!fbEmail || !fbPass) {
       msg.textContent = 'Email dan password Firebase SPV wajib diisi.';
       msg.classList.remove('hidden'); return;
