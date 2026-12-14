@@ -113,7 +113,7 @@ const outboxAckAgain=await call({operation:'outbox-ack',eventId:event.eventId});
 assert.equal(outboxAckAgain.status,200);
 assert.equal(outboxAckAgain.body.duplicate,true,'acknowledgement must be idempotent');
 assert.equal((await call({operation:'outbox-read'})).body.items.length,0,'acknowledged events must not be returned as pending');
-const duplicate=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event,quizRules});
+const duplicate=await call({operation:'ledger-commit',uid:uidA,sessionId:recoverySession.body.sessionId,generation:recoverySession.body.generation,event,quizRules});
 assert.equal(duplicate.status,200);assert.equal(duplicate.body.duplicate,true);assert.equal(duplicate.body.balance,-5,'duplicate event must not double-apply points');
 const collision=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{...event,failCount:3},quizRules});
 assert.equal(collision.status,409,'same event id with a different outcome must be rejected');
