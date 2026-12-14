@@ -145,3 +145,17 @@ assert.doesNotMatch(html,/onclick="removeAreaImprovement\('/,'committed Area Imp
 assert.match(html,/Catatan Audit Area tersimpan sebagai riwayat Ledger dan tidak dapat dihapus/,'Audit Area history must be immutable in the UI');
 assert.match(html,/Catatan Perbaikan Area tersimpan sebagai riwayat Ledger dan tidak dapat dihapus/,'Area Improvement history must be immutable in the UI');
 assert.match(html,/exportTeamMonthlyCsv/,'team report must export monthly Brand/Team totals');
+
+const improvementRetryStart=html.indexOf('async function retryAreaLedger(kind,id)');
+const improvementRetryEnd=html.indexOf('\nasync function removeAreaImprovement',improvementRetryStart);
+assert.ok(improvementRetryStart>=0&&improvementRetryEnd>improvementRetryStart,'Area Ledger retry handler must exist');
+const areaRetryCode=html.slice(improvementRetryStart,improvementRetryEnd);
+assert.ok(areaRetryCode.indexOf('const pendingState=JSON.parse(JSON.stringify(e.checks))')<areaRetryCode.indexOf("row.ledgerStatus='committed'"),'retry must snapshot pending state before marking a row committed');
+assert.ok(areaRetryCode.includes('eventId:row.id'),'retry must reuse the original stable Ledger event ID to prevent duplicate rewards');
+assert.ok(areaRetryCode.includes('e.checks=pendingState'),'failed operational projection must restore the local pending state');
+assert.ok(areaRetryCode.includes('lsSet(LS_EMP(e.id),e)'),'restored pending state must survive a page reload');
+const addImprovementStart=html.indexOf('async function addAreaImprovement()');
+const addImprovementEnd=html.indexOf('\nasync function retryAreaLedger',addImprovementStart);
+assert.ok(addImprovementStart>=0&&addImprovementEnd>addImprovementStart,'Area Improvement creation handler must exist');
+const addImprovementCode=html.slice(addImprovementStart,addImprovementEnd);
+assert.ok(addImprovementCode.indexOf('const pendingState=JSON.parse(JSON.stringify(e.checks))')<addImprovementCode.indexOf("row.ledgerStatus='committed'"),'new improvement must preserve its pending snapshot until operational projection confirms');
