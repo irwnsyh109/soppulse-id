@@ -1220,22 +1220,6 @@ function activeScore(emp) {
   return (meta.isClosed || emp.isClosed) ? safeNumber(emp.closingScore, b.score) : b.score;
 }
 
-/* ---------- persistence ---------- */
-async function saveMeta(broadcast = true) {
-  const before=lsGet(LS_META,{...meta});
-  meta.lastUpdated = Date.now();
-  if (!canPush(true)) { meta=before; throw new Error('Session Lease SPV tidak aktif; metadata toko tidak disimpan.'); }
-  try {
-    await commitSpvOperationalMutation({
-      eventId:uid('OPR'),command:'update_store_meta',
-      payload:{isClosed:!!meta.isClosed,lastUpdated:meta.lastUpdated}
-    });
-    lsSet(LS_META, meta);
-    if (broadcast && syncChannel) { try { syncChannel.postMessage({ type:'META', ts: meta.lastUpdated }); } catch(_) {} }
-  } catch(error) {
-    meta=before;lsSet(LS_META,meta);throw error;
-  }
-}
 
 function employeeOperationalPatch(emp) {
   const patch = { ...emp };
@@ -2719,24 +2703,7 @@ async function maybeRolloverDay() {
     rolloverBusy = false;
   }
 }
-/* ---------- monthly net snapshots ---------- */
-function upsertDailySnapshot(emp, date = todayKey()) {
-  if (!emp || !/^\d{4}-\d{2}-\d{2}$/.test(String(date))) return null;
-  const breakdown = scoreBreakdown(emp);
-  const snapshots = emp.dailySnapshots && typeof emp.dailySnapshots === 'object' && !Array.isArray(emp.dailySnapshots)
-    ? emp.dailySnapshots : {};
-  const checkedIn = !!todayAttendanceByEmp[emp.id];
-  const snapshot = {
-    date, netScore: checkedIn && breakdown.checkedInToday ? (Number(breakdown.score) || 0) : 0,
-    attendanceStatus: checkedIn ? 'present' : 'off',
-    countedDay: checkedIn,
-    snapshotAt: Date.now(), schemaVersion: 2, source: 'qr_attendance_v2'
-  };
-  // One key per employee/date: re-closing revises the same snapshot instead of double-counting.
-  snapshots[date] = snapshot;
-  emp.dailySnapshots = snapshots;
-  return snapshot;
-}
+
 function monthAggregate(mon) {
   // Local synthetic/demo month data is permitted only in read-only guest mode.
   // Operational SPV rankings must use verified server QR-attendance Ledger snapshots only.
