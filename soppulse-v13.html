@@ -186,8 +186,8 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
   #panel-spv #pop-quiz-history > div > div:first-child > span { max-width:100%; overflow-wrap:anywhere; }
   #panel-spv #pop-quiz-history > div > div:last-child { flex-wrap:wrap; }
   #panel-spv #pop-quiz-history button { min-height:44px; padding:9px 14px !important; }
-  #panel-spv #individual-audit-history > article { min-width:0; overflow-wrap:anywhere; }
-  #panel-spv #individual-audit-history > article ul { padding-left:18px; }
+  #panel-spv .individual-audit-history > article { min-width:0; overflow-wrap:anywhere; }
+  #panel-spv .individual-audit-history > article ul { padding-left:18px; }
   #panel-spv button,#panel-employee-att button,#panel-admin-settings button { min-height:44px; }
   #panel-leaderboard .overflow-x-auto,#panel-monthly .overflow-x-auto { overflow-x:auto; -webkit-overflow-scrolling:touch; }
   #panel-leaderboard table,#panel-monthly table { min-width:420px; }
@@ -3050,9 +3050,9 @@ function renderIndividualAuditBars(emp=getSelectedEmployee()){
 }
 function renderIndividualAuditHistory(emp,canRetry){
   const rows=defaultChecks(emp?.checks).individualAuditHistory.slice().reverse().slice(0,8);
-  if(!rows.length)return '<section id="individual-audit-history" class="mt-3 space-y-2"><p class="text-[10px] text-slate-400">Belum ada riwayat Audit Individu.</p></section>';
+  if(!rows.length)return '<section class="individual-audit-history" class="mt-3 space-y-2"><p class="text-[10px] text-slate-400">Belum ada riwayat Audit Individu.</p></section>';
   const labels={grooming:'Grooming',uniform:'Uniform',hygiene:'Hygiene',posture:'Postur'};
-  return '<section id="individual-audit-history" class="mt-3 space-y-2"><p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Riwayat Audit Individu</p>'+rows.map(row=>{
+  return '<section class="individual-audit-history" class="mt-3 space-y-2"><p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Riwayat Audit Individu</p>'+rows.map(row=>{
     const changes=Object.keys(labels).filter(key=>Number(row.previousValues?.[key]||0)!==Number(row.values?.[key]||0));
     const details=changes.map(key=>'<li><b>'+labels[key]+'</b>: '+Number(row.previousValues?.[key]||0)+' → '+Number(row.values?.[key]||0)+' • '+escapeHtml(String(row.reasons?.[key]||'Tanpa catatan'))+'</li>').join('');
     const status=row.ledgerStatus==='committed'?'Ledger tersimpan':'Ledger menunggu';
