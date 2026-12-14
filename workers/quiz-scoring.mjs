@@ -26,3 +26,16 @@ export function deriveQuizDelta(passCount,failCount,rawRules){
   }
   return {delta,rules,correctDelta:passCount*rules.quizPass,wrongDelta:failCount*rules.quizFail};
 }
+
+export function normalizeOnlineQuiz(raw){
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Object.assign(new Error('Quiz payload is required'),{status:400});
+  const id=String(raw.id||''),title=String(raw.title||'').trim(),question=String(raw.question||'').trim();
+  const options=raw.options;
+  const correctOptionIndex=Number(raw.correctOptionIndex);
+  if(!/^[A-Za-z0-9_-]{16,64}$/.test(id))throw Object.assign(new Error('Invalid quiz ID'),{status:400});
+  if(!title||title.length>100||!question||question.length>500)throw Object.assign(new Error('Quiz title or question is invalid'),{status:400});
+  if(!Array.isArray(options)||options.length<2||options.length>4||options.some(value=>typeof value!=='string'||!value.trim()||value.trim().length>160))throw Object.assign(new Error('Quiz requires 2 to 4 valid answer options'),{status:400});
+  if(new Set(options.map(value=>value.trim().toLocaleLowerCase('id-ID'))).size!==options.length)throw Object.assign(new Error('Quiz answer options must be unique'),{status:400});
+  if(!Number.isInteger(correctOptionIndex)||correctOptionIndex<0||correctOptionIndex>=options.length)throw Object.assign(new Error('Correct answer must match one of the options'),{status:400});
+  return {id,title,question,options:options.map(value=>value.trim()),correctOptionIndex,points:5};
+}
