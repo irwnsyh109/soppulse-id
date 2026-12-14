@@ -193,7 +193,7 @@ assert.match(html,/restoreOwnAssessmentHistory\(emp\)/,'employee login must rest
 
 assert.match(html, /api\/spv\/operations\/employee-audit-state/);
 assert.match(html, /operationalAuditRevision=revision/);
-assert.match(html, /if \(spvLease\) \{ await restoreEmployeeAuditStates\(\); areaRecovery=await recoverPendingAreaLedger\(\); \}/);
+assert.match(html, /if \(spvLease\) \{ await restoreEmployeeAuditStates\(\); const assessmentRecovery=await recoverPendingAssessmentLedger\(\); areaRecovery=await recoverPendingAreaLedger\(\);/);
 const assessmentRecoveryStart=html.indexOf('async function recoverPendingAssessmentLedger()');
 const assessmentRecoveryEnd=html.indexOf('async function recoverPendingAreaLedger()',assessmentRecoveryStart);
 assert.ok(assessmentRecoveryStart>=0&&assessmentRecoveryEnd>assessmentRecoveryStart,'pending Individual Audit and Pop Quiz Ledger recovery must exist');
