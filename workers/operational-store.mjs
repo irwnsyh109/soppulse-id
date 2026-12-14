@@ -213,6 +213,30 @@ export class OperationalStore {
       if(result.conflict)return json({ok:false,error:'Mutation outbox event is not pending'},409);
       return json({ok:true,...result,serverTime:now});
     }
+    if(operation==='ledger-outbox-status'){
+      const pending=[];let pendingCount=0,acknowledgedCount=0,cursor='';
+      while(true){
+        const options={prefix:'ledger:outbox:',limit:1000};if(cursor)options.startAfter=cursor;
+        const rows=await this.ctx.storage.list(options);
+        for(const [key,row] of rows){
+          if(row?.status==='acknowledged'){acknowledgedCount++;continue;}
+          if(row?.status!=='pending')continue;
+          pendingCount++;
+          const event=await this.ctx.storage.get('ledger:event:'+row.eventId);
+          if(event&&pending.length<50)pending.push({
+            eventId:String(event.eventId||row.eventId||''),employeeId:String(event.employeeId||''),
+            type:String(event.type||''),delta:Number(event.delta||0),scoreDate:String(event.scoreDate||''),
+            attributionScope:String(event.attributionScope||'individual'),
+            division:String(event.division||''),brand:String(event.brand||''),
+            createdAt:Number(event.createdAt||row.createdAt||0),
+            ledgerVersion:Number(event.ledgerVersion||0)
+          });
+        }
+        if(rows.size<1000)break;cursor=[...rows.keys()].at(-1);
+      }
+      pending.sort((a,b)=>a.createdAt-b.createdAt||a.eventId.localeCompare(b.eventId));
+      return json({ok:true,pendingCount,acknowledgedCount,pending,hasMore:pendingCount>pending.length,serverTime:now});
+    }
     if(operation==='outbox-read'){
       const cursor=input.cursor?String(input.cursor):'';
       const cursorMatch=cursor.match(/^ledger:outbox:([A-Za-z0-9_-]{1,64}):(\\d{16}):([A-Za-z0-9_-]{16,128})$/);
