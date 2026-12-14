@@ -115,12 +115,14 @@ const dirtyHandlerStart=html.indexOf('async function adjustDirtyCount(delta)');
 const dirtyHandlerEnd=html.indexOf('function adjustQuizPassCount',dirtyHandlerStart);
 assert.ok(dirtyHandlerStart>=0&&dirtyHandlerEnd>dirtyHandlerStart,'dirty count handler must exist');
 assert.ok(html.slice(dirtyHandlerStart,dirtyHandlerEnd).includes('commitEmployeeAuditState'),'dirty count must use the lease-fenced audit command');
-for(const handler of ['async function addAreaFinding()','async function addAreaImprovement()','async function removeAreaImprovement(id)','async function removeAreaFinding(id)']){
+for(const handler of ['async function addAreaFinding()','async function addAreaImprovement()']){
   const at=html.indexOf(handler);
   assert.ok(at>=0,handler+' must exist');
   const end=html.indexOf('\n',at);
   assert.ok(html.slice(at,end<0?html.length:end).includes('commitEmployeeAuditState'),handler+' must use the lease-fenced audit command');
 }
+assert.ok(!html.includes('async function removeAreaImprovement(id)'),'committed Area Improvement history must not be deletable from the client');
+assert.ok(!html.includes('async function removeAreaFinding(id)'),'committed Audit Area history must not be deletable from the client');
 const operationalPatchStart=html.indexOf('function employeeOperationalPatch(emp)');
 const operationalPatchEnd=html.indexOf('\n}',operationalPatchStart);
 assert.ok(operationalPatchStart>=0&&operationalPatchEnd>operationalPatchStart);
