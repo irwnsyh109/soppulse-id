@@ -265,6 +265,22 @@ export class OperationalStore {
       });
       return json({ok:true,sessionId:lease.sessionId,generation:lease.generation,expiresAt:lease.expiresAt,serverTime:now});
     }
+    if(operation==='employee-audit-state-read'){
+      const sessionId=String(input.sessionId||''),generation=Number(input.generation),employeeIds=input.employeeIds;
+      if(!SESSION_RE.test(sessionId)||!Number.isSafeInteger(generation)||generation<1||!Array.isArray(employeeIds)||employeeIds.length>200||employeeIds.some(id=>!/^[A-Za-z0-9_-]{3,20}$/.test(String(id))))return json({ok:false,error:'Invalid employee audit-state read request'},400);
+      const result=await this.ctx.storage.transaction(async txn=>{
+        const lease=await txn.get(key);if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
+        const records={};
+        for(const employeeId of [...new Set(employeeIds.map(String))]){
+          const state=await txn.get('operation:employee-audit-state:'+employeeId);
+          const revision=Number(await txn.get('operation:employee-audit-revision:'+employeeId)||0);
+          if(state)records[employeeId]={state,revision:Number.isSafeInteger(revision)&&revision>=0?revision:0};
+        }
+        return {records};
+      });
+      if(result.conflict)return json({ok:false,error:'SPV session lease is no longer active'},409);
+      return json({ok:true,records:result.records,serverTime:now});
+    }
     if(operation==='operational-commit'){
       const sessionId=String(input.sessionId||''),generation=Number(input.generation),raw=input.event||{};
       if(!SESSION_RE.test(sessionId)||!Number.isSafeInteger(generation)||generation<1)return json({ok:false,error:'Invalid session tuple'},400);
