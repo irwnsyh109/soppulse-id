@@ -105,7 +105,7 @@ assert.match(employeeLoginFlow,/member\?\.status === 'rejected'[\s\S]*?Pendaftar
 assert.match(employeeLoginFlow,/!member[\s\S]*?Data keanggotaan akun belum ditemukan/,'missing employee membership must be distinguished from an ID mismatch');
 assert.match(employeeLoginFlow,/member\?\.status === 'disabled'[\s\S]*?Akses akun dinonaktifkan/,'disabled employee membership must receive an explicit access message');
 assert.match(employeeLoginFlow,/member(?:\?\.|\.)status === 'pending'[\s\S]*?menunggu persetujuan Admin/,'pending employee membership must retain a clear waiting message');
-assert.match(html,/if \(userRole !== 'spv' \|\| !isAdminSession \|\| adminProvisional \|\| !isSpvUnlocked \|\| !canPush\(\)\)/,'employee profile deletion UI must require a verified Admin session');
+assert.match(html,/if \(userRole !== 'spv' \|\| !isAdminRole\(\) \|\| !isSpvUnlocked \|\| !canPush\(\)\)/,'employee profile deletion UI must require an Admin role');
 assert.doesNotMatch(signupFlow,/ref\(P_PENDING[\s\S]*?\.set\([\s\S]*?ref\(P_MEMBERS/,'employee signup must not write registration nodes in separate requests');
 assert.match(html,/const ADMIN_NAV_TARGETS = \{'admin-dashboard':'analytics','admin-users':'admin-users','admin-access':'admin-access','admin-settings':'admin-settings','admin-security':'admin-security'\}/,'Admin navigation must route to dedicated Admin panels');
 assert.match(html,/function setupAdminAccessPanel\s*\(/,'Admin access center must be created');
@@ -123,12 +123,12 @@ assert.match(html,/Coba ulang paling cepat/,'Admin approval queue should show th
 assert.match(html,/Siap dicoba ulang pada jadwal Worker berikutnya/,'Admin approval queue should distinguish due retries');
 assert.ok(html.includes('item.failureCount'),'Admin must distinguish failed retries from a new pending projection');
 assert.match(html,/refreshAdminProjectionStatus\(\);/,'signup decisions must refresh the server projection status');
-assert.match(html,/if \(!isAdminSession \|\| adminProvisional \|\| userRole !== 'spv' \|\| !isSpvUnlocked\)/,'signup queue must fail closed outside a verified Admin SPV session');
+assert.match(html,/if \(!isAdminRole\(\) \|\| userRole !== 'spv' \|\| !isSpvUnlocked\)/,'signup queue must fail closed outside a verified Admin session');
 assert.match(html,/ADMIN_UID_ALLOWLIST[\s\S]*SPV_UID_ALLOWLIST/,'Admin UI must disclose that privileged roles are governed by server environment allowlists');
 assert.match(html,/admin-access-signup-host[\s\S]*appendChild\(legacy\)/,'existing employee signup approval queue must be moved into Admin access center, not duplicated');
 assert.match(html,/onclick="openEmployeeModal\(&quot;'/,'employee directory rows must open the existing employee detail view');
 assert.equal((html.match(/id="signup-list"/g)||[]).length,1,'employee signup list must not be duplicated in DOM source');
-assert.match(html,/userRole === 'spv' && isSpvUnlocked && isAdminSession && !adminProvisional/,'Admin menu must require a verified Firebase Admin session and unlocked SPV lease');
+assert.match(html,/userRole === 'spv' && isSpvUnlocked && isAdminRole\(\)/,'Admin menu must require the explicit verified Admin role');
 assert.match(html,/\['admin-dashboard','⌂','Dashboard'\][\s\S]*?\['admin-security','🔒','Keamanan'\]/,'Admin navigation must expose Dashboard, Pengguna, Manajemen Akses, Pengaturan, and Keamanan');
 assert.match(html,/function setupAdminSecurityPanel\s*\(/,'Admin security status panel must be created');
 assert.match(html,/\['admin-users','♙','Pengguna'\]/,'Admin navigation must expose a dedicated employee directory');
@@ -137,7 +137,7 @@ assert.match(html,/function renderAdminUsersPanel\s*\(/,'Admin employee director
 assert.match(html,/admin-users-search[\s\S]*renderAdminUsersPanel/,'Admin employee directory must support live search');
 assert.match(html,/admin-users-division[\s\S]*renderAdminUsersPanel/,'Admin employee directory must support division filtering');
 assert.match(html,/data-open-employee/,'Admin employee directory rows must open the existing employee detail view');
-assert.match(html,/userRole==='spv'&&isSpvUnlocked&&isAdminSession&&!adminProvisional/,'Admin employee directory must require a verified Admin SPV session');
+assert.match(html,/userRole==='spv'&&isSpvUnlocked&&isAdminRole\(\)/,'Admin employee directory must require the explicit Admin role');
 assert.match(html,/const ADMIN_NAV_TARGETS = \{'admin-dashboard':'analytics','admin-users':'admin-users'/,'Pengguna navigation must route to its dedicated Admin panel');
 assert.match(html,/function renderAdminSecurityPanel\s*\(/,'Admin security status panel must render live auth and lease state');
 assert.match(html,/\['Session Lease',spvLease\?/,'security panel must display Session Lease state');
