@@ -52,7 +52,7 @@ assert.match(html,/function setupAnnouncementBoardUI\s*\(/,'announcement board U
 assert.match(html,/function renderAnnouncementBoard\s*\(/,'announcement board must render live shared notices');
 assert.match(html,/function saveAnnouncement\s*\(/,'verified SPV must be able to publish and update announcements');
 assert.match(html,/on\(P_ANNOUNCEMENTS,[\s\S]*?renderAnnouncementBoard\(\)/,'authenticated SPV and employee sessions must subscribe to live announcements');
-assert.match(html,/soppulse_announcements_v1[\s\S]*?"\\.write": "\$\{ADMIN_COND\}"/,'announcement writes must remain restricted to verified Firebase admin SPV accounts');
+assert.match(html,/soppulse_announcements_v1[\s\S]*?"\.write": "\$\{ADMIN_COND\}"/,'announcement writes must remain restricted to verified Firebase admin SPV accounts');
 
 assert.doesNotMatch(html,/closeMonth|monthly-spv-actions|generateDemoMonthly|clearDemoMonthly/,'obsolete month-close and demo controls must be absent');
 assert.doesNotMatch(html,/function saveEmp\s*\(/,'generic employee writer must remain retired');
