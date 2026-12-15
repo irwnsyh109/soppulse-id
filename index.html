@@ -6029,3 +6029,46 @@ body.sp-has-nav #workspace-grid>section button.text-white{color:#fff!important}
  #view-switch{overflow-x:auto;flex-wrap:nowrap}
  #view-switch button{white-space:nowrap;flex:0 0 auto}
 }
+
+
+/* Real responsive role navigation: desktop rail, mobile bottom dock */
+@media(min-width:761px){
+ body.sp-has-nav #spv-main-nav{
+  position:fixed!important;left:16px!important;top:86px!important;bottom:16px!important;
+  width:204px!important;max-width:204px!important;height:auto!important;
+  padding:10px!important;display:flex!important;flex-direction:column!important;
+  align-items:stretch!important;justify-content:flex-start!important;gap:7px!important;
+  overflow:visible!important;border-radius:16px!important;z-index:80!important;
+  box-shadow:0 12px 32px rgba(16,43,78,.16)!important
+ }
+ body.sp-has-nav #spv-main-nav button{
+  width:100%!important;flex:0 0 auto!important;justify-content:flex-start!important;
+  text-align:left!important;padding:12px 13px!important;min-height:44px!important;
+  white-space:normal!important;font-size:13px!important
+ }
+ body.sp-has-nav main,body.sp-has-nav>section.bg-white.border-b{
+  margin-left:232px!important;margin-right:16px!important;max-width:none!important
+ }
+ body.sp-has-nav main{width:auto!important}
+}
+@media(max-width:760px){
+ body.sp-has-nav{padding-bottom:calc(82px + env(safe-area-inset-bottom))!important}
+ body.sp-has-nav #spv-main-nav{
+  position:fixed!important;left:10px!important;right:10px!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;
+  top:auto!important;width:auto!important;max-width:none!important;height:64px!important;
+  display:flex!important;flex-direction:row!important;align-items:center!important;
+  justify-content:space-around!important;padding:6px!important;gap:3px!important;
+  border-radius:16px!important;z-index:180!important;
+  box-shadow:0 10px 30px rgba(16,43,78,.28)!important
+ }
+ body.sp-has-nav #spv-main-nav button{
+  flex:1 1 0!important;min-width:0!important;width:auto!important;min-height:48px!important;
+  padding:6px 4px!important;display:flex!important;flex-direction:column!important;
+  justify-content:center!important;align-items:center!important;gap:2px!important;
+  text-align:center!important;font-size:10px!important;line-height:1.15!important
+ }
+ body.sp-has-nav #spv-main-nav button span{display:inline!important;font-size:9px!important}
+ body.sp-has-nav main,body.sp-has-nav>section.bg-white.border-b{
+  margin-left:0!important;margin-right:0!important;max-width:none!important
+ }
+}
