@@ -717,8 +717,17 @@ body.sp-has-nav #workspace-grid button[class*="bg-emerald-"],
 body.sp-has-nav #workspace-grid button[class*="bg-green-"],
 body.sp-has-nav #workspace-grid button[class*="bg-red-"]{color:#fff!important}
 body.sp-has-nav #workspace-grid button[class*="bg-white"],
-body.sp-has-nav #workspace-grid button[class*="bg-slate-"],
-body.sp-has-nav #workspace-grid button[class*="bg-gray-"]{color:#eaf1ff}
+body.sp-has-nav #workspace-grid button[class*="bg-slate-50"],
+body.sp-has-nav #workspace-grid button[class*="bg-slate-100"],
+body.sp-has-nav #workspace-grid button[class*="bg-gray-50"],
+body.sp-has-nav #workspace-grid button[class*="bg-gray-100"],
+body.sp-has-nav #workspace-grid button[class*="bg-amber-50"],
+body.sp-has-nav #workspace-grid button[class*="bg-rose-50"],
+body.sp-has-nav #workspace-grid button[class*="bg-emerald-50"]{
+  background:rgba(255,255,255,.09)!important;
+  color:#eaf1ff!important;
+  border-color:rgba(174,198,239,.24)!important;
+}
 body.sp-has-nav #workspace-grid button:disabled{opacity:.58!important;cursor:not-allowed}
 body.sp-has-nav #workspace-grid input,
 body.sp-has-nav #workspace-grid select,
@@ -1533,6 +1542,7 @@ let guestState = { verified:false, guestId:'', checkedIn:false };
 /* v12: sesi, sinkronisasi, refresh */
 let signupBusy = false, loginBusy = false, refreshing = false, warnedNoAdmin = false;
 let authUnsub = null, lastAuthUid = null, authChain = Promise.resolve(), listenerDay = '';
+let authBootstrapped = false;
 let dbConnected = false, serverEmpIds = new Set();
 /* v12.1: status autentikasi & koneksi Firebase (satu sumber kebenaran) */
 let authPhase = 'out';          // out | checking | admin | not-admin | error
@@ -1946,6 +1956,11 @@ function enterAsGuest() {
 function detectRole() {
   const params = new URLSearchParams(location.search);
   const role = params.get('role');
+  if (role === 'spv' || role === 'admin') {
+    params.delete('role');
+    try { const clean = new URL(location.href); clean.search = params.toString(); history.replaceState({}, '', clean); } catch(_) {}
+    userRole = null; currentMode = null; showRoleLanding(true); return;
+  }
   let authenticated = false;
   try { authenticated = sessionStorage.getItem(LS_SPV_AUTH) === 'true'; } catch(_) {}
 
@@ -4860,7 +4875,7 @@ function teardownFirebaseSession() {
   try { pendingListener?.off(); } catch(_) {}
   pendingListener = null; pendingSignups = {};
   isAdminSession = false; authRole = null; adminProvisional = false; authPhase = 'out'; authReason = '';
-  authKnown = false; currentUser = null; lastAuthUid = null;
+  authKnown = false; currentUser = null; lastAuthUid = null; authBootstrapped = false;
   authChain = Promise.resolve();
 }
 
@@ -4885,6 +4900,8 @@ async function initFirebase(cfgArg) {
     anonBlocked = false;
     setFbBadge('Menghubungkan…', 'warn');
     attachConnectionMonitor();
+    try { await firebaseAuth.setPersistence(firebase.auth.Auth.Persistence.NONE); }
+    catch (persistenceError) { console.warn('Firebase session persistence', persistenceError); }
     attachAuthObserver();
     if ($('firebase-rules-code')) $('firebase-rules-code').textContent = FIREBASE_RULES;
     updateNetBadge(); renderAuthButton();
@@ -5444,9 +5461,31 @@ function attachAuthObserver() {
   if (!firebaseAuth) return;
   try { if (authUnsub) authUnsub(); } catch(_) {}
   const epoch = fbEpoch;
-  authUnsub = firebaseAuth.onAuthStateChanged(u => {
+  authBootstrapped = false;
+  const queueInitialAuthState = u => {
     if (epoch !== fbEpoch) return;
-    authChain = authChain.then(() => handleAuthState(u, epoch)).catch(e => console.warn('auth observer', e));
+    authChain = authChain.then(async () => {
+      if (epoch !== fbEpoch) return;
+      if (!authBootstrapped) {
+        authBootstrapped = true;
+        try { sessionStorage.removeItem(LS_SPV_AUTH); sessionStorage.removeItem(LS_ADMIN_AUTH); } catch(_) {}
+        if (u && !u.isAnonymous) {
+          try { await firebaseAuth.signOut(); }
+          catch (e) {
+            authKnown = true; authPhase = 'error'; authReason = 'Sesi sebelumnya tidak dapat ditutup otomatis: ' + fbErr(e);
+            currentUser = null; isAdminSession = false; authRole = null;
+            showRoleLanding(true); renderAuthButton(); return;
+          }
+          if (epoch !== fbEpoch) return;
+          await handleAuthState(null, epoch);
+          return;
+        }
+      }
+      await handleAuthState(u, epoch);
+    }).catch(e => console.warn('auth observer', e));
+  };
+  authUnsub = firebaseAuth.onAuthStateChanged(u => {
+    queueInitialAuthState(u);
   }, e => {
     console.warn('auth observer', e);
     authKnown = true; authPhase = 'error'; authReason = fbErr(e); renderAuthButton();
@@ -5455,7 +5494,7 @@ function attachAuthObserver() {
   clearTimeout(authFallbackTimer);
   authFallbackTimer = setTimeout(() => {
     if (epoch !== fbEpoch || authKnown || !firebaseAuth) return;
-    authChain = authChain.then(() => handleAuthState(firebaseAuth.currentUser, epoch)).catch(() => {});
+    queueInitialAuthState(firebaseAuth.currentUser);
   }, 8000);
 }
 
@@ -5783,6 +5822,8 @@ function boot() {
     const cleanUrl = new URL(location.href); cleanUrl.search = params.toString();
     try { history.replaceState({}, '', cleanUrl); } catch(_) {}
   }
+  try { sessionStorage.removeItem(LS_SPV_AUTH); sessionStorage.removeItem(LS_ADMIN_AUTH); } catch(_) {}
+  forgetAdminUid();
   detectRole();
   initEmployeeSessionGuards();
   const cfg = lsGet(LS_FB_CONFIG, null);
