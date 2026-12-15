@@ -26,3 +26,6 @@ assert.match(workflow, /wrangler deploy --config wrangler\.ledger-projector\.tom
 assert.match(workflow, /wrangler deploy --config wrangler\.spv-auth\.toml/);
 
 console.log('Production Worker deployment configuration guards passed.');
+
+assert.doesNotMatch(workflow, /vars\.APP_ORIGIN/);
+assert.match(workflow, /APP_ORIGIN: https:\/\/irwnsyh109\.github\.io/);
