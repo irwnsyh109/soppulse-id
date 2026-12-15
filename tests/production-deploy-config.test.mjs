@@ -33,7 +33,7 @@ assert.match(workflow, /APP_ORIGIN: https:\/\/irwnsyh109\.github\.io/);
 assert.doesNotMatch(workflow, /vars\.SPV_AUTH_URL|vars\.LEDGER_PROJECTOR_URL/);
 assert.doesNotMatch(workflow, /workers\/subdomain/);
 assert.match(workflow, /CF_WORKERS_SUBDOMAIN="soppulse"/);
-assert.match(workflow, /c1c62256815e842654c676dbbf3ae4d8/);
+assert.match(workflow, /c1c62256815e842654c676db6f3ae4d8/);
 assert.doesNotMatch(workflow, /vars\.CLOUDFLARE_ACCOUNT_ID/);
 assert.match(workflow, /CF_ACCOUNT_ID.*\[a-f0-9\]\{32\}/);
 assert.match(workflow, /SPV_AUTH_URL="https:\/\/soppulse-spv-auth\.\$CF_WORKERS_SUBDOMAIN\.workers\.dev"/);
