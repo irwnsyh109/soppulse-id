@@ -29,3 +29,10 @@ console.log('Production Worker deployment configuration guards passed.');
 
 assert.doesNotMatch(workflow, /vars\.APP_ORIGIN/);
 assert.match(workflow, /APP_ORIGIN: https:\/\/irwnsyh109\.github\.io/);
+
+assert.doesNotMatch(workflow, /vars\\.SPV_AUTH_URL|vars\\.LEDGER_PROJECTOR_URL/);
+assert.match(workflow, /workers\\/subdomain/);
+assert.match(workflow, /SPV_AUTH_URL="https:\/\/soppulse-spv-auth\\.\$CF_WORKERS_SUBDOMAIN\\.workers\\.dev"/);
+assert.match(workflow, /LEDGER_PROJECTOR_URL="https:\/\/soppulse-ledger-projector\\.\$CF_WORKERS_SUBDOMAIN\\.workers\\.dev"/);
+assert.match(workflow, /echo "SPV_AUTH_URL=\$SPV_AUTH_URL" >> "\$GITHUB_ENV"/);
+assert.match(workflow, /echo "LEDGER_PROJECTOR_URL=\$LEDGER_PROJECTOR_URL" >> "\$GITHUB_ENV"/);
