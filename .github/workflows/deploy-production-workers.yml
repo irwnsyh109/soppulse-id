@@ -38,8 +38,6 @@ jobs:
           CF_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           APP_ORIGIN: https://irwnsyh109.github.io
           FB_DATABASE_URL: ${{ vars.FIREBASE_DATABASE_URL }}
-          SPV_AUTH_URL: ${{ vars.SPV_AUTH_URL }}
-          LEDGER_PROJECTOR_URL: ${{ vars.LEDGER_PROJECTOR_URL }}
           SPV_UIDS: ${{ vars.SPV_UID_ALLOWLIST }}
           ADMIN_UIDS: ${{ vars.ADMIN_UID_ALLOWLIST }}
           FB_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
@@ -48,7 +46,7 @@ jobs:
 
         run: |
           set -euo pipefail
-          for name in CF_API_TOKEN CF_ACCOUNT_ID APP_ORIGIN FB_DATABASE_URL SPV_AUTH_URL LEDGER_PROJECTOR_URL SPV_UIDS ADMIN_UIDS FB_API_KEY FB_SERVICE_ACCOUNT ATTENDANCE_SERVICE_ACCOUNT; do
+          for name in CF_API_TOKEN CF_ACCOUNT_ID APP_ORIGIN FB_DATABASE_URL SPV_UIDS ADMIN_UIDS FB_API_KEY FB_SERVICE_ACCOUNT ATTENDANCE_SERVICE_ACCOUNT; do
             if [ -z "${!name}" ]; then echo "Missing production setting: $name"; exit 1; fi
           done
           FB_PROJECT_ID="$(python3 -c 'import json,os; print(json.loads(os.environ["FB_SERVICE_ACCOUNT"])["project_id"])')"
@@ -56,6 +54,15 @@ jobs:
           [[ "$FB_PROJECT_ID" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || { echo "Invalid Firebase Project ID in Ledger service account"; exit 1; }
           echo "FB_PROJECT_ID=$FB_PROJECT_ID" >> "$GITHUB_ENV"
           [[ "$FB_DATABASE_URL" =~ ^https://[^/]+\.(firebaseio\.com|firebasedatabase\.app)/?$ ]] || { echo "Firebase Database URL must be a Firebase RTDB root"; exit 1; }
+          # Read the existing workers.dev subdomain; this step never creates or changes it.
+          CF_SUBDOMAIN_RESPONSE="$(curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CF_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/subdomain")"
+          CF_WORKERS_SUBDOMAIN="$(printf '%s' "$CF_SUBDOMAIN_RESPONSE" | python3 -c 'import json,sys; d=json.load(sys.stdin); s=d.get("result",{}).get("subdomain",""); assert d.get("success") is True and isinstance(s,str) and s and all(ch.isalnum() or ch=="-" for ch in s) and not s.startswith("-") and not s.endswith("-"); print(s)')"
+          SPV_AUTH_URL="https://soppulse-spv-auth.$CF_WORKERS_SUBDOMAIN.workers.dev"
+          LEDGER_PROJECTOR_URL="https://soppulse-ledger-projector.$CF_WORKERS_SUBDOMAIN.workers.dev"
+          echo "SPV_AUTH_URL=$SPV_AUTH_URL" >> "$GITHUB_ENV"
+          echo "LEDGER_PROJECTOR_URL=$LEDGER_PROJECTOR_URL" >> "$GITHUB_ENV"
           [[ "$APP_ORIGIN" == https://* && "$SPV_AUTH_URL" == https://* && "$LEDGER_PROJECTOR_URL" == https://* ]] || { echo "All origins must use HTTPS"; exit 1; }
           [[ "$SPV_AUTH_URL" == *soppulse-spv-auth* && "$SPV_AUTH_URL" != *staging* ]] || { echo "SPV Auth URL must target the production Worker"; exit 1; }
           [[ "$LEDGER_PROJECTOR_URL" == *soppulse-ledger-projector* && "$LEDGER_PROJECTOR_URL" != *staging* ]] || { echo "Ledger URL must target the production Worker"; exit 1; }
@@ -122,7 +129,6 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           FB_DATABASE_URL: ${{ vars.FIREBASE_DATABASE_URL }}
-          SPV_AUTH_URL: ${{ vars.SPV_AUTH_URL }}
         run: |
           npx wrangler deploy --config wrangler.ledger-projector.toml \
             --var "FIREBASE_DATABASE_URL:$FB_DATABASE_URL" \
@@ -134,7 +140,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           APP_ORIGIN: https://irwnsyh109.github.io
           FB_DATABASE_URL: ${{ vars.FIREBASE_DATABASE_URL }}
-          LEDGER_PROJECTOR_URL: ${{ vars.LEDGER_PROJECTOR_URL }}
           SPV_UIDS: ${{ vars.SPV_UID_ALLOWLIST }}
           ADMIN_UIDS: ${{ vars.ADMIN_UID_ALLOWLIST }}
         run: |
