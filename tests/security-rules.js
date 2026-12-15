@@ -108,9 +108,9 @@ assert.equal(Object.hasOwn(v13Rules.soppulse_employee_qr, '.read'), false,
 assert.equal(v13Rules.soppulse_employee_qr.current['.read'], v13OperatorCondition,
   'v13 QR token reads must be restricted to verified SPV/Admin operators');
 assert(v13Html.includes("'/api/employee/qr/validate'") &&
-  v13Html.includes("const workerApiUrl = String(cfg.spvAuthApiUrl || '')") &&
+  v13Html.includes("const workerApiUrl = String(cfg.spvAuthApiUrl || DEFAULT_SPV_AUTH_API_URL)") &&
   v13Html.includes('spvAuthApiUrl: workerApiUrl'),
-  'employee QR links must carry the configured Worker URL and validate tokens through the trusted Worker');
+  'employee QR links must carry the configured or production-default Worker URL and validate tokens through the trusted Worker');
 assert(v13Html.includes('Worker SPV Auth belum dikonfigurasi. QR karyawan belum dapat dibagikan dengan aman.') &&
   v13Html.includes("if (!workerApiUrl) throw new Error"),
   'employee QR generation must fail closed when the trusted Worker URL is missing');
