@@ -23,7 +23,7 @@ const attendanceKeyPair=await webcrypto.subtle.generateKey(
   true,['sign','verify']
 );
 const attendancePrivateKey=Buffer.from(await webcrypto.subtle.exportKey('pkcs8',attendanceKeyPair.privateKey)).toString('base64');
-const attendancePrivatePem='-----BEGIN PRIVATE KEY-----\\n'+attendancePrivateKey.match(/.{1,64}/g).join('\\n')+'\\n-----END PRIVATE KEY-----';
+const attendancePrivatePem='-----BEGIN PRIVATE KEY-----\n'+attendancePrivateKey.match(/.{1,64}/g).join('\\n')+'\\n-----END PRIVATE KEY-----';
 const token=await makeToken();
 const originalFetch=globalThis.fetch;
 globalThis.fetch=async (url,init={})=>{
@@ -228,7 +228,7 @@ try{
   assert.equal(attendanceBody.ok,true);
   assert.equal(attendanceBody.attendance.empId,'EMP001','employee ID must come from approved membership, not the browser');
   assert.notEqual(attendanceBody.attendance.date,'1999-01-01','attendance date must come from the Worker clock, not the browser');
-  assert.match(attendanceBody.attendance.date,/^\\d{4}-\\d{2}-\\d{2}$/);
+  assert.match(attendanceBody.attendance.date,/^\d{4}-\\d{2}-\\d{2}$/);
   assert.match(attendanceBody.attendance.checkIn,/^(?:[01]\\d|2[0-3]):[0-5]\\d$/);
   assert.equal(attendanceWrites,1,'first QR check-in must write exactly one attendance record');
   const repeatedAttendance=await worker.fetch(new Request('https://worker.example/api/employee/attendance/check-in',{
