@@ -64,7 +64,7 @@ jobs:
       - name: Validate production configuration
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CF_ACCOUNT_ID: c1c62256815e842654c676dbbf3ae4d8
           APP_ORIGIN: https://irwnsyh109.github.io
           FB_DATABASE_URL: ${{ vars.FIREBASE_DATABASE_URL }}
           SPV_UIDS: ${{ vars.SPV_UID_ALLOWLIST }}
@@ -78,6 +78,7 @@ jobs:
           for name in CF_API_TOKEN CF_ACCOUNT_ID APP_ORIGIN FB_DATABASE_URL SPV_UIDS ADMIN_UIDS FB_API_KEY FB_SERVICE_ACCOUNT ATTENDANCE_SERVICE_ACCOUNT; do
             if [ -z "${!name}" ]; then echo "Missing production setting: $name"; exit 1; fi
           done
+          [[ "$CF_ACCOUNT_ID" =~ ^[a-f0-9]{32}$ ]] || { echo "Invalid Cloudflare Account ID; expected 32 lowercase hexadecimal characters"; exit 1; }
           FB_PROJECT_ID="$(python3 -c 'import json,os; print(json.loads(os.environ["FB_SERVICE_ACCOUNT"])["project_id"])')"
           export FB_PROJECT_ID
           [[ "$FB_PROJECT_ID" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || { echo "Invalid Firebase Project ID in Ledger service account"; exit 1; }
@@ -128,7 +129,7 @@ jobs:
       - name: Set production SPV Auth secrets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: c1c62256815e842654c676dbbf3ae4d8
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           PROJECTOR_TOKEN: ${{ env.PROJECTOR_TOKEN }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
@@ -142,7 +143,7 @@ jobs:
       - name: Set production Ledger projector secrets
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: c1c62256815e842654c676dbbf3ae4d8
           FB_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
           PROJECTOR_TOKEN: ${{ env.PROJECTOR_TOKEN }}
         run: |
@@ -153,7 +154,7 @@ jobs:
       - name: Deploy production Ledger projector Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: c1c62256815e842654c676dbbf3ae4d8
           FB_DATABASE_URL: ${{ vars.FIREBASE_DATABASE_URL }}
         run: |
           npx wrangler deploy --config wrangler.ledger-projector.toml \
@@ -163,7 +164,7 @@ jobs:
       - name: Deploy production SPV Auth Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_ACCOUNT_ID: c1c62256815e842654c676dbbf3ae4d8
           APP_ORIGIN: https://irwnsyh109.github.io
           FB_DATABASE_URL: ${{ vars.FIREBASE_DATABASE_URL }}
           SPV_UIDS: ${{ vars.SPV_UID_ALLOWLIST }}
