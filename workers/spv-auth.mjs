@@ -312,6 +312,8 @@ export default {
       }catch(_){return json({ok:false,error:'Gagal memverifikasi keanggotaan karyawan'},503,origin||allowedOrigin);}
       const employeeId=String(member?.empId||'').toUpperCase();
       if(member?.status!=='approved'||!/^[A-Z0-9_-]{3,20}$/.test(employeeId))return json({ok:false,error:'Keanggotaan karyawan belum disetujui atau tidak valid'},403,origin||allowedOrigin);
+      const emailEmployeeId=String(claims.email||'').split('@')[0].toUpperCase();
+      if(emailEmployeeId!==employeeId)return json({ok:false,error:'Email akun tidak cocok dengan ID keanggotaan karyawan'},403,origin||allowedOrigin);
       let serviceToken,activeQr;
       try{
         serviceToken=await attendanceServiceToken(env);
