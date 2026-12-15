@@ -11,7 +11,7 @@ assert.match(workflow, /if \[ -z "\$\{!name\}" \]/);
 assert.match(workflow, /ledger\s*=\s*service_account\("FB_SERVICE_ACCOUNT"\)/);
 assert.match(workflow, /attendance\s*=\s*service_account\("ATTENDANCE_SERVICE_ACCOUNT"\)/);
 assert.match(workflow, /ledger\["client_email"\]\s*==\s*attendance\["client_email"\]/);
-assert.match(workflow, /ledger\["project_id"\]/);
+assert.match(workflow, /value\["project_id"\]\s*!=\s*project/);
 assert.match(workflow, /FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON --config wrangler\.spv-auth\.toml/);
 assert.match(workflow, /FIREBASE_API_KEY --config wrangler\.spv-auth\.toml/);
 assert.match(workflow, /LEDGER_PROJECTOR_TOKEN --config wrangler\.spv-auth\.toml/);
