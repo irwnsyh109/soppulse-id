@@ -25,7 +25,49 @@ async function readQuizRules(env,token){
   return normalizeQuizRules(await response.json());
 }
 
-function json(body, status=200, origin=null) {
+
+function attendanceDatabaseOrigin(env){
+  let parsed;
+  try{parsed=new URL(String(env.FIREBASE_DATABASE_URL||''));}catch(_){throw Object.assign(new Error('Firebase Database URL is not configured'),{status:503});}
+  if(parsed.protocol!=='https:'||parsed.username||parsed.password||parsed.search||parsed.hash||parsed.pathname!=='/'||!(parsed.hostname.toLowerCase().endsWith('.firebaseio.com')||parsed.hostname.toLowerCase().endsWith('.firebasedatabase.app')))throw Object.assign(new Error('Firebase Database URL is invalid'),{status:503});
+  return parsed.origin;
+}
+function attendancePemBytes(pem){
+  const encoded=String(pem||'').replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\\s/g,'');
+  const binary=atob(encoded),bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  return bytes;
+}
+function attendanceBase64Url(value){
+  const bytes=value instanceof Uint8Array?value:new TextEncoder().encode(String(value));
+  let binary='';for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');
+}
+async function attendanceServiceToken(env){
+  let account;
+  try{account=JSON.parse(String(env.FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON||''));}catch(_){throw Object.assign(new Error('Dedicated attendance service account is not configured'),{status:503});}
+  if(!account||account.project_id!==String(env.FIREBASE_PROJECT_ID||'')||typeof account.client_email!=='string'||typeof account.private_key!=='string')throw Object.assign(new Error('Dedicated attendance service account is invalid'),{status:503});
+  const now=Math.floor(Date.now()/1000);
+  const header=attendanceBase64Url(JSON.stringify({alg:'RS256',typ:'JWT'}));
+  const claim=attendanceBase64Url(JSON.stringify({iss:account.client_email,scope:'https://www.googleapis.com/auth/firebase.database https://www.googleapis.com/auth/userinfo.email',aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600}));
+  const unsigned=header+'.'+claim;
+  const key=await crypto.subtle.importKey('pkcs8',attendancePemBytes(account.private_key),{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
+  const signature=new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,new TextEncoder().encode(unsigned)));
+  const response=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:unsigned+'.'+attendanceBase64Url(signature)})});
+  if(!response.ok)throw Object.assign(new Error('Google service-account authorization failed'),{status:503});
+  const data=await response.json();
+  if(typeof data.access_token!=='string'||!data.access_token)throw Object.assign(new Error('Google did not return a Firebase access token'),{status:503});
+  return data.access_token;
+}
+function jakartaAttendanceClock(timestamp=Date.now()){
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(timestamp));
+  const values=Object.fromEntries(parts.filter(part=>part.type!=='literal').map(part=>[part.type,part.value]));
+  return {date:values.year+'-'+values.month+'-'+values.day,checkIn:values.hour+':'+values.minute};
+}
+function validServerAttendance(record,uid,employeeId,date){
+  return !!(record&&record.date===date&&record.status==='present'&&String(record.empId||'').toUpperCase()===employeeId&&/^[A-Z0-9_-]{3,20}$/.test(employeeId)&&/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(String(record.checkIn||''))&&Number.isFinite(Number(record.updatedAt))&&Number(record.updatedAt)>0);
+}
+\nfunction json(body, status=200, origin=null) {
   const headers = { 'content-type':'application/json; charset=utf-8', 'cache-control':'no-store', 'x-content-type-options':'nosniff', 'vary':'Origin' };
   if (origin) headers['access-control-allow-origin'] = origin;
   return new Response(JSON.stringify(body), { status, headers });
@@ -228,7 +270,65 @@ export default {
       let data;try{data=await response.json();}catch(_){return json({ok:false,error:'OperationalStore returned an invalid Ledger status response'},503,origin||allowedOrigin);}
       return json(data,response.status,origin||allowedOrigin);
     }
-    if(url.pathname==='/api/employee/assessment-history'&&request.method==='POST'){
+
+    if(url.pathname==='/api/employee/attendance/check-in'){
+      if(request.method!=='POST')return json({ok:false,error:'Method not allowed'},405,origin||allowedOrigin);
+      const header=request.headers.get('authorization')||'',match=header.match(/^Bearer ([^\\s]+)$/i);
+      if(!match)return json({ok:false,error:'Bearer token required'},401,origin||allowedOrigin);
+      let claims;
+      try{
+        claims=await verifyFirebaseIdToken(match[1],env);
+        if(claims.firebase?.sign_in_provider==='anonymous'||typeof claims.email!=='string'||!claims.email.toLowerCase().endsWith('@karyawan.soppulse.app'))return json({ok:false,error:'Employee account required'},403,origin||allowedOrigin);
+        await verifyAccountStatus(match[1],claims,env);
+      }catch(error){return json({ok:false,error:error?.message||'Employee authentication failed'},error?.status||401,origin||allowedOrigin);}
+      let input;try{input=await jsonBody(request,512);}catch(error){return json({ok:false,error:error.message},error.status||400,origin||allowedOrigin);}
+      const qrToken=String(input.qrToken||'');
+      if(!/^[A-Za-z0-9_-]{12,64}$/.test(qrToken))return json({ok:false,error:'QR karyawan tidak valid'},400,origin||allowedOrigin);
+      let databaseOrigin;
+      try{databaseOrigin=attendanceDatabaseOrigin(env);}catch(error){return json({ok:false,error:error.message},error.status||503,origin||allowedOrigin);}
+      let member,activeQr;
+      try{
+        const [memberResponse,qrResponse]=await Promise.all([
+          fetch(databaseOrigin+'/soppulse_members_v11/'+encodeURIComponent(claims.sub)+'.json',{headers:{accept:'application/json',authorization:'Bearer '+match[1]},redirect:'error'}),
+          fetch(databaseOrigin+'/soppulse_employee_qr/current.json',{headers:{accept:'application/json',authorization:'Bearer '+match[1]},redirect:'error'})
+        ]);
+        if(!memberResponse.ok||!qrResponse.ok)return json({ok:false,error:'Keanggotaan atau QR tidak dapat diverifikasi'},503,origin||allowedOrigin);
+        member=await memberResponse.json();activeQr=await qrResponse.json();
+      }catch(_){return json({ok:false,error:'Gagal memverifikasi data karyawan dan QR'},503,origin||allowedOrigin);}
+      const employeeId=String(member?.empId||'').toUpperCase();
+      if(member?.status!=='approved'||!/^[A-Z0-9_-]{3,20}$/.test(employeeId))return json({ok:false,error:'Keanggotaan karyawan belum disetujui atau tidak valid'},403,origin||allowedOrigin);
+      if(!activeQr||activeQr.token!==qrToken)return json({ok:false,error:'QR sudah kedaluwarsa. Pindai QR terbaru dari SPV.'},403,origin||allowedOrigin);
+      let serviceToken;
+      try{serviceToken=await attendanceServiceToken(env);}catch(error){return json({ok:false,error:error?.message||'Attendance service is not configured'},error?.status||503,origin||allowedOrigin);}
+      const clock=jakartaAttendanceClock(),attendancePath='soppulse_attendance_v11/'+encodeURIComponent(claims.sub)+'/'+clock.date;
+      const attendanceUrl=databaseOrigin+'/'+attendancePath+'.json?auth='+encodeURIComponent(serviceToken);
+      let existingResponse,existing;
+      try{
+        existingResponse=await fetch(attendanceUrl,{headers:{accept:'application/json','X-Firebase-ETag':'true'},redirect:'error'});
+        if(!existingResponse.ok)return json({ok:false,error:'Catatan absensi tidak dapat diperiksa'},503,origin||allowedOrigin);
+        existing=await existingResponse.json();
+      }catch(_){return json({ok:false,error:'Gagal memeriksa catatan absensi'},503,origin||allowedOrigin);}
+      if(existing!==null){
+        if(!validServerAttendance(existing,claims.sub,employeeId,clock.date))return json({ok:false,error:'Catatan absensi hari ini perlu diperiksa Admin'},409,origin||allowedOrigin);
+        return json({ok:true,attendance:existing,alreadyCheckedIn:true,serverTime:new Date().toISOString()},200,origin||allowedOrigin);
+      }
+      const payload={empId:employeeId,date:clock.date,checkIn:clock.checkIn,status:'present',updatedAt:Date.now(),source:'spv_qr_login'};
+      let writeResponse;
+      try{
+        writeResponse=await fetch(attendanceUrl,{method:'PUT',headers:{'content-type':'application/json','If-Match':'null_etag'},body:JSON.stringify(payload),redirect:'error'});
+      }catch(_){return json({ok:false,error:'Gagal menyimpan absensi ke Firebase'},503,origin||allowedOrigin);}
+      if(writeResponse.status===412){
+        try{
+          const retry=await fetch(attendanceUrl,{headers:{accept:'application/json'},redirect:'error'});
+          const raced=retry.ok?await retry.json():null;
+          if(validServerAttendance(raced,claims.sub,employeeId,clock.date))return json({ok:true,attendance:raced,alreadyCheckedIn:true,serverTime:new Date().toISOString()},200,origin||allowedOrigin);
+        }catch(_){}
+        return json({ok:false,error:'Absensi baru saja tercatat dari sesi lain. Muat ulang dan coba lagi.'},409,origin||allowedOrigin);
+      }
+      if(!writeResponse.ok)return json({ok:false,error:'Firebase menolak penyimpanan absensi'},503,origin||allowedOrigin);
+      return json({ok:true,attendance:payload,alreadyCheckedIn:false,serverTime:new Date().toISOString()},200,origin||allowedOrigin);
+    }
+\n    if(url.pathname==='/api/employee/assessment-history'&&request.method==='POST'){
       const header=request.headers.get('authorization')||'',match=header.match(/^Bearer ([^\s]+)$/i);
       if(!match)return json({ok:false,error:'Bearer token required'},401,origin||allowedOrigin);
       let claims;
