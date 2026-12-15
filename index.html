@@ -5543,11 +5543,12 @@ function openLoginModal(mode = 'admin') {
   const err = $('login-error'); if (err) { err.textContent = ''; err.classList.add('hidden'); }
   $('login-modal')?.classList.remove('hidden'); $('login-modal')?.classList.add('flex');
 }
-function closeLoginModal() {
+function closeLoginModal(returnToLanding = true) {
   $('login-modal')?.classList.add('hidden'); $('login-modal')?.classList.remove('flex');
   if ($('login-password')) $('login-password').value = '';
   if ($('login-email')) $('login-email').value = '';
   const err = $('login-error'); if (err) { err.textContent = ''; err.classList.add('hidden'); }
+  if (!returnToLanding) return;
   adminDirectSession = false;
   try { sessionStorage.removeItem(LS_ADMIN_AUTH); } catch(_) {}
   userRole = null; currentMode = null; isSpvUnlocked = false; spViewOverride = null;
@@ -5569,7 +5570,7 @@ async function doLogin() {
     isSpvUnlocked = true; userRole = 'spv'; spvName = 'Admin';
     currentMode = 'analytics'; spViewOverride = 'admin-dashboard';
     document.body.classList.remove('guest-only'); $('guest-app')?.classList.add('hidden'); $('emp-gate')?.classList.add('hidden');
-    safeRoleUrl('admin'); showRoleLanding(false); renderApp(); closeLoginModal();
+    safeRoleUrl('admin'); showRoleLanding(false); renderApp(); closeLoginModal(false);
     if ($('login-password')) $('login-password').value = '';
     showToast('Login Admin berhasil. Dashboard siap dibuka.', 'success');
   } else {
