@@ -4900,8 +4900,6 @@ async function initFirebase(cfgArg) {
     anonBlocked = false;
     setFbBadge('Menghubungkan…', 'warn');
     attachConnectionMonitor();
-    try { await firebaseAuth.setPersistence(firebase.auth.Auth.Persistence.NONE); }
-    catch (persistenceError) { console.warn('Firebase session persistence', persistenceError); }
     attachAuthObserver();
     if ($('firebase-rules-code')) $('firebase-rules-code').textContent = FIREBASE_RULES;
     updateNetBadge(); renderAuthButton();
@@ -5469,7 +5467,7 @@ function attachAuthObserver() {
       if (!authBootstrapped) {
         authBootstrapped = true;
         try { sessionStorage.removeItem(LS_SPV_AUTH); sessionStorage.removeItem(LS_ADMIN_AUTH); } catch(_) {}
-        if (u && !u.isAnonymous) {
+        if (u && !u.isAnonymous && !isEmpUser(u)) {
           try { await firebaseAuth.signOut(); }
           catch (e) {
             authKnown = true; authPhase = 'error'; authReason = 'Sesi sebelumnya tidak dapat ditutup otomatis: ' + fbErr(e);
