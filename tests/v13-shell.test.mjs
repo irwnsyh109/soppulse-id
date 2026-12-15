@@ -268,3 +268,8 @@ assert.ok(areaRecoveryCode.includes('eventId:String(row.id)'), 'recovery must re
 assert.ok(areaRecoveryCode.includes('await commitEmployeeAuditState(emp,pendingState)'), 'recovery must reconcile server-owned operational state after Ledger commit');
 assert.ok(areaRecoveryCode.includes('emp.checks=pendingState'), 'failed recovery must retain pending state for a later retry');
 
+
+// Guard against visual CSS being appended after the HTML document, which browsers render as text.
+assert.match(html, /<\\/body>\\s*<\\/html>\\s*$/i, 'HTML document must end cleanly after the body; no trailing CSS or markup');
+assert.equal(html.slice(html.toLowerCase().lastIndexOf('</html>') + 7).trim(), '', 'no content may exist after the closing HTML element');
+assert.match(html, /body\\.sp-has-nav #soppulse-role-nav/, 'responsive workspace navigation must target the real dynamically generated role nav');
