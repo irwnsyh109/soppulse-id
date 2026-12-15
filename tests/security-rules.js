@@ -111,6 +111,9 @@ assert(v13Html.includes("'/api/employee/qr/validate'") &&
   v13Html.includes("spvAuthApiUrl: String(cfg.spvAuthApiUrl || '')") &&
   v13Html.includes('spvAuthApiUrl: workerApiUrl'),
   'employee QR links must carry the configured Worker URL and validate tokens through the trusted Worker');
+assert(v13Html.includes('Worker SPV Auth belum dikonfigurasi. QR karyawan belum dapat dibagikan dengan aman.') &&
+  v13Html.includes("if (!workerApiUrl) throw new Error"),
+  'employee QR generation must fail closed when the trusted Worker URL is missing');
 assert.equal(v13Rules.soppulse_v11.months['.read'], v13AdminCondition,
   'v13 monthly archive reads must be restricted to verified admins');
 assert.equal(v13Rules.soppulse_disabled_employees_v1['.write'], false,
