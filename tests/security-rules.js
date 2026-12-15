@@ -51,7 +51,7 @@ assert.equal(rules.soppulse_admins['$uid']['.write'], false,
   'clients must not be able to grant themselves admin status');
 assert.equal(Object.hasOwn(rules.soppulse_employee_qr, '.read'), false,
   'public QR access must not be granted at the entire node');
-assert.equal(rules.soppulse_employee_qr.current['.read'], true,
+assert.equal(rules.soppulse_employee_qr.current['.read'], operatorCondition,
   'QR token reads must be restricted to verified SPV/Admin operators');
 assert.equal(rules.soppulse_v11.months['.read'], adminCondition,
   'monthly archives must be restricted to verified admins');
@@ -106,7 +106,11 @@ assert.equal(v13Rules.soppulse_v11.teamLedgerProjection['.write'], false,
 assert.equal(Object.hasOwn(v13Rules.soppulse_employee_qr, '.read'), false,
   'v13 public QR read must be scoped to current token only');
 assert.equal(v13Rules.soppulse_employee_qr.current['.read'], v13OperatorCondition,
-  'v13 employee QR entry must retain public current-token read');
+  'v13 QR token reads must be restricted to verified SPV/Admin operators');
+assert(v13Html.includes("'/api/employee/qr/validate'") &&
+  v13Html.includes("spvAuthApiUrl: String(cfg.spvAuthApiUrl || '')") &&
+  v13Html.includes('spvAuthApiUrl: workerApiUrl'),
+  'employee QR links must carry the configured Worker URL and validate tokens through the trusted Worker');
 assert.equal(v13Rules.soppulse_v11.months['.read'], v13AdminCondition,
   'v13 monthly archive reads must be restricted to verified admins');
 assert.equal(v13Rules.soppulse_disabled_employees_v1['.write'], false,
