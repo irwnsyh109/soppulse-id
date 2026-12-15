@@ -329,7 +329,8 @@ export default {
       if(!writeResponse.ok)return json({ok:false,error:'Firebase menolak penyimpanan absensi'},503,origin||allowedOrigin);
       return json({ok:true,attendance:payload,alreadyCheckedIn:false,serverTime:new Date().toISOString()},200,origin||allowedOrigin);
     }
-\n    if(url.pathname==='/api/employee/assessment-history'&&request.method==='POST'){
+
+    if(url.pathname==='/api/employee/assessment-history'&&request.method==='POST'){
       const header=request.headers.get('authorization')||'',match=header.match(/^Bearer ([^\s]+)$/i);
       if(!match)return json({ok:false,error:'Bearer token required'},401,origin||allowedOrigin);
       let claims;
