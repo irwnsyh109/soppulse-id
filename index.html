@@ -4595,8 +4595,8 @@ async function saveFirebaseConfig() {
   const cfg = readFbConfigForm();
   if (!cfg.apiKey || !cfg.databaseURL) { showToast('API Key dan Database URL wajib.', 'warning'); return; }
   if (cfg.spvAuthApiUrl) {
-    try { const api = new URL(cfg.spvAuthApiUrl); if (api.protocol !== 'https:') throw new Error(); }
-    catch(_) { showToast('SPV Session API URL harus berupa URL HTTPS yang valid.', 'warning'); return; }
+    try { const api = new URL(cfg.spvAuthApiUrl); if (api.protocol !== 'https:' || api.origin !== cfg.spvAuthApiUrl) throw new Error(); }
+    catch(_) { showToast('SPV Session API URL harus berupa origin HTTPS tanpa path tambahan.', 'warning'); return; }
   }
   const v = validateFbConfig(cfg);
   if (v.errors.length) {
