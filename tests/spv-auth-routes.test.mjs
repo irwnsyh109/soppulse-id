@@ -23,7 +23,7 @@ const attendanceKeyPair=await webcrypto.subtle.generateKey(
   true,['sign','verify']
 );
 const attendancePrivateKey=Buffer.from(await webcrypto.subtle.exportKey('pkcs8',attendanceKeyPair.privateKey)).toString('base64');
-const attendancePrivatePem='-----BEGIN PRIVATE KEY-----\n'+attendancePrivateKey.match(/.{1,64}/g).join('\\n')+'\\n-----END PRIVATE KEY-----';
+const attendancePrivatePem='-----BEGIN PRIVATE KEY-----\n'+attendancePrivateKey.match(/.{1,64}/g).join('\n')+'\n-----END PRIVATE KEY-----';
 const token=await makeToken();
 const originalFetch=globalThis.fetch;
 globalThis.fetch=async (url,init={})=>{
