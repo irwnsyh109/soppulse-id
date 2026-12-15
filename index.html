@@ -4379,13 +4379,20 @@ function buildEmployeeShareUrl() {
   if (employeeQrToken) u.searchParams.set('qr', employeeQrToken);
   // Firebase Web config is public client configuration, not a private service key.
   const cfg = lsGet(LS_FB_CONFIG, null);
-  if (cfg && cfg.apiKey && cfg.databaseURL) {
-    u.searchParams.set('fb', JSON.stringify({
-      apiKey: String(cfg.apiKey), projectId: String(cfg.projectId || ''),
-      databaseURL: String(cfg.databaseURL), storageBucket: String(cfg.storageBucket || ''),
-      spvAuthApiUrl: String(cfg.spvAuthApiUrl || '')
-    }));
+  if (!cfg || !cfg.apiKey || !cfg.databaseURL) throw new Error('Hubungkan Firebase terlebih dahulu sebelum membuat QR karyawan.');
+  const workerApiUrl = String(cfg.spvAuthApiUrl || '').trim().replace(/[/]$/, '');
+  if (!workerApiUrl) throw new Error('Worker SPV Auth belum dikonfigurasi. QR karyawan belum dapat dibagikan dengan aman.');
+  try {
+    const workerApi = new URL(workerApiUrl);
+    if (workerApi.protocol !== 'https:' || workerApi.origin !== workerApiUrl) throw new Error();
+  } catch (_) {
+    throw new Error('URL Worker SPV Auth harus berupa origin HTTPS yang valid.');
   }
+  u.searchParams.set('fb', JSON.stringify({
+    apiKey: String(cfg.apiKey), projectId: String(cfg.projectId || ''),
+    databaseURL: String(cfg.databaseURL), storageBucket: String(cfg.storageBucket || ''),
+    spvAuthApiUrl: workerApiUrl
+  }));
   return u.toString();
 }
 function buildGuestShareUrl() {
