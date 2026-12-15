@@ -64,7 +64,7 @@ function jakartaAttendanceClock(timestamp=Date.now()){
   const values=Object.fromEntries(parts.filter(part=>part.type!=='literal').map(part=>[part.type,part.value]));
   return {date:values.year+'-'+values.month+'-'+values.day,checkIn:values.hour+':'+values.minute};
 }
-function validServerAttendance(record,uid,employeeId,date){
+function validServerAttendance(record,employeeId,date){
   return !!(record&&record.date===date&&record.status==='present'&&String(record.empId||'').toUpperCase()===employeeId&&/^[A-Z0-9_-]{3,20}$/.test(employeeId)&&/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(String(record.checkIn||''))&&Number.isFinite(Number(record.updatedAt))&&Number(record.updatedAt)>0);
 }
 \nfunction json(body, status=200, origin=null) {
@@ -309,7 +309,7 @@ export default {
         existing=await existingResponse.json();
       }catch(_){return json({ok:false,error:'Gagal memeriksa catatan absensi'},503,origin||allowedOrigin);}
       if(existing!==null){
-        if(!validServerAttendance(existing,claims.sub,employeeId,clock.date))return json({ok:false,error:'Catatan absensi hari ini perlu diperiksa Admin'},409,origin||allowedOrigin);
+        if(!validServerAttendance(existing,employeeId,clock.date))return json({ok:false,error:'Catatan absensi hari ini perlu diperiksa Admin'},409,origin||allowedOrigin);
         return json({ok:true,attendance:existing,alreadyCheckedIn:true,serverTime:new Date().toISOString()},200,origin||allowedOrigin);
       }
       const payload={empId:employeeId,date:clock.date,checkIn:clock.checkIn,status:'present',updatedAt:Date.now(),source:'spv_qr_login'};
@@ -321,7 +321,7 @@ export default {
         try{
           const retry=await fetch(attendanceUrl,{headers:{accept:'application/json'},redirect:'error'});
           const raced=retry.ok?await retry.json():null;
-          if(validServerAttendance(raced,claims.sub,employeeId,clock.date))return json({ok:true,attendance:raced,alreadyCheckedIn:true,serverTime:new Date().toISOString()},200,origin||allowedOrigin);
+          if(validServerAttendance(raced,employeeId,clock.date))return json({ok:true,attendance:raced,alreadyCheckedIn:true,serverTime:new Date().toISOString()},200,origin||allowedOrigin);
         }catch(_){}
         return json({ok:false,error:'Absensi baru saja tercatat dari sesi lain. Muat ulang dan coba lagi.'},409,origin||allowedOrigin);
       }
