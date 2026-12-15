@@ -39,10 +39,11 @@ jobs:
           ADMIN_UIDS: ${{ vars.STAGING_ADMIN_UID_ALLOWLIST }}
           FB_API_KEY: ${{ secrets.STAGING_FIREBASE_API_KEY }}
           FB_SERVICE_ACCOUNT: ${{ secrets.STAGING_FIREBASE_SERVICE_ACCOUNT_JSON }}
+          ATTENDANCE_SERVICE_ACCOUNT: ${{ secrets.STAGING_FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON }}
           PROJECTOR_TOKEN: ${{ secrets.STAGING_LEDGER_PROJECTOR_TOKEN }}
         run: |
           set -euo pipefail
-          for name in CF_API_TOKEN CF_ACCOUNT_ID APP_ORIGIN FB_PROJECT_ID FB_DATABASE_URL SPV_AUTH_URL LEDGER_PROJECTOR_URL SPV_UIDS ADMIN_UIDS FB_API_KEY FB_SERVICE_ACCOUNT PROJECTOR_TOKEN; do
+          for name in CF_API_TOKEN CF_ACCOUNT_ID APP_ORIGIN FB_PROJECT_ID FB_DATABASE_URL SPV_AUTH_URL LEDGER_PROJECTOR_URL SPV_UIDS ADMIN_UIDS FB_API_KEY FB_SERVICE_ACCOUNT ATTENDANCE_SERVICE_ACCOUNT PROJECTOR_TOKEN; do
             if [ -z "${!name}" ]; then echo "Missing staging setting: $name"; exit 1; fi
           done
           [[ "$FB_PROJECT_ID" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || { echo "Invalid staging Firebase project ID"; exit 1; }
@@ -58,10 +59,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           FIREBASE_API_KEY: ${{ secrets.STAGING_FIREBASE_API_KEY }}
           LEDGER_PROJECTOR_TOKEN: ${{ secrets.STAGING_LEDGER_PROJECTOR_TOKEN }}
+          ATTENDANCE_SERVICE_ACCOUNT: ${{ secrets.STAGING_FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON }}
         run: |
           set -euo pipefail
           printf '%s' "$FIREBASE_API_KEY" | npx wrangler secret put FIREBASE_API_KEY --config wrangler.spv-auth.staging.toml
           printf '%s' "$LEDGER_PROJECTOR_TOKEN" | npx wrangler secret put LEDGER_PROJECTOR_TOKEN --config wrangler.spv-auth.staging.toml
+          printf '%s' "$ATTENDANCE_SERVICE_ACCOUNT" | npx wrangler secret put FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON --config wrangler.spv-auth.staging.toml
 
       - name: Deploy dedicated staging SPV auth Worker
         env:
