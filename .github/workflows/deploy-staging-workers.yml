@@ -52,6 +52,28 @@ jobs:
           [[ "$SPV_AUTH_URL" == *soppulse-spv-auth-staging* ]] || { echo "SPV auth URL is not the dedicated staging Worker"; exit 1; }
           [[ "$LEDGER_PROJECTOR_URL" == *soppulse-ledger-projector-staging* ]] || { echo "Ledger URL is not the dedicated staging Worker"; exit 1; }
           if [[ "$FB_PROJECT_ID" == *prod* || "$FB_DATABASE_URL" == *production* ]]; then echo "Refusing production-looking Firebase target"; exit 1; fi
+          python3 - <<'PY'
+          import json, os
+          project = os.environ["FB_PROJECT_ID"]
+          def service_account(name):
+              try:
+                  value = json.loads(os.environ[name])
+              except Exception as exc:
+                  raise SystemExit(f"{name} must contain valid service-account JSON") from exc
+              required = ("type", "project_id", "client_email", "private_key", "token_uri")
+              if value.get("type") != "service_account" or any(not isinstance(value.get(k), str) or not value[k].strip() for k in required):
+                  raise SystemExit(f"{name} is missing required service-account fields")
+              if value["project_id"] != project:
+                  raise SystemExit(f"{name} project_id does not match the staging Firebase project")
+              if not value["client_email"].endswith(".iam.gserviceaccount.com") or "BEGIN PRIVATE KEY" not in value["private_key"]:
+                  raise SystemExit(f"{name} does not look like a valid Google service-account credential")
+              return value
+          ledger = service_account("FB_SERVICE_ACCOUNT")
+          attendance = service_account("ATTENDANCE_SERVICE_ACCOUNT")
+          if ledger["client_email"] == attendance["client_email"]:
+              raise SystemExit("Attendance and Ledger must use separate service accounts")
+          print("Staging service-account structure, project binding, and credential separation verified.")
+          PY
 
       - name: Set staging SPV auth secrets
         env:
