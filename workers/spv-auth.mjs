@@ -67,7 +67,8 @@ function jakartaAttendanceClock(timestamp=Date.now()){
 function validServerAttendance(record,employeeId,date){
   return !!(record&&record.date===date&&record.status==='present'&&String(record.empId||'').toUpperCase()===employeeId&&/^[A-Z0-9_-]{3,20}$/.test(employeeId)&&/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(String(record.checkIn||''))&&Number.isFinite(Number(record.updatedAt))&&Number(record.updatedAt)>0);
 }
-\nfunction json(body, status=200, origin=null) {
+
+function json(body, status=200, origin=null) {
   const headers = { 'content-type':'application/json; charset=utf-8', 'cache-control':'no-store', 'x-content-type-options':'nosniff', 'vary':'Origin' };
   if (origin) headers['access-control-allow-origin'] = origin;
   return new Response(JSON.stringify(body), { status, headers });
