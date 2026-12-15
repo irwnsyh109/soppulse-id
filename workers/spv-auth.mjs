@@ -272,6 +272,23 @@ export default {
       return json(data,response.status,origin||allowedOrigin);
     }
 
+
+    if(url.pathname==='/api/employee/qr/validate'){
+      if(request.method!=='POST')return json({ok:false,error:'Method not allowed'},405,origin||allowedOrigin);
+      let input;try{input=await jsonBody(request,512);}catch(error){return json({ok:false,error:error.message},error.status||400,origin||allowedOrigin);}
+      const qrToken=String(input.qrToken||'');
+      if(!/^[A-Za-z0-9_-]{12,64}$/.test(qrToken))return json({ok:false,error:'QR karyawan tidak valid'},400,origin||allowedOrigin);
+      let databaseOrigin,serviceToken;
+      try{databaseOrigin=attendanceDatabaseOrigin(env);serviceToken=await attendanceServiceToken(env);}catch(error){return json({ok:false,error:error?.message||'QR validation service is not configured'},error?.status||503,origin||allowedOrigin);}
+      try{
+        const response=await fetch(databaseOrigin+'/soppulse_employee_qr/current.json?auth='+encodeURIComponent(serviceToken),{headers:{accept:'application/json'},redirect:'error'});
+        if(!response.ok)return json({ok:false,error:'QR aktif tidak dapat diverifikasi'},503,origin||allowedOrigin);
+        const activeQr=await response.json();
+        if(!activeQr||activeQr.token!==qrToken)return json({ok:false,error:'QR sudah kedaluwarsa. Pindai QR terbaru dari SPV.'},403,origin||allowedOrigin);
+        return json({ok:true,valid:true},200,origin||allowedOrigin);
+      }catch(_){return json({ok:false,error:'Gagal memverifikasi QR ke Firebase'},503,origin||allowedOrigin);}
+    }
+
     if(url.pathname==='/api/employee/attendance/check-in'){
       if(request.method!=='POST')return json({ok:false,error:'Method not allowed'},405,origin||allowedOrigin);
       const header=request.headers.get('authorization')||'',match=header.match(/^Bearer ([A-Za-z0-9._-]+)$/i);
@@ -287,20 +304,22 @@ export default {
       if(!/^[A-Za-z0-9_-]{12,64}$/.test(qrToken))return json({ok:false,error:'QR karyawan tidak valid'},400,origin||allowedOrigin);
       let databaseOrigin;
       try{databaseOrigin=attendanceDatabaseOrigin(env);}catch(error){return json({ok:false,error:error.message},error.status||503,origin||allowedOrigin);}
-      let member,activeQr;
+      let member;
       try{
-        const [memberResponse,qrResponse]=await Promise.all([
-          fetch(databaseOrigin+'/soppulse_members_v11/'+encodeURIComponent(claims.sub)+'.json',{headers:{accept:'application/json',authorization:'Bearer '+match[1]},redirect:'error'}),
-          fetch(databaseOrigin+'/soppulse_employee_qr/current.json',{headers:{accept:'application/json',authorization:'Bearer '+match[1]},redirect:'error'})
-        ]);
-        if(!memberResponse.ok||!qrResponse.ok)return json({ok:false,error:'Keanggotaan atau QR tidak dapat diverifikasi'},503,origin||allowedOrigin);
-        member=await memberResponse.json();activeQr=await qrResponse.json();
-      }catch(_){return json({ok:false,error:'Gagal memverifikasi data karyawan dan QR'},503,origin||allowedOrigin);}
+        const memberResponse=await fetch(databaseOrigin+'/soppulse_members_v11/'+encodeURIComponent(claims.sub)+'.json',{headers:{accept:'application/json',authorization:'Bearer '+match[1]},redirect:'error'});
+        if(!memberResponse.ok)return json({ok:false,error:'Keanggotaan karyawan tidak dapat diverifikasi'},503,origin||allowedOrigin);
+        member=await memberResponse.json();
+      }catch(_){return json({ok:false,error:'Gagal memverifikasi keanggotaan karyawan'},503,origin||allowedOrigin);}
       const employeeId=String(member?.empId||'').toUpperCase();
       if(member?.status!=='approved'||!/^[A-Z0-9_-]{3,20}$/.test(employeeId))return json({ok:false,error:'Keanggotaan karyawan belum disetujui atau tidak valid'},403,origin||allowedOrigin);
+      let serviceToken,activeQr;
+      try{
+        serviceToken=await attendanceServiceToken(env);
+        const qrResponse=await fetch(databaseOrigin+'/soppulse_employee_qr/current.json?auth='+encodeURIComponent(serviceToken),{headers:{accept:'application/json'},redirect:'error'});
+        if(!qrResponse.ok)return json({ok:false,error:'QR aktif tidak dapat diverifikasi'},503,origin||allowedOrigin);
+        activeQr=await qrResponse.json();
+      }catch(error){return json({ok:false,error:error?.message||'Attendance service is not configured'},error?.status||503,origin||allowedOrigin);}
       if(!activeQr||activeQr.token!==qrToken)return json({ok:false,error:'QR sudah kedaluwarsa. Pindai QR terbaru dari SPV.'},403,origin||allowedOrigin);
-      let serviceToken;
-      try{serviceToken=await attendanceServiceToken(env);}catch(error){return json({ok:false,error:error?.message||'Attendance service is not configured'},error?.status||503,origin||allowedOrigin);}
       const clock=jakartaAttendanceClock(),attendancePath='soppulse_attendance_v11/'+encodeURIComponent(claims.sub)+'/'+clock.date;
       const attendanceUrl=databaseOrigin+'/'+attendancePath+'.json?auth='+encodeURIComponent(serviceToken);
       let existingResponse,existing;
