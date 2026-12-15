@@ -10,6 +10,9 @@ assert.match(workflow, /FB_SERVICE_ACCOUNT:\s*\$\{\{\s*secrets\.FIREBASE_SERVICE
 assert.match(workflow, /if \[ -z "\$\{!name\}" \]/);
 assert.match(workflow, /ledger\s*=\s*service_account\("FB_SERVICE_ACCOUNT"\)/);
 assert.match(workflow, /attendance\s*=\s*service_account\("ATTENDANCE_SERVICE_ACCOUNT"\)/);
+assert.match(workflow, /FB_PROJECT_ID=.*FB_SERVICE_ACCOUNT/);
+assert.match(workflow, /echo "FB_PROJECT_ID=\$FB_PROJECT_ID" >> "\$GITHUB_ENV"/);
+assert.doesNotMatch(workflow, /vars\.FIREBASE_PROJECT_ID/);
 assert.match(workflow, /value\["project_id"\]\s*!=\s*project/);
 assert.match(workflow, /secret put FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON --config wrangler\.spv-auth\.toml/);
 assert.match(workflow, /Generate internal Ledger token/);
