@@ -78,7 +78,9 @@ jobs:
         run: node tests/security-rules.js
       - name: Check expected feature wiring
         run: |
-          grep -q 'spv_qr_login' index.html
+          grep -q '/api/employee/attendance/check-in' index.html
+          grep -q '/api/employee/attendance/check-in' workers/spv-auth.mjs
+          grep -q 'FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON' workers/spv-auth.mjs
           grep -q 'todayAttendanceByEmp' index.html
           grep -q 'maybeRolloverDay' index.html
           grep -q 'Asia/Jakarta' index.html
