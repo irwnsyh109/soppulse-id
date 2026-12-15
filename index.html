@@ -634,6 +634,105 @@ body.sp-has-nav #view-switch button.bg-indigo-600{background:linear-gradient(110
  body.sp-has-nav #workspace-grid{gap:12px!important}body.sp-has-nav #workspace-grid>section{border-radius:19px!important}body.sp-has-nav #toast-container{bottom:calc(86px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){.sp-role-choice{transition:none}}
+
+/* Visual polish pass: restore visible blurred retail-office backdrop and crisp typography */
+html,body,button,input,select,textarea{
+  font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  -moz-osx-font-smoothing:grayscale;
+  text-rendering:optimizeLegibility;
+}
+.sp-login-scene{
+  position:relative!important;
+  isolation:isolate!important;
+  overflow:hidden;
+  background:linear-gradient(115deg,rgba(5,14,34,.54),rgba(12,27,59,.42) 52%,rgba(7,15,38,.48))!important;
+}
+.sp-login-scene:before{
+  content:""!important;
+  position:absolute!important;
+  inset:-9px!important;
+  z-index:-2!important;
+  border-radius:0!important;
+  width:auto!important;height:auto!important;top:0!important;left:0!important;right:0!important;bottom:0!important;
+  filter:blur(6px) brightness(.72)!important;
+  background:url("https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=2200&q=85") center/cover no-repeat!important;
+}
+.sp-login-scene:after{
+  content:""!important;
+  position:absolute!important;
+  inset:0!important;
+  z-index:-1!important;
+  border-radius:0!important;
+  width:auto!important;height:auto!important;top:0!important;left:0!important;right:0!important;bottom:0!important;
+  filter:none!important;
+  background:linear-gradient(110deg,rgba(5,14,34,.56),rgba(15,31,67,.38) 52%,rgba(9,17,43,.54))!important;
+  pointer-events:none!important;
+}
+.sp-login-brand,.sp-login-glass{position:relative;z-index:1}
+.sp-login-brand h1{font-weight:750!important;letter-spacing:-.045em!important;line-height:1.08}
+.sp-login-brand p,.sp-login-glass p{ text-shadow:none!important; }
+.sp-login-glass{
+  background:linear-gradient(145deg,rgba(12,27,58,.78),rgba(20,35,75,.68))!important;
+  border-color:rgba(224,236,255,.34)!important;
+  backdrop-filter:blur(24px) saturate(125%)!important;
+  -webkit-backdrop-filter:blur(24px) saturate(125%)!important;
+}
+.sp-login-glass h2{color:#fff!important;font-weight:750!important;letter-spacing:-.025em}
+.sp-login-glass p{color:#d5e0f2!important;line-height:1.55}
+.sp-role-choice{
+  color:#f5f8ff!important;
+  background:rgba(7,19,43,.82)!important;
+  border:1px solid rgba(201,219,250,.32)!important;
+  box-shadow:0 5px 16px rgba(0,0,0,.12);
+  text-shadow:none!important;
+}
+.sp-role-choice span{color:#a9d2ff!important}
+.sp-role-choice strong{color:#fff!important;font-size:13px!important;font-weight:700!important}
+.sp-role-choice.is-primary{
+  color:#fff!important;
+  background:linear-gradient(115deg,#176fd1,#5145c5)!important;
+  border-color:rgba(188,215,255,.72)!important;
+}
+.sp-role-choice:hover,.sp-role-choice:focus-visible{color:#fff!important;background:rgba(34,78,145,.96)!important}
+.sp-login-hint{background:rgba(5,16,39,.76)!important;color:#f1f6ff!important}
+.sp-login-hint strong{color:#fff!important}
+.sp-login-hint p{color:#d1dced!important}
+.sp-login-eyebrow{color:#c8e7ff!important;background:rgba(17,91,174,.4)!important}
+.sp-login-chip{color:#f0f5ff!important;background:rgba(8,21,49,.58)!important}
+body.sp-has-nav{font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif!important}
+body.sp-has-nav #workspace-grid{color:#eaf1ff}
+body.sp-has-nav #workspace-grid button{
+  font-family:inherit;
+  font-weight:650;
+  letter-spacing:0;
+  text-shadow:none!important;
+  filter:none!important;
+  opacity:1!important;
+}
+body.sp-has-nav #workspace-grid button.text-white,
+body.sp-has-nav #workspace-grid button[class*="bg-indigo-"],
+body.sp-has-nav #workspace-grid button[class*="bg-blue-"],
+body.sp-has-nav #workspace-grid button[class*="bg-emerald-"],
+body.sp-has-nav #workspace-grid button[class*="bg-green-"],
+body.sp-has-nav #workspace-grid button[class*="bg-red-"]{color:#fff!important}
+body.sp-has-nav #workspace-grid button[class*="bg-white"],
+body.sp-has-nav #workspace-grid button[class*="bg-slate-"],
+body.sp-has-nav #workspace-grid button[class*="bg-gray-"]{color:#eaf1ff}
+body.sp-has-nav #workspace-grid button:disabled{opacity:.58!important;cursor:not-allowed}
+body.sp-has-nav #workspace-grid input,
+body.sp-has-nav #workspace-grid select,
+body.sp-has-nav #workspace-grid textarea{font-family:inherit;font-size:14px;line-height:1.45}
+body.sp-has-nav #workspace-grid small{line-height:1.45}
+body.sp-has-nav #workspace-grid h1,
+body.sp-has-nav #workspace-grid h2,
+body.sp-has-nav #workspace-grid h3,
+body.sp-has-nav #workspace-grid h4{letter-spacing:-.018em;line-height:1.25}
+@media(max-width:767px){
+ .sp-login-scene:before{background-position:center center!important;filter:blur(5px) brightness(.66)!important}
+ .sp-login-glass{backdrop-filter:blur(20px)!important;-webkit-backdrop-filter:blur(20px)!important}
+}
+
 </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
