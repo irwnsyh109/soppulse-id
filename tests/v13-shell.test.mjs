@@ -273,3 +273,11 @@ assert.ok(areaRecoveryCode.includes('emp.checks=pendingState'), 'failed recovery
 assert.ok(/<\/body>\s*<\/html>\s*$/i.test(html), 'HTML document must end cleanly after the body; no trailing CSS or markup');
 assert.equal(html.slice(html.toLowerCase().lastIndexOf('</html>') + 7).trim(), '', 'no content may exist after the closing HTML element');
 assert.ok(html.includes('body.sp-has-nav #soppulse-role-nav'), 'responsive workspace navigation must target the real dynamically generated role nav');
+assert.match(html,/let authBootstrapped = false/,'auth observer must distinguish initial Firebase state from a new login');
+assert.match(html,/if \(u && !u\.isAnonymous && !isEmpUser\(u\)\)/,'Admin and SPV sessions must be signed out on a fresh page load without expiring employee sessions');
+assert.match(html,/await firebaseAuth\.signOut\(\)/,'restored privileged Firebase sessions must be actively terminated at startup');
+assert.match(html,/role === 'spv' \|\| role === 'admin'/,'privileged role query strings must never bypass the landing screen');
+assert.match(html,/sessionStorage\.removeItem\(LS_SPV_AUTH\); sessionStorage\.removeItem\(LS_ADMIN_AUTH\)/,'privileged client-side session flags must be cleared at startup');
+assert.match(html,/button\[class\*="bg-slate-50"\][\s\S]*?color:#eaf1ff!important/,'light utility buttons on the dark workspace must receive a matching dark surface and readable text');
+assert.doesNotMatch(html,/button\[class\*="bg-slate-"\],\s*body\.sp-has-nav #workspace-grid button\[class\*="bg-gray--"\]/,'workspace must not apply one text color indiscriminately to all slate button backgrounds');
+
