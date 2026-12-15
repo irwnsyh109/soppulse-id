@@ -11,7 +11,7 @@ assert.match(workflow, /if \[ -z "\$\{!name\}" \]/);
 assert.match(workflow, /ledger\s*=\s*service_account\("FB_SERVICE_ACCOUNT"\)/);
 assert.match(workflow, /attendance\s*=\s*service_account\("ATTENDANCE_SERVICE_ACCOUNT"\)/);
 assert.match(workflow, /value\["project_id"\]\s*!=\s*project/);
-assert.match(workflow, /secret put FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON --config wrangler\\.spv-auth\\.toml/);
+assert.match(workflow, /secret put FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON --config wrangler\.spv-auth\.toml/);
 assert.match(workflow, /Generate internal Ledger token/);
 assert.match(workflow, /openssl rand -hex 32/);
 assert.doesNotMatch(workflow, /secrets\.LEDGER_PROJECTOR_TOKEN/);
