@@ -281,7 +281,7 @@ export default {
       let databaseOrigin,serviceToken;
       try{databaseOrigin=attendanceDatabaseOrigin(env);serviceToken=await attendanceServiceToken(env);}catch(error){return json({ok:false,error:error?.message||'QR validation service is not configured'},error?.status||503,origin||allowedOrigin);}
       try{
-        const response=await fetch(databaseOrigin+'/soppulse_employee_qr/current.json?auth='+encodeURIComponent(serviceToken),{headers:{accept:'application/json'},redirect:'error'});
+        const response=await fetch(databaseOrigin+'/soppulse_employee_qr/current.json',{headers:{accept:'application/json',authorization:'Bearer '+serviceToken},redirect:'error'});
         if(!response.ok)return json({ok:false,error:'QR aktif tidak dapat diverifikasi'},503,origin||allowedOrigin);
         const activeQr=await response.json();
         if(!activeQr||activeQr.token!==qrToken)return json({ok:false,error:'QR sudah kedaluwarsa. Pindai QR terbaru dari SPV.'},403,origin||allowedOrigin);
@@ -317,16 +317,16 @@ export default {
       let serviceToken,activeQr;
       try{
         serviceToken=await attendanceServiceToken(env);
-        const qrResponse=await fetch(databaseOrigin+'/soppulse_employee_qr/current.json?auth='+encodeURIComponent(serviceToken),{headers:{accept:'application/json'},redirect:'error'});
+        const qrResponse=await fetch(databaseOrigin+'/soppulse_employee_qr/current.json',{headers:{accept:'application/json',authorization:'Bearer '+serviceToken},redirect:'error'});
         if(!qrResponse.ok)return json({ok:false,error:'QR aktif tidak dapat diverifikasi'},503,origin||allowedOrigin);
         activeQr=await qrResponse.json();
       }catch(error){return json({ok:false,error:error?.message||'Attendance service is not configured'},error?.status||503,origin||allowedOrigin);}
       if(!activeQr||activeQr.token!==qrToken)return json({ok:false,error:'QR sudah kedaluwarsa. Pindai QR terbaru dari SPV.'},403,origin||allowedOrigin);
       const clock=jakartaAttendanceClock(),attendancePath='soppulse_attendance_v11/'+encodeURIComponent(claims.sub)+'/'+clock.date;
-      const attendanceUrl=databaseOrigin+'/'+attendancePath+'.json?auth='+encodeURIComponent(serviceToken);
+      const attendanceUrl=databaseOrigin+'/'+attendancePath+'.json';
       let existingResponse,existing;
       try{
-        existingResponse=await fetch(attendanceUrl,{headers:{accept:'application/json','X-Firebase-ETag':'true'},redirect:'error'});
+        existingResponse=await fetch(attendanceUrl,{headers:{accept:'application/json',authorization:'Bearer '+serviceToken,'X-Firebase-ETag':'true'},redirect:'error'});
         if(!existingResponse.ok)return json({ok:false,error:'Catatan absensi tidak dapat diperiksa'},503,origin||allowedOrigin);
         existing=await existingResponse.json();
       }catch(_){return json({ok:false,error:'Gagal memeriksa catatan absensi'},503,origin||allowedOrigin);}
@@ -337,11 +337,11 @@ export default {
       const payload={empId:employeeId,date:clock.date,checkIn:clock.checkIn,status:'present',updatedAt:Date.now(),source:'spv_qr_login'};
       let writeResponse;
       try{
-        writeResponse=await fetch(attendanceUrl,{method:'PUT',headers:{'content-type':'application/json','If-Match':'null_etag'},body:JSON.stringify(payload),redirect:'error'});
+        writeResponse=await fetch(attendanceUrl,{method:'PUT',headers:{'content-type':'application/json',authorization:'Bearer '+serviceToken,'If-Match':'null_etag'},body:JSON.stringify(payload),redirect:'error'});
       }catch(_){return json({ok:false,error:'Gagal menyimpan absensi ke Firebase'},503,origin||allowedOrigin);}
       if(writeResponse.status===412){
         try{
-          const retry=await fetch(attendanceUrl,{headers:{accept:'application/json'},redirect:'error'});
+          const retry=await fetch(attendanceUrl,{headers:{accept:'application/json',authorization:'Bearer '+serviceToken},redirect:'error'});
           const raced=retry.ok?await retry.json():null;
           if(validServerAttendance(raced,employeeId,clock.date))return json({ok:true,attendance:raced,alreadyCheckedIn:true,serverTime:new Date().toISOString()},200,origin||allowedOrigin);
         }catch(_){}
