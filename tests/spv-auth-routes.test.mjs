@@ -212,7 +212,7 @@ try{
   assert.equal(malformed.status,400);
   assert.equal(forwardedCount,forwardsBeforeMalformed,'malformed tuples must not reach the coordinator');
 
-  const employeeToken=await makeToken('employee-user-12345678','worker@karyawan.soppulse.app');
+  const employeeToken=await makeToken('employee-user-12345678','EMP001@karyawan.soppulse.app');
   const qrValidation=await worker.fetch(new Request('https://worker.example/api/employee/qr/validate',{
     method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({qrToken:activeQrToken})
   }),env);
@@ -254,6 +254,13 @@ try{
   }),env);
   assert.equal(staleQr.status,403,'expired QR must not create attendance');
   assert.equal(attendanceWrites,1,'invalid QR must not write attendance');
+  const mismatchedEmployeeToken=await makeToken('employee-user-12345678','EMP999@karyawan.soppulse.app');
+  const mismatchedEmployee=await worker.fetch(new Request('https://worker.example/api/employee/attendance/check-in',{
+    method:'POST',headers:{authorization:'Bearer '+mismatchedEmployeeToken,'content-type':'application/json'},
+    body:JSON.stringify({qrToken:activeQrToken})
+  }),env);
+  assert.equal(mismatchedEmployee.status,403,'employee email identity must match the approved membership employee ID');
+  assert.equal(attendanceWrites,1,'mismatched employee identity must not write attendance');
   employeeMembership={status:'pending',empId:'EMP001'};
   const pendingEmployeeHistory=await worker.fetch(new Request('https://worker.example/api/employee/assessment-history',{method:'POST',headers:{authorization:'Bearer '+employeeToken,'content-type':'application/json'},body:'{}'}),env);
   assert.equal(pendingEmployeeHistory.status,403,'pending employee membership must not read assessment history');
