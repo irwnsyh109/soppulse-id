@@ -36,8 +36,10 @@ for(const handler of new Set(inlineHandlers)){
 }
 assert.match(html,/\['leaderboard','⌂','Beranda'\],\['spv','✓','Audit'\],\['roster','♙','Tim'\],\['inbox','▣','Inbox'\],\['analytics','▥','Laporan'\]/,'SPV bottom navigation must include Beranda, Audit, Tim, Inbox, and Laporan');
 assert.match(html,/\['leaderboard','⌂','Beranda'\],\['employee','◷','Absensi'\],\['performance','↗','Skor'\],\['requests','▤','Pengajuan'\],\['profile','◎','Profil'\]/,'employee bottom navigation must include all five operational destinations');
-const authHandler=html.match(/async function handleAuthState\(u, epoch\) \{([\s\\S]*?)(?=function reverifyAuth\()/)?.[1]||'';
-assert.match(authHandler,/if \(res\.status === 'admin' \|\| res\.status === 'spv'\)[\s\\S]*?await acquireSpvLease\(u\)/,'Admin and SPV login must both acquire a server Session Lease before operational writes');
+const authStart=html.indexOf('async function handleAuthState(u, epoch) {');
+const authEnd=html.indexOf('function reverifyAuth()',authStart);
+const authHandler=authStart>=0&&authEnd>authStart?html.slice(authStart,authEnd):'';
+assert.ok(authHandler.includes("res.status === 'admin' || res.status === 'spv'") && authHandler.includes('await acquireSpvLease(u)'), 'Admin and SPV login must both acquire a server Session Lease before operational writes');
 assert.match(html,/else if \(!spvLease\) why = 'Sesi operasional SPV belum aktif/,'operational mutations must remain blocked without a server Session Lease');
 assert.match(html,/function applyLayoutMode\s*\(/,'existing panel routing must remain wired');
 assert.match(html,/const guestModes = \['leaderboard'\]/,'guest mode must be restricted to the read-only demo leaderboard');
@@ -152,6 +154,13 @@ assert.ok(html.includes('/api/admin/ledger/status'),'Ledger queue status must us
 assert.match(html,/admin-ledger-pending/,'Admin access panel must render pending Ledger events');
 assert.match(html,/Worker akan mencoba ulang pada jadwal berikutnya/,'Ledger queue monitor must explain scheduled idempotent retries');
 assert.match(html,/Riwayat dan nilai poin tidak dapat diubah dari panel ini/,'Admin Ledger monitor must remain read-only');
+
+assert.match(html,/sp-login-scene/,'login must use the retail photo backdrop and layered glass scene');
+assert.match(html,/sp-login-glass/,'login must use a frosted glass authentication card');
+assert.match(html,/data-role-action="spv"[\s\S]*?data-role-action="admin"[\s\S]*?data-role-action="employee"/,'glass login must preserve functional role entry actions');
+assert.match(html,/body\.sp-has-nav #soppulse-role-nav[\s\S]*?width:218px/,'desktop workspace must use a fixed command-center side rail');
+assert.match(html,/body\.sp-has-nav #workspace-grid>section[\s\S]*?backdrop-filter:blur\(22px\)/,'workspace panels must use translucent glass surfaces');
+assert.match(html,/@media\(max-width:767px\)[\s\S]*?body\.sp-has-nav #soppulse-role-nav[\s\S]*?flex-direction:row/,'mobile navigation must switch to a bottom navigation rail');
 console.log('SOPPulse v13 shell tests passed: build marker, consolidated responsive navigation, and core workflow wiring.');
 
 assert.match(html,/membership Firebase dinonaktifkan/,'Admin must be told employee membership is disabled during profile removal');
