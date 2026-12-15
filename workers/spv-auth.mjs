@@ -33,7 +33,7 @@ function attendanceDatabaseOrigin(env){
   return parsed.origin;
 }
 function attendancePemBytes(pem){
-  const encoded=String(pem||'').replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\\s/g,'');
+  const encoded=String(pem||'').replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,'');
   const binary=atob(encoded),bytes=new Uint8Array(binary.length);
   for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
   return bytes;
@@ -41,7 +41,7 @@ function attendancePemBytes(pem){
 function attendanceBase64Url(value){
   const bytes=value instanceof Uint8Array?value:new TextEncoder().encode(String(value));
   let binary='';for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);
-  return btoa(binary).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');
+  return btoa(binary).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 }
 async function attendanceServiceToken(env){
   let account;
@@ -273,7 +273,7 @@ export default {
 
     if(url.pathname==='/api/employee/attendance/check-in'){
       if(request.method!=='POST')return json({ok:false,error:'Method not allowed'},405,origin||allowedOrigin);
-      const header=request.headers.get('authorization')||'',match=header.match(/^Bearer ([^\\s]+)$/i);
+      const header=request.headers.get('authorization')||'',match=header.match(/^Bearer ([A-Za-z0-9._-]+)$/i);
       if(!match)return json({ok:false,error:'Bearer token required'},401,origin||allowedOrigin);
       let claims;
       try{
