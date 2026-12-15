@@ -35,7 +35,7 @@ jobs:
       - name: Diagnose production secret availability (no credential values printed)
         env:
           FB_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
-          ATTENDANCE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON }}
+          ATTENDANCE_SERVICE_ACCOUNT: ${{ secrets.ATTENDANCE_WORKER_KEY }}
         run: |
           python3 - <<'PY'
           import json, os
