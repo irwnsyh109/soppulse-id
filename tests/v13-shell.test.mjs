@@ -31,13 +31,13 @@ assert.equal(new Set(domIds).size,domIds.length,'v13 DOM must not contain duplic
 const inlineHandlers=[...html.matchAll(/onclick=["']\s*([A-Za-z_$][\w$]*)\s*\(/g)].map(match=>match[1]);
 const declaredHandlers=new Set([...html.matchAll(/(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/g)].map(match=>match[1]));
 for(const handler of new Set(inlineHandlers)){
-  const assigned=new RegExp('(?:const|let|var)\\s+'+handler+'\\s*=').test(html);
+  const assigned=new RegExp('(?:const|let|var)\s+'+handler+'\s*=').test(html);
   assert.ok(declaredHandlers.has(handler)||assigned,'inline action must resolve to a declared handler: '+handler);
 }
 assert.match(html,/\['leaderboard','⌂','Beranda'\],\['spv','✓','Audit'\],\['roster','♙','Tim'\],\['inbox','▣','Inbox'\],\['analytics','▥','Laporan'\]/,'SPV bottom navigation must include Beranda, Audit, Tim, Inbox, and Laporan');
 assert.match(html,/\['leaderboard','⌂','Beranda'\],\['employee','◷','Absensi'\],\['performance','↗','Skor'\],\['requests','▤','Pengajuan'\],\['profile','◎','Profil'\]/,'employee bottom navigation must include all five operational destinations');
-const authHandler=html.match(/async function handleAuthState\(u, epoch\) \{([\\s\\S]*?)(?=function reverifyAuth\()/)?.[1]||'';
-assert.match(authHandler,/if \(res\.status === 'admin' \|\| res\.status === 'spv'\)[\\s\\S]*?await acquireSpvLease\(u\)/,'Admin and SPV login must both acquire a server Session Lease before operational writes');
+const authHandler=html.match(/async function handleAuthState\(u, epoch\) \{([\s\\S]*?)(?=function reverifyAuth\()/)?.[1]||'';
+assert.match(authHandler,/if \(res\.status === 'admin' \|\| res\.status === 'spv'\)[\s\\S]*?await acquireSpvLease\(u\)/,'Admin and SPV login must both acquire a server Session Lease before operational writes');
 assert.match(html,/else if \(!spvLease\) why = 'Sesi operasional SPV belum aktif/,'operational mutations must remain blocked without a server Session Lease');
 assert.match(html,/function applyLayoutMode\s*\(/,'existing panel routing must remain wired');
 assert.match(html,/const guestModes = \['leaderboard'\]/,'guest mode must be restricted to the read-only demo leaderboard');
