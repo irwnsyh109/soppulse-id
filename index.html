@@ -1240,7 +1240,7 @@ const FIREBASE_RULES = `{
     },
     "soppulse_employee_qr": {
       "current": {
-        ".read": true,
+        ".read": false,
         ".write": "${OPERATOR_COND}",
         ".validate": "newData.hasChildren(['token','updatedAt']) && newData.child('token').isString() && newData.child('token').val().matches(/^[A-Za-z0-9_-]{12,64}$/)"
       }
@@ -3953,15 +3953,18 @@ function showEmpSignup(show) {
 }
 async function validateEmployeeQr() {
   const token = new URLSearchParams(location.search).get('qr') || '';
-  if (token.length < 12) return { ok:false, reason:'QR karyawan tidak memiliki token yang valid. Minta SPV membuka QR terbaru.' };
-  if (!firebaseDb) return { ok:false, reason:'Firebase belum siap. Periksa koneksi internet lalu muat ulang halaman.' };
+  if (!/^[A-Za-z0-9_-]{12,64}$/.test(token)) return { ok:false, reason:'QR karyawan tidak memiliki token yang valid. Minta SPV membuka QR terbaru.' };
+  const api = spvLeaseApiUrl();
+  if (!api) return { ok:false, reason:'Server verifikasi QR belum dikonfigurasi. Hubungi Admin.' };
   try {
-    const snap = await withTimeout(firebaseDb.ref(P_EMP_QR).once('value'), 12000);
-    const active = snap.val();
-    if (!active || active.token !== token) return { ok:false, reason:'QR ini sudah kedaluwarsa atau telah diperbarui. Pindai QR terbaru dari SPV.' };
+    const response = await withTimeout(fetch(api + '/api/employee/qr/validate', {
+      method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({qrToken:token})
+    }), 15000);
+    let data = {}; try { data = await response.json(); } catch (_) {}
+    if (!response.ok || data.ok !== true || data.valid !== true) return { ok:false, reason:data.error || 'QR sudah kedaluwarsa atau belum dapat diverifikasi. Pindai QR terbaru dari SPV.' };
     return { ok:true, token };
   } catch (e) {
-    return { ok:false, reason:'Gagal memvalidasi QR ke Firebase: ' + fbErr(e) };
+    return { ok:false, reason:'Gagal memvalidasi QR ke server: ' + fbErr(e) };
   }
 }
 async function restoreOwnAssessmentHistory(emp){
