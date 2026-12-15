@@ -14,7 +14,8 @@ assert.match(workflow, /FIREBASE_SERVICE_ACCOUNT_JSON --config wrangler\.spv-aut
 assert.match(workflow, /Generate internal Ledger token/);
 assert.match(workflow, /openssl rand -hex 32/);
 assert.doesNotMatch(workflow, /secrets\.LEDGER_PROJECTOR_TOKEN/);
-assert.doesNotMatch(workflow, /secrets\.FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON/);
+assert.match(workflow, /ATTENDANCE_SERVICE_ACCOUNT:\s*\$\{\{\s*secrets\.FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON\s*\}\}/);
+assert.match(workflow, /ledger\["client_email"\]\\s*==\\s*attendance\["client_email"\]/);
 assert.match(workflow, /FIREBASE_API_KEY --config wrangler\.spv-auth\.toml/);
 assert.match(workflow, /LEDGER_PROJECTOR_TOKEN --config wrangler\.spv-auth\.toml/);
 assert.match(workflow, /wrangler deploy --config wrangler\.ledger-projector\.toml/);
