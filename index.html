@@ -4002,7 +4002,7 @@ async function resolveEmployeeAccess() {
     msg.textContent = hasConfig ? 'Menyiapkan koneksi Firebase… Jika terlalu lama, periksa koneksi internet dan Firebase Realtime Database.' : 'QR ini belum membawa konfigurasi Firebase. Minta SPV hubungkan Firebase lalu buat ulang QR.';
     msg.classList.remove('hidden'); form.classList.add('hidden'); return;
   }
-  msg.textContent = 'Memeriksa QR ke Firebase…'; msg.classList.remove('hidden'); form.classList.add('hidden');
+  msg.textContent = 'Memeriksa QR melalui server tepercaya…'; msg.classList.remove('hidden'); form.classList.add('hidden');
   const check = await validateEmployeeQr();
   if (!check.ok) { msg.textContent = check.reason; return; }
   // QR/link hanya membuka gerbang. Setiap akses karyawan wajib login manual.
