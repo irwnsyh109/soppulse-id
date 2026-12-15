@@ -1146,6 +1146,7 @@ const LS_PIN_LOCK = LS + 'pin_lock';
 const LS_EMP_TOKEN = LS + 'emp_token_';
 const LS_EMP_IDENTITY = LS + 'emp_identity';
 const LS_FB_CONFIG = LS + 'fb_config';
+const DEFAULT_SPV_AUTH_API_URL = 'https://soppulse-spv-auth.soppulse.workers.dev';
 const LS_ADMIN_UID = LS + 'admin_uid_verified'; // hanya UID (bukan kredensial) untuk menjaga status admin saat offline
 const LS_EMP_HASH = id => LS + 'hash_' + id;
 const LS_EMP_IDS = LS + 'employee_ids';
@@ -4380,7 +4381,7 @@ function buildEmployeeShareUrl() {
   // Firebase Web config is public client configuration, not a private service key.
   const cfg = lsGet(LS_FB_CONFIG, null);
   if (!cfg || !cfg.apiKey || !cfg.databaseURL) throw new Error('Hubungkan Firebase terlebih dahulu sebelum membuat QR karyawan.');
-  const workerApiUrl = String(cfg.spvAuthApiUrl || '').trim().replace(/[/]$/, '');
+  const workerApiUrl = String(cfg.spvAuthApiUrl || DEFAULT_SPV_AUTH_API_URL).trim().replace(/[/]$/, '');
   if (!workerApiUrl) throw new Error('Worker SPV Auth belum dikonfigurasi. QR karyawan belum dapat dibagikan dengan aman.');
   try {
     const workerApi = new URL(workerApiUrl);
@@ -4588,7 +4589,7 @@ function readFbConfigForm() {
     projectId: ($('fb-project-id')?.value || '').trim(),
     databaseURL: ($('fb-db-url')?.value || '').trim(),
     storageBucket: ($('fb-bucket')?.value || '').trim(),
-    spvAuthApiUrl: ($('fb-spv-auth-url')?.value || '').trim().replace(/[/]$/, '')
+    spvAuthApiUrl: (($('fb-spv-auth-url')?.value || '').trim() || DEFAULT_SPV_AUTH_API_URL).replace(/[/]$/, '')
   };
 }
 function fillFbConfigForm(cfg) {
@@ -4596,7 +4597,7 @@ function fillFbConfigForm(cfg) {
   if ($('fb-project-id')) $('fb-project-id').value = cfg.projectId || '';
   if ($('fb-db-url')) $('fb-db-url').value = cfg.databaseURL || '';
   if ($('fb-bucket')) $('fb-bucket').value = cfg.storageBucket || '';
-  if ($('fb-spv-auth-url')) $('fb-spv-auth-url').value = cfg.spvAuthApiUrl || '';
+  if ($('fb-spv-auth-url')) $('fb-spv-auth-url').value = cfg.spvAuthApiUrl || DEFAULT_SPV_AUTH_API_URL;
 }
 async function saveFirebaseConfig() {
   const cfg = readFbConfigForm();
@@ -4831,7 +4832,7 @@ async function checkAdminRecord(u) {
 /* ===== SPV Session Lease: Firebase Auth + one active device per UID ===== */
 function spvLeaseApiUrl() {
   const cfg = lsGet(LS_FB_CONFIG, null);
-  return String(cfg?.spvAuthApiUrl || '').replace(/[/]$/, '');
+  return String(cfg?.spvAuthApiUrl || DEFAULT_SPV_AUTH_API_URL).replace(/[/]$/, '');
 }
 function stopSpvLeaseHeartbeat() { clearInterval(spvLeaseTimer); spvLeaseTimer = null; }
 async function spvLeaseRequest(operation, tuple = null) {
