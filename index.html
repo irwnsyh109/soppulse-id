@@ -776,6 +776,12 @@ body.sp-has-nav #workspace-grid button[class*="bg-blue-"],
 body.sp-has-nav #workspace-grid button[class*="bg-emerald-"],
 body.sp-has-nav #workspace-grid button[class*="bg-green-"],
 body.sp-has-nav #workspace-grid button[class*="bg-red-"]{background:#e5e7eb!important;border-color:#d1d5db!important;color:#111111!important}
+body.sp-has-nav #panel-spv>div:first-child,
+body.sp-has-nav #panel-performance>div:first-child,
+body.sp-has-nav #panel-analytics>.analytics-heading{background:#f3f4f6!important;background-image:none!important;color:#111111!important}
+body.sp-has-nav #panel-spv>div:first-child *,
+body.sp-has-nav #panel-performance>div:first-child *,
+body.sp-has-nav #panel-analytics>.analytics-heading *{color:#111111!important}
 #login-modal>div,#spv-pin-modal>div{font-family:Inter,Arial,sans-serif!important}
 #login-modal button,#spv-pin-modal button{color:#111111!important}
 
@@ -5549,8 +5555,11 @@ function closeLoginModal(returnToLanding = true) {
   if ($('login-email')) $('login-email').value = '';
   const err = $('login-error'); if (err) { err.textContent = ''; err.classList.add('hidden'); }
   if (!returnToLanding) return;
+  const activeAdminAuth = !!(firebaseAuth?.currentUser && !firebaseAuth.currentUser.isAnonymous && authRole === 'admin');
   adminDirectSession = false;
   try { sessionStorage.removeItem(LS_ADMIN_AUTH); } catch(_) {}
+  if (activeAdminAuth) firebaseAuth.signOut().catch(e => console.warn('Admin sign-out after closing login:', e));
+  isAdminSession = false; authRole = null;
   userRole = null; currentMode = null; isSpvUnlocked = false; spViewOverride = null;
   $('guest-app')?.classList.add('hidden'); $('emp-gate')?.classList.add('hidden');
   showRoleLanding(true);
