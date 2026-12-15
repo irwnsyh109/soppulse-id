@@ -76,6 +76,8 @@ jobs:
           SOPPULSE_V13_URL=http://127.0.0.1:4173/index.html node tests/v13-browser-smoke.mjs
       - name: Check Firebase Rules security structure
         run: node tests/security-rules.js
+      - name: Check production Worker deployment safety
+        run: node tests/production-deploy-config.test.mjs
       - name: Check expected feature wiring
         run: |
           grep -q '/api/employee/attendance/check-in' index.html
