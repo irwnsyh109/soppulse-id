@@ -577,37 +577,100 @@ main { min-width:0; }
   *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
 }
 
+
+/* SOPPulse Glass Retail Command Center — structural visual system */
+:root{color-scheme:dark;--sp-ink:#e8efff;--sp-muted:#a9b8d2;--sp-line:rgba(169,190,230,.18);--sp-surface:rgba(14,27,59,.72);--sp-canvas:#081329;--sp-brand:#4c8dff;--sp-brand-dark:#263e91;--sp-success:#22c99a}
+body{background:#081329;color:#e8efff}
+.sp-login-scene{position:relative;isolation:isolate;background:linear-gradient(112deg,rgba(5,13,35,.94),rgba(12,28,67,.78) 48%,rgba(7,15,38,.78)),url('https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=2200&q=85') center/cover fixed}
+.sp-login-scene:before,.sp-login-scene:after{content:'';position:absolute;z-index:-1;border-radius:50%;filter:blur(2px);pointer-events:none}
+.sp-login-scene:before{width:420px;height:420px;top:-240px;left:-130px;background:radial-gradient(circle,rgba(35,119,255,.42),transparent 68%)}
+.sp-login-scene:after{width:480px;height:480px;right:-240px;bottom:-300px;background:radial-gradient(circle,rgba(123,73,255,.38),transparent 68%)}
+.sp-login-brand{position:relative;z-index:1}
+.sp-brand-mark{width:74px;height:74px;border-radius:24px;display:grid;place-items:center;color:#fff;font-size:55px;font-weight:800;line-height:1;background:linear-gradient(145deg,#139ef5,#544cf5 72%,#8b5cf6);box-shadow:0 16px 44px rgba(27,112,255,.32);transform:rotate(-5deg)}
+.sp-login-glass{position:relative;overflow:hidden;border:1px solid rgba(220,233,255,.38);border-radius:30px;background:linear-gradient(145deg,rgba(218,231,255,.2),rgba(100,128,190,.13));box-shadow:0 28px 90px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.35);backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px)}
+.sp-login-glass:before{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(125deg,rgba(255,255,255,.13),transparent 36%,rgba(111,107,255,.1));}
+.sp-login-glass>*{position:relative;z-index:1}
+.sp-login-eyebrow{display:inline-flex;padding:6px 10px;border:1px solid rgba(125,190,255,.35);border-radius:999px;background:rgba(38,119,230,.2);color:#a9d9ff;font-size:10px;font-weight:800;letter-spacing:.16em}
+.sp-login-chip{padding:9px 13px;border:1px solid rgba(196,216,255,.2);border-radius:999px;background:rgba(255,255,255,.07);color:#dce8ff;font-size:11px;font-weight:700}
+.sp-role-choice{display:flex;min-width:0;min-height:68px;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px solid rgba(211,225,255,.22);border-radius:16px;background:rgba(13,30,70,.38);color:#dce8ff;font-size:12px;transition:transform .18s ease,background .18s ease,border-color .18s ease}
+.sp-role-choice span{font-size:20px;color:#9cc9ff}.sp-role-choice strong{font-size:12px}.sp-role-choice:hover,.sp-role-choice:focus-visible{transform:translateY(-2px);background:rgba(43,93,180,.38);border-color:rgba(117,181,255,.62)}.sp-role-choice.is-primary{background:linear-gradient(120deg,rgba(20,132,255,.65),rgba(90,67,229,.62));border-color:rgba(139,194,255,.6);box-shadow:0 10px 28px rgba(22,90,220,.22)}
+.sp-login-hint{display:flex;align-items:center;gap:12px;padding:13px 14px;border:1px solid rgba(205,223,255,.2);border-radius:16px;background:rgba(8,22,54,.32);color:#d9e8ff}.sp-login-hint>span{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:rgba(47,132,255,.22);color:#8dcaff}.sp-login-hint strong{font-size:12px}.sp-login-hint p{margin-top:3px;color:#aebed8;font-size:11px;line-height:1.5}
+/* Functional auth dialogs inherit the same glass language */
+#spv-pin-modal>div,#login-modal>div,#employee-modal>div,#confirm-modal>div,#share-employee-modal>div{background:rgba(12,25,55,.96)!important;color:#e8efff!important;border:1px solid rgba(169,196,245,.25)!important;box-shadow:0 24px 80px rgba(0,0,0,.45)!important;backdrop-filter:blur(22px)}
+#spv-pin-modal h3,#login-modal h3,#confirm-modal h3{color:#f4f7ff!important}#spv-pin-modal p,#login-modal p,#confirm-modal p{color:#b4c3dd!important}
+#spv-pin-modal input,#login-modal input,#employee-modal input,#employee-modal select,#employee-modal textarea{background:rgba(235,243,255,.96)!important;color:#12213e!important;border-color:rgba(164,190,235,.45)!important}
+/* App shell: translucent command rail + layered retail workspace */
+body.sp-has-nav{background:linear-gradient(130deg,rgba(6,15,37,.94),rgba(13,29,65,.9)),url('https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=2200&q=80') center/cover fixed;background-attachment:fixed}
+body.sp-has-nav header{position:sticky;top:0;background:rgba(7,17,42,.84)!important;border-bottom:1px solid rgba(164,190,235,.17);box-shadow:0 12px 36px rgba(0,0,0,.2);backdrop-filter:blur(24px)}
+body.sp-has-nav header>div{max-width:none;padding-left:24px;padding-right:24px}
+body.sp-has-nav header h1{color:#f4f7ff}body.sp-has-nav header #net-status{background:rgba(31,51,91,.8);color:#bcd0f0}
+body.sp-has-nav #soppulse-role-nav{display:flex!important;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:7px;left:14px;top:94px;bottom:16px;width:218px;padding:14px 10px;border:1px solid rgba(160,190,245,.18);border-radius:24px;background:rgba(8,21,52,.76);box-shadow:0 22px 60px rgba(0,0,0,.3);backdrop-filter:blur(24px);overflow-y:auto}
+body.sp-has-nav #soppulse-role-nav:before{content:'SOPPulse  /  WORKSPACE';display:block;padding:5px 10px 14px;color:#7793c4;font-size:9px;font-weight:800;letter-spacing:.17em}
+body.sp-has-nav #soppulse-role-nav button{justify-content:flex-start;min-height:48px;padding:10px 13px;border:1px solid transparent;border-radius:14px;color:#aebfdf;font-size:12px}
+body.sp-has-nav #soppulse-role-nav button[aria-current="page"]{color:#fff;background:linear-gradient(110deg,rgba(28,120,255,.48),rgba(91,74,223,.32));border-color:rgba(116,177,255,.25);box-shadow:inset 3px 0 #54b7ff,0 8px 22px rgba(0,0,0,.15)}
+body.sp-has-nav #soppulse-role-nav button:hover{background:rgba(109,145,210,.13);color:#fff}
+body.sp-has-nav main{width:auto;max-width:none;margin-left:246px;margin-right:14px;padding:22px 22px 34px}
+body.sp-has-nav>section.bg-white.border-b{margin-left:246px;background:rgba(10,25,57,.58)!important;border:1px solid rgba(160,190,245,.14)!important;border-radius:0 0 22px 22px;backdrop-filter:blur(22px)}
+body.sp-has-nav>section.bg-white.border-b>div{max-width:none}
+body.sp-has-nav>section.bg-white.border-b>div>div{background:rgba(255,255,255,.065)!important;border:1px solid rgba(176,201,245,.15)!important;border-radius:17px;color:#eaf1ff}
+body.sp-has-nav>section.bg-white.border-b p{color:#9eb3d6!important}body.sp-has-nav>section.bg-white.border-b p[id]{color:#f4f7ff!important}
+body.sp-has-nav #workspace-grid>section,body.sp-has-nav #panel-analytics>div,body.sp-has-nav #panel-employee-att,body.sp-has-nav #panel-monthly,body.sp-has-nav #panel-roster,body.sp-has-nav #panel-leaderboard,body.sp-has-nav #panel-spv{background:rgba(10,24,56,.78)!important;border:1px solid rgba(167,194,241,.17)!important;color:#e8efff;box-shadow:0 18px 50px rgba(0,0,0,.22)!important;backdrop-filter:blur(22px)}
+body.sp-has-nav #workspace-grid h1,body.sp-has-nav #workspace-grid h2,body.sp-has-nav #workspace-grid h3,body.sp-has-nav #workspace-grid h4{color:#f0f5ff}
+body.sp-has-nav #workspace-grid p,body.sp-has-nav #workspace-grid label{color:#aebfda}
+body.sp-has-nav #workspace-grid input,body.sp-has-nav #workspace-grid select,body.sp-has-nav #workspace-grid textarea{background:rgba(231,240,255,.96);color:#142342;border-color:rgba(158,185,230,.5)}
+body.sp-has-nav #workspace-grid .bg-white,body.sp-has-nav #workspace-grid .bg-slate-50,body.sp-has-nav #workspace-grid .bg-slate-100{background:rgba(255,255,255,.075)!important;color:#e8efff}
+body.sp-has-nav #workspace-grid .text-slate-900,body.sp-has-nav #workspace-grid .text-slate-800{color:#eef4ff!important}body.sp-has-nav #workspace-grid .text-slate-700,body.sp-has-nav #workspace-grid .text-slate-600,body.sp-has-nav #workspace-grid .text-slate-500{color:#afc0dd!important}
+body.sp-has-nav #workspace-grid .border-slate-200,body.sp-has-nav #workspace-grid .border-slate-300{border-color:rgba(174,198,239,.2)!important}
+body.sp-has-nav #workspace-grid button{transition:transform .16s ease,filter .16s ease}body.sp-has-nav #workspace-grid button:active{transform:scale(.985)}
+body.sp-has-nav #employee-readonly-banner{margin-left:246px;background:rgba(23,51,105,.65);border-color:rgba(140,177,242,.2)}
+body.sp-has-nav #view-switch button{background:rgba(20,40,82,.72);border-color:rgba(164,190,235,.2);color:#dce8ff}
+body.sp-has-nav #view-switch button.bg-indigo-600{background:linear-gradient(110deg,#167be9,#594ee8);color:white}
+@media(max-width:767px){
+ .sp-login-scene{background-attachment:scroll}.sp-login-layout{gap:24px}.sp-login-brand .sp-brand-mark{width:58px;height:58px;border-radius:19px;font-size:43px}.sp-login-brand h1{font-size:36px}.sp-login-glass{border-radius:24px;padding:19px!important}
+ body.sp-has-nav{background-attachment:scroll}body.sp-has-nav header{position:relative}body.sp-has-nav header>div{padding:10px 12px!important}body.sp-has-nav header>div>div:first-child{flex:1 1 auto!important;width:auto!important}body.sp-has-nav header>div>div:nth-child(2){width:auto!important;flex:0 1 auto;justify-content:flex-end!important}
+ body.sp-has-nav #soppulse-role-nav{left:9px;right:9px;top:auto;bottom:calc(8px + env(safe-area-inset-bottom));width:auto;height:auto;max-height:78px;flex-direction:row;align-items:stretch;justify-content:space-around;padding:6px;border-radius:19px;gap:3px;overflow-x:auto;overflow-y:hidden}
+ body.sp-has-nav #soppulse-role-nav:before{display:none}body.sp-has-nav #soppulse-role-nav button{flex:1 1 0;min-width:0;min-height:55px;flex-direction:column;justify-content:center;gap:3px;padding:5px 2px;font-size:9px;white-space:normal;text-align:center}body.sp-has-nav #soppulse-role-nav button .sp-nav-icon{font-size:17px}
+ body.sp-has-nav main{margin:0;width:100%;padding:15px 11px 25px}body.sp-has-nav>section.bg-white.border-b{margin:0;border-radius:0 0 18px 18px}body.sp-has-nav #employee-readonly-banner{margin:0}
+ body.sp-has-nav #workspace-grid{gap:12px!important}body.sp-has-nav #workspace-grid>section{border-radius:19px!important}body.sp-has-nav #toast-container{bottom:calc(86px + env(safe-area-inset-bottom))}
+}
+@media(prefers-reduced-motion:reduce){.sp-role-choice{transition:none}}
 </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
 
-<!-- LANDING -->
-<section id="role-landing" class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950 px-3 py-6 overflow-y-auto">
-  <div class="w-full max-w-sm sm:max-w-md">
-    <div class="text-center mb-6">
-      <div class="mx-auto mb-3 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-emerald-400 flex items-center justify-center text-xl sm:text-2xl font-black text-white shadow-xl">SP</div>
-      <p class="text-[10px] sm:text-xs font-bold tracking-[.25em] text-indigo-300 uppercase">SOPPulse v13</p>
-      <h1 class="mt-1.5 text-2xl sm:text-3xl font-black text-white">Pilih peran kamu</h1>
-      <p class="mt-2 text-xs sm:text-sm text-slate-400">Masuk sesuai akses yang kamu miliki.</p>
+<!-- LANDING: SOPPulse Glass Retail Command Center -->
+<section id="role-landing" class="fixed inset-0 z-[100] overflow-y-auto">
+  <div class="sp-login-scene min-h-full w-full flex items-center justify-center px-4 py-8 sm:px-8">
+    <div class="sp-login-layout w-full max-w-6xl grid grid-cols-1 lg:grid-cols-[1fr_.92fr] gap-8 lg:gap-14 items-center">
+      <div class="sp-login-brand text-center lg:text-left">
+        <div class="sp-brand-mark mx-auto lg:mx-0 mb-5"><span>⌁</span></div>
+        <p class="text-[11px] font-bold tracking-[.28em] uppercase text-sky-200">Retail Operations Platform</p>
+        <h1 class="mt-3 text-4xl sm:text-5xl font-black tracking-tight text-white">SOP<span class="text-sky-300">Pulse</span></h1>
+        <p class="mt-3 text-base sm:text-lg text-slate-200">Smart SOP. Stronger Team.</p>
+        <div class="hidden lg:block mt-10 max-w-md">
+          <p class="text-3xl font-extrabold leading-tight text-white">Selamat datang di pusat kendali operasional retail.</p>
+          <p class="mt-3 text-sm leading-6 text-slate-300">Pantau standar, tingkatkan performa tim, dan jaga kualitas operasional dalam satu tempat.</p>
+          <div class="mt-7 flex flex-wrap gap-2"><span class="sp-login-chip">✓ Disiplin SOP</span><span class="sp-login-chip">↗ Performa Tim</span><span class="sp-login-chip">⌂ Retail Excellence</span></div>
+        </div>
+      </div>
+      <div class="sp-login-glass p-5 sm:p-7">
+        <div class="mb-5">
+          <span class="sp-login-eyebrow">SECURE ACCESS</span>
+          <h2 class="mt-2 text-2xl sm:text-3xl font-extrabold text-white">Masuk ke SOPPulse</h2>
+          <p class="mt-2 text-sm text-slate-200">Pilih akses sesuai peran dan lanjutkan ke ruang kerja Anda.</p>
+        </div>
+        <div class="grid grid-cols-3 gap-2 mb-4">
+          <button type="button" data-role-action="spv" class="sp-role-choice is-primary"><span>♙</span><strong>SPV</strong></button>
+          <button type="button" data-role-action="admin" class="sp-role-choice"><span>⬡</span><strong>Admin</strong></button>
+          <button type="button" data-role-action="employee" class="sp-role-choice"><span>▣</span><strong>Karyawan</strong></button>
+        </div>
+        <div class="sp-login-hint"><span class="text-lg">⌑</span><div><strong>Akses terverifikasi</strong><p>Gunakan akun resmi yang sudah terdaftar pada SOPPulse.</p></div></div>
+        <div class="mt-5 text-center">
+          <p class="text-xs text-slate-300">SPV menggunakan PIN dan akun Firebase · Admin menggunakan email Firebase · Karyawan menggunakan ID karyawan.</p>
+        </div>
+        <div class="mt-6 pt-4 border-t border-white/15 flex items-center justify-between gap-3 text-[11px] text-slate-300"><span>SOPPulse v13</span><span>Retail Excellence Platform</span></div>
+      </div>
     </div>
-    <div class="grid gap-2.5">
-      <button type="button" data-role-action="employee" class="w-full rounded-xl bg-white hover:bg-indigo-50 p-3.5 text-left flex items-center gap-3 shadow-lg transition active:scale-[.98]">
-        <span class="w-10 h-10 rounded-xl bg-sky-100 flex items-center justify-center text-xl shrink-0">👤</span>
-        <span class="min-w-0 flex-1"><strong class="role-btn-title block text-slate-900 text-base">Karyawan</strong><small class="text-slate-500 text-[11px] block">ID + password</small></span>
-        <span class="ml-auto text-slate-400 text-lg shrink-0">›</span>
-      </button>
-      <button type="button" data-role-action="spv" class="w-full rounded-xl bg-white hover:bg-indigo-50 p-3.5 text-left flex items-center gap-3 shadow-lg transition active:scale-[.98]">
-        <span class="w-10 h-10 rounded-xl bg-indigo-100 flex items-center justify-center text-xl shrink-0">🛡️</span>
-        <span class="min-w-0 flex-1"><strong class="role-btn-title block text-slate-900 text-base">SPV</strong><small class="text-slate-500 text-[11px] block">PIN + akun Firebase SPV</small></span>
-        <span class="ml-auto text-slate-400 text-lg shrink-0">›</span>
-      </button>
-      <button type="button" data-role-action="admin" class="w-full rounded-xl bg-white hover:bg-indigo-50 p-3.5 text-left flex items-center gap-3 shadow-lg transition active:scale-[.98]">
-        <span class="w-10 h-10 rounded-xl bg-emerald-100 flex items-center justify-center text-xl shrink-0">⚙️</span>
-        <span class="min-w-0 flex-1"><strong class="role-btn-title block text-slate-900 text-base">Admin</strong><small class="text-slate-500 text-[11px] block">Email + password Firebase Admin</small></span>
-        <span class="ml-auto text-slate-400 text-lg shrink-0">›</span>
-      </button>
-    </div>
-    <p class="text-center text-[10px] text-slate-500 mt-4">SOPPulse v13</p>
   </div>
 </section>
 
