@@ -52,6 +52,7 @@ jobs:
             if [ -z "${!name}" ]; then echo "Missing production setting: $name"; exit 1; fi
           done
           FB_PROJECT_ID="$(python3 -c 'import json,os; print(json.loads(os.environ["FB_SERVICE_ACCOUNT"])["project_id"])')"
+          export FB_PROJECT_ID
           [[ "$FB_PROJECT_ID" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || { echo "Invalid Firebase Project ID in Ledger service account"; exit 1; }
           echo "FB_PROJECT_ID=$FB_PROJECT_ID" >> "$GITHUB_ENV"
           [[ "$FB_DATABASE_URL" =~ ^https://[^/]+\.(firebaseio\.com|firebasedatabase\.app)/?$ ]] || { echo "Firebase Database URL must be a Firebase RTDB root"; exit 1; }
