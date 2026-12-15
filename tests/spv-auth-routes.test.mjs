@@ -18,25 +18,47 @@ async function makeToken(sub='spv-user-12345678',email=null){
   const sig=await webcrypto.subtle.sign('RSASSA-PKCS1-v1_5',pair.privateKey,data);
   return header+'.'+payload+'.'+Buffer.from(sig).toString('base64url');
 }
+const attendanceKeyPair=await webcrypto.subtle.generateKey(
+  {name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},
+  true,['sign','verify']
+);
+const attendancePrivateKey=Buffer.from(await webcrypto.subtle.exportKey('pkcs8',attendanceKeyPair.privateKey)).toString('base64');
+const attendancePrivatePem='-----BEGIN PRIVATE KEY-----\\n'+attendancePrivateKey.match(/.{1,64}/g).join('\\n')+'\\n-----END PRIVATE KEY-----';
 const token=await makeToken();
 const originalFetch=globalThis.fetch;
 globalThis.fetch=async (url,init={})=>{
   if(String(url).startsWith('https://www.googleapis.com/service_accounts/'))
     return new Response(JSON.stringify({keys:[jwk]}),{status:200});
+  if(String(url)==='https://oauth2.googleapis.com/token')
+    return new Response(JSON.stringify({access_token:'attendance-service-token',expires_in:3600}),{status:200});
   if(String(url).startsWith('https://projector.example/')){
     assert.equal(init.headers['x-ledger-projector-token'],'projector-test-secret');
     return new Response(JSON.stringify({ok:true,status:'reset'}),{status:200});
   }
   if(String(url).startsWith('https://soppulse-beta-12345-default-rtdb.firebaseio.com/')){
+    const parsed=new URL(String(url));
+    if(parsed.pathname.includes('/soppulse_attendance_v11/')){
+      const key=parsed.pathname;
+      if(init.method==='PUT'){
+        if(attendanceRecords.has(key))return new Response('',{status:412});
+        const payload=JSON.parse(init.body);attendanceRecords.set(key,payload);attendanceWrites++;
+        return new Response(JSON.stringify(payload),{status:200});
+      }
+      return new Response(JSON.stringify(attendanceRecords.get(key)??null),{status:200,headers:{ETag:'"test-etag"'}});
+    }
     assert.match(init.headers.authorization||'',/^Bearer [A-Za-z0-9._-]+$/,'Firebase ID token must be sent in the Authorization header');
-    if(String(url).includes('/soppulse_members_v11/'))return new Response(JSON.stringify(employeeMembership),{status:200});
+    if(parsed.pathname.includes('/soppulse_members_v11/'))return new Response(JSON.stringify(employeeMembership),{status:200});
+    if(parsed.pathname.includes('/soppulse_employee_qr/current'))return new Response(JSON.stringify({token:activeQrToken}),{status:200});
     return new Response(JSON.stringify({quizPass:7,quizFail:-4}),{status:200});
   }
   return new Response(JSON.stringify({users:[{localId:'spv-user-12345678',disabled:false,validSince:String(now-60)},{localId:'admin-user-12345678',disabled:false,validSince:String(now-60)},{localId:'employee-user-12345678',disabled:false,validSince:String(now-60)}]}),{status:200});
 };
 let forwarded=null, namespaceUid=null, forwardedCount=0,employeeMembership={status:'approved',empId:'EMP001'};
+let activeQrToken='qr-token-employee-2026',attendanceWrites=0;
+const attendanceRecords=new Map();
 const env={
   FIREBASE_PROJECT_ID:projectId,FIREBASE_API_KEY:'test-api-key',LEDGER_PROJECTOR_TOKEN:'projector-test-secret',FIREBASE_DATABASE_URL:'https://soppulse-beta-12345-default-rtdb.firebaseio.com',
+  FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON:JSON.stringify({project_id:projectId,client_email:'attendance-test@soppulse-beta-12345.iam.gserviceaccount.com',private_key:attendancePrivatePem}),
   SPV_UID_ALLOWLIST:'spv-user-12345678',ADMIN_UID_ALLOWLIST:'',
   APP_ORIGIN:'https://irwnsyh109.github.io',LEDGER_PROJECTOR_URL:'https://projector.example',
   OPERATIONAL_STORE:{
@@ -197,6 +219,31 @@ try{
   assert.equal(forwarded.employeeId,'EMP001','employee ID must be derived from verified membership, never client input');
   assert.equal(forwarded.uid,'employee-user-12345678','Durable Object request must be bound to the verified employee Firebase UID');
   assert.equal(employeeHistory.status===200?((await employeeHistory.json()).assessments.pop_quiz.history[0].id):'', 'QUIZ-test-0001');
+  const attendanceResponse=await worker.fetch(new Request('https://worker.example/api/employee/attendance/check-in',{
+    method:'POST',headers:{authorization:'Bearer '+employeeToken,'content-type':'application/json'},
+    body:JSON.stringify({qrToken:activeQrToken,empId:'FORGED',date:'1999-01-01',checkIn:'01:01'})
+  }),env);
+  assert.equal(attendanceResponse.status,200,'trusted Worker should create check-in after verifying employee and current QR: '+await attendanceResponse.clone().text());
+  const attendanceBody=await attendanceResponse.json();
+  assert.equal(attendanceBody.ok,true);
+  assert.equal(attendanceBody.attendance.empId,'EMP001','employee ID must come from approved membership, not the browser');
+  assert.notEqual(attendanceBody.attendance.date,'1999-01-01','attendance date must come from the Worker clock, not the browser');
+  assert.match(attendanceBody.attendance.date,/^\\d{4}-\\d{2}-\\d{2}$/);
+  assert.match(attendanceBody.attendance.checkIn,/^(?:[01]\\d|2[0-3]):[0-5]\\d$/);
+  assert.equal(attendanceWrites,1,'first QR check-in must write exactly one attendance record');
+  const repeatedAttendance=await worker.fetch(new Request('https://worker.example/api/employee/attendance/check-in',{
+    method:'POST',headers:{authorization:'Bearer '+employeeToken,'content-type':'application/json'},
+    body:JSON.stringify({qrToken:activeQrToken})
+  }),env);
+  assert.equal(repeatedAttendance.status,200,'same-day check-in must be idempotent');
+  assert.equal((await repeatedAttendance.json()).alreadyCheckedIn,true);
+  assert.equal(attendanceWrites,1,'repeated check-in must not overwrite or duplicate the original attendance');
+  const staleQr=await worker.fetch(new Request('https://worker.example/api/employee/attendance/check-in',{
+    method:'POST',headers:{authorization:'Bearer '+employeeToken,'content-type':'application/json'},
+    body:JSON.stringify({qrToken:'stale-qr-token-000'})
+  }),env);
+  assert.equal(staleQr.status,403,'expired QR must not create attendance');
+  assert.equal(attendanceWrites,1,'invalid QR must not write attendance');
   employeeMembership={status:'pending',empId:'EMP001'};
   const pendingEmployeeHistory=await worker.fetch(new Request('https://worker.example/api/employee/assessment-history',{method:'POST',headers:{authorization:'Bearer '+employeeToken,'content-type':'application/json'},body:'{}'}),env);
   assert.equal(pendingEmployeeHistory.status,403,'pending employee membership must not read assessment history');
