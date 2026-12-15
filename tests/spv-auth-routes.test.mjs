@@ -46,9 +46,9 @@ globalThis.fetch=async (url,init={})=>{
       }
       return new Response(JSON.stringify(attendanceRecords.get(key)??null),{status:200,headers:{ETag:'"test-etag"'}});
     }
+    if(parsed.pathname.includes('/soppulse_employee_qr/current'))return new Response(JSON.stringify({token:activeQrToken}),{status:200});
     assert.match(init.headers.authorization||'',/^Bearer [A-Za-z0-9._-]+$/,'Firebase ID token must be sent in the Authorization header');
     if(parsed.pathname.includes('/soppulse_members_v11/'))return new Response(JSON.stringify(employeeMembership),{status:200});
-    if(parsed.pathname.includes('/soppulse_employee_qr/current'))return new Response(JSON.stringify({token:activeQrToken}),{status:200});
     return new Response(JSON.stringify({quizPass:7,quizFail:-4}),{status:200});
   }
   return new Response(JSON.stringify({users:[{localId:'spv-user-12345678',disabled:false,validSince:String(now-60)},{localId:'admin-user-12345678',disabled:false,validSince:String(now-60)},{localId:'employee-user-12345678',disabled:false,validSince:String(now-60)}]}),{status:200});
@@ -213,6 +213,16 @@ try{
   assert.equal(forwardedCount,forwardsBeforeMalformed,'malformed tuples must not reach the coordinator');
 
   const employeeToken=await makeToken('employee-user-12345678','worker@karyawan.soppulse.app');
+  const qrValidation=await worker.fetch(new Request('https://worker.example/api/employee/qr/validate',{
+    method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({qrToken:activeQrToken})
+  }),env);
+  assert.equal(qrValidation.status,200,'current employee QR should be validated by the Worker without public RTDB reads');
+  assert.equal((await qrValidation.json()).valid,true);
+  const invalidQrValidation=await worker.fetch(new Request('https://worker.example/api/employee/qr/validate',{
+    method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({qrToken:'stale-qr-token-000'})
+  }),env);
+  assert.equal(invalidQrValidation.status,403,'stale employee QR must be rejected by the Worker');
+
   const employeeHistory=await worker.fetch(new Request('https://worker.example/api/employee/assessment-history',{method:'POST',headers:{authorization:'Bearer '+employeeToken,'content-type':'application/json'},body:JSON.stringify({employeeId:'EMP002'})}),env);
   assert.equal(employeeHistory.status,200,'approved employee may read their own assessment history: '+await employeeHistory.clone().text());
   assert.equal(forwarded.operation,'employee-assessment-read','employee history route must use the scoped Durable Object read operation');
