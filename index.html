@@ -5951,3 +5951,81 @@ window.SOPPulseHistory={open,close,load};
 
 </body>
 </html>
+
+
+/* SOPPulse v13.1 — coherent dashboard layout and accessible typography */
+:root{
+  color-scheme:light;
+  --sp-canvas:#f3f6fa;
+  --sp-surface:#ffffff;
+  --sp-ink:#172b4d;
+  --sp-muted:#64748b;
+  --sp-line:#e2e8f0;
+  --sp-brand:#173b68;
+  --sp-brand-dark:#102b4e;
+}
+html,body{font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif!important;color:#172b4d!important;background:#f3f6fa!important}
+body{font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased!important;text-rendering:optimizeLegibility}
+h1,h2,h3,h4,h5,h6{letter-spacing:-.025em;line-height:1.25}
+p,label,small,span,button,input,select,textarea{ text-shadow:none!important;filter:none!important }
+#workspace-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:20px;align-items:start}
+#workspace-grid>section{grid-column:span 12 / span 12!important;min-width:0;background:#fff!important;color:#172b4d!important;border:1px solid #e2e8f0!important;border-radius:18px!important;box-shadow:0 5px 18px rgba(18,42,76,.055)!important}
+#workspace-grid>section>div:not([class*="bg-gradient"]){min-width:0}
+#workspace-grid>section h1,#workspace-grid>section h2,#workspace-grid>section h3,#workspace-grid>section h4,
+#workspace-grid>section p,#workspace-grid>section label,#workspace-grid>section small,
+#workspace-grid>section strong,#workspace-grid>section span:not(.text-white){text-shadow:none!important}
+#workspace-grid>section input,#workspace-grid>section select,#workspace-grid>section textarea,
+input,select,textarea{color:#172b4d!important;background-color:#fff;border-color:#cbd5e1}
+input::placeholder,textarea::placeholder{color:#94a3b8!important;opacity:1}
+#workspace-grid>section button{font-family:inherit!important;font-size:13px;line-height:1.35;text-shadow:none!important;filter:none!important;opacity:1}
+#workspace-grid>section button[class*="bg-white"],#workspace-grid>section button[class*="bg-slate-50"],#workspace-grid>section button[class*="bg-slate-100"],#workspace-grid>section button[class*="bg-gray-50"]{color:#243b59!important}
+#workspace-grid>section button[class*="bg-indigo-"],#workspace-grid>section button[class*="bg-blue-"],#workspace-grid>section button[class*="bg-emerald-"],#workspace-grid>section button[class*="bg-green-"],#workspace-grid>section button[class*="bg-red-"],#workspace-grid>section button[class*="bg-rose-"]{color:#fff!important}
+#workspace-grid>section .text-slate-900,#workspace-grid>section .text-gray-900{color:#172b4d!important}
+#workspace-grid>section .text-slate-800,#workspace-grid>section .text-gray-800{color:#243b59!important}
+#workspace-grid>section .text-slate-700,#workspace-grid>section .text-gray-700{color:#334b68!important}
+#workspace-grid>section .text-slate-600,#workspace-grid>section .text-gray-600{color:#52657d!important}
+#workspace-grid>section .text-slate-500,#workspace-grid>section .text-gray-500{color:#64748b!important}
+#workspace-grid>section .text-slate-400,#workspace-grid>section .text-gray-400{color:#8291a5!important}
+#workspace-grid>section .text-white{color:#fff!important}
+#workspace-grid>section .text-indigo-300,#workspace-grid>section .text-indigo-400{color:#526da8!important}
+#workspace-grid>section .text-emerald-300,#workspace-grid>section .text-emerald-400{color:#087f5b!important}
+#workspace-grid>section .text-amber-300,#workspace-grid>section .text-amber-400{color:#9a6700!important}
+#workspace-grid>section .text-rose-300,#workspace-grid>section .text-rose-400{color:#be123c!important}
+main{max-width:1440px!important;padding:24px clamp(14px,2.2vw,32px)!important}
+#view-switch{padding:8px 0 14px;border-bottom:1px solid #e2e8f0;margin-bottom:18px!important}
+#view-switch button{min-height:38px;padding:8px 14px;border:1px solid #d7e0eb;background:#fff;color:#425873;border-radius:10px;font-weight:650}
+#view-switch button:focus,#view-switch button:hover{background:#edf3fa;color:#173b68}
+#spv-main-nav{background:#102b4e!important;border:1px solid rgba(255,255,255,.13)!important}
+#spv-main-nav button{min-height:40px;padding:9px 13px!important;border-radius:9px!important;font-size:12px!important;font-weight:650!important;color:#dce7f5!important}
+#spv-main-nav button[aria-current="page"],#spv-main-nav button.active{background:#2b5686!important;color:#fff!important}
+header{background:#102b4e!important;box-shadow:0 4px 18px rgba(16,43,78,.12)!important}
+header>div{max-width:1600px!important;min-height:68px}
+body.sp-has-nav{padding-left:0!important;padding-bottom:0!important}
+body.sp-has-nav main{margin-left:auto!important;margin-right:auto!important}
+body.sp-has-nav #workspace-grid{color:#172b4d!important}
+body.sp-has-nav #workspace-grid>section{color:#172b4d!important}
+body.sp-has-nav #workspace-grid>section button.text-white{color:#fff!important}
+#workspace-grid .overflow-x-auto{max-width:100%}
+#workspace-grid table{width:100%;border-collapse:separate;border-spacing:0}
+#workspace-grid th{color:#52657d;font-size:11px;font-weight:700;letter-spacing:.035em;background:#f7f9fc}
+#workspace-grid td{color:#334b68}
+#workspace-grid .rounded-xl,#workspace-grid .rounded-2xl{overflow-wrap:anywhere}
+#toast-container{z-index:250!important}
+@media(min-width:1100px){
+ #workspace-grid>#panel-spv,#workspace-grid>#panel-employee-att{grid-column:span 7 / span 7!important}
+ #workspace-grid>#panel-leaderboard,#workspace-grid>#panel-roster{grid-column:span 5 / span 5!important}
+ #workspace-grid>#panel-performance,#workspace-grid>#panel-monthly,#workspace-grid>#panel-analytics{grid-column:span 12 / span 12!important}
+}
+@media(max-width:760px){
+ header{position:sticky;top:0}
+ header>div{align-items:flex-start!important;padding:10px 12px!important;gap:9px!important}
+ header>div>div:last-child{width:100%;justify-content:flex-start!important;gap:6px!important}
+ #spv-main-nav{order:10;width:100%;max-width:100%;overflow-x:auto;scrollbar-width:none}
+ #spv-main-nav::-webkit-scrollbar{display:none}
+ #spv-main-nav button{flex:1 0 auto;min-height:40px;padding:8px 10px!important}
+ main{padding:16px 12px 26px!important}
+ #workspace-grid{grid-template-columns:minmax(0,1fr);gap:14px}
+ #workspace-grid>section{grid-column:1/-1!important;border-radius:15px!important}
+ #view-switch{overflow-x:auto;flex-wrap:nowrap}
+ #view-switch button{white-space:nowrap;flex:0 0 auto}
+}
