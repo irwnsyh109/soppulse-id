@@ -5000,14 +5000,17 @@ async function handleAuthState(u, epoch) {
       authPhase = 'not-admin'; authReason = res.reason || 'Dashboard langsung hanya tersedia untuk UID Admin.';
       isAdminSession = false; authRole = null; forgetAdminUid();
     } else if (res.status === 'admin' || res.status === 'spv') {
-      if (adminDirectSession) {
-        authPhase = 'admin'; isAdminSession = true; authRole = 'admin';
-        isSpvUnlocked = true; userRole = 'spv'; spvName = 'Admin';
-        currentMode = 'analytics'; spViewOverride = 'admin-dashboard'; rememberAdminUid(u.uid);
-      } else try {
+      try {
+        // Admin and SPV both require the same server-owned lease before operational writes.
+        // Direct Admin login skips the preliminary Worker role lookup, not the lease itself.
         await acquireSpvLease(u);
         if (seq !== authSeq || epoch !== fbEpoch) { await releaseSpvLease(); return; }
-        authPhase = 'admin'; isAdminSession = true; authRole = res.status; rememberAdminUid(u.uid);
+        authPhase = 'admin'; isAdminSession = true; authRole = adminDirectSession ? 'admin' : res.status;
+        if (adminDirectSession) {
+          isSpvUnlocked = true; userRole = 'spv'; spvName = 'Admin';
+          currentMode = 'analytics'; spViewOverride = 'admin-dashboard';
+        }
+        rememberAdminUid(u.uid);
       } catch (leaseError) {
         authPhase = 'error'; authReason = 'UID terverifikasi sebagai '+(res.status === 'admin' ? 'Admin' : 'SPV')+', tetapi Session Lease gagal: ' + leaseError.message;
         isAdminSession = false; authRole = null; forgetAdminUid();
