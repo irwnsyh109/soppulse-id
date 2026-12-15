@@ -36,6 +36,9 @@ for(const handler of new Set(inlineHandlers)){
 }
 assert.match(html,/\['leaderboard','⌂','Beranda'\],\['spv','✓','Audit'\],\['roster','♙','Tim'\],\['inbox','▣','Inbox'\],\['analytics','▥','Laporan'\]/,'SPV bottom navigation must include Beranda, Audit, Tim, Inbox, and Laporan');
 assert.match(html,/\['leaderboard','⌂','Beranda'\],\['employee','◷','Absensi'\],\['performance','↗','Skor'\],\['requests','▤','Pengajuan'\],\['profile','◎','Profil'\]/,'employee bottom navigation must include all five operational destinations');
+const authHandler=html.match(/async function handleAuthState\(u, epoch\) \{([\\s\\S]*?)(?=function reverifyAuth\()/)?.[1]||'';
+assert.match(authHandler,/if \(res\.status === 'admin' \|\| res\.status === 'spv'\)[\\s\\S]*?await acquireSpvLease\(u\)/,'Admin and SPV login must both acquire a server Session Lease before operational writes');
+assert.match(html,/else if \(!spvLease\) why = 'Sesi operasional SPV belum aktif/,'operational mutations must remain blocked without a server Session Lease');
 assert.match(html,/function applyLayoutMode\s*\(/,'existing panel routing must remain wired');
 assert.match(html,/const guestModes = \['leaderboard'\]/,'guest mode must be restricted to the read-only demo leaderboard');
 assert.match(html,/const mode = userRole === 'guest' \? 'leaderboard'/,'guest panel rendering must clamp every requested route back to the leaderboard');
