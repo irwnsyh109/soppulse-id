@@ -742,6 +742,43 @@ body.sp-has-nav #workspace-grid h4{letter-spacing:-.018em;line-height:1.25}
  .sp-login-glass{backdrop-filter:blur(20px)!important;-webkit-backdrop-filter:blur(20px)!important}
 }
 
+
+/* SOPPulse consistency pass: one typeface and high-contrast black controls */
+:root{--sp-ink:#111111;--sp-muted:#444444}
+*,*::before,*::after{font-family:Inter,Arial,sans-serif!important}
+body,button,input,select,textarea{font-family:Inter,Arial,sans-serif!important}
+body.sp-has-nav #workspace-grid,
+body.sp-has-nav #workspace-grid h1,body.sp-has-nav #workspace-grid h2,
+body.sp-has-nav #workspace-grid h3,body.sp-has-nav #workspace-grid h4,
+body.sp-has-nav #workspace-grid p,body.sp-has-nav #workspace-grid label,
+body.sp-has-nav #workspace-grid small,body.sp-has-nav #workspace-grid span,
+body.sp-has-nav #workspace-grid strong,body.sp-has-nav #workspace-grid button,
+body.sp-has-nav #panel-analytics,body.sp-has-nav #panel-admin-settings,
+body.sp-has-nav #panel-inbox,body.sp-has-nav #panel-monthly,
+body.sp-has-nav #panel-roster,body.sp-has-nav #panel-leaderboard,
+body.sp-has-nav #panel-performance,body.sp-has-nav #panel-employee-att,
+body.sp-has-nav #panel-spv{color:#111111!important}
+body.sp-has-nav #soppulse-role-nav{background:rgba(255,255,255,.97)!important;border-color:#e5e7eb!important}
+body.sp-has-nav #soppulse-role-nav button,
+body.sp-has-nav #soppulse-role-nav button[aria-current="page"]{color:#111111!important;background:#f3f4f6!important;border-color:#e5e7eb!important;box-shadow:none!important}
+body.sp-has-nav #workspace-grid>section,body.sp-has-nav #panel-analytics>div,
+body.sp-has-nav #panel-employee-att,body.sp-has-nav #panel-monthly,
+body.sp-has-nav #panel-roster,body.sp-has-nav #panel-leaderboard,
+body.sp-has-nav #panel-spv,body.sp-has-nav #panel-inbox,
+body.sp-has-nav #panel-performance,body.sp-has-nav #panel-admin-settings{background:rgba(255,255,255,.97)!important;color:#111111!important;border-color:#e5e7eb!important}
+body.sp-has-nav #workspace-grid button,body.sp-has-nav #panel-analytics button,
+body.sp-has-nav #panel-inbox button,body.sp-has-nav #panel-admin-settings button,
+body.sp-has-nav #panel-spv button,body.sp-has-nav #panel-performance button,
+body.sp-has-nav #panel-monthly button,body.sp-has-nav #panel-roster button,
+body.sp-has-nav #panel-leaderboard button{color:#111111!important}
+body.sp-has-nav #workspace-grid button[class*="bg-indigo-"],
+body.sp-has-nav #workspace-grid button[class*="bg-blue-"],
+body.sp-has-nav #workspace-grid button[class*="bg-emerald-"],
+body.sp-has-nav #workspace-grid button[class*="bg-green-"],
+body.sp-has-nav #workspace-grid button[class*="bg-red-"]{background:#e5e7eb!important;border-color:#d1d5db!important;color:#111111!important}
+#login-modal>div,#spv-pin-modal>div{font-family:Inter,Arial,sans-serif!important}
+#login-modal button,#spv-pin-modal button{color:#111111!important}
+
 </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
@@ -1188,14 +1225,12 @@ body.sp-has-nav #workspace-grid h4{letter-spacing:-.018em;line-height:1.25}
 <div id="spv-pin-modal" class="fixed inset-0 z-[150] hidden items-center justify-center bg-slate-900/70 modal-backdrop p-4">
   <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 p-5 sm:p-6 space-y-3">
     <div class="flex items-start justify-between">
-      <div><span class="px-2 py-0.5 text-[11px] font-bold rounded bg-amber-100 text-amber-800">OTORISASI SPV</span><h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">Masukkan PIN & Nama</h3><p class="text-[11px] text-slate-500 mt-0.5">Masukkan PIN supervisor.</p></div>
+      <div><span class="px-2 py-0.5 text-[11px] font-bold rounded bg-amber-100 text-amber-800">OTORISASI SPV</span><h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">Login SPV</h3></div>
       <button onclick="closePinModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold shrink-0">✕</button>
     </div>
     <input type="text" id="spv-name-input" maxlength="40" placeholder="Nama SPV" class="w-full px-3.5 py-3 text-sm rounded-xl border border-slate-300 outline-none" />
     <input type="password" id="spv-pin-input" maxlength="8" onkeydown="if(event.key==='Enter')verifySpvPin()" placeholder="PIN" class="w-full px-3.5 py-3 text-center tracking-widest font-mono text-base font-bold rounded-xl border border-slate-300 outline-none" />
     <div id="spv-fb-fields" class="hidden space-y-2 pt-1">
-      <p class="text-[11px] font-bold text-slate-500 text-center">Login Firebase SPV (wajib)</p>
-      <p class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-500">Koneksi server sudah diatur oleh Admin. Kamu tidak perlu memasukkan URL Worker saat login.</p>
       <input type="email" id="spv-fb-email" placeholder="Email SPV" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
       <input type="password" id="spv-fb-pass" placeholder="Password" onkeydown="if(event.key==='Enter')verifySpvPin()" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
     </div>
@@ -5508,7 +5543,17 @@ function openLoginModal(mode = 'admin') {
   const err = $('login-error'); if (err) { err.textContent = ''; err.classList.add('hidden'); }
   $('login-modal')?.classList.remove('hidden'); $('login-modal')?.classList.add('flex');
 }
-function closeLoginModal() { $('login-modal')?.classList.add('hidden'); $('login-modal')?.classList.remove('flex'); }
+function closeLoginModal() {
+  $('login-modal')?.classList.add('hidden'); $('login-modal')?.classList.remove('flex');
+  if ($('login-password')) $('login-password').value = '';
+  if ($('login-email')) $('login-email').value = '';
+  const err = $('login-error'); if (err) { err.textContent = ''; err.classList.add('hidden'); }
+  adminDirectSession = false;
+  try { sessionStorage.removeItem(LS_ADMIN_AUTH); } catch(_) {}
+  userRole = null; currentMode = null; isSpvUnlocked = false; spViewOverride = null;
+  $('guest-app')?.classList.add('hidden'); $('emp-gate')?.classList.add('hidden');
+  showRoleLanding(true);
+}
 async function doLogin() {
   if (authBusy) return;
   const email = ($('login-email')?.value || '').trim();
