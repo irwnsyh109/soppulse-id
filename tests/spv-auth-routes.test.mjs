@@ -37,6 +37,8 @@ globalThis.fetch=async (url,init={})=>{
   }
   if(String(url).startsWith('https://soppulse-beta-12345-default-rtdb.firebaseio.com/')){
     const parsed=new URL(String(url));
+    assert.equal(parsed.search,'','Firebase service tokens must never be placed in request URLs');
+    if(parsed.pathname.includes('/soppulse_attendance_v11/')||parsed.pathname.includes('/soppulse_employee_qr/current'))assert.equal(init.headers.authorization,'Bearer attendance-service-token','privileged attendance/QR reads and writes must use Authorization headers');
     if(parsed.pathname.includes('/soppulse_attendance_v11/')){
       const key=parsed.pathname;
       if(init.method==='PUT'){
