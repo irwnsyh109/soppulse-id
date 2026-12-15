@@ -45,10 +45,11 @@ jobs:
           ADMIN_UIDS: ${{ vars.ADMIN_UID_ALLOWLIST }}
           FB_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           FB_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          ATTENDANCE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON }}
           PROJECTOR_TOKEN: ${{ secrets.LEDGER_PROJECTOR_TOKEN }}
         run: |
           set -euo pipefail
-          for name in CF_API_TOKEN CF_ACCOUNT_ID APP_ORIGIN FB_PROJECT_ID FB_DATABASE_URL SPV_AUTH_URL LEDGER_PROJECTOR_URL SPV_UIDS ADMIN_UIDS FB_API_KEY FB_SERVICE_ACCOUNT PROJECTOR_TOKEN; do
+          for name in CF_API_TOKEN CF_ACCOUNT_ID APP_ORIGIN FB_PROJECT_ID FB_DATABASE_URL SPV_AUTH_URL LEDGER_PROJECTOR_URL SPV_UIDS ADMIN_UIDS FB_API_KEY FB_SERVICE_ACCOUNT ATTENDANCE_SERVICE_ACCOUNT PROJECTOR_TOKEN; do
             if [ -z "${!name}" ]; then echo "Missing production setting: $name"; exit 1; fi
           done
           [[ "$FB_PROJECT_ID" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || { echo "Invalid Firebase Project ID"; exit 1; }
@@ -56,8 +57,32 @@ jobs:
           [[ "$APP_ORIGIN" == https://* && "$SPV_AUTH_URL" == https://* && "$LEDGER_PROJECTOR_URL" == https://* ]] || { echo "All origins must use HTTPS"; exit 1; }
           [[ "$SPV_AUTH_URL" == *soppulse-spv-auth* && "$SPV_AUTH_URL" != *staging* ]] || { echo "SPV Auth URL must target the production Worker"; exit 1; }
           [[ "$LEDGER_PROJECTOR_URL" == *soppulse-ledger-projector* && "$LEDGER_PROJECTOR_URL" != *staging* ]] || { echo "Ledger URL must target the production Worker"; exit 1; }
-          [[ "$SPV_UIDS" != "$ADMIN_UIDS" ]] || { echo "SPV and Admin allowlists must be reviewed separately"; exit 1; }
-          node -e "const x=JSON.parse(process.env.FB_SERVICE_ACCOUNT);if(!x.client_email||!x.private_key)process.exit(1)" || { echo "Firebase service-account JSON is invalid"; exit 1; }
+          python3 - <<'PY'
+          import json, os
+          project = os.environ["FB_PROJECT_ID"]
+          def service_account(name):
+              try:
+                  value = json.loads(os.environ[name])
+              except Exception as exc:
+                  raise SystemExit(f"{name} must contain valid service-account JSON") from exc
+              required = ("type", "project_id", "client_email", "private_key", "token_uri")
+              if value.get("type") != "service_account" or any(not isinstance(value.get(k), str) or not value[k].strip() for k in required):
+                  raise SystemExit(f"{name} is missing required service-account fields")
+              if value["project_id"] != project:
+                  raise SystemExit(f"{name} project_id does not match the production Firebase project")
+              if not value["client_email"].endswith(".iam.gserviceaccount.com") or "BEGIN PRIVATE KEY" not in value["private_key"]:
+                  raise SystemExit(f"{name} does not look like a valid Google service-account credential")
+              return value
+          ledger = service_account("FB_SERVICE_ACCOUNT")
+          attendance = service_account("ATTENDANCE_SERVICE_ACCOUNT")
+          if ledger["client_email"] == attendance["client_email"]:
+              raise SystemExit("Attendance and Ledger must use separate service accounts")
+          spv = {x.strip() for x in os.environ["SPV_UIDS"].split(",") if x.strip()}
+          admins = {x.strip() for x in os.environ["ADMIN_UIDS"].split(",") if x.strip()}
+          if not spv or not admins or spv & admins:
+              raise SystemExit("SPV and Admin UID allowlists must be non-empty and must not overlap")
+          print("Production service-account structure, project binding, and credential separation verified.")
+          PY
 
       - name: Set production SPV Auth secrets
         env:
@@ -65,10 +90,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           PROJECTOR_TOKEN: ${{ secrets.LEDGER_PROJECTOR_TOKEN }}
+          ATTENDANCE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON }}
         run: |
           set -euo pipefail
           printf '%s' "$FIREBASE_API_KEY" | npx wrangler secret put FIREBASE_API_KEY --config wrangler.spv-auth.toml
           printf '%s' "$PROJECTOR_TOKEN" | npx wrangler secret put LEDGER_PROJECTOR_TOKEN --config wrangler.spv-auth.toml
+          printf '%s' "$ATTENDANCE_SERVICE_ACCOUNT" | npx wrangler secret put FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON --config wrangler.spv-auth.toml
 
       - name: Set production Ledger projector secrets
         env:
