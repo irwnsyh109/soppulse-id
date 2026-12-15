@@ -42,7 +42,7 @@ jobs:
           ADMIN_UIDS: ${{ vars.ADMIN_UID_ALLOWLIST }}
           FB_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           FB_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
-          ATTENDANCE_SERVICE_ACCOUNT: ${{ secrets.ATTENDANCE_WORKER_SERVICE_ACCOUNT_JSON }}
+          ATTENDANCE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON }}
 
         run: |
           set -euo pipefail
@@ -106,7 +106,7 @@ jobs:
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           PROJECTOR_TOKEN: ${{ env.PROJECTOR_TOKEN }}
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
-          ATTENDANCE_SERVICE_ACCOUNT: ${{ secrets.ATTENDANCE_WORKER_SERVICE_ACCOUNT_JSON }}
+          ATTENDANCE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON }}
         run: |
           set -euo pipefail
           printf '%s' "$FIREBASE_API_KEY" | npx wrangler secret put FIREBASE_API_KEY --config wrangler.spv-auth.toml
