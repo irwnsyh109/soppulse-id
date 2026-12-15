@@ -1240,7 +1240,7 @@ const FIREBASE_RULES = `{
     },
     "soppulse_employee_qr": {
       "current": {
-        ".read": false,
+        ".read": "${OPERATOR_COND}",
         ".write": "${OPERATOR_COND}",
         ".validate": "newData.hasChildren(['token','updatedAt']) && newData.child('token').isString() && newData.child('token').val().matches(/^[A-Za-z0-9_-]{12,64}$/)"
       }
@@ -4382,7 +4382,8 @@ function buildEmployeeShareUrl() {
   if (cfg && cfg.apiKey && cfg.databaseURL) {
     u.searchParams.set('fb', JSON.stringify({
       apiKey: String(cfg.apiKey), projectId: String(cfg.projectId || ''),
-      databaseURL: String(cfg.databaseURL), storageBucket: String(cfg.storageBucket || '')
+      databaseURL: String(cfg.databaseURL), storageBucket: String(cfg.storageBucket || ''),
+      spvAuthApiUrl: String(cfg.spvAuthApiUrl || '')
     }));
   }
   return u.toString();
@@ -5587,9 +5588,15 @@ function boot() {
       const incoming = JSON.parse(sharedConfig);
       const validation = validateFbConfig(incoming);
       if (!validation.errors.length) {
+        const workerApiUrl = String(incoming.spvAuthApiUrl || '').trim().replace(/[/]$/, '');
+        if (workerApiUrl) {
+          const workerApi = new URL(workerApiUrl);
+          if (workerApi.protocol !== 'https:' || workerApi.origin !== workerApiUrl) throw new Error('Invalid Worker API URL');
+        }
         lsSet(LS_FB_CONFIG, {
           apiKey: String(incoming.apiKey), projectId: String(incoming.projectId || ''),
-          databaseURL: String(incoming.databaseURL), storageBucket: String(incoming.storageBucket || '')
+          databaseURL: String(incoming.databaseURL), storageBucket: String(incoming.storageBucket || ''),
+          spvAuthApiUrl: workerApiUrl
         });
       } else {
         const msg = $('emp-gate-msg');
