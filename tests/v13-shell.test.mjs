@@ -270,6 +270,6 @@ assert.ok(areaRecoveryCode.includes('emp.checks=pendingState'), 'failed recovery
 
 
 // Guard against visual CSS being appended after the HTML document, which browsers render as text.
-assert.match(html, /<\\/body>\\s*<\\/html>\\s*$/i, 'HTML document must end cleanly after the body; no trailing CSS or markup');
+assert.ok(/<\/body>\s*<\/html>\s*$/i.test(html), 'HTML document must end cleanly after the body; no trailing CSS or markup');
 assert.equal(html.slice(html.toLowerCase().lastIndexOf('</html>') + 7).trim(), '', 'no content may exist after the closing HTML element');
-assert.match(html, /body\\.sp-has-nav #soppulse-role-nav/, 'responsive workspace navigation must target the real dynamically generated role nav');
+assert.ok(html.includes('body.sp-has-nav #soppulse-role-nav'), 'responsive workspace navigation must target the real dynamically generated role nav');
