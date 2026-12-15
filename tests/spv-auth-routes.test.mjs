@@ -228,8 +228,8 @@ try{
   assert.equal(attendanceBody.ok,true);
   assert.equal(attendanceBody.attendance.empId,'EMP001','employee ID must come from approved membership, not the browser');
   assert.notEqual(attendanceBody.attendance.date,'1999-01-01','attendance date must come from the Worker clock, not the browser');
-  assert.match(attendanceBody.attendance.date,/^\d{4}-\\d{2}-\\d{2}$/);
-  assert.match(attendanceBody.attendance.checkIn,/^(?:[01]\\d|2[0-3]):[0-5]\\d$/);
+  assert.match(attendanceBody.attendance.date,/^\d{4}-\d{2}-\d{2}$/);
+  assert.match(attendanceBody.attendance.checkIn,/^(?:[01]\d|2[0-3]):[0-5]\d$/);
   assert.equal(attendanceWrites,1,'first QR check-in must write exactly one attendance record');
   const repeatedAttendance=await worker.fetch(new Request('https://worker.example/api/employee/attendance/check-in',{
     method:'POST',headers:{authorization:'Bearer '+employeeToken,'content-type':'application/json'},
