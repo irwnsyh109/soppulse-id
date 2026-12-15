@@ -35,13 +35,11 @@ try {
       viewport.label + ': employee gate must not overflow horizontally');
 
     await page.goto(baseUrl + '?role=spv&browser-smoke=' + viewport.label, { waitUntil: 'domcontentloaded', timeout: 60000 });
-    await page.locator('#spv-pin-modal').waitFor({ state: 'visible', timeout: 10000 });
-    assert.equal(await page.locator('#spv-name-input').isEnabled(), true,
-      viewport.label + ': SPV name input must be enabled');
-    assert.equal(await page.locator('#spv-pin-input').isEnabled(), true,
-      viewport.label + ': SPV PIN input must be enabled');
-    await page.locator('#spv-pin-modal button[onclick="closePinModal()"]').first().click();
-    await page.locator('#role-landing').waitFor({ state: 'visible', timeout: 5000 });
+    await page.locator('#role-landing').waitFor({ state: 'visible', timeout: 10000 });
+    assert.equal(await page.locator('#spv-pin-modal').isVisible(), false,
+      viewport.label + ': privileged role URL must never bypass the landing/login screen');
+    assert.equal(new URL(page.url()).searchParams.has('role'), false,
+      viewport.label + ': stale privileged role query must be cleared');
 
     if (pageErrors.length) failures.push({ viewport: viewport.label, pageErrors });
     await page.close();
