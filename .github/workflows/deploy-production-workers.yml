@@ -37,7 +37,6 @@ jobs:
           CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           APP_ORIGIN: ${{ vars.APP_ORIGIN }}
-          FB_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
           FB_DATABASE_URL: ${{ vars.FIREBASE_DATABASE_URL }}
           SPV_AUTH_URL: ${{ vars.SPV_AUTH_URL }}
           LEDGER_PROJECTOR_URL: ${{ vars.LEDGER_PROJECTOR_URL }}
@@ -49,10 +48,12 @@ jobs:
 
         run: |
           set -euo pipefail
-          for name in CF_API_TOKEN CF_ACCOUNT_ID APP_ORIGIN FB_PROJECT_ID FB_DATABASE_URL SPV_AUTH_URL LEDGER_PROJECTOR_URL SPV_UIDS ADMIN_UIDS FB_API_KEY FB_SERVICE_ACCOUNT ATTENDANCE_SERVICE_ACCOUNT; do
+          for name in CF_API_TOKEN CF_ACCOUNT_ID APP_ORIGIN FB_DATABASE_URL SPV_AUTH_URL LEDGER_PROJECTOR_URL SPV_UIDS ADMIN_UIDS FB_API_KEY FB_SERVICE_ACCOUNT ATTENDANCE_SERVICE_ACCOUNT; do
             if [ -z "${!name}" ]; then echo "Missing production setting: $name"; exit 1; fi
           done
-          [[ "$FB_PROJECT_ID" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || { echo "Invalid Firebase Project ID"; exit 1; }
+          FB_PROJECT_ID="$(python3 -c 'import json,os; print(json.loads(os.environ["FB_SERVICE_ACCOUNT"])["project_id"])')"
+          [[ "$FB_PROJECT_ID" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || { echo "Invalid Firebase Project ID in Ledger service account"; exit 1; }
+          echo "FB_PROJECT_ID=$FB_PROJECT_ID" >> "$GITHUB_ENV"
           [[ "$FB_DATABASE_URL" =~ ^https://[^/]+\.(firebaseio\.com|firebasedatabase\.app)/?$ ]] || { echo "Firebase Database URL must be a Firebase RTDB root"; exit 1; }
           [[ "$APP_ORIGIN" == https://* && "$SPV_AUTH_URL" == https://* && "$LEDGER_PROJECTOR_URL" == https://* ]] || { echo "All origins must use HTTPS"; exit 1; }
           [[ "$SPV_AUTH_URL" == *soppulse-spv-auth* && "$SPV_AUTH_URL" != *staging* ]] || { echo "SPV Auth URL must target the production Worker"; exit 1; }
@@ -131,7 +132,6 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           APP_ORIGIN: ${{ vars.APP_ORIGIN }}
-          FB_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
           FB_DATABASE_URL: ${{ vars.FIREBASE_DATABASE_URL }}
           LEDGER_PROJECTOR_URL: ${{ vars.LEDGER_PROJECTOR_URL }}
           SPV_UIDS: ${{ vars.SPV_UID_ALLOWLIST }}
