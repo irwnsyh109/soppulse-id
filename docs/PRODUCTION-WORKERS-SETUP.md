@@ -16,7 +16,6 @@ In repository Settings → Environments, create an environment named `production
 Add these environment variables:
 - `CLOUDFLARE_ACCOUNT_ID`: Cloudflare Account ID.
 - `APP_ORIGIN`: exact HTTPS origin of the SOPPulse GitHub Pages app (origin only, no path).
-- `FIREBASE_PROJECT_ID`: exact production Firebase Project ID.
 - `FIREBASE_DATABASE_URL`: exact production RTDB root URL.
 - `SPV_AUTH_URL`: full HTTPS workers.dev URL for `soppulse-spv-auth`.
 - `LEDGER_PROJECTOR_URL`: full HTTPS workers.dev URL for `soppulse-ledger-projector`.
@@ -27,7 +26,9 @@ Add these environment secrets:
 - `CLOUDFLARE_API_TOKEN`: scoped Cloudflare API token.
 - `FIREBASE_API_KEY`: production Firebase Web API key (not a service-account key).
 - `FIREBASE_SERVICE_ACCOUNT_JSON`: dedicated service-account JSON for the Ledger projector, with only required RTDB access.
-- `LEDGER_PROJECTOR_TOKEN`: long random shared secret used only between the two Workers.
+- `FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON`: a separate dedicated service-account JSON for the Attendance endpoint, with only required RTDB access.
+
+The workflow derives `FIREBASE_PROJECT_ID` from the Ledger service-account JSON and verifies that both service accounts belong to the same Firebase project. It also generates the internal Ledger token automatically; you do not need to create a GitHub secret for it.
 
 Never place service-account JSON, private keys, API tokens, or the projector token in repository files, issues, or chat. Do not send credentials to the assistant.
 
