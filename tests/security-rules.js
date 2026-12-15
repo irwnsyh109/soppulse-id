@@ -52,7 +52,7 @@ assert.equal(rules.soppulse_admins['$uid']['.write'], false,
 assert.equal(Object.hasOwn(rules.soppulse_employee_qr, '.read'), false,
   'public QR access must not be granted at the entire node');
 assert.equal(rules.soppulse_employee_qr.current['.read'], true,
-  'only the current QR token is public for the employee QR entry flow');
+  'QR token reads must stay private and be validated by the trusted Worker');
 assert.equal(rules.soppulse_v11.months['.read'], adminCondition,
   'monthly archives must be restricted to verified admins');
 assert.equal(rules.soppulse_pending_v11['.read'], adminCondition,
@@ -105,7 +105,7 @@ assert.equal(v13Rules.soppulse_v11.teamLedgerProjection['.write'], false,
   'v13 Brand/Team Ledger projection must be server-owned and not client-writable');
 assert.equal(Object.hasOwn(v13Rules.soppulse_employee_qr, '.read'), false,
   'v13 public QR read must be scoped to current token only');
-assert.equal(v13Rules.soppulse_employee_qr.current['.read'], true,
+assert.equal(v13Rules.soppulse_employee_qr.current['.read'], false,
   'v13 employee QR entry must retain public current-token read');
 assert.equal(v13Rules.soppulse_v11.months['.read'], v13AdminCondition,
   'v13 monthly archive reads must be restricted to verified admins');
