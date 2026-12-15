@@ -51,8 +51,8 @@ assert.equal(rules.soppulse_admins['$uid']['.write'], false,
   'clients must not be able to grant themselves admin status');
 assert.equal(Object.hasOwn(rules.soppulse_employee_qr, '.read'), false,
   'public QR access must not be granted at the entire node');
-assert.equal(rules.soppulse_employee_qr.current['.read'], true,
-  'only the current QR token is public for the employee QR entry flow');
+assert.equal(rules.soppulse_employee_qr.current['.read'], operatorCondition,
+  'QR token reads must be restricted to verified SPV/Admin operators');
 assert.equal(rules.soppulse_v11.months['.read'], adminCondition,
   'monthly archives must be restricted to verified admins');
 assert.equal(rules.soppulse_pending_v11['.read'], adminCondition,
@@ -74,8 +74,8 @@ for (const path of ['requests', 'appeals', 'pointlog', 'audits']) {
 }
 assert.equal(rules.soppulse_employee_requests_v11['$uid']['$rid']['.write'].startsWith(adminCondition), true,
   'employee request decisions must be projected by the trusted server; employees may only create their own pending requests');
-assert.equal(rules.soppulse_attendance_v11['$uid']['$day']['.write'].startsWith(adminCondition), true,
-  'attendance corrections must remain Admin/server controlled; employees may only self-create check-in');
+assert.equal(rules.soppulse_attendance_v11['$uid']['$day']['.write'], adminCondition,
+  'attendance writes must be Admin-controlled; employee check-in is delegated to the trusted Worker');
 assert.equal(rules.soppulse_v11.employees['$id']['.write'], adminCondition,
   'employee profile writes must remain Admin/server controlled');
 
@@ -105,18 +105,21 @@ assert.equal(v13Rules.soppulse_v11.teamLedgerProjection['.write'], false,
   'v13 Brand/Team Ledger projection must be server-owned and not client-writable');
 assert.equal(Object.hasOwn(v13Rules.soppulse_employee_qr, '.read'), false,
   'v13 public QR read must be scoped to current token only');
-assert.equal(v13Rules.soppulse_employee_qr.current['.read'], true,
-  'v13 employee QR entry must retain public current-token read');
+assert.equal(v13Rules.soppulse_employee_qr.current['.read'], v13OperatorCondition,
+  'v13 QR token reads must be restricted to verified SPV/Admin operators');
+assert(v13Html.includes("'/api/employee/qr/validate'") &&
+  v13Html.includes("const workerApiUrl = String(cfg.spvAuthApiUrl || '')") &&
+  v13Html.includes('spvAuthApiUrl: workerApiUrl'),
+  'employee QR links must carry the configured Worker URL and validate tokens through the trusted Worker');
+assert(v13Html.includes('Worker SPV Auth belum dikonfigurasi. QR karyawan belum dapat dibagikan dengan aman.') &&
+  v13Html.includes("if (!workerApiUrl) throw new Error"),
+  'employee QR generation must fail closed when the trusted Worker URL is missing');
 assert.equal(v13Rules.soppulse_v11.months['.read'], v13AdminCondition,
   'v13 monthly archive reads must be restricted to verified admins');
 assert.equal(v13Rules.soppulse_disabled_employees_v1['.write'], false,
   'v13 disabled employee recovery archive must not be client-writable');
-assert(v13Rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes('!data.exists()'),
-  'v13 employees may create attendance once but cannot overwrite their check-in record');
-assert(v13Rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes("$day === newData.child('date').val()"),
-  'v13 attendance path date must match the date stored in the record');
-assert(v13Rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes("newData.child('status').val() === 'present'"),
-  'v13 employees may only self-create a present check-in, not self-assign leave or absence');
+assert.equal(v13Rules.soppulse_attendance_v11['$uid']['$day']['.write'], v13AdminCondition,
+  'v13 attendance writes must be restricted to Admin; employee writes must use the trusted Worker');
 assert(v13Rules.soppulse_attendance_v11['$uid']['$day']['.validate'].includes("newData.child('checkIn').val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/)"),
   'v13 attendance check-in time must use a valid 24-hour HH:mm value');
 assert(v13Rules.soppulse_attendance_v11['$uid']['$day']['.validate'].includes("newData.child('updatedAt').isNumber()"),
@@ -151,8 +154,10 @@ assert(employeeLoginCode.includes('employeeAuthUid = signedUser.uid') &&
   employeeLoginCode.includes('await withTimeout(firebaseAuth.signOut(), 10000)') &&
   employeeLoginCode.includes('selfEmpId = null;'),
   'any failure after employee Firebase Auth succeeds must close the partial session and clear self identity');
-assert(employeeLoginCode.includes('isVerifiedTodayAttendance(attendanceRecord, id)'),
-  'employee login must verify the full attendance record including date, status, employee ID and HH:mm');
+assert(employeeLoginCode.includes("fetch(attendanceApi + '/api/employee/attendance/check-in'") &&
+  employeeLoginCode.includes('qrToken:qrCheck.token') &&
+  employeeLoginCode.includes('isVerifiedTodayAttendance(attendanceRecord, id)'),
+  'employee login must submit the scanned QR to the trusted Worker and verify its server-issued attendance record');
 assert(v13Html.includes('isVerifiedTodayAttendance(attendance,selfEmpId)'),
   'employee attendance projection must validate the record against the signed-in employee ID');
 const directorySyncStart = v13Html.indexOf('function applyEmployeeDirectorySnapshot(');
@@ -200,12 +205,13 @@ assert(notificationWriteRule.includes("newData.child('source').val() === 'announ
 assert(notificationWriteRule.includes("newData.child('sourceId').val() === data.child('sourceId').val()") &&
   notificationWriteRule.includes("newData.child('read').val() === true"),
   'users may not alter notification content and may only mark their own existing notification as read');
-assert(notificationWriteRule.includes("newData.child('id').val() === $nid") &&
-  notificationWriteRule.includes("newData.child('uid').val() === $uid"),
+const notificationValidateRule=v13Rules.soppulse_notifications_v1['$uid']['$nid']['.validate'];
+assert(notificationValidateRule.includes("newData.child('id').val() === $nid") &&
+  notificationValidateRule.includes("newData.child('uid').val() === $uid"),
   'notification IDs and owners must match their Firebase path');
-assert(notificationWriteRule.includes("newData.child('ts').isNumber()") &&
-  notificationWriteRule.includes("newData.child('read').isBoolean()") &&
-  notificationWriteRule.includes("announcement|system|operations"),
+assert(notificationValidateRule.includes("newData.child('ts').isNumber()") &&
+  notificationValidateRule.includes("newData.child('read').isBoolean()") &&
+  notificationValidateRule.includes("announcement|system|operations"),
   'notifications must use typed timestamps, read flags, and approved source values');
 assert(v13Rules.soppulse_announcements_v1['$id']['.validate'].includes("newData.child('id').val() === $id") &&
   v13Rules.soppulse_announcements_v1['$id']['.validate'].includes("newData.child('ts').isNumber()") &&
@@ -215,10 +221,8 @@ assert(v13Rules.soppulse_announcements_v1['$id']['.validate'].includes("newData.
 for (const path of ['soppulse_members_v11', 'soppulse_attendance_v11', 'soppulse_employee_requests_v11', 'soppulse_notifications_v1']) {
   assert(rules[path], path + ' rules must exist');
 }
-assert(rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes('auth.uid === $uid'),
-  'employees may create attendance only under their own UID');
-assert(rules.soppulse_attendance_v11['$uid']['$day']['.write'].includes("status').val() === 'approved'"),
-  'only approved members may create QR attendance');
+assert.equal(rules.soppulse_attendance_v11['$uid']['$day']['.write'], adminCondition,
+  'employees cannot bypass the trusted Worker by writing attendance directly to Firebase');
 
 
 const scoreFnMatch = html.match(/function scoreBreakdown\(emp\) \{[\s\S]*?const base = 0;[\s\S]*?const delta=ledgerScoreDate===effectiveDate\?safeNumber\(emp\.ledgerDailyScore,0\):0;[\s\S]*?return \{base,delta,raw,score:raw,checks:c/);
@@ -300,8 +304,8 @@ assert(dailyEnsureStart >= 0 && dailyEnsureEnd > dailyEnsureStart &&
   !html.slice(dailyEnsureStart, dailyEnsureEnd).includes('defaultChecks('),
   'browser attendance refresh must not reset daily scoring state; scheduled server rollover owns initialization');
 assert(html.includes("meta.date !== todayKey()"), 'writes must remain locked until server WIB rollover completes');
-assert(html.includes("attendancePayload = { empId:id, date:attendanceDate, checkIn:checkInAt, status:'present'"), 'employee login must write a daily attendance record');
-assert(html.includes("source:'spv_qr_login'"), 'check-in must originate from the SPV QR login flow');
+assert(html.includes("'/api/employee/attendance/check-in'") && html.includes('qrToken:qrCheck.token'),
+  'employee check-in must be delegated to the trusted QR attendance endpoint');
 assert(html.includes('async function maybeRolloverDay()') && html.includes('firebaseDb.ref(P_META).get()'), 'browser must only observe the server-owned rollover date');
 assert(!html.slice(html.indexOf('async function maybeRolloverDay()'),html.indexOf('/* ---------- monthly net snapshots ---------- */')).includes('rolloverLock'), 'browser must not own the rollover lock');
 assert(rolloverWorker.includes('attendanceByEmployee[id][date] = record'), 'scheduled rollover must preserve attendance dates missed while SPV devices were offline');
