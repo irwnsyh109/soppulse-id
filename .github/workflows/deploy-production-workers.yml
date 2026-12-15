@@ -83,11 +83,8 @@ jobs:
           [[ "$FB_PROJECT_ID" =~ ^[a-z][a-z0-9-]{4,28}[a-z0-9]$ ]] || { echo "Invalid Firebase Project ID in Ledger service account"; exit 1; }
           echo "FB_PROJECT_ID=$FB_PROJECT_ID" >> "$GITHUB_ENV"
           [[ "$FB_DATABASE_URL" =~ ^https://[^/]+\.(firebaseio\.com|firebasedatabase\.app)/?$ ]] || { echo "Firebase Database URL must be a Firebase RTDB root"; exit 1; }
-          # Read the existing workers.dev subdomain; this step never creates or changes it.
-          CF_SUBDOMAIN_RESPONSE="$(curl --fail --silent --show-error \
-            -H "Authorization: Bearer $CF_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/subdomain")"
-          CF_WORKERS_SUBDOMAIN="$(printf '%s' "$CF_SUBDOMAIN_RESPONSE" | python3 -c 'import json,sys; d=json.load(sys.stdin); s=d.get("result",{}).get("subdomain",""); assert d.get("success") is True and isinstance(s,str) and s and all(ch.isalnum() or ch=="-" for ch in s) and not s.startswith("-") and not s.endswith("-"); print(s)')"
+          # Use the existing account subdomain confirmed in the Cloudflare dashboard.
+          CF_WORKERS_SUBDOMAIN="soppulse"
           SPV_AUTH_URL="https://soppulse-spv-auth.$CF_WORKERS_SUBDOMAIN.workers.dev"
           LEDGER_PROJECTOR_URL="https://soppulse-ledger-projector.$CF_WORKERS_SUBDOMAIN.workers.dev"
           echo "SPV_AUTH_URL=$SPV_AUTH_URL" >> "$GITHUB_ENV"
@@ -140,7 +137,7 @@ jobs:
           set -euo pipefail
           printf '%s' "$FIREBASE_API_KEY" | npx wrangler secret put FIREBASE_API_KEY --config wrangler.spv-auth.toml
           printf '%s' "$PROJECTOR_TOKEN" | npx wrangler secret put LEDGER_PROJECTOR_TOKEN --config wrangler.spv-auth.toml
-          printf '%s' "$ATTENDANCE_SERVICE_ACCOUNT" | npx wrangler secret put ATTENDANCE_WORKER_KEY --config wrangler.spv-auth.toml
+          printf '%s' "$ATTENDANCE_SERVICE_ACCOUNT" | npx wrangler secret put FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON --config wrangler.spv-auth.toml
 
       - name: Set production Ledger projector secrets
         env:
