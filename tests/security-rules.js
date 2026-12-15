@@ -207,9 +207,9 @@ assert(notificationValidateRule.includes("newData.child('id').val() === $nid") &
 assert(notificationWriteRule.includes("newData.child('id').val() === data.child('id').val()") &&
   notificationWriteRule.includes("newData.child('uid').val() === data.child('uid').val()"),
   'notification updates must preserve the original ID and owner');
-assert(notificationWriteRule.includes("newData.child('ts').isNumber()") &&
-  notificationWriteRule.includes("newData.child('read').isBoolean()") &&
-  notificationWriteRule.includes("announcement|system|operations"),
+assert(notificationValidateRule.includes("newData.child('ts').isNumber()") &&
+  notificationValidateRule.includes("newData.child('read').isBoolean()") &&
+  notificationValidateRule.includes("announcement|system|operations"),
   'notifications must use typed timestamps, read flags, and approved source values');
 assert(v13Rules.soppulse_announcements_v1['$id']['.validate'].includes("newData.child('id').val() === $id") &&
   v13Rules.soppulse_announcements_v1['$id']['.validate'].includes("newData.child('ts').isNumber()") &&
