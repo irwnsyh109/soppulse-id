@@ -200,9 +200,13 @@ assert(notificationWriteRule.includes("newData.child('source').val() === 'announ
 assert(notificationWriteRule.includes("newData.child('sourceId').val() === data.child('sourceId').val()") &&
   notificationWriteRule.includes("newData.child('read').val() === true"),
   'users may not alter notification content and may only mark their own existing notification as read');
-assert(notificationWriteRule.includes("newData.child('id').val() === $nid") &&
-  notificationWriteRule.includes("newData.child('uid').val() === $uid"),
+const notificationValidateRule=v13Rules.soppulse_notifications_v1['$uid']['$nid']['.validate'];
+assert(notificationValidateRule.includes("newData.child('id').val() === $nid") &&
+  notificationValidateRule.includes("newData.child('uid').val() === $uid"),
   'notification IDs and owners must match their Firebase path');
+assert(notificationWriteRule.includes("newData.child('id').val() === data.child('id').val()") &&
+  notificationWriteRule.includes("newData.child('uid').val() === data.child('uid').val()"),
+  'notification updates must preserve the original ID and owner');
 assert(notificationWriteRule.includes("newData.child('ts').isNumber()") &&
   notificationWriteRule.includes("newData.child('read').isBoolean()") &&
   notificationWriteRule.includes("announcement|system|operations"),
