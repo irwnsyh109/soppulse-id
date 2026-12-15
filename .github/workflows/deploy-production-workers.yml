@@ -32,6 +32,35 @@ jobs:
       - name: Install Wrangler
         run: npm install --global wrangler
 
+      - name: Diagnose production secret availability (no credential values printed)
+        env:
+          FB_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          ATTENDANCE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          names = ("FB_SERVICE_ACCOUNT", "ATTENDANCE_SERVICE_ACCOUNT")
+          parsed = {}
+          for name in names:
+              raw = os.environ.get(name, "")
+              print(f"{name}: present={'yes' if bool(raw) else 'no'}, characters={len(raw)}")
+              try:
+                  value = json.loads(raw) if raw else None
+                  valid = isinstance(value, dict)
+              except Exception:
+                  value, valid = None, False
+              print(f"{name}: valid_json_object={'yes' if valid else 'no'}")
+              if valid:
+                  parsed[name] = value
+          ledger = parsed.get("FB_SERVICE_ACCOUNT")
+          attendance = parsed.get("ATTENDANCE_SERVICE_ACCOUNT")
+          if ledger and attendance:
+              same_project = ledger.get("project_id") == attendance.get("project_id")
+              separate_accounts = ledger.get("client_email") != attendance.get("client_email")
+              print(f"service_accounts_same_project={'yes' if same_project else 'no'}")
+              print(f"service_accounts_separate={'yes' if separate_accounts else 'no'}")
+          PY
+
       - name: Validate production configuration
         env:
           CF_API_TOKEN: ${{ secrets.CF_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
