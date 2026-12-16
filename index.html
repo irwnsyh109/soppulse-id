@@ -1046,6 +1046,187 @@ body.sp-has-nav #soppulse-role-nav button[aria-current="page"]{color:#fff!import
  body.sp-has-nav #panel-spv{box-shadow:0 7px 22px rgba(20,36,61,.09)!important}
 }
 
+
+/* SOPPulse v13.2 — targeted QR, audit, timeline and report surfaces */
+/* QR quick actions: distinct, saturated actions with consistently white labels. */
+body.sp-has-nav #inbox-qr-actions{
+  display:flex;flex-wrap:wrap;align-items:stretch;gap:10px;
+  padding:14px!important;border:1px solid #d4deea!important;border-radius:16px!important;
+  background:linear-gradient(135deg,#f4f7fb 0%,#eaf0f7 100%)!important;
+}
+body.sp-has-nav #inbox-qr-actions button{
+  flex:1 1 150px;min-width:0;min-height:46px;padding:11px 14px!important;
+  border:1px solid transparent!important;border-radius:12px!important;
+  color:#fff!important;font-size:12px!important;font-weight:800!important;
+  line-height:1.35;box-shadow:0 3px 9px rgba(20,36,61,.12);
+}
+body.sp-has-nav #inbox-qr-actions button[onclick*="openGuestShareModal"]{
+  background:#a85b08!important;border-color:#914b05!important;color:#fff!important;
+}
+body.sp-has-nav #inbox-qr-actions button[onclick*="openShareEmployeeModal"]{
+  background:#17639a!important;border-color:#145681!important;color:#fff!important;
+}
+#share-employee-modal>div,#share-guest-modal>div{
+  background:#fff!important;color:#17243a!important;border:1px solid #d8e1ec!important;
+  box-shadow:0 24px 70px rgba(15,35,60,.24)!important;
+}
+#share-employee-modal>div>div:nth-of-type(2),
+#share-guest-modal>div>div:nth-of-type(2){
+  background:#f2f6fb!important;border:1px solid #d7e1ec!important;
+}
+#share-employee-modal #employee-qr-status,#share-guest-modal #guest-qr-status{
+  color:#43566f!important;font-weight:600!important;
+}
+#share-employee-modal input,#share-guest-modal input{
+  background:#f8fafc!important;color:#17243a!important;border:1px solid #bdcada!important;
+}
+#share-employee-modal label,#share-guest-modal label{color:#52647a!important}
+#share-employee-modal button,#share-guest-modal button{font-weight:800!important}
+
+/* Individual audit: clear white cards over a softly tinted audit workspace. */
+body.sp-has-nav #panel-spv .audit-accordion{
+  background:#fff!important;border:1px solid #d4deea!important;
+  box-shadow:0 4px 14px rgba(20,36,61,.055)!important;
+}
+body.sp-has-nav #panel-spv .audit-accordion>summary{
+  color:#17243a!important;background:#f2f5fa!important;
+}
+body.sp-has-nav #panel-spv .audit-accordion[open]>summary{
+  background:#eaf0f7!important;border-bottom:1px solid #d5dfeb!important;
+}
+body.sp-has-nav #panel-spv .audit-accordion>div>section,
+body.sp-has-nav #panel-spv #individual-audit-bars{
+  color:#263850!important;
+}
+body.sp-has-nav #panel-spv #individual-audit-bars>article{
+  background:#fff!important;border:1px solid #d5dfeb!important;
+  border-radius:14px!important;box-shadow:0 2px 8px rgba(20,36,61,.045)!important;
+}
+body.sp-has-nav #panel-spv #individual-audit-bars h4{color:#17243a!important;font-size:12px!important}
+body.sp-has-nav #panel-spv #individual-audit-bars article span,
+body.sp-has-nav #panel-spv #individual-audit-bars article label{color:#52647a!important}
+body.sp-has-nav #panel-spv #individual-audit-bars input[type="range"]{accent-color:#b4233c!important}
+body.sp-has-nav #panel-spv #individual-audit-bars input:not([type="range"]){
+  background:#fff!important;color:#17243a!important;border:1px solid #bdcada!important;
+}
+body.sp-has-nav #panel-spv #individual-audit-total{
+  display:inline-flex;min-width:54px;justify-content:center;align-items:center;
+  padding:4px 10px;border-radius:10px;background:#eef2f8!important;
+}
+body.sp-has-nav #panel-spv .individual-audit-history>article{
+  background:#f8fafd!important;border:1px solid #d5dfeb!important;
+  color:#263850!important;
+}
+body.sp-has-nav #panel-spv .individual-audit-history>article ul{color:#43566f!important}
+body.sp-has-nav #panel-spv .individual-audit-history>article b{color:#17243a!important}
+body.sp-has-nav #panel-spv #individual-audit-save-wrap button{
+  background:#56349a!important;color:#fff!important;border:1px solid #492b83!important;
+}
+body.sp-has-nav #panel-spv #individual-audit-bars .text-rose-700{color:#b42332!important}
+body.sp-has-nav #panel-spv #individual-audit-bars .text-emerald-700{color:#087443!important}
+
+/* Performance timeline: neutral canvas, bright cards, readable metadata. */
+body.sp-has-nav #panel-performance{background:#fff!important;color:#17243a!important}
+body.sp-has-nav #panel-performance>div:nth-child(2){background:#f5f7fb!important}
+body.sp-has-nav #panel-performance #performance-summary>div{
+  background:#fff!important;border:1px solid #d7e1ec!important;border-radius:14px!important;
+  box-shadow:0 2px 8px rgba(20,36,61,.04);
+}
+body.sp-has-nav #panel-performance #performance-summary>div p{color:#52647a!important}
+body.sp-has-nav #panel-performance #performance-summary>div p:last-child{font-weight:800}
+body.sp-has-nav #panel-performance #performance-events article>div{
+  background:#fff!important;border:1px solid #d7e1ec!important;border-radius:14px!important;
+  box-shadow:0 3px 10px rgba(20,36,61,.045)!important;
+}
+body.sp-has-nav #panel-performance #performance-events article b{color:#17243a!important}
+body.sp-has-nav #panel-performance #performance-events article p{color:#43566f!important;line-height:1.55}
+body.sp-has-nav #panel-performance #performance-events article time{color:#64748b!important}
+body.sp-has-nav #panel-performance #performance-score-summary{
+  padding:12px!important;border:1px solid #d7e1ec!important;border-radius:13px!important;
+  background:#fff!important;color:#263850!important;
+}
+body.sp-has-nav #panel-performance #performance-score-summary .border-t{border-color:#d7e1ec!important}
+body.sp-has-nav #panel-performance #performance-score-summary p{color:#52647a!important}
+body.sp-has-nav #panel-performance #performance-employee-picker select,
+body.sp-has-nav #panel-performance #performance-filter{
+  background:#fff!important;color:#17243a!important;border:1px solid #bdcada!important;
+}
+body.sp-has-nav #panel-performance #performance-data-note{
+  color:#52647a!important;background:#edf2f8!important;border:1px solid #d7e1ec!important;
+  border-radius:12px!important;
+}
+body.sp-has-nav #panel-performance .bg-indigo-50{
+  background:#edf3fa!important;border-color:#d4e0ee!important;
+}
+body.sp-has-nav #panel-performance .text-indigo-900{color:#203b5d!important}
+body.sp-has-nav #panel-performance .text-indigo-800{color:#31577f!important}
+
+/* Reports: make toolbar, audit log, ledger, nested summaries and tables distinct. */
+body.sp-has-nav #panel-analytics{background:#edf2f8!important}
+body.sp-has-nav #panel-analytics #report-tools,
+body.sp-has-nav #panel-analytics #report-audit-log,
+body.sp-has-nav #panel-analytics #report-team-ledger{
+  background:#fff!important;border:1px solid #d2ddea!important;border-radius:17px!important;
+  box-shadow:0 5px 16px rgba(20,36,61,.06)!important;color:#17243a!important;
+}
+body.sp-has-nav #panel-analytics #report-tools h3,
+body.sp-has-nav #panel-analytics #report-audit-log h3,
+body.sp-has-nav #panel-analytics #report-team-ledger h3,
+body.sp-has-nav #panel-analytics #report-team-ledger h4{color:#17243a!important}
+body.sp-has-nav #panel-analytics #report-tools p,
+body.sp-has-nav #panel-analytics #report-audit-log p,
+body.sp-has-nav #panel-analytics #report-team-ledger p{color:#52647a!important}
+body.sp-has-nav #panel-analytics #report-tools button,
+body.sp-has-nav #panel-analytics #report-audit-log button,
+body.sp-has-nav #panel-analytics #report-team-ledger button{
+  min-height:42px;border-radius:11px!important;font-weight:800!important;
+}
+body.sp-has-nav #panel-analytics #report-tools button[class*="bg-"],
+body.sp-has-nav #panel-analytics #report-team-ledger button[class*="bg-indigo-"]{color:#fff!important}
+body.sp-has-nav #panel-analytics #report-tools button:not([class*="bg-"]),
+body.sp-has-nav #panel-analytics #report-team-ledger button:not([class*="bg-"]){
+  background:#f3f6fa!important;color:#263850!important;border:1px solid #cbd7e5!important;
+}
+body.sp-has-nav #panel-analytics #report-audit-log article,
+body.sp-has-nav #panel-analytics #report-team-ledger-history>div{
+  background:#f7f9fc!important;border:1px solid #d7e1ec!important;border-radius:12px!important;
+  color:#263850!important;
+}
+body.sp-has-nav #panel-analytics #report-audit-log article b,
+body.sp-has-nav #panel-analytics #report-team-ledger-history b{color:#17243a!important}
+body.sp-has-nav #panel-analytics #report-audit-log article p,
+body.sp-has-nav #panel-analytics #report-team-ledger-history p{color:#43566f!important}
+body.sp-has-nav #panel-analytics #report-audit-log article time{color:#64748b!important}
+body.sp-has-nav #panel-analytics #report-team-ledger-summary>div{
+  background:#f4f7fb!important;border:1px solid #d7e1ec!important;border-radius:12px!important;
+  color:#17243a!important;
+}
+body.sp-has-nav #panel-analytics #report-team-ledger-summary :is(p,span,small){color:#52647a!important}
+body.sp-has-nav #panel-analytics #report-team-ledger>div.rounded-xl{
+  background:#eef3f9!important;border:1px solid #d4dfec!important;
+}
+body.sp-has-nav #panel-analytics #report-team-ledger>div.rounded-xl h4{color:#203b5d!important}
+body.sp-has-nav #panel-analytics #report-team-ledger>div.rounded-xl p{color:#52647a!important}
+body.sp-has-nav #panel-analytics #report-team-ledger-list{
+  background:#fff!important;border:1px solid #d7e1ec!important;border-radius:12px!important;
+}
+body.sp-has-nav #panel-analytics #report-team-ledger-list table{
+  color:#263850!important;background:#fff!important;
+}
+body.sp-has-nav #panel-analytics #report-team-ledger-list th{
+  background:#edf2f8!important;color:#344a64!important;font-weight:800!important;
+}
+body.sp-has-nav #panel-analytics #report-team-ledger-list td{
+  color:#43566f!important;border-color:#e1e8f0!important;
+}
+body.sp-has-nav #panel-analytics #report-team-ledger-status{color:#52647a!important}
+@media(max-width:767px){
+  body.sp-has-nav #inbox-qr-actions{padding:11px!important;gap:8px}
+  body.sp-has-nav #inbox-qr-actions button{flex-basis:calc(50% - 4px);font-size:11px!important;padding:10px 8px!important}
+  body.sp-has-nav #panel-performance #performance-events article>div{padding:12px!important}
+  body.sp-has-nav #panel-analytics #report-tools button{font-size:11px!important;white-space:normal}
+}
+
 </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
