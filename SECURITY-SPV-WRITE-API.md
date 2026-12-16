@@ -1,4 +1,6 @@
-# SOPPulse v0.9 — SPV Operational Write API Security Gate
+# SOPPulse v0.9 — Historical SPV Operational Write API Security Gate
+
+> **Historical design note — superseded by the v13 implementation.** Do not use the PIN-based state or optional-email/password description below as the current login contract. In v13, SPV login uses Firebase email/password, an authorized Firebase UID, and a server Session Lease; the PIN UI and PIN verifier have been removed. See `docs/SPV-SESSION-AND-WRITE-API.md` and `docs/SPV-SESSION-DEPLOYMENT.md` for the current architecture.
 
 Status: design and verification requirements only. No production endpoint is enabled by this document.
 
