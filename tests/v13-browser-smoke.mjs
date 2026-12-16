@@ -25,6 +25,21 @@ try {
     assert.ok(landingLayout.scrollWidth <= landingLayout.width + 1,
       viewport.label + ': landing must not overflow horizontally');
 
+    await page.locator('[data-role-action="spv"]').click();
+    await page.locator('#login-modal').waitFor({ state: 'visible', timeout: 5000 });
+    assert.equal(await page.locator('#login-modal').getAttribute('data-login-role'), 'spv',
+      viewport.label + ': SPV entry must open the shared SPV login flow');
+    assert.equal(await page.locator('#login-name').isVisible(), true,
+      viewport.label + ': SPV login must show the name field');
+    assert.equal(await page.locator('#login-email').isVisible(), true,
+      viewport.label + ': SPV login must show the email field');
+    assert.equal(await page.locator('#login-password').isVisible(), true,
+      viewport.label + ': SPV login must show the password field');
+    assert.equal(await page.locator('#login-modal input[type="password"]').count(), 1,
+      viewport.label + ': SPV login must not render a separate PIN field');
+    await page.locator('#login-modal button[onclick="closeLoginModal()"]').first().click();
+    await page.locator('#role-landing').waitFor({ state: 'visible', timeout: 5000 });
+
     await page.locator('[data-role-action="employee"]').click();
     await page.locator('#emp-gate').waitFor({ state: 'visible', timeout: 5000 });
     const employeeLayout = await page.evaluate(() => ({
@@ -36,7 +51,7 @@ try {
 
     await page.goto(baseUrl + '?role=spv&browser-smoke=' + viewport.label, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.locator('#role-landing').waitFor({ state: 'visible', timeout: 10000 });
-    assert.equal(await page.locator('#spv-pin-modal').isVisible(), false,
+    assert.equal(await page.locator('#login-modal').isVisible(), false,
       viewport.label + ': privileged role URL must never bypass the landing/login screen');
     assert.equal(new URL(page.url()).searchParams.has('role'), false,
       viewport.label + ': stale privileged role query must be cleared');
