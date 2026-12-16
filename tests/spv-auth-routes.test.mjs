@@ -24,6 +24,7 @@ const attendanceKeyPair=await webcrypto.subtle.generateKey(
 );
 const attendancePrivateKey=Buffer.from(await webcrypto.subtle.exportKey('pkcs8',attendanceKeyPair.privateKey)).toString('base64');
 const attendancePrivatePem='-----BEGIN PRIVATE KEY-----\n'+attendancePrivateKey.match(/.{1,64}/g).join('\n')+'\n-----END PRIVATE KEY-----';
+const attendancePrivatePemEscaped=attendancePrivatePem.replace(/\n/g,'\\n');
 const token=await makeToken();
 const originalFetch=globalThis.fetch;
 globalThis.fetch=async (url,init={})=>{
@@ -60,7 +61,7 @@ let activeQrToken='qr-token-employee-2026',attendanceWrites=0;
 const attendanceRecords=new Map();
 const env={
   FIREBASE_PROJECT_ID:projectId,FIREBASE_API_KEY:'test-api-key',LEDGER_PROJECTOR_TOKEN:'projector-test-secret',FIREBASE_DATABASE_URL:'https://soppulse-beta-12345-default-rtdb.firebaseio.com',
-  FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON:JSON.stringify({project_id:projectId,client_email:'attendance-test@soppulse-beta-12345.iam.gserviceaccount.com',private_key:attendancePrivatePem}),
+  FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON:JSON.stringify({project_id:projectId,client_email:'attendance-test@soppulse-beta-12345.iam.gserviceaccount.com',private_key:attendancePrivatePemEscaped}),
   SPV_UID_ALLOWLIST:'spv-user-12345678',ADMIN_UID_ALLOWLIST:'',
   APP_ORIGIN:'https://irwnsyh109.github.io',LEDGER_PROJECTOR_URL:'https://projector.example',
   OPERATIONAL_STORE:{
