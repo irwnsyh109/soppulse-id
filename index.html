@@ -1238,6 +1238,116 @@ body.sp-has-nav #panel-analytics #report-team-ledger-status{color:#52647a!import
 }
 #login-modal #login-submit-btn{color:#ffffff!important}
 
+/* SOPPulse contrast repair — employee attendance, exports and auth cancel labels. */
+/* Employee workspace: bright, readable content surface with a clear navy header. */
+body.sp-has-nav #panel-employee-att{
+  background:#f3f7fc!important;color:#17243a!important;border:1px solid #d5e0ed!important;
+}
+body.sp-has-nav #panel-employee-att>div:first-child{
+  background:linear-gradient(110deg,#14243d 0%,#1d426d 100%)!important;
+  border-color:rgba(255,255,255,.14)!important;
+}
+body.sp-has-nav #panel-employee-att>div:first-child :is(h2,p,span,strong){
+  color:#fff!important;
+}
+body.sp-has-nav #panel-employee-att>div:nth-child(2){
+  background:#f3f7fc!important;color:#17243a!important;
+}
+body.sp-has-nav #panel-employee-att :is(h2,h3,h4,p,label,small,span,strong,b,li){
+  color:#263850!important;
+}
+body.sp-has-nav #panel-employee-att #emp-self-card,
+body.sp-has-nav #panel-employee-att [data-emp-sec]{
+  border-color:#d5e0ed!important;
+}
+body.sp-has-nav #panel-employee-att #emp-self-card{
+  background:#fff!important;color:#17243a!important;box-shadow:0 3px 12px rgba(20,36,61,.06)!important;
+}
+body.sp-has-nav #panel-employee-att #emp-self-card *{color:#263850!important}
+body.sp-has-nav #panel-employee-att button{
+  font-weight:800!important;opacity:1!important;
+}
+body.sp-has-nav #panel-employee-att button[onclick="doLogout()"]{
+  background:#c93648!important;border:1px solid #b52c3d!important;color:#fff!important;
+}
+body.sp-has-nav #panel-employee-att button[onclick="setMode('performance')"]{
+  background:#245a91!important;border:1px solid #1e4c7b!important;color:#fff!important;
+}
+body.sp-has-nav #panel-employee-att button[onclick^="submitSelfRequest('permit'"]{
+  background:#fff3d6!important;border:1px solid #e5b64e!important;color:#744600!important;
+}
+body.sp-has-nav #panel-employee-att button[onclick^="submitSelfRequest('sick'"]{
+  background:#fff0f1!important;border:1px solid #e7a1a8!important;color:#9b2635!important;
+}
+body.sp-has-nav #panel-employee-att button[onclick^="submitSelfRequest('leave'"]{
+  background:#eaf4ff!important;border:1px solid #9fc5ed!important;color:#174d7e!important;
+}
+body.sp-has-nav #panel-employee-att button[onclick^="submitSelfRequest('audit-clarify'"]{
+  background:#e6f7f5!important;border:1px solid #8bcfc5!important;color:#12645c!important;
+}
+body.sp-has-nav #panel-employee-att button[onclick^="submitSelfRequest('point-appeal'"]{
+  background:#fff1e5!important;border:1px solid #e9b184!important;color:#88410d!important;
+}
+body.sp-has-nav #panel-employee-att button[onclick^="submitSelfRequest('recheck'"]{
+  background:#f1edff!important;border:1px solid #b9a9ed!important;color:#503b91!important;
+}
+body.sp-has-nav #panel-employee-att #emp-self-requests>div{
+  background:#fff!important;border:1px solid #d8e2ee!important;border-radius:12px!important;
+  color:#263850!important;
+}
+body.sp-has-nav #panel-employee-att #emp-self-requests :is(p,span,strong,b,small){color:#344a64!important}
+
+/* CSV / export surfaces: white cards, dark copy, strong action buttons. */
+body.sp-has-nav #panel-analytics #report-tools,
+body.sp-has-nav #panel-analytics #report-audit-log,
+body.sp-has-nav #panel-analytics #report-team-ledger,
+body.sp-has-nav #v18-history-panel{
+  background:#fff!important;color:#17243a!important;border:1px solid #d5dfeb!important;
+}
+body.sp-has-nav #panel-analytics #report-tools :is(h3,p),
+body.sp-has-nav #panel-analytics #report-audit-log :is(h3,p),
+body.sp-has-nav #panel-analytics #report-team-ledger :is(h3,h4,p),
+body.sp-has-nav #v18-history-panel :is(h2,h3,h4,p,label,span,b,strong,th,td){
+  color:#263850!important;
+}
+body.sp-has-nav #panel-analytics #report-tools button[onclick*="Csv"],
+body.sp-has-nav #panel-analytics #report-team-ledger button[onclick*="Csv"],
+body.sp-has-nav #panel-analytics #report-tools button[onclick*="csv"],
+body.sp-has-nav #panel-analytics #report-team-ledger button[onclick*="csv"],
+body.sp-has-nav #v18-history-panel #v18-export-csv{
+  background:#176b52!important;border:1px solid #125840!important;color:#fff!important;
+  -webkit-text-fill-color:#fff!important;font-weight:800!important;
+}
+body.sp-has-nav #panel-analytics #report-tools button[onclick*="Json"],
+body.sp-has-nav #panel-analytics #report-tools button[onclick*="json"],
+body.sp-has-nav #v18-history-panel #v18-export-pdf{
+  background:#244d7d!important;border:1px solid #1c3e65!important;color:#fff!important;
+  -webkit-text-fill-color:#fff!important;font-weight:800!important;
+}
+body.sp-has-nav #panel-analytics #report-team-ledger button:not([onclick*="Csv"]){
+  color:#263850!important;
+}
+body.sp-has-nav #v18-history-panel>div:first-child{
+  background:linear-gradient(110deg,#14243d 0%,#1d426d 100%)!important;color:#fff!important;
+}
+body.sp-has-nav #v18-history-panel>div:first-child :is(h2,p,span,b){color:#fff!important}
+body.sp-has-nav #v18-history-panel .bg-slate-50,
+body.sp-has-nav #v18-history-panel .bg-indigo-50,
+body.sp-has-nav #v18-history-panel .bg-amber-50{
+  background:#f3f7fc!important;color:#263850!important;
+}
+body.sp-has-nav #v18-history-panel button:not([id="v18-export-csv"]):not([id="v18-export-pdf"]){
+  color:#263850!important;
+}
+
+/* Auth dialogs: explicit high-specificity white label for Batal (not the X control). */
+html body #spv-pin-modal button[onclick="closePinModal()"]:not(.w-8),
+html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8){
+  color:#fff!important;-webkit-text-fill-color:#fff!important;
+  opacity:1!important;text-shadow:0 1px 2px rgba(0,0,0,.22)!important;
+}
+
+
 </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
