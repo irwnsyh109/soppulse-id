@@ -111,6 +111,21 @@ jobs:
               return value
           ledger = service_account("FB_SERVICE_ACCOUNT")
           attendance = service_account("ATTENDANCE_SERVICE_ACCOUNT")
+          # Validate the actual attendance key cryptographically; never print its contents.
+          import subprocess, tempfile
+          slash = chr(92)
+          key = attendance["private_key"].replace(slash + "r" + slash + "n", "\n").replace(slash + "n", "\n").replace(slash + "r", "")
+          with tempfile.NamedTemporaryFile(mode="w", delete=True) as key_file:
+              os.chmod(key_file.name, 0o600)
+              key_file.write(key)
+              key_file.flush()
+              check = subprocess.run(["openssl", "pkey", "-in", key_file.name, "-check", "-noout"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+              if check.returncode != 0:
+                  raise SystemExit("ATTENDANCE_SERVICE_ACCOUNT private_key is not a valid PKCS#8 key. Replace GitHub secret ATTENDANCE_WORKER_KEY with the original downloaded Firebase service-account JSON.")
+              pub = subprocess.run(["openssl", "pkey", "-in", key_file.name, "-pubout", "-out", os.devnull], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+              if pub.returncode != 0:
+                  raise SystemExit("ATTENDANCE_SERVICE_ACCOUNT private_key could not be parsed. Replace GitHub secret ATTENDANCE_WORKER_KEY.")
+          print("Attendance private key cryptographic validation: passed.")
           if ledger["client_email"] == attendance["client_email"]:
               raise SystemExit("Attendance and Ledger must use separate service accounts")
           spv = {x.strip() for x in os.environ["SPV_UIDS"].split(",") if x.strip()}
