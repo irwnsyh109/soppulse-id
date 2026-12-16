@@ -210,8 +210,8 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
   #report-team-ledger-list table { min-width:480px; }
   #guest-checkin-btn { display:none !important; }
   #panel-spv,#panel-employee-att,#panel-performance,#panel-monthly,#panel-roster,#panel-analytics,#panel-admin-settings { border-radius:16px; }
-  #employee-modal,#spv-pin-modal,#login-modal { align-items:flex-end !important; padding:8px !important; }
-  #employee-modal > div,#spv-pin-modal > div,#login-modal > div {
+  #employee-modal,#login-modal,#login-modal { align-items:flex-end !important; padding:8px !important; }
+  #employee-modal > div,#login-modal > div,#login-modal > div {
     width:100% !important;
     max-width:none !important;
     max-height:min(88dvh,760px) !important;
@@ -596,9 +596,9 @@ body{background:#081329;color:#e8efff}
 .sp-role-choice span{font-size:20px;color:#9cc9ff}.sp-role-choice strong{font-size:12px}.sp-role-choice:hover,.sp-role-choice:focus-visible{transform:translateY(-2px);background:rgba(43,93,180,.38);border-color:rgba(117,181,255,.62)}.sp-role-choice.is-primary{background:linear-gradient(120deg,rgba(20,132,255,.65),rgba(90,67,229,.62));border-color:rgba(139,194,255,.6);box-shadow:0 10px 28px rgba(22,90,220,.22)}
 .sp-login-hint{display:flex;align-items:center;gap:12px;padding:13px 14px;border:1px solid rgba(205,223,255,.2);border-radius:16px;background:rgba(8,22,54,.32);color:#d9e8ff}.sp-login-hint>span{width:38px;height:38px;display:grid;place-items:center;border-radius:12px;background:rgba(47,132,255,.22);color:#8dcaff}.sp-login-hint strong{font-size:12px}.sp-login-hint p{margin-top:3px;color:#aebed8;font-size:11px;line-height:1.5}
 /* Functional auth dialogs inherit the same glass language */
-#spv-pin-modal>div,#login-modal>div,#employee-modal>div,#confirm-modal>div,#share-employee-modal>div{background:rgba(12,25,55,.96)!important;color:#e8efff!important;border:1px solid rgba(169,196,245,.25)!important;box-shadow:0 24px 80px rgba(0,0,0,.45)!important;backdrop-filter:blur(22px)}
-#spv-pin-modal h3,#login-modal h3,#confirm-modal h3{color:#f4f7ff!important}#spv-pin-modal p,#login-modal p,#confirm-modal p{color:#b4c3dd!important}
-#spv-pin-modal input,#login-modal input,#employee-modal input,#employee-modal select,#employee-modal textarea{background:rgba(235,243,255,.96)!important;color:#12213e!important;border-color:rgba(164,190,235,.45)!important}
+#login-modal>div,#login-modal>div,#employee-modal>div,#confirm-modal>div,#share-employee-modal>div{background:rgba(12,25,55,.96)!important;color:#e8efff!important;border:1px solid rgba(169,196,245,.25)!important;box-shadow:0 24px 80px rgba(0,0,0,.45)!important;backdrop-filter:blur(22px)}
+#login-modal h3,#login-modal h3,#confirm-modal h3{color:#f4f7ff!important}#login-modal p,#login-modal p,#confirm-modal p{color:#b4c3dd!important}
+#login-modal input,#login-modal input,#employee-modal input,#employee-modal select,#employee-modal textarea{background:rgba(235,243,255,.96)!important;color:#12213e!important;border-color:rgba(164,190,235,.45)!important}
 /* App shell: translucent command rail + layered retail workspace */
 body.sp-has-nav{background:linear-gradient(130deg,rgba(6,15,37,.94),rgba(13,29,65,.9)),url('https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=2200&q=80') center/cover fixed;background-attachment:fixed}
 body.sp-has-nav header{position:sticky;top:0;background:rgba(7,17,42,.84)!important;border-bottom:1px solid rgba(164,190,235,.17);box-shadow:0 12px 36px rgba(0,0,0,.2);backdrop-filter:blur(24px)}
@@ -782,8 +782,8 @@ body.sp-has-nav #panel-analytics>.analytics-heading{background:#f3f4f6!important
 body.sp-has-nav #panel-spv>div:first-child *,
 body.sp-has-nav #panel-performance>div:first-child *,
 body.sp-has-nav #panel-analytics>.analytics-heading *{color:#111111!important}
-#login-modal>div,#spv-pin-modal>div{font-family:Inter,Arial,sans-serif!important}
-#login-modal button,#spv-pin-modal button{color:#111111!important}
+#login-modal>div,#login-modal>div{font-family:Inter,Arial,sans-serif!important}
+#login-modal button,#login-modal button{color:#111111!important}
 
 
 /* SOPPulse premium enterprise dashboard — navy + warm porcelain */
@@ -1229,11 +1229,11 @@ body.sp-has-nav #panel-analytics #report-team-ledger-status{color:#52647a!import
 
 
 /* SOPPulse v13.3 — auth modal action label contrast; text-only adjustment. */
-#spv-pin-modal button[onclick="closePinModal()"]:not(.w-8),
+#login-modal button[onclick="closeLoginModal()"]:not(.w-8),
 #login-modal button[onclick="closeLoginModal()"]:not(.w-8){
   color:#ffffff!important;
 }
-#spv-pin-modal button[onclick="verifySpvPin()"]{
+#login-modal button[onclick="doLogin()"]{
   color:#ffffff!important;
 }
 #login-modal #login-submit-btn{color:#ffffff!important}
@@ -1341,7 +1341,7 @@ body.sp-has-nav #v18-history-panel button:not(#v18-export-csv):not(#v18-export-p
 }
 
 /* Auth dialogs: explicit high-specificity white label for Batal (not the X control). */
-html body #spv-pin-modal button[onclick="closePinModal()"]:not(.w-8),
+html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8),
 html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8){
   color:#fff!important;-webkit-text-fill-color:#fff!important;
   opacity:1!important;text-shadow:0 1px 2px rgba(0,0,0,.22)!important;
@@ -1480,7 +1480,7 @@ html body.sp-has-nav #v18-history-panel #v18-event-rows *,
 html body.sp-has-nav #v18-history-panel #v18-audit-rows *{color:#263850!important}
 
 /* Cancel buttons: white text needs a dark button surface to remain readable. */
-html body #spv-pin-modal button[onclick="closePinModal()"]:not(.w-8),
+html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8),
 html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8){
   background:#24466e!important;border:1px solid #1d3a5d!important;
   color:#fff!important;-webkit-text-fill-color:#fff!important;
@@ -1511,23 +1511,23 @@ html body.sp-has-nav #panel-roster .attendance-summary-badge.is-pending{
 html body.sp-has-nav #panel-roster #roster-summary{
   display:flex!important;flex-wrap:wrap!important;gap:8px!important;align-items:center!important;
 }
-html body #spv-pin-modal button[onclick="closePinModal()"]:not(.w-8),
+html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8),
 html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8){
   background:#52657d!important;border:1px solid #40536b!important;
   color:#fff!important;-webkit-text-fill-color:#fff!important;
   box-shadow:0 2px 6px rgba(15,23,42,.12)!important;
 }
-html body #spv-pin-modal button[onclick="verifySpvPin()"],
+html body #login-modal button[onclick="doLogin()"],
 html body #login-modal #login-submit-btn{
   background:#245fbd!important;border:1px solid #1d4f9f!important;
   color:#fff!important;-webkit-text-fill-color:#fff!important;
   box-shadow:0 2px 7px rgba(36,95,189,.22)!important;
 }
-html body #spv-pin-modal button[onclick="verifySpvPin()"]:hover,
+html body #login-modal button[onclick="doLogin()"]:hover,
 html body #login-modal #login-submit-btn:hover{
   background:#1d4f9f!important;
 }
-html body #spv-pin-modal button[onclick="closePinModal()"]:not(.w-8):hover,
+html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover,
 html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
   background:#40536b!important;
 }
@@ -1975,38 +1975,19 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
   </div>
 </div>
 
-<div id="spv-pin-modal" class="fixed inset-0 z-[150] hidden items-center justify-center bg-slate-900/70 modal-backdrop p-4">
+<div id="login-modal" data-login-role="admin" class="fixed inset-0 z-[150] hidden items-center justify-center bg-slate-900/70 modal-backdrop p-4">
   <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 p-5 sm:p-6 space-y-3">
     <div class="flex items-start justify-between">
-      <div><span class="px-2 py-0.5 text-[11px] font-bold rounded bg-amber-100 text-amber-800">OTORISASI SPV</span><h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">Login SPV</h3></div>
-      <button onclick="closePinModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold shrink-0">✕</button>
-    </div>
-    <input type="text" id="spv-name-input" maxlength="40" placeholder="Nama SPV" class="w-full px-3.5 py-3 text-sm rounded-xl border border-slate-300 outline-none" />
-    <input type="password" id="spv-pin-input" maxlength="8" onkeydown="if(event.key==='Enter')verifySpvPin()" placeholder="PIN" class="w-full px-3.5 py-3 text-center tracking-widest font-mono text-base font-bold rounded-xl border border-slate-300 outline-none" />
-    <div id="spv-fb-fields" class="hidden space-y-2 pt-1">
-      <input type="email" id="spv-fb-email" placeholder="Email SPV" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
-      <input type="password" id="spv-fb-pass" placeholder="Password" onkeydown="if(event.key==='Enter')verifySpvPin()" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
-    </div>
-    <div id="spv-pin-lock-msg" class="text-[11px] text-rose-600 text-center hidden"></div>
-    <div class="flex items-center gap-2">
-      <button onclick="closePinModal()" class="flex-1 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700">Batal</button>
-      <button onclick="verifySpvPin()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Buka</button>
-    </div>
-  </div>
-</div>
-
-<div id="login-modal" class="fixed inset-0 z-[150] hidden items-center justify-center bg-slate-900/70 modal-backdrop p-4">
-  <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 p-5 sm:p-6 space-y-3">
-    <div class="flex items-start justify-between">
-      <div><span id="login-modal-badge" class="px-2 py-0.5 text-[11px] font-bold rounded bg-emerald-100 text-emerald-800">LOGIN ADMIN</span><h3 id="login-modal-title" class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">Akun Firebase Admin</h3><p id="login-modal-help" class="mt-1 text-[11px] text-slate-500">Hanya UID yang terdaftar di soppulse_admins yang dapat masuk.</p></div>
+      <div><span id="login-modal-badge" class="px-2 py-0.5 text-[11px] font-bold rounded bg-emerald-100 text-emerald-800">LOGIN ADMIN</span><h3 id="login-modal-title" class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">Akun Firebase Admin</h3><p id="login-modal-help" class="mt-1 text-[11px] text-slate-500">Hanya UID yang terdaftar sebagai Admin yang dapat masuk.</p></div>
       <button onclick="closeLoginModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold shrink-0">✕</button>
     </div>
-    <input type="email" id="login-email" placeholder="Email Admin" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
-    <input type="password" id="login-password" placeholder="Password" onkeydown="if(event.key==='Enter')doLogin()" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
+    <div id="login-name-wrap" class="hidden"><input type="text" id="login-name" maxlength="40" autocomplete="name" placeholder="Nama SPV" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" /></div>
+    <input type="email" id="login-email" autocomplete="username" placeholder="Email Admin" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
+    <input type="password" id="login-password" autocomplete="current-password" placeholder="Password" onkeydown="if(event.key==='Enter')doLogin()" class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-300 outline-none" />
     <div id="login-error" class="text-[11px] text-rose-600 hidden"></div>
     <div class="flex items-center gap-2">
       <button onclick="closeLoginModal()" class="flex-1 py-2.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-semibold text-slate-700">Batal</button>
-      <button id="login-submit-btn" onclick="doLogin()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-60">Login</button>
+      <button id="login-submit-btn" onclick="doLogin()" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold disabled:opacity-60">Masuk</button>
     </div>
   </div>
 </div>
@@ -2100,8 +2081,6 @@ const LS_REQUESTS = day => LS + 'req_' + day;
 const LS_APPEALS = day => LS + 'appeal_' + day;
 const LS_SPV_AUTH = LS + 'spv_authed';
 const LS_ADMIN_AUTH = LS + 'admin_direct_authed';
-const LS_PIN_ATTEMPTS = LS + 'pin_attempts';
-const LS_PIN_LOCK = LS + 'pin_lock';
 const LS_EMP_TOKEN = LS + 'emp_token_';
 const LS_EMP_IDENTITY = LS + 'emp_identity';
 const LS_FB_CONFIG = LS + 'fb_config';
@@ -2109,8 +2088,8 @@ const DEFAULT_SPV_AUTH_API_URL = 'https://soppulse-spv-auth.soppulse.workers.dev
 const LS_ADMIN_UID = LS + 'admin_uid_verified'; // hanya UID (bukan kredensial) untuk menjaga status admin saat offline
 const LS_EMP_HASH = id => LS + 'hash_' + id;
 const LS_EMP_IDS = LS + 'employee_ids';
-const LS_SPV_PIN_HASH = LS + 'spv_pin_hash';
 const LS_GUEST_LOG = LS + 'guest_log_';
+try { localStorage.removeItem(LS + 'pin_attempts'); localStorage.removeItem(LS + 'pin_lock'); localStorage.removeItem(LS + 'spv_pin_hash'); } catch(_) {}
 
 /* ---------- Firebase paths ---------- */
 const ROOT = 'soppulse_v11';
@@ -2132,8 +2111,6 @@ let personalNotifications = {}; let notificationCenterOpen = false; let notifica
 const EMP_EMAIL_DOMAIN = 'karyawan.soppulse.app';
 
 /* ---------- constants ---------- */
-const SPV_PIN_MAX_ATTEMPTS = 5;
-const SPV_PIN_LOCK_MS = 60000;
 const LB_PER_PAGE = 20;
 const MONTHLY_PER_PAGE = 20;
 const DEPARTMENTS = ['Kasir','Display','Gudang','Admin','Layanan'];
@@ -2335,7 +2312,7 @@ let dbConnected = false, serverEmpIds = new Set();
 /* v12.1: status autentikasi & koneksi Firebase (satu sumber kebenaran) */
 let authPhase = 'out';          // out | checking | admin | not-admin | error
 let authReason = '', authKnown = false, adminProvisional = false;
-let authBusy = false, authBusyKind = '', spvPinBusy = false;
+let authBusy = false, authBusyKind = '';
 let empIdleTimer = null, empLastActivity = Date.now(), empHiddenAt = 0;
 let dbConnecting = false, dbAccess = 'unknown', dbReason = ''; // dbAccess: unknown | ok | denied | error
 let connRef = null, connTimer = null, anonTimer = null, anonBlocked = false, authFallbackTimer = null;
@@ -2680,15 +2657,6 @@ function closeConfirm(ok) {
   if (confirmResolver) { confirmResolver(!!ok); confirmResolver = null; }
 }
 
-/* ---------- PIN SPV FIXED IN APP ---------- */
-
-// UBAH PIN DI SINI
-const SPV_MASTER_PIN = '081096';
-
-async function checkSpvPin(pin) {
-  return String(pin) === SPV_MASTER_PIN;
-}
-
 /* ---------- role / navigation ---------- */
 function showRoleLanding(show = true) { $('role-landing')?.classList.toggle('hidden', !show); }
 function safeRoleUrl(role) {
@@ -2720,7 +2688,7 @@ function enterAsSpv() {
   $('emp-gate')?.classList.add('hidden');
   showRoleLanding(false);
   document.body.classList.remove('guest-only');
-  requestSpvAccess('spv');
+  requestSpvLogin('spv');
 }
 
 function enterAsAdmin() {
@@ -2764,7 +2732,7 @@ function detectRole() {
   if (role === 'spv') {
     userRole = 'spv'; isSpvUnlocked = false; currentMode = 'spv'; adminDirectSession = false;
     showRoleLanding(false);
-    setTimeout(() => { if (!isSpvUnlocked) requestSpvAccess('spv'); }, 150);
+    setTimeout(() => { if (!isSpvUnlocked) requestSpvLogin('spv'); }, 150);
     return;
   }
   if (adminAuthenticated) {
@@ -2782,96 +2750,14 @@ function detectRole() {
   showRoleLanding(true);
 }
 
-function requestSpvAccess(mode = 'spv') {
-  pendingSpvMode = mode; isSpvUnlocked = false;
-  const modal = $('spv-pin-modal');
-  if ($('spv-name-input')) $('spv-name-input').value = '';
-  if ($('spv-pin-input')) $('spv-pin-input').value = '';
-  $('spv-fb-fields')?.classList.toggle('hidden', !firebaseAuth);
-  $('spv-pin-lock-msg')?.classList.add('hidden');
-  modal?.classList.remove('hidden'); modal?.classList.add('flex');
-  setTimeout(() => $('spv-name-input')?.focus(), 80);
-}
-
-function closePinModal() {
-  $('spv-pin-modal')?.classList.add('hidden');
-  $('spv-pin-modal')?.classList.remove('flex');
-  if (!isSpvUnlocked) { userRole = null; showRoleLanding(true); }
-}
-
-function spvPinLockedUntil() {
-  const until = Number(localStorage.getItem(LS_PIN_LOCK) || 0);
-  return until > Date.now() ? until : 0;
-}
-function bumpSpvPinAttempt() {
-  let n = Number(localStorage.getItem(LS_PIN_ATTEMPTS) || 0) + 1;
-  if (n >= SPV_PIN_MAX_ATTEMPTS) {
-    localStorage.setItem(LS_PIN_LOCK, String(Date.now() + SPV_PIN_LOCK_MS));
-    localStorage.setItem(LS_PIN_ATTEMPTS, '0');
-  } else {
-    localStorage.setItem(LS_PIN_ATTEMPTS, String(n));
-  }
-}
-function resetSpvPinAttempts() {
-  localStorage.removeItem(LS_PIN_ATTEMPTS);
-  localStorage.removeItem(LS_PIN_LOCK);
-}
-
-async function verifySpvPin() {
-  if (spvPinBusy) return;
-  spvPinBusy = true;
-  try {
-    const msg = $('spv-pin-lock-msg');
-    const lockedUntil = spvPinLockedUntil();
-    if (lockedUntil) {
-      msg.textContent = `Terkunci. Coba lagi dalam ${Math.ceil((lockedUntil - Date.now()) / 1000)} detik.`;
-      msg.classList.remove('hidden'); return;
-    }
-    const name = ($('spv-name-input')?.value || '').trim();
-    if (name.length < 2) { msg.textContent = 'Nama SPV wajib diisi (min 2 karakter).'; msg.classList.remove('hidden'); return; }
-    const val = ($('spv-pin-input')?.value || '').trim();
-    const fbEmail = ($('spv-fb-email')?.value || '').trim(), fbPass = $('spv-fb-pass')?.value || '';
-    if (!firebaseAuth || !firebaseDb) {
-      msg.textContent = 'Firebase Auth dan Realtime Database wajib dikonfigurasi sebelum SPV dapat masuk.';
-      msg.classList.remove('hidden'); return;
-    }
-    if (!spvLeaseApiUrl()) {
-      msg.textContent = 'Koneksi SPV belum disiapkan Admin. Hubungi Admin untuk menyelesaikan pengaturan server satu kali.';
-      msg.classList.remove('hidden'); return;
-    }
-    if (!fbEmail || !fbPass) {
-      msg.textContent = 'Email dan password Firebase SPV wajib diisi.';
-      msg.classList.remove('hidden'); return;
-    }
-    adminDirectSession = false;
-    try { sessionStorage.removeItem(LS_ADMIN_AUTH); } catch(_) {}
-    const ok = await checkSpvPin(val);
-    if (!ok) {
-      bumpSpvPinAttempt();
-      showToast('PIN salah.', 'warning');
-      const input = $('spv-pin-input');
-      if (input) { input.value = ''; input.classList.add('shake'); setTimeout(() => input.classList.remove('shake'), 400); input.focus(); }
-      return;
-    }
-    resetSpvPinAttempts();
-    spvName = name.slice(0, 40);
-    const r = await signInAdminWithEmail(fbEmail, fbPass);
-    if (!r.ok || !isAdminSession || !spvLease) {
-      msg.textContent = 'Login SPV ditolak: ' + (r.reason || authReason || 'Session Lease belum aktif.');
-      msg.classList.remove('hidden'); return;
-    }
-    isSpvUnlocked = true; userRole = 'spv'; adminDirectSession = false;
-    try { sessionStorage.removeItem(LS_ADMIN_AUTH); sessionStorage.setItem(LS_SPV_AUTH, 'true'); localStorage.setItem(LS + 'spv_name', spvName); } catch(_) {}
-    safeRoleUrl('spv');
-    if ($('spv-fb-pass')) $('spv-fb-pass').value = '';
-    closePinModal(); unlockSpvRole();
-    addLog('LOGIN_SPV', spvName, 'Firebase Auth + Session Lease aktif');
-    showToast('Selamat datang, ' + spvName + '. Sesi perangkat ini aktif.', 'success');
-  } finally { spvPinBusy = false; }
+function requestSpvLogin(mode = 'spv') {
+  pendingSpvMode = mode || 'spv';
+  isSpvUnlocked = false;
+  openLoginModal('spv');
 }
 
 function unlockSpvRole() {
-  if (!isSpvUnlocked) { requestSpvAccess(pendingSpvMode || 'split'); return; }
+  if (!isSpvUnlocked) { requestSpvLogin(pendingSpvMode || 'split'); return; }
   userRole = 'spv';
   safeRoleUrl('spv');
   currentMode = pendingSpvMode || 'spv';
@@ -2964,8 +2850,8 @@ function setMode(mode) {
     showToast('Menu Admin memerlukan sesi Admin Firebase yang terverifikasi.','warning'); return;
   }
   if (userRole === 'guest' && !guestModes.includes(mode)) { showToast('Mode pengunjung hanya dapat melihat leaderboard demo.', 'info'); return; }
-  if (userRole === 'employee' && !employeeModes.includes(mode)) { requestSpvAccess(mode); return; }
-  if (mode === 'admin-settings' && !(userRole === 'spv' && isSpvUnlocked && isAdminRole())) { requestSpvAccess(mode); return; }
+  if (userRole === 'employee' && !employeeModes.includes(mode)) { requestSpvLogin(mode); return; }
+  if (mode === 'admin-settings' && !(userRole === 'spv' && isSpvUnlocked && isAdminRole())) { requestSpvLogin(mode); return; }
   spViewOverride = adminMode ? mode : '';
   currentMode = adminMode ? ADMIN_NAV_TARGETS[mode] : mode;
   document.body.dataset.soppulseMode = mode;
@@ -6287,25 +6173,39 @@ function attachAuthObserver() {
 /* ---------- firebase login modal ---------- */
 function openLoginModal(mode = 'admin') {
   if (authBusy) return;
-  const isAdminLogin = mode !== 'spv';
-  const badge = $('login-modal-badge'), title = $('login-modal-title'), help = $('login-modal-help'), email = $('login-email');
-  if (badge) { badge.textContent = isAdminLogin ? 'LOGIN ADMIN' : 'LOGIN SPV'; badge.className = 'px-2 py-0.5 text-[11px] font-bold rounded ' + (isAdminLogin ? 'bg-emerald-100 text-emerald-800' : 'bg-indigo-100 text-indigo-800'); }
-  if (title) title.textContent = isAdminLogin ? 'Akun Firebase Admin' : 'Akun Firebase SPV';
-  if (help) help.textContent = isAdminLogin ? 'Dashboard Admin memerlukan UID di soppulse_admins; akses operasional juga memerlukan Worker ADMIN_UID_ALLOWLIST.' : 'UID SPV harus terdaftar di Worker SPV_UID_ALLOWLIST dan soppulse_spv_uids/{uid} = true di Firebase.';
-  if (email) email.placeholder = isAdminLogin ? 'Email Admin' : 'Email SPV';
+  const isSpvLogin = mode === 'spv';
+  const modal = $('login-modal');
+  const badge = $('login-modal-badge'), title = $('login-modal-title'), help = $('login-modal-help');
+  const email = $('login-email'), nameWrap = $('login-name-wrap'), submit = $('login-submit-btn');
+  if (modal) modal.dataset.loginRole = isSpvLogin ? 'spv' : 'admin';
+  if (badge) {
+    badge.textContent = isSpvLogin ? 'LOGIN SPV' : 'LOGIN ADMIN';
+    badge.className = 'px-2 py-0.5 text-[11px] font-bold rounded ' + (isSpvLogin ? 'bg-indigo-100 text-indigo-800' : 'bg-emerald-100 text-emerald-800');
+  }
+  if (title) title.textContent = isSpvLogin ? 'Masuk sebagai SPV' : 'Akun Firebase Admin';
+  if (help) help.textContent = isSpvLogin
+    ? 'Gunakan akun Firebase yang UID-nya sudah terdaftar sebagai SPV. Session Lease tetap wajib aktif.'
+    : 'Dashboard Admin memerlukan UID terdaftar sebagai Admin dan otorisasi Worker.';
+  if (email) { email.placeholder = isSpvLogin ? 'Email SPV' : 'Email Admin'; email.value = ''; }
+  if (nameWrap) nameWrap.classList.toggle('hidden', !isSpvLogin);
+  if ($('login-name')) $('login-name').value = '';
+  if ($('login-password')) $('login-password').value = '';
+  if (submit) submit.textContent = 'Masuk';
   const err = $('login-error'); if (err) { err.textContent = ''; err.classList.add('hidden'); }
-  $('login-modal')?.classList.remove('hidden'); $('login-modal')?.classList.add('flex');
+  modal?.classList.remove('hidden'); modal?.classList.add('flex');
+  setTimeout(() => (isSpvLogin ? $('login-name') : $('login-email'))?.focus(), 80);
 }
 function closeLoginModal(returnToLanding = true) {
   $('login-modal')?.classList.add('hidden'); $('login-modal')?.classList.remove('flex');
   if ($('login-password')) $('login-password').value = '';
   if ($('login-email')) $('login-email').value = '';
+  if ($('login-name')) $('login-name').value = '';
   const err = $('login-error'); if (err) { err.textContent = ''; err.classList.add('hidden'); }
   if (!returnToLanding) return;
-  const activeAdminAuth = !!(firebaseAuth?.currentUser && !firebaseAuth.currentUser.isAnonymous && authRole === 'admin');
+  const activePrivilegedAuth = !!(firebaseAuth?.currentUser && !firebaseAuth.currentUser.isAnonymous && isAdminSession);
   adminDirectSession = false;
-  try { sessionStorage.removeItem(LS_ADMIN_AUTH); } catch(_) {}
-  if (activeAdminAuth) firebaseAuth.signOut().catch(e => console.warn('Admin sign-out after closing login:', e));
+  try { sessionStorage.removeItem(LS_ADMIN_AUTH); sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
+  if (activePrivilegedAuth) firebaseAuth.signOut().catch(e => console.warn('Privileged sign-out after closing login:', e));
   isAdminSession = false; authRole = null;
   userRole = null; currentMode = null; isSpvUnlocked = false; spViewOverride = null;
   $('guest-app')?.classList.add('hidden'); $('emp-gate')?.classList.add('hidden');
@@ -6313,28 +6213,65 @@ function closeLoginModal(returnToLanding = true) {
 }
 async function doLogin() {
   if (authBusy) return;
+  const isSpvLogin = $('login-modal')?.dataset.loginRole === 'spv';
+  const name = ($('login-name')?.value || '').trim();
   const email = ($('login-email')?.value || '').trim();
-  const pw = ($('login-password')?.value || '');
+  const pw = $('login-password')?.value || '';
   const err = $('login-error'), btn = $('login-submit-btn');
   if (err) { err.textContent = ''; err.classList.add('hidden'); }
+  if (isSpvLogin && name.length < 2) {
+    if (err) { err.textContent = 'Nama SPV wajib diisi (minimal 2 karakter).'; err.classList.remove('hidden'); }
+    $('login-name')?.focus(); return;
+  }
+  if (!email || !pw) {
+    if (err) { err.textContent = 'Email dan password wajib diisi.'; err.classList.remove('hidden'); }
+    return;
+  }
   if (btn) { btn.disabled = true; btn.textContent = 'Memproses…'; }
-  adminDirectSession = true;
-  try { sessionStorage.setItem(LS_ADMIN_AUTH, 'true'); sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
-  const r = await signInAdminWithEmail(email, pw);
-  if (btn) { btn.disabled = false; btn.textContent = 'Login'; }
-  if (r.ok && isAdminSession && adminDirectSession && authRole === 'admin') {
-    isSpvUnlocked = true; userRole = 'spv'; spvName = 'Admin';
-    currentMode = 'analytics'; spViewOverride = 'admin-dashboard';
-    document.body.classList.remove('guest-only'); $('guest-app')?.classList.add('hidden'); $('emp-gate')?.classList.add('hidden');
-    safeRoleUrl('admin'); showRoleLanding(false); renderApp(); closeLoginModal(false);
-    if ($('login-password')) $('login-password').value = '';
-    showToast('Login Admin berhasil. Dashboard siap dibuka.', 'success');
-  } else {
-    if (!firebaseAuth?.currentUser || firebaseAuth.currentUser.isAnonymous || !isAdminSession) {
-      adminDirectSession = false;
-      try { sessionStorage.removeItem(LS_ADMIN_AUTH); } catch(_) {}
+  adminDirectSession = !isSpvLogin;
+  try {
+    if (isSpvLogin) {
+      try { sessionStorage.removeItem(LS_ADMIN_AUTH); sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
+    } else {
+      try { sessionStorage.setItem(LS_ADMIN_AUTH, 'true'); sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
     }
-    if (err) { err.textContent = r.reason || authReason || 'Akun ini belum memiliki akses Admin.'; err.classList.remove('hidden'); }
+    const r = await signInAdminWithEmail(email, pw);
+    if (isSpvLogin && r.ok && isAdminSession && authRole === 'spv' && spvLease) {
+      spvName = name.slice(0, 40);
+      isSpvUnlocked = true; userRole = 'spv'; adminDirectSession = false;
+      try { sessionStorage.removeItem(LS_ADMIN_AUTH); sessionStorage.setItem(LS_SPV_AUTH, 'true'); localStorage.setItem(LS + 'spv_name', spvName); } catch(_) {}
+      closeLoginModal(false);
+      unlockSpvRole();
+      addLog('LOGIN_SPV', spvName, 'Firebase Auth + UID SPV + Session Lease aktif');
+      showToast('Selamat datang, ' + spvName + '. Sesi perangkat ini aktif.', 'success');
+      return;
+    }
+    if (isSpvLogin && r.ok && authRole !== 'spv') {
+      try { if (spvLease) await releaseSpvLease(); } catch (leaseError) { console.warn('SPV role mismatch lease release:', leaseError); }
+      try { await firebaseAuth?.signOut(); await settleAuthFor(null); } catch (signOutError) { console.warn('SPV role mismatch sign-out:', signOutError); }
+    }
+    if (!isSpvLogin && r.ok && isAdminSession && adminDirectSession && authRole === 'admin') {
+      isSpvUnlocked = true; userRole = 'spv'; spvName = 'Admin';
+      currentMode = 'analytics'; spViewOverride = 'admin-dashboard';
+      document.body.classList.remove('guest-only'); $('guest-app')?.classList.add('hidden'); $('emp-gate')?.classList.add('hidden');
+      safeRoleUrl('admin'); showRoleLanding(false); renderApp(); closeLoginModal(false);
+      showToast('Login Admin berhasil. Dashboard siap dibuka.', 'success');
+      return;
+    }
+    if (!firebaseAuth?.currentUser || firebaseAuth.currentUser.isAnonymous || !isAdminSession || (isSpvLogin ? authRole !== 'spv' : authRole !== 'admin')) {
+      adminDirectSession = false;
+      try { sessionStorage.removeItem(LS_ADMIN_AUTH); sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
+    }
+    if (err) {
+      err.textContent = r.reason || authReason || (isSpvLogin ? 'Akun ini belum terdaftar sebagai SPV.' : 'Akun ini belum memiliki akses Admin.');
+      err.classList.remove('hidden');
+    }
+  } catch (e) {
+    adminDirectSession = false;
+    try { sessionStorage.removeItem(LS_ADMIN_AUTH); sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
+    if (err) { err.textContent = fbErr(e); err.classList.remove('hidden'); }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Masuk'; }
   }
 }
 
@@ -6667,7 +6604,7 @@ window.addEventListener('error', function(ev) {
 Object.assign(window, {
   enterAsEmployee, enterAsSpv, enterAsAdmin, enterAsGuest, doLogout, onAuthToggleClick, setMode, setView,
   renderLeaderboard, renderMonthly, renderRoster, renderSignupQueue, onLbFilter, onMonthlyFilter,
-  openEmployeeTabDemo, showRoleLanding, requestSpvAccess, closePinModal, verifySpvPin,
+  openEmployeeTabDemo, showRoleLanding, requestSpvLogin, closeLoginModal, doLogin,
   openLoginModal, closeLoginModal, doLogin, openConfirm, closeConfirm,
   copyText, showToast, adjustDirtyCount, addAreaFinding,retryAreaLedger, removeAreaFinding, addAreaImprovement, removeAreaImprovement, openIndividualAudit, adjustQuizPassCount,
   adjustQuizFailCount, updateQuizQuestion, retryPendingPopQuizLedger, retryPendingIndividualAuditLedger, approveAppeal,
