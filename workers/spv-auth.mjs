@@ -33,8 +33,16 @@ function attendanceDatabaseOrigin(env){
   return parsed.origin;
 }
 function attendancePemBytes(pem){
-  const encoded=String(pem||'').replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,'');
-  const binary=atob(encoded),bytes=new Uint8Array(binary.length);
+  // Normalize real and literal escaped line breaks from copied Cloudflare secrets.
+  const normalized=String(pem||'').trim().replace(/\\r\\n/g,'\n').replace(/\\n/g,'\n').replace(/\r/g,'');
+  if(!normalized.startsWith('-----BEGIN PRIVATE KEY-----')||!normalized.includes('-----END PRIVATE KEY-----')) {
+    throw Object.assign(new Error('Attendance service-account key must be an unencrypted PKCS#8 PRIVATE KEY PEM'),{status:503});
+  }
+  const encoded=normalized.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,'');
+  if(!encoded||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) throw Object.assign(new Error('Attendance service-account private key PEM is malformed'),{status:503});
+  let binary;
+  try{binary=atob(encoded);}catch(_){throw Object.assign(new Error('Attendance service-account private key PEM is malformed'),{status:503});}
+  const bytes=new Uint8Array(binary.length);
   for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
   return bytes;
 }
