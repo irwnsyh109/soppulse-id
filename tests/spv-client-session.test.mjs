@@ -12,8 +12,10 @@ const checks = [
   ['Fencing generation', 'generation:spvLease.generation'],
   ['Heartbeat interval', 'SPV_LEASE_HEARTBEAT_MS = 60 * 1000'],
   ['Old-session forced logout', 'expireSpvLease('],
-  ['SPV requires Firebase credentials', 'Email dan password Firebase SPV wajib diisi.'],
-  ['SPV requires a lease before unlock', '!r.ok || !isAdminSession || !spvLease']
+  ['SPV requires a display name', 'if (isSpvLogin && name.length < 2)'],
+  ['SPV requires email and password', 'if (!email || !pw)'],
+  ['SPV uses Firebase email/password authentication', 'const r = await signInAdminWithEmail(email, pw);'],
+  ['SPV requires verified UID and active lease', "if (isSpvLogin && r.ok && isAdminSession && authRole === 'spv' && spvLease)"]
 ];
 for (const [label, needle] of checks) {
   assert.ok(html.includes(needle), 'Missing client session integration: ' + label);
