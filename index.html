@@ -1227,6 +1227,17 @@ body.sp-has-nav #panel-analytics #report-team-ledger-status{color:#52647a!import
   body.sp-has-nav #panel-analytics #report-tools button{font-size:11px!important;white-space:normal}
 }
 
+
+/* SOPPulse v13.3 — auth modal action label contrast; text-only adjustment. */
+#spv-pin-modal button[onclick="closePinModal()"]:not(.w-8),
+#login-modal button[onclick="closeLoginModal()"]:not(.w-8){
+  color:#263b56!important;
+}
+#spv-pin-modal button[onclick="verifySpvPin()"]{
+  color:#ffffff!important;
+}
+#login-modal #login-submit-btn{color:#ffffff!important}
+
 </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
