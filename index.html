@@ -943,6 +943,109 @@ body.sp-has-nav #workspace-grid .rounded-xl.border{border-color:#e1e8f0!importan
  body.sp-has-nav #workspace-grid>section{border-radius:18px!important}
  body.sp-has-nav #workspace-grid>section>div:first-child{padding:14px!important}
 }
+
+/* SOPPulse v13.1 — contrast and surface audit (final cascade layer) */
+body.sp-has-nav{
+  --sp-ink:#17243a;--sp-muted:#52647a;--sp-line:#d8e1ec;
+  --sp-canvas:#edf2f8;--sp-surface:#ffffff;--sp-inset:#f3f6fa;
+  --sp-navy:#14243d;--sp-navy-2:#203b5d;
+  color:var(--sp-ink)!important;
+}
+body.sp-has-nav #workspace-grid,
+body.sp-has-nav #panel-inbox,
+body.sp-has-nav #panel-analytics,
+body.sp-has-nav #panel-admin-settings,
+body.sp-has-nav #panel-monthly,
+body.sp-has-nav #panel-roster,
+body.sp-has-nav #panel-leaderboard,
+body.sp-has-nav #panel-performance,
+body.sp-has-nav #panel-employee-att,
+body.sp-has-nav #panel-spv,
+body.sp-has-nav #v18-history-panel{
+  color:var(--sp-ink)!important;
+}
+/* Default text: readable dark ink; muted copy remains visibly secondary. */
+body.sp-has-nav #workspace-grid :is(h1,h2,h3,h4,h5,p,label,small,span,strong,b,em,li,th,td,a,dt,dd),
+body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-att,#panel-spv,#v18-history-panel) :is(h1,h2,h3,h4,h5,p,label,small,span,strong,b,em,li,th,td,a,dt,dd){
+  color:var(--sp-ink)!important;
+}
+body.sp-has-nav #workspace-grid :is(.text-slate-400,.text-slate-500,.text-gray-400,.text-gray-500,.text-zinc-400,.text-zinc-500),
+body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-att,#panel-spv,#v18-history-panel) :is(.text-slate-400,.text-slate-500,.text-gray-400,.text-gray-500,.text-zinc-400,.text-zinc-500){
+  color:#64748b!important;
+}
+/* Deep navy section headers are the only consistently dark surfaces. */
+body.sp-has-nav #workspace-grid>section>div:first-child,
+body.sp-has-nav #panel-spv>div:first-child,
+body.sp-has-nav #panel-performance>div:first-child,
+body.sp-has-nav #panel-analytics>.analytics-heading,
+body.sp-has-nav #panel-inbox>div:first-child,
+body.sp-has-nav #panel-admin-settings>.admin-settings-heading{
+  background:linear-gradient(112deg,#14243d 0%,#1d3557 68%,#274b73 100%)!important;
+  border-color:rgba(255,255,255,.14)!important;
+}
+body.sp-has-nav #workspace-grid>section>div:first-child *,
+body.sp-has-nav #panel-spv>div:first-child *,
+body.sp-has-nav #panel-performance>div:first-child *,
+body.sp-has-nav #panel-analytics>.analytics-heading *,
+body.sp-has-nav #panel-inbox>div:first-child *,
+body.sp-has-nav #panel-admin-settings>.admin-settings-heading *{
+  color:#f8fbff!important;
+}
+/* Nested cards must read as separate surfaces, not disappear into the canvas. */
+body.sp-has-nav #workspace-grid :is(.bg-white,[class~="bg-slate-50"],[class~="bg-gray-50"],[class~="bg-slate-100"],[class~="bg-gray-100"]),
+body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-att,#panel-spv,#v18-history-panel) :is(.bg-white,[class~="bg-slate-50"],[class~="bg-gray-50"],[class~="bg-slate-100"],[class~="bg-gray-100"]){
+  background:#f3f6fa!important;
+  border-color:#dce5ef!important;
+}
+body.sp-has-nav #workspace-grid :is(.rounded-xl.border,.rounded-2xl.border,.rounded-lg.border),
+body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-att,#panel-spv,#v18-history-panel) :is(.rounded-xl.border,.rounded-2xl.border,.rounded-lg.border){
+  border-color:#d7e1ec!important;
+}
+/* Form controls retain a clean white inset with a visible boundary. */
+body.sp-has-nav #workspace-grid :is(input,select,textarea),
+body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-att,#panel-spv,#v18-history-panel) :is(input,select,textarea){
+  background:#fff!important;color:#17243a!important;border:1px solid #bdcada!important;
+}
+body.sp-has-nav #workspace-grid :is(input,select,textarea)::placeholder,
+body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-att,#panel-spv,#v18-history-panel) :is(input,textarea)::placeholder{
+  color:#718096!important;opacity:1!important;
+}
+/* Preserve intentional status meaning and make each state legible. */
+body.sp-has-nav #workspace-grid .text-emerald-600,body.sp-has-nav #workspace-grid .text-emerald-700,body.sp-has-nav #workspace-grid .text-green-600{color:#087443!important}
+body.sp-has-nav #workspace-grid .text-rose-600,body.sp-has-nav #workspace-grid .text-rose-700,body.sp-has-nav #workspace-grid .text-red-600{color:#b42318!important}
+body.sp-has-nav #workspace-grid .text-amber-600,body.sp-has-nav #workspace-grid .text-amber-700{color:#965500!important}
+body.sp-has-nav #workspace-grid .text-indigo-600,body.sp-has-nav #workspace-grid .text-indigo-700,body.sp-has-nav #workspace-grid .text-blue-600{color:#24558a!important}
+body.sp-has-nav #workspace-grid .text-violet-700{color:#5b3e9b!important}
+body.sp-has-nav #workspace-grid button[class*="bg-indigo-"],
+body.sp-has-nav #workspace-grid button[class*="bg-blue-"],
+body.sp-has-nav #workspace-grid button[class*="bg-emerald-"],
+body.sp-has-nav #workspace-grid button[class*="bg-green-"],
+body.sp-has-nav #workspace-grid button[class*="bg-rose-"],
+body.sp-has-nav #workspace-grid button[class*="bg-red-"],
+body.sp-has-nav #workspace-grid button[class*="bg-violet-"],
+body.sp-has-nav #workspace-grid button[class*="bg-slate-700"],
+body.sp-has-nav #workspace-grid button[class*="bg-slate-800"],
+body.sp-has-nav #workspace-grid button[class*="bg-slate-900"]{color:#fff!important}
+body.sp-has-nav #workspace-grid button[class*="bg-amber-50"],
+body.sp-has-nav #workspace-grid button[class*="bg-amber-100"],
+body.sp-has-nav #workspace-grid button[class*="bg-emerald-50"],
+body.sp-has-nav #workspace-grid button[class*="bg-rose-50"],
+body.sp-has-nav #workspace-grid button[class*="bg-indigo-50"],
+body.sp-has-nav #workspace-grid button[class*="bg-sky-50"],
+body.sp-has-nav #workspace-grid button[class*="bg-white"],
+body.sp-has-nav #workspace-grid button[class*="bg-slate-50"],
+body.sp-has-nav #workspace-grid button[class*="bg-slate-100"]{color:#20324c!important}
+body.sp-has-nav #soppulse-role-nav button{color:#dbe7f5!important}
+body.sp-has-nav #soppulse-role-nav button[aria-current="page"]{color:#fff!important}
+@media(max-width:767px){
+ body.sp-has-nav #workspace-grid>section,
+ body.sp-has-nav #panel-inbox,body.sp-has-nav #panel-analytics,
+ body.sp-has-nav #panel-admin-settings,body.sp-has-nav #panel-monthly,
+ body.sp-has-nav #panel-roster,body.sp-has-nav #panel-leaderboard,
+ body.sp-has-nav #panel-performance,body.sp-has-nav #panel-employee-att,
+ body.sp-has-nav #panel-spv{box-shadow:0 7px 22px rgba(20,36,61,.09)!important}
+}
+
 </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
