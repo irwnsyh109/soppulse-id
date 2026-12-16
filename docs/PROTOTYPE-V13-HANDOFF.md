@@ -12,7 +12,7 @@ PR: #6 (merged)
 - `wrangler*.toml`: Worker configuration templates. The `*.staging.toml` files use distinct staging Worker names and Durable Object namespace; placeholders must be replaced only with dedicated test-environment values.
 - `docs/`: architecture, deployment gates, Ledger model, reconciliation, and security notes.
 
-The primary `index.html` entrypoint on `main` is v13. The source merge does not by itself confirm that GitHub Pages has published the latest commit; verify the public URL and build marker before announcing release.
+The primary `index.html` entrypoint on `main` is v13. The GitHub Pages build and deployment workflow succeeded for commit `3e2cfc045b05` on 2026-12-16. This confirms the Pages deployment job, not live Firebase or Cloudflare Worker integration.
 
 ## 2. Run the v13 UI locally
 
@@ -66,7 +66,7 @@ In a second terminal:
 node tests/v13-browser-smoke.mjs
 ```
 
-The browser smoke test checks landing, employee gate, SPV PIN modal, JavaScript page errors, and horizontal overflow at 360, 390, 768, and 1280 CSS pixels. It does not sign into Firebase or prove live Worker/RTDB integration.
+The browser smoke test checks landing, employee gate, the shared SPV email/password login modal (name, email, password; no PIN field), JavaScript page errors, and horizontal overflow at 360, 390, 768, and 1280 CSS pixels. It does not sign into Firebase or prove live Worker/RTDB integration.
 
 ## 4. Environment and service configuration
 
