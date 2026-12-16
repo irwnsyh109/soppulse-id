@@ -785,6 +785,175 @@ body.sp-has-nav #panel-analytics>.analytics-heading *{color:#111111!important}
 #login-modal>div,#spv-pin-modal>div{font-family:Inter,Arial,sans-serif!important}
 #login-modal button,#spv-pin-modal button{color:#111111!important}
 
+
+/* SOPPulse visual system v13: soft slate canvas, calm panels, accessible ink contrast */
+:root{
+  --sp-ink:#111827;
+  --sp-muted:#374151;
+  --sp-line:#cbd5e1;
+  --sp-canvas:#e8edf3;
+  --sp-surface:#eef2f6;
+  --sp-surface-raised:#e3e9f0;
+  --sp-control:#dce4ed;
+}
+body.sp-has-nav{
+  background:var(--sp-canvas)!important;
+  color:var(--sp-ink)!important;
+}
+body.sp-has-nav main{
+  background:transparent!important;
+}
+body.sp-has-nav>section.bg-white.border-b{
+  background:#e1e8f0!important;
+  border-color:#cbd5e1!important;
+  color:var(--sp-ink)!important;
+}
+body.sp-has-nav>section.bg-white.border-b *{color:var(--sp-ink)!important}
+body.sp-has-nav #view-switch button{
+  color:var(--sp-ink)!important;
+  background:#dfe6ee!important;
+  border-color:#c5d0dc!important;
+}
+body.sp-has-nav #view-switch button:focus-visible,
+body.sp-has-nav #view-switch button[aria-pressed="true"]{
+  background:#cbd5e1!important;
+  border-color:#94a3b8!important;
+}
+body.sp-has-nav #workspace-grid>section,
+body.sp-has-nav #panel-analytics>div,
+body.sp-has-nav #panel-admin-settings,
+body.sp-has-nav #panel-inbox,
+body.sp-has-nav #panel-monthly,
+body.sp-has-nav #panel-roster,
+body.sp-has-nav #panel-leaderboard,
+body.sp-has-nav #panel-performance,
+body.sp-has-nav #panel-employee-att,
+body.sp-has-nav #panel-spv{
+  background:var(--sp-surface)!important;
+  color:var(--sp-ink)!important;
+  border-color:var(--sp-line)!important;
+  box-shadow:0 8px 24px rgba(30,41,59,.07)!important;
+}
+body.sp-has-nav #workspace-grid .bg-white,
+body.sp-has-nav #workspace-grid [class~="bg-slate-50"],
+body.sp-has-nav #workspace-grid [class~="bg-gray-50"],
+body.sp-has-nav #workspace-grid [class~="bg-slate-100"],
+body.sp-has-nav #workspace-grid [class~="bg-gray-100"],
+body.sp-has-nav #workspace-grid [class~="bg-indigo-50"],
+body.sp-has-nav #workspace-grid [class~="bg-blue-50"],
+body.sp-has-nav #workspace-grid [class~="bg-emerald-50"],
+body.sp-has-nav #workspace-grid [class~="bg-amber-50"],
+body.sp-has-nav #workspace-grid [class~="bg-rose-50"],
+body.sp-has-nav #panel-analytics .bg-white,
+body.sp-has-nav #panel-monthly .bg-white,
+body.sp-has-nav #panel-roster .bg-white,
+body.sp-has-nav #panel-leaderboard .bg-white,
+body.sp-has-nav #panel-performance .bg-white,
+body.sp-has-nav #panel-employee-att .bg-white,
+body.sp-has-nav #panel-spv .bg-white{
+  background:var(--sp-surface-raised)!important;
+  border-color:#cbd5e1!important;
+}
+body.sp-has-nav #workspace-grid h1,
+body.sp-has-nav #workspace-grid h2,
+body.sp-has-nav #workspace-grid h3,
+body.sp-has-nav #workspace-grid h4,
+body.sp-has-nav #workspace-grid p,
+body.sp-has-nav #workspace-grid label,
+body.sp-has-nav #workspace-grid small,
+body.sp-has-nav #workspace-grid span,
+body.sp-has-nav #workspace-grid strong,
+body.sp-has-nav #workspace-grid th,
+body.sp-has-nav #workspace-grid td,
+body.sp-has-nav #workspace-grid li,
+body.sp-has-nav #workspace-grid a,
+body.sp-has-nav #panel-analytics *,
+body.sp-has-nav #panel-admin-settings *,
+body.sp-has-nav #panel-monthly *,
+body.sp-has-nav #panel-roster *,
+body.sp-has-nav #panel-leaderboard *,
+body.sp-has-nav #panel-performance *,
+body.sp-has-nav #panel-employee-att *,
+body.sp-has-nav #panel-spv *{
+  color:var(--sp-ink)!important;
+}
+body.sp-has-nav #workspace-grid input,
+body.sp-has-nav #workspace-grid select,
+body.sp-has-nav #workspace-grid textarea,
+body.sp-has-nav #panel-analytics input,
+body.sp-has-nav #panel-analytics select,
+body.sp-has-nav #panel-analytics textarea{
+  background:#f7f9fb!important;
+  color:#111827!important;
+  border-color:#aebdcd!important;
+}
+body.sp-has-nav #workspace-grid input::placeholder,
+body.sp-has-nav #workspace-grid textarea::placeholder{color:#596579!important;opacity:1}
+body.sp-has-nav #workspace-grid button,
+body.sp-has-nav #panel-analytics button,
+body.sp-has-nav #panel-admin-settings button,
+body.sp-has-nav #panel-monthly button,
+body.sp-has-nav #panel-roster button,
+body.sp-has-nav #panel-leaderboard button,
+body.sp-has-nav #panel-performance button,
+body.sp-has-nav #panel-employee-att button,
+body.sp-has-nav #panel-spv button{
+  color:#111827!important;
+  border-color:#bdc9d6!important;
+}
+body.sp-has-nav #workspace-grid button[class*="bg-"],
+body.sp-has-nav #panel-analytics button[class*="bg-"],
+body.sp-has-nav #panel-admin-settings button[class*="bg-"],
+body.sp-has-nav #panel-monthly button[class*="bg-"],
+body.sp-has-nav #panel-roster button[class*="bg-"],
+body.sp-has-nav #panel-leaderboard button[class*="bg-"],
+body.sp-has-nav #panel-performance button[class*="bg-"],
+body.sp-has-nav #panel-employee-att button[class*="bg-"],
+body.sp-has-nav #panel-spv button[class*="bg-"]{
+  background:var(--sp-control)!important;
+  color:#111827!important;
+  box-shadow:none!important;
+}
+body.sp-has-nav #soppulse-role-nav{
+  background:#e1e8f0!important;
+  border-color:#c5d0dc!important;
+  box-shadow:0 10px 28px rgba(30,41,59,.12)!important;
+}
+body.sp-has-nav #soppulse-role-nav button{
+  color:#111827!important;
+  background:transparent!important;
+  border-color:transparent!important;
+}
+body.sp-has-nav #soppulse-role-nav button[aria-current="page"],
+body.sp-has-nav #soppulse-role-nav button.active{
+  background:#cbd5e1!important;
+  color:#111827!important;
+  border-color:#aebdcd!important;
+}
+body.sp-has-nav #panel-spv>div:first-child,
+body.sp-has-nav #panel-performance>div:first-child,
+body.sp-has-nav #panel-analytics>.analytics-heading,
+body.sp-has-nav #workspace-grid [class*="bg-gradient-"]{
+  background:#dce4ed!important;
+  background-image:none!important;
+  color:#111827!important;
+  border-color:#c5d0dc!important;
+}
+body.sp-has-nav #panel-spv>div:first-child *,
+body.sp-has-nav #panel-performance>div:first-child *,
+body.sp-has-nav #panel-analytics>.analytics-heading *,
+body.sp-has-nav #workspace-grid [class*="bg-gradient-"] *{
+  color:#111827!important;
+}
+body.sp-has-nav #workspace-grid .text-slate-400,
+body.sp-has-nav #workspace-grid .text-slate-500,
+body.sp-has-nav #workspace-grid .text-gray-400,
+body.sp-has-nav #workspace-grid .text-gray-500,
+body.sp-has-nav #workspace-grid .text-zinc-400,
+body.sp-has-nav #workspace-grid .text-zinc-500{
+  color:#374151!important;
+}
+
 </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
