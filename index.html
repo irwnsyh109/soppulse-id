@@ -1488,6 +1488,50 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8){
 }
 
 
+
+/* SOPPulse v13.5 — distinct attendance states and auth action hierarchy. */
+html body.sp-has-nav #panel-roster .attendance-status-badge,
+html body.sp-has-nav #panel-roster .attendance-summary-badge{
+  display:inline-flex!important;align-items:center!important;gap:5px!important;
+  padding:6px 10px!important;border-radius:999px!important;
+  font-size:11px!important;line-height:1.25!important;font-weight:800!important;
+  border:1px solid transparent!important;white-space:nowrap!important;
+  opacity:1!important;-webkit-text-fill-color:currentColor!important;
+}
+html body.sp-has-nav #panel-roster .attendance-status-badge.is-checked,
+html body.sp-has-nav #panel-roster .attendance-summary-badge.is-checked{
+  background:#d1fae5!important;border-color:#6ee7b7!important;
+  color:#065f46!important;-webkit-text-fill-color:#065f46!important;
+}
+html body.sp-has-nav #panel-roster .attendance-status-badge.is-pending,
+html body.sp-has-nav #panel-roster .attendance-summary-badge.is-pending{
+  background:#fff1d6!important;border-color:#f4c66a!important;
+  color:#8a4b08!important;-webkit-text-fill-color:#8a4b08!important;
+}
+html body.sp-has-nav #panel-roster #roster-summary{
+  display:flex!important;flex-wrap:wrap!important;gap:8px!important;align-items:center!important;
+}
+html body #spv-pin-modal button[onclick="closePinModal()"]:not(.w-8),
+html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8){
+  background:#52657d!important;border:1px solid #40536b!important;
+  color:#fff!important;-webkit-text-fill-color:#fff!important;
+  box-shadow:0 2px 6px rgba(15,23,42,.12)!important;
+}
+html body #spv-pin-modal button[onclick="verifySpvPin()"],
+html body #login-modal #login-submit-btn{
+  background:#245fbd!important;border:1px solid #1d4f9f!important;
+  color:#fff!important;-webkit-text-fill-color:#fff!important;
+  box-shadow:0 2px 7px rgba(36,95,189,.22)!important;
+}
+html body #spv-pin-modal button[onclick="verifySpvPin()"]:hover,
+html body #login-modal #login-submit-btn:hover{
+  background:#1d4f9f!important;
+}
+html body #spv-pin-modal button[onclick="closePinModal()"]:not(.w-8):hover,
+html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
+  background:#40536b!important;
+}
+
 </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
@@ -4455,12 +4499,12 @@ function renderRoster() {
     const checked = !!todayAttendanceByEmp[e.id];
     return '<tr class="hover:bg-slate-50 cursor-pointer" tabindex="0" role="button" aria-label="Lihat detail ' + escapeHtml(e.name) + '" onclick="openEmployeeModal(&quot;' + escapeHtml(e.id) + '&quot;)" onkeydown="if(event.key===\'Enter\'){openEmployeeModal(&quot;' + escapeHtml(e.id) + '&quot;)}">' +
       '<td data-label="Karyawan" class="py-3 px-3"><div class="font-semibold truncate">' + escapeHtml(e.name) + '</div><div class="text-[10px] text-slate-500">' + escapeHtml(e.id) + ' • ' + escapeHtml(e.division) + '</div></td>' +
-      '<td data-label="Kehadiran Hari Ini" class="py-3 px-3"><span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full ' + (checked?'bg-emerald-100 text-emerald-700':'bg-slate-100 text-slate-500') + '">' + (checked?'✓ Check-in ' + escapeHtml(e.checkIn || ''):'Belum check-in') + '</span></td></tr>';
+      '<td data-label="Kehadiran Hari Ini" class="py-3 px-3"><span class="attendance-status-badge ' + (checked?'is-checked':'is-pending') + '">' + (checked?'✓ Check-in ' + escapeHtml(e.checkIn || ''):'Belum check-in') + '</span></td></tr>';
   }).join('') : '<tr><td colspan="2" class="py-6 text-center text-xs text-slate-400">Tidak ada karyawan.</td></tr>';
   const summary = $('roster-summary');
   if (summary) {
     const total = empList().length, present = Object.keys(todayAttendanceByEmp).length;
-    summary.innerHTML = '<span class="px-2 py-1 rounded-full bg-emerald-100 text-emerald-700">Sudah check-in: ' + present + '</span><span class="px-2 py-1 rounded-full bg-slate-100 text-slate-600">Belum check-in: ' + Math.max(0,total-present) + '</span>';
+    summary.innerHTML = '<span class="attendance-summary-badge is-checked">Sudah check-in: ' + present + '</span><span class="attendance-summary-badge is-pending">Belum check-in: ' + Math.max(0,total-present) + '</span>';
   }
 }
 
