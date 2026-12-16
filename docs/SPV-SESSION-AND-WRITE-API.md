@@ -1,38 +1,38 @@
 # SOPPulse SPV session and operational-write API design
 
-Status: backend session-lease primitive and authenticated routes implemented on the beta branch; client integration and operational write API remain pending. This document does not deploy a Worker, publish Firebase Rules, change the SPV PIN, or enable production writes.
+Status: v13 client login/session integration, authenticated Worker routes, OperationalStore lease fencing, Ledger mutation handlers, and automated tests are present in source. Live Firebase/Cloudflare staging acceptance and production deployment status must be verified separately. This document does not authorize production deployment, Firebase Rules publication, or destructive data migration.
 
 ## Goals and non-negotiable compatibility
 
-- Keep the existing SPV PIN value and PIN verification flow unchanged.
-- Keep the existing role/login identity and employee QR sign-up/check-in flow unchanged.
-- Preserve offline access as an explicitly limited local/offline mode; a PIN-only session must never be represented as server-verified.
+- SPV signs in through the shared Firebase email/password dialog; the display name is a separate label. No PIN field, embedded master PIN, or PIN-only fallback is used.
+- Preserve role separation, employee QR sign-up, and trusted QR check-in.
+- Guest/local preview must remain read-only; it must never be represented as a verified SPV/Admin session.
 - Require a verified Firebase identity for synchronized SPV/Admin operations.
 - Enforce one active SPV session per Firebase UID across devices/tabs.
 - Preserve the net-point model: daily and monthly rankings use positive minus negative points; negative totals remain negative; no 0–500 clamp, per-session averaging, or normalization.
-- No writes to production Firebase Rules, no production Worker deployment, no ledger activation, and no merge to main as part of this specification.
+- Automated tests do not prove live production integration. Do not publish Firebase Rules, deploy production Workers, or run a destructive migration without staging evidence and explicit owner approval.
 
 ## Current verified state
 
 - `workers/spv-auth.mjs` verifies Firebase ID-token RS256 signature, project audience/issuer, subject, issue/expiry times, anonymous-provider rejection, UID allowlists, disabled-account state, and revocation via Identity Toolkit `accounts:lookup` / `validSince`.
-- `GET /api/spv/auth-check` is read-only. The HTML app does not call this endpoint yet.
+- The HTML client verifies SPV/Admin roles through the configured Worker, checks the UID registry/allowlist, and claims the server Session Lease before entering privileged workspace.
 - Authenticated `POST /api/spv/session/{claim,heartbeat,check,release}` routes now forward to one shared SQLite-backed `OperationalStore` Durable Object. Lease records remain keyed by verified Firebase UID inside that shared object, so session claims and future ledger commits can share one transaction boundary.
 - Lease claims are serialized in the shared Durable Object storage transaction; each replacement increments a per-UID fencing generation. A stale release cannot release a newer lease, and claiming a session for one UID does not revoke another UID. Stale heartbeat/check requests are rejected, and a stale release cannot release a newer lease.
 - Route-level tests cover CORS, bearer authentication, UID-bound coordinator selection, request tuple validation, and forwarding. CI passed for commit `1de98e0d727e49a53089a318d79794d51cc0dfbe`.
-- The Worker remains undeployed (`workers_dev = false`, no route), and the HTML app does not yet call the lease routes. The legacy per-UID `SpvSessionLease` class/migration remains in source history but is no longer bound by the updated Wrangler config.
+- The source includes the SPV Auth Worker and shared `OperationalStore` Durable Object. The repository cannot verify which Worker version, bindings, or secrets are currently deployed in Cloudflare; confirm those in the Cloudflare dashboard.
 - SPV login uses the shared Firebase email/password dialog and requires a registered SPV UID plus a successfully acquired server Session Lease. The SPV display name is collected separately; there is no PIN field, embedded master PIN, or PIN-only fallback.
 - Existing Firebase Rules authorize privileged writes through the Admin UID condition. They do not provide a server-enforced cross-device SPV session lease.
 - The latest validation run for the current branch head passed. Older failed runs belong to earlier commits and are not the current head result.
 
 ## Required architecture
 
-### 1. Separate local PIN gate from online identity
+### 1. SPV login and online identity
 
-1. Keep PIN verification and the existing PIN hash/configuration untouched.
-2. After PIN success, retain local/offline mode behavior, but mark it as `local_only` until Firebase identity and server authorization both succeed.
-3. Online SPV mode requires a Firebase ID token from a non-employee account, server verification, and a UID explicitly authorized as SPV or Admin.
-4. Do not treat a display name, email typed into a form, localStorage flag, sessionStorage flag, or successful PIN as a server identity.
-5. Never send a password or PIN to the Worker. Send only the Firebase ID token in the Authorization bearer header.
+1. SPV enters a display name, email, and password in the shared login dialog. Firebase Authentication validates the email/password directly.
+2. The client then requires a verified Firebase ID token, a UID explicitly authorized as SPV, and a successful server Session Lease before unlocking operational access.
+3. The display name is a UI label only; authorization is derived from the verified Firebase UID and Worker allowlist.
+4. There is no PIN verification, embedded master PIN, PIN hash, or PIN-only privileged fallback.
+5. Never send the password to the Worker. Send only the Firebase ID token in the Authorization bearer header.
 
 ### 2. One active session per UID
 
@@ -57,7 +57,7 @@ Use a storage operation with atomic compare-and-set semantics (for Firebase RTDB
 Client behavior:
 - Keep a session heartbeat while the SPV app is active and online.
 - Check session ownership after reconnect and before every privileged write.
-- On a newer-device claim, stop pending writes, detach privileged listeners, clear the server-verified SPV session, sign out the Firebase identity if appropriate, and return to the role landing/local-only state with a clear message.
+- On a newer-device claim, stop pending writes, detach privileged listeners, clear the server-verified SPV session, sign out the Firebase identity if appropriate, and return to the role landing/login state with a clear message.
 - Treat network failure as `unknown`, not as proof the session remains valid. Do not queue privileged writes while ownership is unknown.
 - Release the lease on normal logout/page lifecycle where possible, but rely on expiry for crashes and force-close.
 - Use a bounded lease TTL and heartbeat interval; choose values only after testing mobile background throttling and intermittent connectivity.
@@ -127,6 +127,6 @@ Initial operation boundaries:
 1. Completed: add session-lease storage and atomic-claim tests in isolation.
 2. Completed on beta branch: introduce shared `OperationalStore` Durable Object and route all authenticated SPV session operations through its single named instance; CI tests verify per-UID lease isolation and cross-request serialization.
 3. Completed: add authenticated session endpoints to the separate Worker module; the auth-check endpoint remains read-only.
-4. Pending: obtain an explicit dedicated test Worker URL/configuration and add client integration behind a disabled-by-default test configuration, retaining PIN-only local mode. Do not point the app at an unconfigured or production endpoint.
-5. Pending: add server-authoritative ledger handlers inside the same `OperationalStore` transaction, with server-derived scoring, idempotency and an outbox. No point mutation route exists yet. Direct Firebase client writes must remain blocked from any claim of effective single-session protection until the write path validates the fencing tuple atomically at commit time.
-6. Run the full CI suite and review the complete PR diff before requesting deployment approval.
+4. Completed in v13 source: the client uses the shared Firebase email/password dialog, Worker role verification, UID authorization, and Session Lease acquisition. The SPV PIN flow and embedded PIN verifier have been removed.
+5. Completed in source/tests: server-authoritative Ledger handlers, idempotency, and outbox are implemented inside the shared `OperationalStore`. Live staging integration, reconciliation, and real-account acceptance remain deployment gates.
+6. Audit remaining direct Firebase write paths individually; do not claim they are fenced by the Session Lease unless the write itself is validated at commit time. Run the full CI suite and review the complete diff before deployment approval.
