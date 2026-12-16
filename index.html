@@ -1336,7 +1336,7 @@ body.sp-has-nav #v18-history-panel .bg-indigo-50,
 body.sp-has-nav #v18-history-panel .bg-amber-50{
   background:#f3f7fc!important;color:#263850!important;
 }
-body.sp-has-nav #v18-history-panel button:not([id="v18-export-csv"]):not([id="v18-export-pdf"]){
+body.sp-has-nav #v18-history-panel button:not(#v18-export-csv):not(#v18-export-pdf){
   color:#263850!important;
 }
 
@@ -1345,6 +1345,146 @@ html body #spv-pin-modal button[onclick="closePinModal()"]:not(.w-8),
 html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8){
   color:#fff!important;-webkit-text-fill-color:#fff!important;
   opacity:1!important;text-shadow:0 1px 2px rgba(0,0,0,.22)!important;
+}
+
+
+/* SOPPulse contrast correction v13.4 — exact employee, attendance, CSV and auth surfaces. */
+/* Employee sign-in and registration panels. */
+html body.sp-has-nav #emp-gate{
+  background:radial-gradient(ellipse at 15% 0%,rgba(59,130,246,.28),transparent 42%),linear-gradient(145deg,#101d35,#1b3558 58%,#13243e)!important;
+  color:#17243a!important;
+}
+html body.sp-has-nav #emp-gate>div>div:has(#emp-gate-msg),
+html body.sp-has-nav #emp-gate #emp-gate-msg,
+html body.sp-has-nav #emp-gate #emp-gate-form,
+html body.sp-has-nav #emp-gate #emp-signup-form{
+  background:#fff!important;color:#24364e!important;border:1px solid #d7e1ed!important;
+  border-radius:18px!important;box-shadow:0 14px 36px rgba(0,0,0,.16)!important;
+}
+html body.sp-has-nav #emp-gate :is(h1,h2,label,p){color:#24364e!important}
+html body.sp-has-nav #emp-gate input,
+html body.sp-has-nav #emp-gate select{
+  background:#fff!important;color:#17243a!important;border:1px solid #b9c8da!important;
+}
+html body.sp-has-nav #emp-gate input::placeholder{color:#7b899b!important;opacity:1}
+html body.sp-has-nav #emp-gate #emp-id-btn,
+html body.sp-has-nav #emp-gate #emp-signup-btn{
+  background:#245a91!important;color:#fff!important;border:1px solid #1d4a79!important;
+}
+html body.sp-has-nav #emp-gate button[onclick="showEmpSignup(true)"]{
+  background:#edf4fc!important;color:#1c4d7d!important;border:1px solid #b7cde5!important;
+}
+html body.sp-has-nav #emp-gate button[onclick="showEmpSignup(false)"],
+html body.sp-has-nav #emp-gate button[onclick="showRoleLanding(true)"]{color:#fff!important}
+
+/* Karyawan & Absensi Hari Ini (SPV roster), plus employee self-service panel. */
+html body.sp-has-nav #panel-roster,
+html body.sp-has-nav #panel-employee-att,
+html body.sp-has-nav #panel-monthly,
+html body.sp-has-nav #panel-leaderboard{
+  background:#f4f7fb!important;color:#1c2e46!important;border:1px solid #d6e0ec!important;
+}
+html body.sp-has-nav #panel-roster>div:first-child,
+html body.sp-has-nav #panel-monthly>div:first-child,
+html body.sp-has-nav #panel-leaderboard>div:first-child,
+html body.sp-has-nav #panel-employee-att>div:first-child{
+  background:linear-gradient(110deg,#14243d 0%,#1d426d 100%)!important;
+  border-color:rgba(255,255,255,.14)!important;
+}
+html body.sp-has-nav #panel-roster>div:first-child *,
+html body.sp-has-nav #panel-monthly>div:first-child *,
+html body.sp-has-nav #panel-leaderboard>div:first-child *,
+html body.sp-has-nav #panel-employee-att>div:first-child *{color:#fff!important}
+html body.sp-has-nav #panel-roster>div:nth-child(2),
+html body.sp-has-nav #panel-monthly>div:nth-child(2),
+html body.sp-has-nav #panel-leaderboard>div:nth-child(2),
+html body.sp-has-nav #panel-employee-att>div:nth-child(2){
+  background:#f4f7fb!important;color:#263850!important;
+}
+html body.sp-has-nav #panel-roster :is(h2,h3,h4,p,label,small,span,strong,b,th,td),
+html body.sp-has-nav #panel-monthly :is(h2,h3,h4,p,label,small,span,strong,b,th,td),
+html body.sp-has-nav #panel-leaderboard :is(h2,h3,h4,p,label,small,span,strong,b,th,td),
+html body.sp-has-nav #panel-employee-att :is(h2,h3,h4,p,label,small,span,strong,b,th,td){
+  color:#263850!important;
+}
+html body.sp-has-nav #panel-roster>div:first-child *,
+html body.sp-has-nav #panel-monthly>div:first-child *,
+html body.sp-has-nav #panel-leaderboard>div:first-child *,
+html body.sp-has-nav #panel-employee-att>div:first-child *{color:#fff!important}
+html body.sp-has-nav #panel-roster input,
+html body.sp-has-nav #panel-roster select,
+html body.sp-has-nav #panel-monthly input,
+html body.sp-has-nav #panel-monthly select,
+html body.sp-has-nav #panel-leaderboard input,
+html body.sp-has-nav #panel-leaderboard select{
+  background:#fff!important;color:#17243a!important;border:1px solid #c2cfde!important;
+}
+html body.sp-has-nav #panel-roster table,
+html body.sp-has-nav #panel-monthly table,
+html body.sp-has-nav #panel-leaderboard table{
+  background:#fff!important;color:#263850!important;
+}
+html body.sp-has-nav #panel-roster thead,
+html body.sp-has-nav #panel-monthly thead,
+html body.sp-has-nav #panel-leaderboard thead{
+  background:#eaf0f7!important;color:#263850!important;
+}
+html body.sp-has-nav #panel-roster tbody td,
+html body.sp-has-nav #panel-monthly tbody td,
+html body.sp-has-nav #panel-leaderboard tbody td{
+  background:#fff!important;color:#263850!important;border-color:#e0e7f0!important;
+}
+html body.sp-has-nav #panel-roster tbody tr:nth-child(even) td,
+html body.sp-has-nav #panel-monthly tbody tr:nth-child(even) td,
+html body.sp-has-nav #panel-leaderboard tbody tr:nth-child(even) td{background:#f7f9fc!important}
+html body.sp-has-nav #panel-employee-att #emp-self-card,
+html body.sp-has-nav #panel-employee-att #emp-self-requests>div{
+  background:#fff!important;color:#263850!important;border:1px solid #d6e0ec!important;
+}
+
+/* CSV/JSON export buttons are used in several panels, not only the analytics panel. */
+html body.sp-has-nav #workspace-grid button[onclick*="Csv"],
+html body.sp-has-nav #workspace-grid button[onclick*="csv"],
+html body.sp-has-nav #v18-history-panel #v18-export-csv{
+  background:#176b52!important;border:1px solid #125840!important;color:#fff!important;
+  -webkit-text-fill-color:#fff!important;font-weight:800!important;opacity:1!important;
+}
+html body.sp-has-nav #workspace-grid button[onclick*="Json"],
+html body.sp-has-nav #workspace-grid button[onclick*="json"],
+html body.sp-has-nav #v18-history-panel #v18-export-pdf{
+  background:#244d7d!important;border:1px solid #1c3e65!important;color:#fff!important;
+  -webkit-text-fill-color:#fff!important;font-weight:800!important;opacity:1!important;
+}
+html body.sp-has-nav #panel-analytics #report-tools,
+html body.sp-has-nav #panel-analytics #report-audit-log,
+html body.sp-has-nav #panel-analytics #report-team-ledger,
+html body.sp-has-nav #v18-history-panel{
+  background:#fff!important;color:#263850!important;border:1px solid #d5dfeb!important;
+}
+html body.sp-has-nav #panel-analytics #report-tools :is(h3,p),
+html body.sp-has-nav #panel-analytics #report-audit-log :is(h3,p),
+html body.sp-has-nav #panel-analytics #report-team-ledger :is(h3,h4,p),
+html body.sp-has-nav #v18-history-panel :is(h2,h3,h4,p,label,span,b,strong,th,td){
+  color:#263850!important;
+}
+html body.sp-has-nav #v18-history-panel>div:first-child,
+html body.sp-has-nav #v18-history-panel>div:first-child :is(h2,p,span,b){color:#fff!important}
+html body.sp-has-nav #v18-history-panel>div:first-child{
+  background:linear-gradient(110deg,#14243d 0%,#1d426d 100%)!important;
+}
+html body.sp-has-nav #v18-history-panel #v18-event-rows>div,
+html body.sp-has-nav #v18-history-panel #v18-audit-rows>div{
+  background:#f4f7fb!important;color:#263850!important;border:1px solid #dbe4ef!important;
+}
+html body.sp-has-nav #v18-history-panel #v18-event-rows *,
+html body.sp-has-nav #v18-history-panel #v18-audit-rows *{color:#263850!important}
+
+/* Cancel buttons: white text needs a dark button surface to remain readable. */
+html body #spv-pin-modal button[onclick="closePinModal()"]:not(.w-8),
+html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8){
+  background:#24466e!important;border:1px solid #1d3a5d!important;
+  color:#fff!important;-webkit-text-fill-color:#fff!important;
+  opacity:1!important;text-shadow:none!important;
 }
 
 
