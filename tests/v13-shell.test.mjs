@@ -281,3 +281,10 @@ assert.match(html,/sessionStorage\.removeItem\(LS_SPV_AUTH\); sessionStorage\.re
 assert.match(html,/button\[class\*="bg-slate-50"\][\s\S]*?color:#eaf1ff!important/,'light utility buttons on the dark workspace must receive a matching dark surface and readable text');
 assert.doesNotMatch(html,/button\[class\*="bg-slate-"\],\s*body\.sp-has-nav #workspace-grid button\[class\*="bg-gray--"\]/,'workspace must not apply one text color indiscriminately to all slate button backgrounds');
 
+
+// SPV login is Firebase email/password + registered UID + Session Lease; no PIN fallback exists.
+assert.doesNotMatch(html,/spv-pin|SPV_MASTER_PIN|SPV_PIN_MAX_ATTEMPTS|verifySpvPin|checkSpvPin/,'SPV PIN UI, embedded master secret, and PIN verifier must be removed');
+assert.match(html,/id="login-name-wrap"[\s\S]*?id="login-name"[\s\S]*?id="login-email"[\s\S]*?id="login-password"/,'SPV login must collect name, email, and password in the shared login dialog');
+assert.match(html,/function requestSpvLogin\(mode = 'spv'\)[\s\S]*?openLoginModal\('spv'\)/,'SPV entry must use the shared Firebase login modal');
+assert.match(html,/async function doLogin\(\)[\s\S]*?authRole === 'spv' && spvLease/,'SPV login must require a verified SPV UID and active Session Lease');
+assert.match(html,/function openLoginModal\(mode = 'admin'\)[\s\S]*?nameWrap\.classList\.toggle\('hidden', !isSpvLogin\)/,'SPV name field must appear only for SPV login while Admin login remains unchanged');
