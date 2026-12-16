@@ -20,7 +20,7 @@ Status: backend session-lease primitive and authenticated routes implemented on 
 - Lease claims are serialized in the shared Durable Object storage transaction; each replacement increments a per-UID fencing generation. A stale release cannot release a newer lease, and claiming a session for one UID does not revoke another UID. Stale heartbeat/check requests are rejected, and a stale release cannot release a newer lease.
 - Route-level tests cover CORS, bearer authentication, UID-bound coordinator selection, request tuple validation, and forwarding. CI passed for commit `1de98e0d727e49a53089a318d79794d51cc0dfbe`.
 - The Worker remains undeployed (`workers_dev = false`, no route), and the HTML app does not yet call the lease routes. The legacy per-UID `SpvSessionLease` class/migration remains in source history but is no longer bound by the updated Wrangler config.
-- `verifySpvPin()` currently unlocks the SPV UI after the PIN succeeds. Firebase email/password sign-in is optional; a PIN-only session can still enter the local SPV UI with synchronization unavailable.
+- SPV login uses the shared Firebase email/password dialog and requires a registered SPV UID plus a successfully acquired server Session Lease. The SPV display name is collected separately; there is no PIN field, embedded master PIN, or PIN-only fallback.
 - Existing Firebase Rules authorize privileged writes through the Admin UID condition. They do not provide a server-enforced cross-device SPV session lease.
 - The latest validation run for the current branch head passed. Older failed runs belong to earlier commits and are not the current head result.
 
