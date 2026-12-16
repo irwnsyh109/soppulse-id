@@ -16,13 +16,13 @@ Status: v13 client login/session integration, authenticated Worker routes, Opera
 
 - `workers/spv-auth.mjs` verifies Firebase ID-token RS256 signature, project audience/issuer, subject, issue/expiry times, anonymous-provider rejection, UID allowlists, disabled-account state, and revocation via Identity Toolkit `accounts:lookup` / `validSince`.
 - The HTML client verifies SPV/Admin roles through the configured Worker, checks the UID registry/allowlist, and claims the server Session Lease before entering privileged workspace.
-- Authenticated `POST /api/spv/session/{claim,heartbeat,check,release}` routes now forward to one shared SQLite-backed `OperationalStore` Durable Object. Lease records remain keyed by verified Firebase UID inside that shared object, so session claims and future ledger commits can share one transaction boundary.
+- Authenticated `POST /api/spv/session/{claim,heartbeat,check,release}` routes forward to one shared SQLite-backed `OperationalStore` Durable Object. Lease records remain keyed by verified Firebase UID inside that shared object, and server-side Ledger commits use the same transaction boundary.
 - Lease claims are serialized in the shared Durable Object storage transaction; each replacement increments a per-UID fencing generation. A stale release cannot release a newer lease, and claiming a session for one UID does not revoke another UID. Stale heartbeat/check requests are rejected, and a stale release cannot release a newer lease.
-- Route-level tests cover CORS, bearer authentication, UID-bound coordinator selection, request tuple validation, and forwarding. CI passed for commit `1de98e0d727e49a53089a318d79794d51cc0dfbe`.
+- Route-level tests cover CORS, bearer authentication, UID-bound coordinator selection, request tuple validation, and forwarding. The current `main` validation workflow runs these tests alongside Ledger, security-rule, and browser-smoke checks.
 - The source includes the SPV Auth Worker and shared `OperationalStore` Durable Object. The repository cannot verify which Worker version, bindings, or secrets are currently deployed in Cloudflare; confirm those in the Cloudflare dashboard.
 - SPV login uses the shared Firebase email/password dialog and requires a registered SPV UID plus a successfully acquired server Session Lease. The SPV display name is collected separately; there is no PIN field, embedded master PIN, or PIN-only fallback.
 - Existing Firebase Rules authorize privileged writes through the Admin UID condition. They do not provide a server-enforced cross-device SPV session lease.
-- The latest validation run for the current branch head passed. Older failed runs belong to earlier commits and are not the current head result.
+- The browser smoke test verifies the login/landing shell and responsive overflow; it does not authenticate with real Firebase accounts or prove live Worker/RTDB integration.
 
 ## Required architecture
 
@@ -36,7 +36,7 @@ Status: v13 client login/session integration, authenticated Worker routes, Opera
 
 ### 2. One active session per UID
 
-Implement session ownership in the authenticated operational API, not in localStorage, BroadcastChannel, Firebase client writes, or a non-atomic KV read-then-write.
+Session ownership is implemented in the authenticated operational API and shared `OperationalStore`, not in localStorage, BroadcastChannel, Firebase client writes, or a non-atomic KV read-then-write.
 
 Session record fields:
 - `uid`: verified Firebase UID.
@@ -45,18 +45,18 @@ Session record fields:
 - `generation`: monotonically increasing fencing generation.
 - `status`: active/revoked.
 
-Required operations:
+Exposed operations:
 - `POST /api/spv/session/claim`: verify ID token and account status; atomically replace the current lease for this UID; return the new sessionId and generation. A successful claim on device B invalidates device A.
 - `POST /api/spv/session/heartbeat`: extend only when UID, sessionId, generation, and active lease all match.
 - `POST /api/spv/session/check`: return active/revoked for the exact session tuple. Fail closed on service errors.
 - `POST /api/spv/session/release`: release only the caller's matching lease; an old device must not release a newer device's lease.
-- Every operational write must validate the session tuple again at write time. A heartbeat/check alone is insufficient because an old device could race a write after a new claim.
+- Every server-side Ledger mutation validates the session tuple again inside the same `OperationalStore` transaction that commits the event. A client heartbeat/check alone is insufficient. Remaining direct Firebase write paths are not automatically fenced by this mechanism.
 
-Use a storage operation with atomic compare-and-set semantics (for Firebase RTDB REST, conditional ETag writes with `If-Match`, or an equivalently atomic coordinator). Do not implement a plain GET followed by PUT as a lock. If atomicity cannot be guaranteed, do not enable the single-session feature.
+The shared Durable Object serializes lease claims and Ledger commits through its SQLite transaction boundary. Do not replace this with a plain GET followed by PUT or split the lease check and Ledger commit across independent coordinators.
 
 Client behavior:
 - Keep a session heartbeat while the SPV app is active and online.
-- Check session ownership after reconnect and before every privileged write.
+- Re-check session ownership after reconnect. Server-side Ledger commits also validate the tuple atomically at commit time; do not infer that unrelated direct Firebase client writes are protected by the lease.
 - On a newer-device claim, stop pending writes, detach privileged listeners, clear the server-verified SPV session, sign out the Firebase identity if appropriate, and return to the role landing/login state with a clear message.
 - Treat network failure as `unknown`, not as proof the session remains valid. Do not queue privileged writes while ownership is unknown.
 - Release the lease on normal logout/page lifecycle where possible, but rely on expiry for crashes and force-close.
@@ -64,9 +64,9 @@ Client behavior:
 
 ### 3. Operational Write API
 
-The current auth-check Worker must remain read-only. Add a separate write API only after session ownership is implemented.
+The auth-check route remains read-only. Separate authenticated Worker routes handle server-side Ledger commits and internal outbox operations.
 
-Every request must:
+Every Ledger mutation request must:
 1. Verify Firebase token signature, issuer, audience, expiry, auth time, disabled state, revocation, and role allowlist.
 2. Verify the active session tuple and generation for SPV operations.
 3. Validate the requested operation, employee UID/ID mapping, date key, allowed point type, reason, evidence metadata, and payload size on the server.
