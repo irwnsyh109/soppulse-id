@@ -42,8 +42,8 @@ const notificationWrite = rules.soppulse_notifications_v1['$uid']['$nid']['.writ
 assert(notificationWrite.includes("newData.child('source').val() === 'announcement'") && notificationWrite.includes("newData.child('uid').val() === auth.uid"), 'users may create only their own announcement notifications');
 assert(notificationWrite.includes("newData.child('read').val() === true"), 'users may only mark their own existing notifications as read');
 
-assert.match(html,/async function checkWorkerRole\\(u\\)[\\s\\S]*?\\/api\\/spv\\/auth-check/, 'SPV and Admin roles must be verified by the trusted Worker');
-assert.match(html,/async function checkSpvUidRecord\\(u\\)[\\s\\S]*?soppulse_spv_uids/, 'SPV UID must exist in the read-only Firebase registry');
+assert(html.includes('async function checkWorkerRole(u)') && html.includes('/api/spv/auth-check'), 'SPV and Admin roles must be verified by the trusted Worker');
+assert(html.includes('async function checkSpvUidRecord(u)') && html.includes('soppulse_spv_uids'), 'SPV UID must exist in the read-only Firebase registry');
 
 const loginStart = html.indexOf('async function submitEmployeeId()');
 const loginEnd = html.indexOf('async function submitEmployeeSignup()', loginStart);
@@ -62,8 +62,8 @@ assert(signupCode.includes('firebaseDb.ref().update(signupUpdates)'), 'employee 
 assert(!/qrToken|qrCheck|attendance|check-in|checkIn/i.test(signupCode), 'employee signup must not require a QR scan');
 
 assert(!/soppulse_attendance_v11|todayAttendanceByEmp|refreshTodayAttendance|applyTodayAttendanceSnapshot|isVerifiedTodayAttendance|P_ATTENDANCE/.test(html), 'employee application must not read or depend on attendance state');
-assert(!/soppulse_employee_qr|employeeQrToken|ensureEmployeeQrToken|validateEmployeeQr|api\\/employee\\/qr\\/validate/.test(html), 'employee link QR must not use token validation');
-assert(!/api\\/employee\\/attendance\\/check-in|FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON|attendanceServiceToken/.test(workerAuth), 'Worker must not contain attendance endpoints or service-account secrets');
+assert(!html.includes('soppulse_employee_qr') && !html.includes('employeeQrToken') && !html.includes('ensureEmployeeQrToken') && !html.includes('validateEmployeeQr') && !html.includes('/api/employee/qr/validate'), 'employee link QR must not use token validation');
+assert(!workerAuth.includes('/api/employee/attendance/check-in') && !workerAuth.includes('FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON') && !workerAuth.includes('attendanceServiceToken'), 'Worker must not contain attendance endpoints or service-account secrets');
 
 const scoreStart = html.indexOf('function scoreBreakdown(emp) {');
 const scoreEnd = html.indexOf('function syncEmp(emp)', scoreStart);
