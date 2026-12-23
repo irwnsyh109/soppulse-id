@@ -114,7 +114,7 @@ The migration:
 - Sets each employee's compatibility score fields and the four Individual Audit aspects to zero.
 - Clears old employee point logs, old assessment histories/findings, old monthly score archives, legacy scoring log rows, and the old Firebase Ledger projection.
 - Resets each existing daily snapshot's \`netScore\` to zero **while retaining its date, attendance status, \`countedDay\`, schema version, and other attendance metadata**.
-- Preserves employee accounts/profiles, authentication identifiers, attendance records, requests, and non-scoring operational data.
+- Preserves employee accounts/profiles, authentication identifiers, requests, and non-scoring operational data. Legacy attendance records are not read or modified by the active app or rollover Worker.
 - Deletes all pre-reset pending as well as committed Pop Quiz and Individual Audit history so no old assessment can be replayed after the zero reset.
 - Clears the Durable Object's old balances/events/outbox and fences old leases. New Ledger commits are locked while the migration is in progress. The Admin route finalizes the reset only after Firebase cleanup completes. A completed reset cannot be repeated against post-reset transactions.
 
@@ -129,4 +129,4 @@ Additional projector Worker configuration:
 
 The SPV auth Worker also needs the same \`LEDGER_PROJECTOR_TOKEN\` secret, plus its existing Firebase Auth configuration and allowlists. Configure \`LEDGER_PROJECTOR_URL\` in the SPV auth Worker vars. Never put service-account private keys or tokens in the repository or chat.
 
-The reset endpoint deletes only the legacy scoring paths \`soppulse_v11/ledgerProjection\`, \`soppulse_v11/pointlog\`, and \`soppulse_v11/audits\` from Firebase. Review the actual RTDB export and environment paths before deploying. It does not delete the root employee, attendance, request, or authentication trees. Keep PR #6 in draft until CI passes and a read-only export has been reviewed. No production reset or deployment is authorized by this code change.
+The reset endpoint deletes only the legacy scoring paths \`soppulse_v11/ledgerProjection\`, \`soppulse_v11/pointlog\`, and \`soppulse_v11/audits\` from Firebase. Review the actual RTDB export and environment paths before deploying. It does not delete the root employee, request, or authentication trees; any legacy attendance data remains untouched and is no longer used. Keep PR #6 in draft until CI passes and a read-only export has been reviewed. No production reset or deployment is authorized by this code change.
