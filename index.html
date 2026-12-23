@@ -208,7 +208,6 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
   #report-team-ledger > div:first-child > div:last-child button { flex:1 1 130px; min-width:0; white-space:normal; }
   #report-team-ledger-list { max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
   #report-team-ledger-list table { min-width:480px; }
-  #guest-checkin-btn { display:none !important; }
   #panel-spv,#panel-employee-att,#panel-performance,#panel-monthly,#panel-roster,#panel-analytics,#panel-admin-settings { border-radius:16px; }
   #employee-modal,#login-modal,#login-modal { align-items:flex-end !important; padding:8px !important; }
   #employee-modal > div,#login-modal > div,#login-modal > div {
@@ -1060,7 +1059,7 @@ body.sp-has-nav #inbox-qr-actions button{
   color:#fff!important;font-size:12px!important;font-weight:800!important;
   line-height:1.35;box-shadow:0 3px 9px rgba(20,36,61,.12);
 }
-body.sp-has-nav #inbox-qr-actions button[onclick*="openGuestShareModal"]{
+body.sp-has-nav #inbox-qr-actions button[onclick*="openShareEmployeeModal"]{
   background:#a85b08!important;border-color:#914b05!important;color:#fff!important;
 }
 body.sp-has-nav #inbox-qr-actions button[onclick*="openShareEmployeeModal"]{
@@ -1737,7 +1736,6 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
         <div class="p-3 rounded-xl border border-indigo-200 bg-indigo-50/60 space-y-2">
           <p class="text-[11px] font-bold text-indigo-800">🔗 QR Akses Cepat</p>
           <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="openGuestShareModal()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">🟡 QR Pengunjung</button>
             <button type="button" onclick="openShareEmployeeModal()" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">👤 QR Karyawan</button>
           </div>
         </div>
@@ -2031,33 +2029,6 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
     </div>
     <div class="flex justify-end pt-2 border-t border-slate-100">
       <button onclick="closeShareEmployeeModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Selesai</button>
-    </div>
-  </div>
-</div>
-
-<div id="share-guest-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 modal-backdrop p-4">
-  <div class="bg-white rounded-2xl max-w-md w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 p-4 sm:p-6 space-y-3">
-    <div class="flex items-start justify-between gap-2">
-      <div><span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-700">AKSES PENGUNJUNG</span><h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">QR Pengunjung</h3></div>
-      <button onclick="closeGuestShareModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold shrink-0">✕</button>
-    </div>
-    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex flex-col items-center text-center">
-      <div class="bg-white p-2.5 rounded-xl border border-slate-200"><img id="guest-qr-img" alt="QR Pengunjung" class="w-40 h-40 sm:w-52 sm:h-52 object-contain" /></div>
-      <p id="guest-qr-status" class="text-[11px] text-slate-500 mt-2">Menyiapkan…</p>
-    </div>
-    <div class="grid grid-cols-2 gap-2">
-      <button onclick="printGuestQr()" class="px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">🖨️ Cetak</button>
-      <button onclick="regenerateGuestQr()" class="px-3 py-2.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">♻️ Baru</button>
-    </div>
-    <div>
-      <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tautan Pengunjung</label>
-      <div class="flex items-center gap-2">
-        <input type="text" id="guest-share-url" readonly class="flex-1 min-w-0 px-3 py-2 text-[11px] font-mono bg-slate-100 border border-slate-300 rounded-xl text-slate-700 outline-none" />
-        <button onclick="copyGuestLink()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shrink-0">📋</button>
-      </div>
-    </div>
-    <div class="flex justify-end pt-2 border-t border-slate-100">
-      <button onclick="closeGuestShareModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Selesai</button>
     </div>
   </div>
 </div>
@@ -2989,7 +2960,7 @@ function openMoreMenu() {
   }
   sheet.innerHTML = '<div role="dialog" aria-label="Menu lainnya"><div class="flex justify-between items-center mb-3"><b>Menu lainnya</b><button type="button" onclick="closeMoreMenu()" style="min-width:52px">✕</button></div><div class="sp-more-grid">' +
     SPV_MORE_ITEMS.map(([m,i,l]) => `<button type="button" data-sp-more="${m}" onclick="spNavigate('${m}')">${i} ${l}</button>`).join('') +
-    '<button type="button" onclick="closeMoreMenu();openShareEmployeeModal()">👤 QR Karyawan</button><button type="button" onclick="closeMoreMenu();openGuestShareModal()">🟡 QR Pengunjung</button></div></div>';
+    '<button type="button" onclick="closeMoreMenu();openShareEmployeeModal()">👤 Bagikan Link Karyawan</button></div></div>';
   sheet.classList.remove('hidden');
 }
 function closeMoreMenu() { $('sp-more-sheet')?.classList.add('hidden'); }
@@ -5081,13 +5052,6 @@ function renderGuestView() {
 }
 /* ---------- QR modals ---------- */
 function buildEmployeeShareUrl() { return 'https://irwnsyh109.github.io/soppulse-id/'; }
-function buildGuestShareUrl() {
-  const u = new URL(location.href);
-  u.search = '';
-  u.searchParams.set('role', 'guest');
-  u.searchParams.set('t', Math.random().toString(36).slice(2, 10));
-  return u.toString();
-}
 /* QR cadangan (offline): dipakai bila library QRCode dari CDN gagal dimuat. Byte-mode, koreksi galat M, versi 1-15. */
 function qrFallbackDataUrl(text) {
   const ECC = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24];
@@ -5216,25 +5180,13 @@ async function drawQr(imgId, statusId, url) {
 }
 function openShareEmployeeModal() { const modal=$('share-employee-modal');if(!modal)return;const url=buildEmployeeShareUrl();modal.classList.remove('hidden');modal.classList.add('flex');if($('employee-share-url'))$('employee-share-url').value=url;drawQr('employee-qr-img','employee-qr-status',url);}
 function closeShareEmployeeModal() { $('share-employee-modal')?.classList.add('hidden'); $('share-employee-modal')?.classList.remove('flex'); }
-function openGuestShareModal() {
-  const modal = $('share-guest-modal');
-  if (!modal) return;
-  const url = buildGuestShareUrl();
-  if ($('guest-share-url')) $('guest-share-url').value = url;
-  modal.classList.remove('hidden'); modal.classList.add('flex');
-  drawQr('guest-qr-img', 'guest-qr-status', url);
-}
-function closeGuestShareModal() { $('share-guest-modal')?.classList.add('hidden'); $('share-guest-modal')?.classList.remove('flex'); }
 function copyEmployeeLink() { copyText(buildEmployeeShareUrl(), 'Link aplikasi karyawan disalin.'); }
-function copyGuestLink() { copyText(buildGuestShareUrl(), 'Link pengunjung disalin.'); }
 function copySpvLink() {
   const u = new URL(location.href); u.search = ''; u.searchParams.set('role', 'spv');
   copyText(u.toString(), 'Link SPV disalin.');
 }
 function printEmpQr() { window.print(); }
-function printGuestQr() { window.print(); }
 function regenerateEmpQr() { const url=buildEmployeeShareUrl();if($('employee-share-url'))$('employee-share-url').value=url;drawQr('employee-qr-img','employee-qr-status',url);}
-function regenerateGuestQr() { drawQr('guest-qr-img', 'guest-qr-status', buildGuestShareUrl()); }
 
 /* ---------- firebase ---------- */
 function readFbConfigForm() {
@@ -6349,8 +6301,8 @@ Object.assign(window, {
   openPointHistory, openRulesEditor, saveRules, deleteEmployee, resetEmployeePassword,
   applyResetPw, resetEmpDevice, showEmpSignup, submitEmployeeId, submitEmployeeSignup,
   submitSelfRequest, openShareEmployeeModal, closeShareEmployeeModal,
-  openGuestShareModal, closeGuestShareModal, copyEmployeeLink, copyGuestLink, copySpvLink,
-  printEmpQr, printGuestQr, regenerateEmpQr, regenerateGuestQr, saveFirebaseConfig,
+  copyEmployeeLink, copySpvLink,
+  printEmpQr, regenerateEmpQr, saveFirebaseConfig,
   clearFirebaseConfig, copyFirebaseRules,
   refreshData, selectEmployeeForSpv, renderSpvEmployeeList, renderPerformanceTimeline, setIndividualAuditDraft, saveIndividualAuditDraft, setIndividualAuditReason, selectPerformanceEmployee, renderApp, spNavigate, openMoreMenu, closeMoreMenu
 });
