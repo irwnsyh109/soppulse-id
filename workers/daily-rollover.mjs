@@ -28,8 +28,8 @@ export function buildRolloverEmployee(source,id,priorDate,today,now=Date.now()) 
     snapshots[priorDate]?.schemaVersion === 3 &&
     snapshots[priorDate]?.source === 'ledger_daily_v3';
 
-  // Every active employee receives a daily snapshot. Attendance is not part of
-  // scoring, eligibility, or rollover; only the committed Ledger date/balance is used.
+  // Every active employee receives a daily snapshot. Only the committed Ledger
+  // date and balance determine the snapshot value.
   if (!alreadyRolled) {
     snapshots[priorDate] = {
       date:priorDate,
