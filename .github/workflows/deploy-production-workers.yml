@@ -45,6 +45,9 @@ jobs:
 
         run: |
           set -euo pipefail
+          # UID allowlists are repository variables; mask them in case a future diagnostic prints them.
+          [ -z "${SPV_UIDS:-}" ] || echo "::add-mask::$SPV_UIDS"
+          [ -z "${ADMIN_UIDS:-}" ] || echo "::add-mask::$ADMIN_UIDS"
           for name in CF_API_TOKEN CF_ACCOUNT_ID FB_DATABASE_URL SPV_UIDS ADMIN_UIDS FB_API_KEY FB_SERVICE_ACCOUNT; do
             if [ -z "${!name}" ]; then echo "Missing production setting: $name"; exit 1; fi
           done
