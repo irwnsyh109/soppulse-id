@@ -48,7 +48,7 @@ assert.doesNotMatch(html,/openGuestShareModal|guest-app|guest-checkin|guest-qr-i
 assert.match(html,/function runZeroScoreResetMigration\s*\(/,'admin reset workflow must remain present');
 assert.doesNotMatch(html,/function closeMonth\s*\(/,'manual month close workflow must be removed for real-time reporting');
 const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
-assert.ok(scripts.length>=1,'v13 must retain its primary inline application script');
+assert.ok(scripts.length>=2,'v13 must retain its main application and operational history scripts');
 for(const src of [...html.matchAll(/<script[^>]+src="([^"]+)"/gi)].map(m=>m[1])){
   if(src.startsWith('./'))assert.ok(fs.existsSync(new URL('../'+src.slice(2),import.meta.url)),'local script must resolve: '+src);
 }
