@@ -167,11 +167,11 @@ assert.match(html,/body\.sp-has-nav #soppulse-role-nav[\s\S]*?width:218px/,'desk
 assert.match(html,/body\.sp-has-nav #workspace-grid>section[\s\S]*?backdrop-filter:blur\(22px\)/,'workspace panels must use translucent glass surfaces');
 assert.match(html,/@media\(max-width:767px\)[\s\S]*?body\.sp-has-nav #soppulse-role-nav[\s\S]*?flex-direction:row/,'mobile navigation must switch to a bottom navigation rail');
 const historyExportStart=html.indexOf('function exportCsv(){');
-const historyExportEnd=html.indexOf('\nfunction renderCalendar()',historyExportStart);
+const historyExportEnd=html.indexOf('\nfunction init()',historyExportStart);
 const historyExport=historyExportStart>=0&&historyExportEnd>historyExportStart?html.slice(historyExportStart,historyExportEnd):'';
-assert.ok(historyExport.includes("if(!isNumber&&/^[\\u0000-\\u0020]*[=+\\-@]/.test(text))text=\"'\"+text"),
+assert.ok(historyExport.includes("if(/^[\\x00-\\x20]*[=+\\-@]/.test(x))x=\"'\"+x"),
   'history CSV export must neutralize spreadsheet formula prefixes in untrusted text');
-assert.ok(historyExport.includes("out.map(r=>r.map(cell).join(';')).join('\\r\\n')"),
+assert.ok(historyExport.includes("map(r=>r.map(cell).join(';')).join('\\r\\n')"),
   'history CSV export must preserve quoted semicolon-delimited rows and CRLF line endings');
 assert.ok(historyExport.includes("setTimeout(()=>URL.revokeObjectURL(url),1000)"),
   'history CSV export must revoke its object URL after the browser has started the download');
