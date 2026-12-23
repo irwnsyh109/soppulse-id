@@ -6421,7 +6421,7 @@ function render(){
 }
 function exportCsv(){
  const from=$('v18-from').value||'0000-00-00',to=$('v18-to').value||'9999-99-99',rows=requestRows.filter(x=>{const ts=Number(x.ts||0),date=x.date||(ts?dayFromTs(ts):'');return date>=from&&date<=to;}).map(x=>['Pengajuan',x.date||(x.ts?dayFromTs(x.ts):''),x.type||'',x.status||'',x.note||'']);
- const cell=v=>{let x=String(v==null?'':v);if(/^[\\u0000-\\u0020]*[=+\\-@]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"';};
+ const cell=v=>{let x=String(v==null?'':v);if(/^[\x00-\x20]*[=+\-@]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"';};
  const csv='\\ufeff'+[['Jenis','Tanggal','Tipe','Status','Keterangan'],...rows].map(r=>r.map(cell).join(';')).join('\\r\\n'),blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SOPPulse-Riwayat-Pengajuan-'+from+'-sd-'+to+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function init(){addEntryPoints();const old=window.setMode;if(typeof old==='function'&&!old.__v18wrapped){const wrapped=function(mode){if(mode==='history'){open();return}close();return old.apply(this,arguments)};wrapped.__v18wrapped=true;window.setMode=wrapped;}}
