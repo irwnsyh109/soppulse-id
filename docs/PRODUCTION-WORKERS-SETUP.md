@@ -7,34 +7,30 @@ This workflow deploys the production SPV Auth, Ledger Projector, and daily rollo
 1. Create/sign in to Cloudflare and open Workers & Pages. Keep the account on the Free plan; do not add a paid plan.
 2. Create a scoped API token with Workers Scripts: Edit and Account Settings: Read for the correct account. Keep the token in GitHub Actions secrets only.
 3. Note the Cloudflare Account ID.
-4. Confirm the production Worker names in the repository configs: `soppulse-spv-auth` and `soppulse-ledger-projector`.
+4. Confirm the production Worker names in the repository configs: `soppulse-spv-auth`, `soppulse-ledger-projector`, and `soppulse-daily-rollover`.
 
 ## GitHub environment
 
 In repository Settings → Environments, create an environment named `production`. Add required reviewers if the repository/account offers that protection.
 
-Add these environment variables:
-- `CLOUDFLARE_ACCOUNT_ID`: Cloudflare Account ID.
-- `APP_ORIGIN`: exact HTTPS origin of the SOPPulse GitHub Pages app (origin only, no path).
+Add these environment variables (the workflow reads them from the `production` environment):
 - `FIREBASE_DATABASE_URL`: exact production RTDB root URL.
-- `SPV_AUTH_URL`: full HTTPS workers.dev URL for `soppulse-spv-auth`.
-- `LEDGER_PROJECTOR_URL`: full HTTPS workers.dev URL for `soppulse-ledger-projector`.
 - `SPV_UID_ALLOWLIST`: comma-separated Firebase Auth UIDs for approved SPV identities.
 - `ADMIN_UID_ALLOWLIST`: comma-separated Firebase Auth UIDs for Admin identities. Keep this limited to the intended administrator.
 
 Add these environment secrets:
-- `CLOUDFLARE_API_TOKEN`: scoped Cloudflare API token.
+- `CF_API_TOKEN` or `CLOUDFLARE_API_TOKEN`: scoped Cloudflare API token.
 - `FIREBASE_API_KEY`: production Firebase Web API key (not a service-account key).
 - `FIREBASE_SERVICE_ACCOUNT_JSON`: dedicated service-account JSON for the Ledger projector and daily rollover, with only required RTDB access.
 
-The workflow derives `FIREBASE_PROJECT_ID` from the Ledger service-account JSON and verifies its project binding. It also generates the internal Ledger token automatically; you do not need to create a GitHub secret for it. No separate attendance service account or attendance Worker endpoint is used. The same Firebase service account is installed as a secret on the daily rollover Worker.
+The workflow currently pins the Cloudflare Account ID, workers.dev subdomain, and GitHub Pages app origin in the workflow file. Verify those values against the intended Cloudflare account before dispatching. It derives `FIREBASE_PROJECT_ID` from the service-account JSON and verifies its project binding. It generates the internal Ledger token automatically. The same Firebase service account is installed on the daily rollover Worker; there is no separate attendance service account or attendance Worker endpoint.
 
 Never place service-account JSON, private keys, API tokens, or the projector token in repository files, issues, or chat. Do not send credentials to the assistant.
 
 ## Deployment gate
 
-After the environment variables/secrets have been added and independently checked against the production Firebase project, open GitHub Actions → **Deploy SOPPulse production Workers** → Run workflow on `main`. The required confirmation is exactly `DEPLOY SOPPULSE PRODUCTION`. This deploys the two Workers but does not execute the zero-score reset.
-
+After the environment variables/secrets have been added and independently checked against the production Firebase project, open GitHub Actions → **Deploy SOPPulse production Workers** → Run workflow on `main`. The required confirmation is exactly `DEPLOY SOPPULSE PRODUCTION`. This deploys SPV Auth, Ledger Projector, and the daily rollover Worker. It does not execute the zero-score reset or publish Firebase Rules.
+ 
 ## Before the zero-score migration
 
 Do not click the Admin reset yet. First:
