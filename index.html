@@ -2285,7 +2285,7 @@ const isAdminRole = () => authRole === 'admin' && !adminProvisional;
 let adminDirectSession = false; // Admin UID terverifikasi; Dashboard tidak menunggu SPV Worker
 let realtimeRefs = [];
 let syncChannel = null;
-let guestState = { verified:false, guestId:'', checkedIn:false };
+let guestState = { verified:false };
 /* v12: sesi, sinkronisasi, refresh */
 let signupBusy = false, loginBusy = false, refreshing = false, warnedNoAdmin = false;
 let authUnsub = null, lastAuthUid = null, authChain = Promise.resolve(), listenerDay = '';
@@ -3826,7 +3826,7 @@ function renderSelectedEmployee() {
       <strong class="text-xl sm:text-2xl text-indigo-700">${b.excused ? '—' : b.score}</strong>
     </div>
   </div>
-  <div class="mt-2 p-3 rounded-xl bg-white border border-indigo-100 text-[11px]"><span class="font-bold text-emerald-700">✓ Penilaian tersedia tanpa check-in</span></div>
+  <div class="mt-2 p-3 rounded-xl bg-white border border-indigo-100 text-[11px]"><span class="font-bold text-emerald-700">✓ Penilaian aktif</span></div>
   <div class="mt-2 pt-2 border-t border-indigo-200 flex flex-wrap justify-end gap-2">
     <button type="button" onclick="auditTab('person')" class="text-[11px] font-bold text-indigo-700 hover:underline">👤 Profil</button>
     <button type="button" onclick="openPointCorrection()" class="text-[11px] font-bold text-emerald-700 hover:underline">✏️ Koreksi poin</button>
@@ -5070,20 +5070,14 @@ function initGuestMode() {
   renderGuestView();
 
 }
-function guestLogKey() { return LS_GUEST_LOG + todayKey(); }
 function renderGuestView() {
-  const log = lsGet(guestLogKey(), {});
-  const ids = Object.keys(log);
-  if ($('guest-stat-count')) $('guest-stat-count').textContent = ids.length;
-  if ($('guest-stat-me')) $('guest-stat-me').textContent = log[guestState.guestId] ? 'Absen ✓' : 'Belum absen';
   const list = $('guest-leaderboard');
-  if (list) {
-    const rows = Object.entries(log).sort((a, b) => b[1] - a[1]).slice(0, 10);
-    list.innerHTML = rows.length ? rows.map(([id, pts], i) => `<div class="p-2.5 rounded-xl bg-white border border-slate-200 flex justify-between text-xs">
-      <span class="font-semibold truncate">${i + 1}. ${escapeHtml(id.slice(0, 12))}…</span>
-      <b class="text-indigo-700">${pts}</b>
-    </div>`).join('') : '<p class="text-xs text-slate-400">Belum ada pengunjung absen hari ini.</p>';
-  }
+  if (!list) return;
+  const rows = getSortedEmployees().slice(0,10);
+  list.innerHTML = rows.length ? rows.map((emp,i) => {
+    const score = scoreBreakdown(emp).score;
+    return `<div class="p-2.5 rounded-xl bg-white border border-slate-200 flex justify-between text-xs"><span class="font-semibold truncate">${i+1}. ${escapeHtml(emp.name)} • ${escapeHtml(emp.id)}</span><b class="text-indigo-700">${score} pts</b></div>`;
+  }).join('') : '<p class="text-xs text-slate-400">Belum ada data leaderboard.</p>';
 }
 /* ---------- QR modals ---------- */
 function buildEmployeeShareUrl() { return 'https://irwnsyh109.github.io/soppulse-id/'; }
