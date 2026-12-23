@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=5" />
 <meta name="theme-color" content="#0f172a" />
 <meta name="soppulse-build" content="2026-12-13-v13-mobile-rebuild" />
-<meta name="description" content="SOPPulse v13 — platform operasional retail untuk absensi QR, audit SOP, tim, dan laporan." />
+<meta name="description" content="SOPPulse — platform operasional retail untuk audit SOP, penilaian, tim, dan laporan." />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -97,7 +97,7 @@ textarea { min-height:88px; }
 #panel-admin-settings { display:none; }
 #panel-admin-settings:not(.hidden) { display:block; }
 #panel-admin-settings > .admin-settings-heading { padding:14px 16px; border-bottom:1px solid var(--sp-line); }
-#workspace-grid > section,#panel-analytics > div,#panel-employee-att,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-spv {
+#workspace-grid > section,#panel-analytics > div,#panel-employee-profile,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-spv {
   min-width:0;
   border-radius:18px;
   box-shadow:0 4px 18px rgba(15,23,42,.045);
@@ -111,10 +111,8 @@ textarea { min-height:88px; }
 #sp-more-sheet button { min-height:52px; border:1px solid var(--sp-line); border-radius:12px; font-size:13px; font-weight:700; color:var(--sp-ink); background:#f8fafc; }
 body[data-soppulse-role="employee"] #btn-auth-toggle,
 body[data-soppulse-role="employee"] #btn-header-share,
-body[data-soppulse-role="guest"] #btn-auth-toggle,
-body[data-soppulse-role="guest"] #btn-header-share { display:none !important; }
-body[data-soppulse-mode="requests"] #panel-employee-att > div:nth-child(2) > :not([data-emp-sec~="requests"]):not(#emp-history-link) { display:none !important; }
-body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not([data-emp-sec~="profile"]):not(#emp-history-link):not(#emp-workforce-link) { display:none !important; }
+body[data-soppulse-mode="requests"] #panel-employee-profile > div:nth-child(2) > :not([data-emp-sec~="requests"]):not(#emp-history-link) { display:none !important; }
+body[data-soppulse-mode="profile"] #panel-employee-profile > div:nth-child(2) > :not([data-emp-sec~="profile"]):not(#emp-history-link):not(#emp-workforce-link) { display:none !important; }
 #panel-inbox > #inbox-queues > #spv-approval-queue,
 #panel-inbox > #inbox-queues > #spv-signup-queue { display:block !important; }
 #panel-inbox #approval-list,#panel-inbox #signup-list { max-height:min(48vh,520px); }
@@ -152,10 +150,10 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
   #view-switch button { flex:0 0 auto; min-height:42px; padding:9px 13px !important; }
   body > section.bg-white.border-b > div,section.bg-white.border-b > div { padding:10px 12px !important; gap:8px !important; }
   section.bg-white.border-b > div > div { min-height:70px; padding:11px !important; border-radius:14px !important; }
-  #panel-employee-att > div:first-child { padding:16px !important; }
-  #panel-employee-att > div:nth-child(2) { padding:14px !important; gap:15px !important; }
+  #panel-employee-profile > div:first-child { padding:16px !important; }
+  #panel-employee-profile > div:nth-child(2) { padding:14px !important; gap:15px !important; }
   #emp-self-card { min-height:118px; padding:18px !important; border-radius:18px !important; }
-  #panel-employee-att button[onclick^="submitSelfRequest"] { min-height:48px; border-radius:13px !important; font-size:11px !important; }
+  #panel-employee-profile button[onclick^="submitSelfRequest"] { min-height:48px; border-radius:13px !important; font-size:11px !important; }
   #panel-spv > div:nth-child(2) { padding:14px !important; }
   #panel-spv input,#panel-spv select,#panel-spv textarea,
   #panel-monthly input,#panel-monthly select,
@@ -188,7 +186,7 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
   #panel-spv #pop-quiz-history button { min-height:44px; padding:9px 14px !important; }
   #panel-spv .individual-audit-history > article { min-width:0; overflow-wrap:anywhere; }
   #panel-spv .individual-audit-history > article ul { padding-left:18px; }
-  #panel-spv button,#panel-employee-att button,#panel-admin-settings button { min-height:44px; }
+  #panel-spv button,#panel-employee-profile button,#panel-admin-settings button { min-height:44px; }
   #panel-leaderboard .overflow-x-auto,#panel-monthly .overflow-x-auto { overflow-x:auto; -webkit-overflow-scrolling:touch; }
   #panel-leaderboard table,#panel-monthly table { min-width:420px; }
   #panel-roster .overflow-x-auto { overflow:visible !important; }
@@ -208,8 +206,7 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
   #report-team-ledger > div:first-child > div:last-child button { flex:1 1 130px; min-width:0; white-space:normal; }
   #report-team-ledger-list { max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
   #report-team-ledger-list table { min-width:480px; }
-  #guest-checkin-btn { display:none !important; }
-  #panel-spv,#panel-employee-att,#panel-performance,#panel-monthly,#panel-roster,#panel-analytics,#panel-admin-settings { border-radius:16px; }
+  #panel-spv,#panel-employee-profile,#panel-performance,#panel-monthly,#panel-roster,#panel-analytics,#panel-admin-settings { border-radius:16px; }
   #employee-modal,#login-modal,#login-modal { align-items:flex-end !important; padding:8px !important; }
   #employee-modal > div,#login-modal > div,#login-modal > div {
     width:100% !important;
@@ -326,7 +323,7 @@ main input:focus,main select:focus,main textarea:focus {
 #panel-roster,
 #panel-leaderboard,
 #panel-performance,
-#panel-employee-att {
+#panel-employee-profile {
   border-color:#e6ebf2 !important;
   background:#fff;
 }
@@ -614,7 +611,7 @@ body.sp-has-nav>section.bg-white.border-b{margin-left:246px;background:rgba(10,2
 body.sp-has-nav>section.bg-white.border-b>div{max-width:none}
 body.sp-has-nav>section.bg-white.border-b>div>div{background:rgba(255,255,255,.065)!important;border:1px solid rgba(176,201,245,.15)!important;border-radius:17px;color:#eaf1ff}
 body.sp-has-nav>section.bg-white.border-b p{color:#9eb3d6!important}body.sp-has-nav>section.bg-white.border-b p[id]{color:#f4f7ff!important}
-body.sp-has-nav #workspace-grid>section,body.sp-has-nav #panel-analytics>div,body.sp-has-nav #panel-employee-att,body.sp-has-nav #panel-monthly,body.sp-has-nav #panel-roster,body.sp-has-nav #panel-leaderboard,body.sp-has-nav #panel-spv{background:rgba(10,24,56,.78)!important;border:1px solid rgba(167,194,241,.17)!important;color:#e8efff;box-shadow:0 18px 50px rgba(0,0,0,.22)!important;backdrop-filter:blur(22px)}
+body.sp-has-nav #workspace-grid>section,body.sp-has-nav #panel-analytics>div,body.sp-has-nav #panel-employee-profile,body.sp-has-nav #panel-monthly,body.sp-has-nav #panel-roster,body.sp-has-nav #panel-leaderboard,body.sp-has-nav #panel-spv{background:rgba(10,24,56,.78)!important;border:1px solid rgba(167,194,241,.17)!important;color:#e8efff;box-shadow:0 18px 50px rgba(0,0,0,.22)!important;backdrop-filter:blur(22px)}
 body.sp-has-nav #workspace-grid h1,body.sp-has-nav #workspace-grid h2,body.sp-has-nav #workspace-grid h3,body.sp-has-nav #workspace-grid h4{color:#f0f5ff}
 body.sp-has-nav #workspace-grid p,body.sp-has-nav #workspace-grid label{color:#aebfda}
 body.sp-has-nav #workspace-grid input,body.sp-has-nav #workspace-grid select,body.sp-has-nav #workspace-grid textarea{background:rgba(231,240,255,.96);color:#142342;border-color:rgba(158,185,230,.5)}
@@ -756,13 +753,13 @@ body.sp-has-nav #workspace-grid strong,body.sp-has-nav #workspace-grid button,
 body.sp-has-nav #panel-analytics,body.sp-has-nav #panel-admin-settings,
 body.sp-has-nav #panel-inbox,body.sp-has-nav #panel-monthly,
 body.sp-has-nav #panel-roster,body.sp-has-nav #panel-leaderboard,
-body.sp-has-nav #panel-performance,body.sp-has-nav #panel-employee-att,
+body.sp-has-nav #panel-performance,body.sp-has-nav #panel-employee-profile,
 body.sp-has-nav #panel-spv{color:#111111!important}
 body.sp-has-nav #soppulse-role-nav{background:rgba(255,255,255,.97)!important;border-color:#e5e7eb!important}
 body.sp-has-nav #soppulse-role-nav button,
 body.sp-has-nav #soppulse-role-nav button[aria-current="page"]{color:#111111!important;background:#f3f4f6!important;border-color:#e5e7eb!important;box-shadow:none!important}
 body.sp-has-nav #workspace-grid>section,body.sp-has-nav #panel-analytics>div,
-body.sp-has-nav #panel-employee-att,body.sp-has-nav #panel-monthly,
+body.sp-has-nav #panel-employee-profile,body.sp-has-nav #panel-monthly,
 body.sp-has-nav #panel-roster,body.sp-has-nav #panel-leaderboard,
 body.sp-has-nav #panel-spv,body.sp-has-nav #panel-inbox,
 body.sp-has-nav #panel-performance,body.sp-has-nav #panel-admin-settings{background:rgba(255,255,255,.97)!important;color:#111111!important;border-color:#e5e7eb!important}
@@ -819,7 +816,7 @@ body.sp-has-nav #panel-monthly,
 body.sp-has-nav #panel-roster,
 body.sp-has-nav #panel-leaderboard,
 body.sp-has-nav #panel-performance,
-body.sp-has-nav #panel-employee-att,
+body.sp-has-nav #panel-employee-profile,
 body.sp-has-nav #panel-spv{
   background:var(--sp-surface)!important;color:var(--sp-ink)!important;
   border:1px solid #e1e8f0!important;border-radius:22px!important;
@@ -852,7 +849,7 @@ body.sp-has-nav #panel-monthly .bg-white,
 body.sp-has-nav #panel-roster .bg-white,
 body.sp-has-nav #panel-leaderboard .bg-white,
 body.sp-has-nav #panel-performance .bg-white,
-body.sp-has-nav #panel-employee-att .bg-white,
+body.sp-has-nav #panel-employee-profile .bg-white,
 body.sp-has-nav #panel-spv .bg-white{
   background:#f5f7fb!important;border-color:#e3eaf2!important;
 }
@@ -875,7 +872,7 @@ body.sp-has-nav #panel-monthly *,
 body.sp-has-nav #panel-roster *,
 body.sp-has-nav #panel-leaderboard *,
 body.sp-has-nav #panel-performance *,
-body.sp-has-nav #panel-employee-att *,
+body.sp-has-nav #panel-employee-profile *,
 body.sp-has-nav #panel-spv *{color:var(--sp-ink)!important}
 body.sp-has-nav #workspace-grid>section>div:first-child *,
 body.sp-has-nav #panel-spv>div:first-child *,
@@ -899,7 +896,7 @@ body.sp-has-nav #panel-monthly button:not([class*="bg-"]),
 body.sp-has-nav #panel-roster button:not([class*="bg-"]),
 body.sp-has-nav #panel-leaderboard button:not([class*="bg-"]),
 body.sp-has-nav #panel-performance button:not([class*="bg-"]),
-body.sp-has-nav #panel-employee-att button:not([class*="bg-"]),
+body.sp-has-nav #panel-employee-profile button:not([class*="bg-"]),
 body.sp-has-nav #panel-spv button:not([class*="bg-"]){
   background:#edf2f8!important;color:#20324c!important;border:1px solid #d7e0eb!important;
 }
@@ -910,7 +907,7 @@ body.sp-has-nav #panel-monthly button[class*="bg-"],
 body.sp-has-nav #panel-roster button[class*="bg-"],
 body.sp-has-nav #panel-leaderboard button[class*="bg-"],
 body.sp-has-nav #panel-performance button[class*="bg-"],
-body.sp-has-nav #panel-employee-att button[class*="bg-"],
+body.sp-has-nav #panel-employee-profile button[class*="bg-"],
 body.sp-has-nav #panel-spv button[class*="bg-"]{
   border-radius:10px!important;box-shadow:0 2px 5px rgba(15,35,64,.07)!important;
 }
@@ -959,18 +956,18 @@ body.sp-has-nav #panel-monthly,
 body.sp-has-nav #panel-roster,
 body.sp-has-nav #panel-leaderboard,
 body.sp-has-nav #panel-performance,
-body.sp-has-nav #panel-employee-att,
+body.sp-has-nav #panel-employee-profile,
 body.sp-has-nav #panel-spv,
 body.sp-has-nav #v18-history-panel{
   color:var(--sp-ink)!important;
 }
 /* Default text: readable dark ink; muted copy remains visibly secondary. */
 body.sp-has-nav #workspace-grid :is(h1,h2,h3,h4,h5,p,label,small,span,strong,b,em,li,th,td,a,dt,dd),
-body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-att,#panel-spv,#v18-history-panel) :is(h1,h2,h3,h4,h5,p,label,small,span,strong,b,em,li,th,td,a,dt,dd){
+body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-profile,#panel-spv,#v18-history-panel) :is(h1,h2,h3,h4,h5,p,label,small,span,strong,b,em,li,th,td,a,dt,dd){
   color:var(--sp-ink)!important;
 }
 body.sp-has-nav #workspace-grid :is(.text-slate-400,.text-slate-500,.text-gray-400,.text-gray-500,.text-zinc-400,.text-zinc-500),
-body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-att,#panel-spv,#v18-history-panel) :is(.text-slate-400,.text-slate-500,.text-gray-400,.text-gray-500,.text-zinc-400,.text-zinc-500){
+body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-profile,#panel-spv,#v18-history-panel) :is(.text-slate-400,.text-slate-500,.text-gray-400,.text-gray-500,.text-zinc-400,.text-zinc-500){
   color:#64748b!important;
 }
 /* Deep navy section headers are the only consistently dark surfaces. */
@@ -993,21 +990,21 @@ body.sp-has-nav #panel-admin-settings>.admin-settings-heading *{
 }
 /* Nested cards must read as separate surfaces, not disappear into the canvas. */
 body.sp-has-nav #workspace-grid :is(.bg-white,[class~="bg-slate-50"],[class~="bg-gray-50"],[class~="bg-slate-100"],[class~="bg-gray-100"]),
-body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-att,#panel-spv,#v18-history-panel) :is(.bg-white,[class~="bg-slate-50"],[class~="bg-gray-50"],[class~="bg-slate-100"],[class~="bg-gray-100"]){
+body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-profile,#panel-spv,#v18-history-panel) :is(.bg-white,[class~="bg-slate-50"],[class~="bg-gray-50"],[class~="bg-slate-100"],[class~="bg-gray-100"]){
   background:#f3f6fa!important;
   border-color:#dce5ef!important;
 }
 body.sp-has-nav #workspace-grid :is(.rounded-xl.border,.rounded-2xl.border,.rounded-lg.border),
-body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-att,#panel-spv,#v18-history-panel) :is(.rounded-xl.border,.rounded-2xl.border,.rounded-lg.border){
+body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-profile,#panel-spv,#v18-history-panel) :is(.rounded-xl.border,.rounded-2xl.border,.rounded-lg.border){
   border-color:#d7e1ec!important;
 }
 /* Form controls retain a clean white inset with a visible boundary. */
 body.sp-has-nav #workspace-grid :is(input,select,textarea),
-body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-att,#panel-spv,#v18-history-panel) :is(input,select,textarea){
+body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-profile,#panel-spv,#v18-history-panel) :is(input,select,textarea){
   background:#fff!important;color:#17243a!important;border:1px solid #bdcada!important;
 }
 body.sp-has-nav #workspace-grid :is(input,select,textarea)::placeholder,
-body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-att,#panel-spv,#v18-history-panel) :is(input,textarea)::placeholder{
+body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-profile,#panel-spv,#v18-history-panel) :is(input,textarea)::placeholder{
   color:#718096!important;opacity:1!important;
 }
 /* Preserve intentional status meaning and make each state legible. */
@@ -1042,7 +1039,7 @@ body.sp-has-nav #soppulse-role-nav button[aria-current="page"]{color:#fff!import
  body.sp-has-nav #panel-inbox,body.sp-has-nav #panel-analytics,
  body.sp-has-nav #panel-admin-settings,body.sp-has-nav #panel-monthly,
  body.sp-has-nav #panel-roster,body.sp-has-nav #panel-leaderboard,
- body.sp-has-nav #panel-performance,body.sp-has-nav #panel-employee-att,
+ body.sp-has-nav #panel-performance,body.sp-has-nav #panel-employee-profile,
  body.sp-has-nav #panel-spv{box-shadow:0 7px 22px rgba(20,36,61,.09)!important}
 }
 
@@ -1060,28 +1057,10 @@ body.sp-has-nav #inbox-qr-actions button{
   color:#fff!important;font-size:12px!important;font-weight:800!important;
   line-height:1.35;box-shadow:0 3px 9px rgba(20,36,61,.12);
 }
-body.sp-has-nav #inbox-qr-actions button[onclick*="openGuestShareModal"]{
-  background:#a85b08!important;border-color:#914b05!important;color:#fff!important;
-}
 body.sp-has-nav #inbox-qr-actions button[onclick*="openShareEmployeeModal"]{
   background:#17639a!important;border-color:#145681!important;color:#fff!important;
 }
-#share-employee-modal>div,#share-guest-modal>div{
-  background:#fff!important;color:#17243a!important;border:1px solid #d8e1ec!important;
-  box-shadow:0 24px 70px rgba(15,35,60,.24)!important;
-}
-#share-employee-modal>div>div:nth-of-type(2),
-#share-guest-modal>div>div:nth-of-type(2){
-  background:#f2f6fb!important;border:1px solid #d7e1ec!important;
-}
-#share-employee-modal #employee-qr-status,#share-guest-modal #guest-qr-status{
-  color:#43566f!important;font-weight:600!important;
-}
-#share-employee-modal input,#share-guest-modal input{
-  background:#f8fafc!important;color:#17243a!important;border:1px solid #bdcada!important;
-}
-#share-employee-modal label,#share-guest-modal label{color:#52647a!important}
-#share-employee-modal button,#share-guest-modal button{font-weight:800!important}
+
 
 /* Individual audit: clear white cards over a softly tinted audit workspace. */
 body.sp-has-nav #panel-spv .audit-accordion{
@@ -1238,64 +1217,64 @@ body.sp-has-nav #panel-analytics #report-team-ledger-status{color:#52647a!import
 }
 #login-modal #login-submit-btn{color:#ffffff!important}
 
-/* SOPPulse contrast repair — employee attendance, exports and auth cancel labels. */
+/* SOPPulse contrast repair — employee profile, exports and auth labels. */
 /* Employee workspace: bright, readable content surface with a clear navy header. */
-body.sp-has-nav #panel-employee-att{
+body.sp-has-nav #panel-employee-profile{
   background:#f3f7fc!important;color:#17243a!important;border:1px solid #d5e0ed!important;
 }
-body.sp-has-nav #panel-employee-att>div:first-child{
+body.sp-has-nav #panel-employee-profile>div:first-child{
   background:linear-gradient(110deg,#14243d 0%,#1d426d 100%)!important;
   border-color:rgba(255,255,255,.14)!important;
 }
-body.sp-has-nav #panel-employee-att>div:first-child :is(h2,p,span,strong){
+body.sp-has-nav #panel-employee-profile>div:first-child :is(h2,p,span,strong){
   color:#fff!important;
 }
-body.sp-has-nav #panel-employee-att>div:nth-child(2){
+body.sp-has-nav #panel-employee-profile>div:nth-child(2){
   background:#f3f7fc!important;color:#17243a!important;
 }
-body.sp-has-nav #panel-employee-att :is(h2,h3,h4,p,label,small,span,strong,b,li){
+body.sp-has-nav #panel-employee-profile :is(h2,h3,h4,p,label,small,span,strong,b,li){
   color:#263850!important;
 }
-body.sp-has-nav #panel-employee-att #emp-self-card,
-body.sp-has-nav #panel-employee-att [data-emp-sec]{
+body.sp-has-nav #panel-employee-profile #emp-self-card,
+body.sp-has-nav #panel-employee-profile [data-emp-sec]{
   border-color:#d5e0ed!important;
 }
-body.sp-has-nav #panel-employee-att #emp-self-card{
+body.sp-has-nav #panel-employee-profile #emp-self-card{
   background:#fff!important;color:#17243a!important;box-shadow:0 3px 12px rgba(20,36,61,.06)!important;
 }
-body.sp-has-nav #panel-employee-att #emp-self-card *{color:#263850!important}
-body.sp-has-nav #panel-employee-att button{
+body.sp-has-nav #panel-employee-profile #emp-self-card *{color:#263850!important}
+body.sp-has-nav #panel-employee-profile button{
   font-weight:800!important;opacity:1!important;
 }
-body.sp-has-nav #panel-employee-att button[onclick="doLogout()"]{
+body.sp-has-nav #panel-employee-profile button[onclick="doLogout()"]{
   background:#c93648!important;border:1px solid #b52c3d!important;color:#fff!important;
 }
-body.sp-has-nav #panel-employee-att button[onclick="setMode('performance')"]{
+body.sp-has-nav #panel-employee-profile button[onclick="setMode('performance')"]{
   background:#245a91!important;border:1px solid #1e4c7b!important;color:#fff!important;
 }
-body.sp-has-nav #panel-employee-att button[onclick^="submitSelfRequest('permit'"]{
+body.sp-has-nav #panel-employee-profile button[onclick^="submitSelfRequest('permit'"]{
   background:#fff3d6!important;border:1px solid #e5b64e!important;color:#744600!important;
 }
-body.sp-has-nav #panel-employee-att button[onclick^="submitSelfRequest('sick'"]{
+body.sp-has-nav #panel-employee-profile button[onclick^="submitSelfRequest('sick'"]{
   background:#fff0f1!important;border:1px solid #e7a1a8!important;color:#9b2635!important;
 }
-body.sp-has-nav #panel-employee-att button[onclick^="submitSelfRequest('leave'"]{
+body.sp-has-nav #panel-employee-profile button[onclick^="submitSelfRequest('leave'"]{
   background:#eaf4ff!important;border:1px solid #9fc5ed!important;color:#174d7e!important;
 }
-body.sp-has-nav #panel-employee-att button[onclick^="submitSelfRequest('audit-clarify'"]{
+body.sp-has-nav #panel-employee-profile button[onclick^="submitSelfRequest('audit-clarify'"]{
   background:#e6f7f5!important;border:1px solid #8bcfc5!important;color:#12645c!important;
 }
-body.sp-has-nav #panel-employee-att button[onclick^="submitSelfRequest('point-appeal'"]{
+body.sp-has-nav #panel-employee-profile button[onclick^="submitSelfRequest('point-appeal'"]{
   background:#fff1e5!important;border:1px solid #e9b184!important;color:#88410d!important;
 }
-body.sp-has-nav #panel-employee-att button[onclick^="submitSelfRequest('recheck'"]{
+body.sp-has-nav #panel-employee-profile button[onclick^="submitSelfRequest('recheck'"]{
   background:#f1edff!important;border:1px solid #b9a9ed!important;color:#503b91!important;
 }
-body.sp-has-nav #panel-employee-att #emp-self-requests>div{
+body.sp-has-nav #panel-employee-profile #emp-self-requests>div{
   background:#fff!important;border:1px solid #d8e2ee!important;border-radius:12px!important;
   color:#263850!important;
 }
-body.sp-has-nav #panel-employee-att #emp-self-requests :is(p,span,strong,b,small){color:#344a64!important}
+body.sp-has-nav #panel-employee-profile #emp-self-requests :is(p,span,strong,b,small){color:#344a64!important}
 
 /* CSV / export surfaces: white cards, dark copy, strong action buttons. */
 body.sp-has-nav #panel-analytics #report-tools,
@@ -1348,7 +1327,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8){
 }
 
 
-/* SOPPulse contrast correction v13.4 — exact employee, attendance, CSV and auth surfaces. */
+/* SOPPulse contrast correction v13.4 — employee profile, CSV and auth surfaces. */
 /* Employee sign-in and registration panels. */
 html body.sp-has-nav #emp-gate{
   background:radial-gradient(ellipse at 15% 0%,rgba(59,130,246,.28),transparent 42%),linear-gradient(145deg,#101d35,#1b3558 58%,#13243e)!important;
@@ -1377,9 +1356,9 @@ html body.sp-has-nav #emp-gate button[onclick="showEmpSignup(true)"]{
 html body.sp-has-nav #emp-gate button[onclick="showEmpSignup(false)"],
 html body.sp-has-nav #emp-gate button[onclick="showRoleLanding(true)"]{color:#fff!important}
 
-/* Karyawan & Absensi Hari Ini (SPV roster), plus employee self-service panel. */
+/* Direktori Karyawan (SPV roster), plus employee self-service panel. */
 html body.sp-has-nav #panel-roster,
-html body.sp-has-nav #panel-employee-att,
+html body.sp-has-nav #panel-employee-profile,
 html body.sp-has-nav #panel-monthly,
 html body.sp-has-nav #panel-leaderboard{
   background:#f4f7fb!important;color:#1c2e46!important;border:1px solid #d6e0ec!important;
@@ -1387,30 +1366,30 @@ html body.sp-has-nav #panel-leaderboard{
 html body.sp-has-nav #panel-roster>div:first-child,
 html body.sp-has-nav #panel-monthly>div:first-child,
 html body.sp-has-nav #panel-leaderboard>div:first-child,
-html body.sp-has-nav #panel-employee-att>div:first-child{
+html body.sp-has-nav #panel-employee-profile>div:first-child{
   background:linear-gradient(110deg,#14243d 0%,#1d426d 100%)!important;
   border-color:rgba(255,255,255,.14)!important;
 }
 html body.sp-has-nav #panel-roster>div:first-child *,
 html body.sp-has-nav #panel-monthly>div:first-child *,
 html body.sp-has-nav #panel-leaderboard>div:first-child *,
-html body.sp-has-nav #panel-employee-att>div:first-child *{color:#fff!important}
+html body.sp-has-nav #panel-employee-profile>div:first-child *{color:#fff!important}
 html body.sp-has-nav #panel-roster>div:nth-child(2),
 html body.sp-has-nav #panel-monthly>div:nth-child(2),
 html body.sp-has-nav #panel-leaderboard>div:nth-child(2),
-html body.sp-has-nav #panel-employee-att>div:nth-child(2){
+html body.sp-has-nav #panel-employee-profile>div:nth-child(2){
   background:#f4f7fb!important;color:#263850!important;
 }
 html body.sp-has-nav #panel-roster :is(h2,h3,h4,p,label,small,span,strong,b,th,td),
 html body.sp-has-nav #panel-monthly :is(h2,h3,h4,p,label,small,span,strong,b,th,td),
 html body.sp-has-nav #panel-leaderboard :is(h2,h3,h4,p,label,small,span,strong,b,th,td),
-html body.sp-has-nav #panel-employee-att :is(h2,h3,h4,p,label,small,span,strong,b,th,td){
+html body.sp-has-nav #panel-employee-profile :is(h2,h3,h4,p,label,small,span,strong,b,th,td){
   color:#263850!important;
 }
 html body.sp-has-nav #panel-roster>div:first-child *,
 html body.sp-has-nav #panel-monthly>div:first-child *,
 html body.sp-has-nav #panel-leaderboard>div:first-child *,
-html body.sp-has-nav #panel-employee-att>div:first-child *{color:#fff!important}
+html body.sp-has-nav #panel-employee-profile>div:first-child *{color:#fff!important}
 html body.sp-has-nav #panel-roster input,
 html body.sp-has-nav #panel-roster select,
 html body.sp-has-nav #panel-monthly input,
@@ -1437,8 +1416,8 @@ html body.sp-has-nav #panel-leaderboard tbody td{
 html body.sp-has-nav #panel-roster tbody tr:nth-child(even) td,
 html body.sp-has-nav #panel-monthly tbody tr:nth-child(even) td,
 html body.sp-has-nav #panel-leaderboard tbody tr:nth-child(even) td{background:#f7f9fc!important}
-html body.sp-has-nav #panel-employee-att #emp-self-card,
-html body.sp-has-nav #panel-employee-att #emp-self-requests>div{
+html body.sp-has-nav #panel-employee-profile #emp-self-card,
+html body.sp-has-nav #panel-employee-profile #emp-self-requests>div{
   background:#fff!important;color:#263850!important;border:1px solid #d6e0ec!important;
 }
 
@@ -1489,28 +1468,6 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8){
 
 
 
-/* SOPPulse v13.5 — distinct attendance states and auth action hierarchy. */
-html body.sp-has-nav #panel-roster .attendance-status-badge,
-html body.sp-has-nav #panel-roster .attendance-summary-badge{
-  display:inline-flex!important;align-items:center!important;gap:5px!important;
-  padding:6px 10px!important;border-radius:999px!important;
-  font-size:11px!important;line-height:1.25!important;font-weight:800!important;
-  border:1px solid transparent!important;white-space:nowrap!important;
-  opacity:1!important;-webkit-text-fill-color:currentColor!important;
-}
-html body.sp-has-nav #panel-roster .attendance-status-badge.is-checked,
-html body.sp-has-nav #panel-roster .attendance-summary-badge.is-checked{
-  background:#d1fae5!important;border-color:#6ee7b7!important;
-  color:#065f46!important;-webkit-text-fill-color:#065f46!important;
-}
-html body.sp-has-nav #panel-roster .attendance-status-badge.is-pending,
-html body.sp-has-nav #panel-roster .attendance-summary-badge.is-pending{
-  background:#fff1d6!important;border-color:#f4c66a!important;
-  color:#8a4b08!important;-webkit-text-fill-color:#8a4b08!important;
-}
-html body.sp-has-nav #panel-roster #roster-summary{
-  display:flex!important;flex-wrap:wrap!important;gap:8px!important;align-items:center!important;
-}
 html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8),
 html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8){
   background:#52657d!important;border:1px solid #40536b!important;
@@ -1572,31 +1529,12 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
   </div>
 </section>
 
-<!-- GUEST APP -->
-<section id="guest-app" class="hidden min-h-screen bg-slate-50">
-  <div class="max-w-xl mx-auto px-4 py-6">
-    <div class="flex items-center gap-3 mb-5">
-      <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center font-extrabold text-white shadow">SP</div>
-      <div><h1 class="text-xl font-black text-slate-900">Leaderboard Pengunjung</h1><p class="text-xs text-slate-500">SOPPulse • peringkat pengunjung</p></div>
-    </div>
-    <div id="guest-gate" class="p-5 rounded-2xl bg-white border border-slate-200 text-center text-sm text-slate-600">Memverifikasi QR…</div>
-    <div id="guest-content" class="hidden space-y-4">
-      <div class="grid grid-cols-2 gap-3">
-        <div class="p-3 rounded-2xl bg-white border border-slate-200"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pengunjung hari ini</p><p id="guest-stat-count" class="text-2xl font-black text-slate-900">0</p></div>
-        <div class="p-3 rounded-2xl bg-white border border-slate-200"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Posisimu</p><p id="guest-stat-me" class="text-lg font-black text-indigo-700">Belum absen</p></div>
-      </div>
-      <button id="guest-checkin-btn" type="button" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow">⏱️ Absen (+100)</button>
-      <div id="guest-leaderboard" class="space-y-2"></div>
-    </div>
-  </div>
-</section>
-
 <!-- EMP GATE -->
 <section id="emp-gate" class="hidden fixed inset-0 z-[90] overflow-y-auto bg-slate-50">
   <div class="max-w-md mx-auto px-4 py-10">
     <div class="flex items-center gap-3 mb-6">
       <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center font-extrabold text-white shadow">SP</div>
-      <div><h1 class="text-xl font-black text-slate-900">Masuk Karyawan</h1><p class="text-xs text-slate-500">SOPPulse • absensi & leaderboard</p></div>
+      <div><h1 class="text-xl font-black text-slate-900">Masuk Karyawan</h1><p class="text-xs text-slate-500">Login & pendaftaran tanpa scan QR • SOPPulse</p></div>
     </div>
     <div id="emp-gate-msg" class="p-4 rounded-2xl bg-white border border-slate-200 text-sm text-slate-600 text-center">Menghubungkan…</div>
     <div id="emp-gate-form" class="hidden mt-4 p-5 rounded-2xl bg-white border border-slate-200 space-y-3">
@@ -1663,7 +1601,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
 
 <div id="employee-readonly-banner" class="hidden bg-indigo-950 text-indigo-100 border-b border-indigo-800/80">
   <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-    <div class="flex items-center gap-2"><span class="px-2 py-0.5 rounded-md bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-bold">📱 KARYAWAN</span><span>Absensi otomatis diproses setelah karyawan masuk melalui QR SPV.</span></div>
+    <div class="flex items-center gap-2"><span class="px-2 py-0.5 rounded-md bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-bold">📱 KARYAWAN</span><span>Karyawan dapat membuka aplikasi melalui tautan Sign Up / Log In.</span></div>
     <button onclick="copyEmployeeLink()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold">🔗 Salin Link</button>
   </div>
 </div>
@@ -1692,7 +1630,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
 <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-5">
   <div id="toast-container" class="fixed bottom-5 right-3 sm:right-5 z-[200] flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-24px)]"></div>
   <div id="view-switch" class="mb-3 sm:mb-4 flex flex-wrap items-center gap-2">
-    <button type="button" id="vs-att" onclick="setView('att')" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold border">📱 Absensi Saya</button>
+    <button type="button" id="vs-employee" onclick="setView('employee')" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold border">Profil Karyawan</button>
     <button type="button" id="vs-daily" onclick="setView('daily')" class="px-3 py-1.5 rounded-xl text-xs font-bold border">📆 Harian</button>
     <button type="button" id="vs-monthly" onclick="setView('monthly')" class="px-3 py-1.5 rounded-xl text-xs font-bold border">🗓️ Bulanan</button>
   </div>
@@ -1736,10 +1674,10 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
           <div id="signup-list" class="space-y-2 max-h-48 overflow-y-auto custom-scroll"></div>
         </div>
         <div class="p-3 rounded-xl border border-indigo-200 bg-indigo-50/60 space-y-2">
-          <p class="text-[11px] font-bold text-indigo-800">🔗 QR Akses Cepat</p>
+          <p class="text-[11px] font-bold text-indigo-800">🔗 Akses Karyawan</p>
           <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="openGuestShareModal()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold">🟡 QR Pengunjung</button>
-            <button type="button" onclick="openShareEmployeeModal()" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">👤 QR Karyawan</button>
+            
+            <button type="button" onclick="openShareEmployeeModal()" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">👤 QR / Link Karyawan</button>
           </div>
         </div>
         <div id="spv-checklist-controls" class="space-y-3"><div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">2. Checklist Penilaian SOP</span><span class="text-[11px] text-slate-400">Skor dasar = 100</span></div>
@@ -1815,9 +1753,9 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
       </div>
     </section>
 
-    <!-- ABSENSI SAYA -->
-    <section id="panel-employee-att" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div class="p-3 sm:p-5 border-b border-slate-200 flex items-center justify-between gap-3"><div><h2 class="text-base sm:text-lg font-extrabold text-slate-900">📱 Absensi Saya</h2><p class="text-[11px] text-slate-500 mt-0.5">Absensi otomatis diproses setelah karyawan masuk melalui QR SPV.</p></div><button type="button" onclick="doLogout()" class="shrink-0 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">🚪 Logout</button></div>
+    <!-- PROFIL KARYAWAN -->
+    <section id="panel-employee-profile" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-3 sm:p-5 border-b border-slate-200 flex items-center justify-between gap-3"><div><h2 class="text-base sm:text-lg font-extrabold text-slate-900">Profil Karyawan</h2><p class="text-[11px] text-slate-500 mt-0.5">Karyawan masuk melalui tautan Sign Up / Log In.</p></div><button type="button" onclick="doLogout()" class="shrink-0 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">🚪 Logout</button></div>
       <div class="p-3 sm:p-5 space-y-3 sm:space-y-4">
         <div data-emp-sec="profile" id="emp-self-card" class="p-3 sm:p-4 rounded-2xl bg-sky-50 border border-sky-200"></div>
         <button data-emp-sec="profile" type="button" onclick="setMode('performance')" class="w-full px-3 py-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-sm font-bold">📈 Lihat Performance Timeline</button>
@@ -1837,14 +1775,14 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
     <section id="panel-performance" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       <div class="p-4 sm:p-6 bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 text-white">
         <div class="flex flex-wrap items-start justify-between gap-3">
-          <div><span class="text-[10px] uppercase tracking-[.18em] font-bold text-indigo-300">People analytics • Employee journey</span><h2 class="text-xl sm:text-2xl font-extrabold mt-1">📈 Performance Timeline</h2><p class="text-xs text-slate-300 mt-1">Perjalanan kehadiran, evaluasi, pengajuan, dan perubahan skor dalam satu halaman.</p></div>
+          <div><span class="text-[10px] uppercase tracking-[.18em] font-bold text-indigo-300">People analytics • Employee journey</span><h2 class="text-xl sm:text-2xl font-extrabold mt-1">📈 Performance Timeline</h2><p class="text-xs text-slate-300 mt-1">Evaluasi, pengajuan, dan perubahan skor dalam satu halaman.</p></div>
           <button type="button" onclick="renderPerformanceTimeline()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold">↻ Perbarui</button>
         </div>
         <div id="performance-employee-picker" class="mt-4"></div>
       </div>
       <div class="p-3 sm:p-5 space-y-4">
         <div id="performance-summary" class="grid grid-cols-2 lg:grid-cols-4 gap-2"></div>
-        <div class="flex flex-wrap items-center gap-2"><span class="text-[11px] font-bold text-slate-500">FILTER RIWAYAT</span><select id="performance-filter" onchange="renderPerformanceTimeline()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"><option value="all">Semua aktivitas</option><option value="attendance">Kehadiran & keterlambatan</option><option value="score">Skor & perubahan poin</option><option value="request">Pengajuan</option><option value="evaluation">Evaluasi SPV</option></select></div>
+        <div class="flex flex-wrap items-center gap-2"><span class="text-[11px] font-bold text-slate-500">FILTER RIWAYAT</span><select id="performance-filter" onchange="renderPerformanceTimeline()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"><option value="all">Semua aktivitas</option><option value="score">Skor & perubahan poin</option><option value="request">Pengajuan</option><option value="evaluation">Evaluasi SPV</option></select></div>
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div class="lg:col-span-8"><div class="flex items-center justify-between mb-3"><h3 class="font-extrabold text-sm text-slate-900">Jejak aktivitas</h3><span id="performance-event-count" class="text-[10px] text-slate-400"></span></div><div id="performance-events" class="relative space-y-3"></div></div>
           <aside class="lg:col-span-4 space-y-3"><div class="p-3 rounded-2xl bg-slate-50 border border-slate-200"><h3 class="font-bold text-xs text-slate-800 mb-2">Ringkasan skor</h3><div id="performance-score-summary" class="space-y-2 text-xs"></div></div><div class="p-3 rounded-2xl bg-indigo-50 border border-indigo-100"><h3 class="font-bold text-xs text-indigo-900 mb-1">Cara membaca timeline</h3><p class="text-[11px] text-indigo-800 leading-relaxed">Setiap perubahan skor ditampilkan bersama kategori, alasan, dan pencatat jika datanya tersedia. Catatan historis yang belum tersimpan tidak akan direka ulang.</p></div><div id="performance-data-note" class="text-[10px] leading-relaxed text-slate-500 p-2"></div></aside>
@@ -1890,21 +1828,19 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
     <!-- ROSTER -->
     <section id="panel-roster" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       <div class="p-3 sm:p-5 border-b border-slate-200">
-        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">👥 Karyawan & Absensi Hari Ini</h2>
-        <p class="text-[11px] text-slate-500 mt-0.5">Pantau check-in karyawan melalui QR SPV.</p>
+        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">👥 Direktori Karyawan</h2>
+        <p class="text-[11px] text-slate-500 mt-0.5">Daftar karyawan dan skor terkini.</p>
         <div id="roster-summary" class="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-bold"></div>
       </div>
       <div class="p-3 sm:p-5 border-b border-slate-200 flex flex-wrap items-center gap-2">
         <input type="text" id="roster-search" oninput="renderRoster()" placeholder="Cari..." class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 outline-none flex-1 sm:flex-none sm:w-40" />
         <select id="roster-dept" onchange="renderRoster()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white outline-none"><option value="ALL">Semua Divisi</option><option>Kasir</option><option>Display</option><option>Gudang</option><option>Admin</option><option>Layanan</option></select>
-        <select id="roster-status-filter" onchange="renderRoster()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white outline-none">
-          <option value="ALL">Semua Karyawan</option><option value="unchecked">Belum check-in</option><option value="present">Sudah check-in</option>
-        </select>
+        
       </div>
       <div class="overflow-x-auto max-h-[480px] overflow-y-auto custom-scroll">
         <table class="w-full text-left border-collapse">
           <thead class="sticky top-0 bg-slate-50 z-10"><tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            <th class="py-2.5 px-3">Karyawan</th><th class="py-2.5 px-3">Kehadiran Hari Ini</th>
+            <th class="py-2.5 px-3">Karyawan</th><th class="py-2.5 px-3 text-right">Skor</th>
           </tr></thead>
           <tbody id="roster-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
         </table>
@@ -1945,7 +1881,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
               </div>
               <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Database URL</label><input type="text" id="fb-db-url" placeholder="https://xxx-default-rtdb.asia-southeast1.firebasedatabase.app" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /></div>
               <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Storage Bucket <span class="font-normal text-slate-400">(opsional, untuk foto audit)</span></label><input type="text" id="fb-bucket" placeholder="xxx.firebasestorage.app atau xxx.appspot.com (salin dari Firebase Console → Storage)" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /></div>
-              <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Worker API (SPV + Absensi) <span class="font-normal text-slate-500">(diatur satu kali oleh Admin)</span></label><input type="url" id="fb-spv-auth-url" placeholder="https://nama-worker.workers.dev" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /><p class="text-[10px] text-slate-500 mt-1">Masukkan origin HTTPS Worker SPV Auth setelah dipasang. URL ini dipakai untuk verifikasi sesi SPV, validasi QR karyawan, dan check-in absensi.</p></div>
+              <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Worker API SPV <span class="font-normal text-slate-500">(diatur satu kali oleh Admin)</span></label><input type="url" id="fb-spv-auth-url" placeholder="https://nama-worker.workers.dev" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /><p class="text-[10px] text-slate-500 mt-1">Masukkan origin HTTPS Worker SPV Auth setelah dipasang. URL ini dipakai untuk verifikasi sesi SPV dan layanan operasional.</p></div>
               <div class="flex flex-wrap items-center gap-2 pt-1">
                 <button onclick="saveFirebaseConfig()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">☁️ Hubungkan</button>
                 <button onclick="copySpvLink()" class="px-3 py-1.5 rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold">📋 Link SPV</button>
@@ -2014,7 +1950,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
     </div>
     <div class="grid grid-cols-2 gap-2">
       <button onclick="printEmpQr()" class="px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">🖨️ Cetak</button>
-      <button onclick="regenerateEmpQr()" class="px-3 py-2.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">♻️ Baru</button>
+      
     </div>
     <div>
       <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tautan Karyawan</label>
@@ -2032,33 +1968,6 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
     </div>
     <div class="flex justify-end pt-2 border-t border-slate-100">
       <button onclick="closeShareEmployeeModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Selesai</button>
-    </div>
-  </div>
-</div>
-
-<div id="share-guest-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 modal-backdrop p-4">
-  <div class="bg-white rounded-2xl max-w-md w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 p-4 sm:p-6 space-y-3">
-    <div class="flex items-start justify-between gap-2">
-      <div><span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-amber-100 text-amber-700">AKSES PENGUNJUNG</span><h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">QR Pengunjung</h3></div>
-      <button onclick="closeGuestShareModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold shrink-0">✕</button>
-    </div>
-    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex flex-col items-center text-center">
-      <div class="bg-white p-2.5 rounded-xl border border-slate-200"><img id="guest-qr-img" alt="QR Pengunjung" class="w-40 h-40 sm:w-52 sm:h-52 object-contain" /></div>
-      <p id="guest-qr-status" class="text-[11px] text-slate-500 mt-2">Menyiapkan…</p>
-    </div>
-    <div class="grid grid-cols-2 gap-2">
-      <button onclick="printGuestQr()" class="px-3 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">🖨️ Cetak</button>
-      <button onclick="regenerateGuestQr()" class="px-3 py-2.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">♻️ Baru</button>
-    </div>
-    <div>
-      <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tautan Pengunjung</label>
-      <div class="flex items-center gap-2">
-        <input type="text" id="guest-share-url" readonly class="flex-1 min-w-0 px-3 py-2 text-[11px] font-mono bg-slate-100 border border-slate-300 rounded-xl text-slate-700 outline-none" />
-        <button onclick="copyGuestLink()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shrink-0">📋</button>
-      </div>
-    </div>
-    <div class="flex justify-end pt-2 border-t border-slate-100">
-      <button onclick="closeGuestShareModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Selesai</button>
     </div>
   </div>
 </div>
@@ -2081,14 +1990,12 @@ const LS_REQUESTS = day => LS + 'req_' + day;
 const LS_APPEALS = day => LS + 'appeal_' + day;
 const LS_SPV_AUTH = LS + 'spv_authed';
 const LS_ADMIN_AUTH = LS + 'admin_direct_authed';
-const LS_EMP_TOKEN = LS + 'emp_token_';
 const LS_EMP_IDENTITY = LS + 'emp_identity';
 const LS_FB_CONFIG = LS + 'fb_config';
 const DEFAULT_SPV_AUTH_API_URL = 'https://soppulse-spv-auth.soppulse.workers.dev';
 const LS_ADMIN_UID = LS + 'admin_uid_verified'; // hanya UID (bukan kredensial) untuk menjaga status admin saat offline
 const LS_EMP_HASH = id => LS + 'hash_' + id;
 const LS_EMP_IDS = LS + 'employee_ids';
-const LS_GUEST_LOG = LS + 'guest_log_';
 try { localStorage.removeItem(LS + 'pin_attempts'); localStorage.removeItem(LS + 'pin_lock'); localStorage.removeItem(LS + 'spv_pin_hash'); } catch(_) {}
 
 /* ---------- Firebase paths ---------- */
@@ -2102,8 +2009,6 @@ const P_MONTHS = ROOT + '/months';
 const P_ADMINS = 'soppulse_admins';
 const P_PENDING = 'soppulse_pending_v11';
 const P_MEMBERS = 'soppulse_members_v11';
-const P_EMP_QR = 'soppulse_employee_qr/current';
-const P_ATTENDANCE = 'soppulse_attendance_v11';
 const P_EMP_REQUESTS = 'soppulse_employee_requests_v11';
 const P_ANNOUNCEMENTS = 'soppulse_announcements_v1';
 const P_NOTIFICATIONS = 'soppulse_notifications_v1';
@@ -2114,8 +2019,6 @@ const EMP_EMAIL_DOMAIN = 'karyawan.soppulse.app';
 const LB_PER_PAGE = 20;
 const MONTHLY_PER_PAGE = 20;
 const DEPARTMENTS = ['Kasir','Display','Gudang','Admin','Layanan'];
-const ATT_STATUS = ['present','permit','leave','sick','absent','off'];
-const ATT_LABEL = { present:'Hadir', permit:'Izin', leave:'Cuti', sick:'Sakit', absent:'Alpa', off:'Libur' };
 
 const ADMIN_COND = "root.child('soppulse_admins').child(auth.uid).val() === true";
 const SPV_COND = "root.child('soppulse_spv_uids').child(auth.uid).val() === true";
@@ -2175,14 +2078,7 @@ const FIREBASE_RULES = `{
         "$mon": { ".write": "${ADMIN_COND}" }
       }
     },
-    "soppulse_employee_qr": {
-      "current": {
-        ".read": "${OPERATOR_COND}",
-        ".write": "${OPERATOR_COND}",
-        ".validate": "newData.hasChildren(['token','updatedAt']) && newData.child('token').isString() && newData.child('token').val().matches(/^[A-Za-z0-9_-]{12,64}$/)"
-      }
-    },
-    "soppulse_pending_v11": {
+        "soppulse_pending_v11": {
       ".read": "${ADMIN_COND}",
       "$emp": {
         ".write": "auth != null && (${ADMIN_COND} || (!data.exists() && newData.child('uid').val() === auth.uid))",
@@ -2200,16 +2096,6 @@ const FIREBASE_RULES = `{
     "soppulse_disabled_employees_v1": {
       ".read": "${ADMIN_COND}",
       ".write": false
-    },
-    "soppulse_attendance_v11": {
-      ".read": "${OPERATOR_COND}",
-      "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || ${OPERATOR_COND})",
-        "$day": {
-          ".write": "${ADMIN_COND}",
-          ".validate": "newData.hasChildren(['empId','date','checkIn','status','updatedAt']) && newData.child('date').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('checkIn').val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/) && newData.child('updatedAt').isNumber() && newData.child('updatedAt').val() >= 0 && newData.child('status').val().matches(/^(present|permit|leave|sick|absent|off)$/)"
-        }
-      }
     },
     "soppulse_employee_requests_v11": {
       ".read": "${OPERATOR_COND}",
@@ -2251,9 +2137,6 @@ const todayKey = () => { const p=wibParts(); return p.year+'-'+p.month+'-'+p.day
 const thisMonth = () => todayKey().slice(0,7);
 const escapeHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeNumber = (v, f=0) => Number.isFinite(Number(v)) ? Number(v) : f;
-const normStatus = v => ATT_STATUS.includes(v) ? v : 'present';
-const attLabel = v => ATT_LABEL[normStatus(v)];
-const toMin = t => { const m=/^(\d{1,2}):(\d{2})$/.exec(String(t||'')); if(!m) return null; const h=Number(m[1]), mi=Number(m[2]); return (h>23||mi>59)?null:h*60+mi; };
 const uid = p => (p||'ID')+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
 
 async function sha256(text) {
@@ -2274,7 +2157,6 @@ function lsSet(key, val) { try { localStorage.setItem(key, JSON.stringify(val));
 /* ---------- state ---------- */
 let meta = { isClosed:false, date:todayKey(), lastUpdated:Date.now() };
 let employees = {};
-let todayAttendanceByEmp = {};
 let rolloverBusy = false, rolloverTimerStarted = false, snapshotDateOverride = '', lastMetaDateSeen = '';
 let logs = [];
 let teamLedgerReports = null, teamLedgerReportsLoading = false, teamLedgerReportsError = '', teamLedgerReportsLoadedAt = 0;
@@ -2303,7 +2185,6 @@ const isAdminRole = () => authRole === 'admin' && !adminProvisional;
 let adminDirectSession = false; // Admin UID terverifikasi; Dashboard tidak menunggu SPV Worker
 let realtimeRefs = [];
 let syncChannel = null;
-let guestState = { verified:false, guestId:'', checkedIn:false };
 /* v12: sesi, sinkronisasi, refresh */
 let signupBusy = false, loginBusy = false, refreshing = false, warnedNoAdmin = false;
 let authUnsub = null, lastAuthUid = null, authChain = Promise.resolve(), listenerDay = '';
@@ -2397,13 +2278,8 @@ function canPush(silent = false) {
 
 // Hak input penilaian hanya aktif setelah role SPV dibuka DAN UID Firebase
 // terverifikasi sebagai admin pada soppulse_admins/{uid}.
-function isSelectedEmployeeCheckedIn() {
-  const emp = getSelectedEmployee();
-  return !!(emp && scoreBreakdown(emp).checkedInToday);
-}
-function canEditAuditInputs() {
-  return userRole === 'spv' && isSpvUnlocked && canPush(true) && isSelectedEmployeeCheckedIn();
-}
+function isSelectedEmployeeCheckedIn() { return !!getSelectedEmployee(); }
+function canEditAuditInputs() { return userRole === 'spv' && isSpvUnlocked && canPush(true) && !!getSelectedEmployee(); }
 function applyAuditInputAccess() {
   const allowed = canEditAuditInputs();
   ['individual-audit-save-wrap', 'audit-area-inputs', 'area-improvement-inputs'].forEach(id => {
@@ -2453,18 +2329,10 @@ function getRules() {
 }
 function scoreBreakdown(emp) {
   const effectiveDate = snapshotDateOverride || todayKey();
-  const checkedInToday = !!todayAttendanceByEmp[emp.id] && emp.scoreDate === effectiveDate && (meta.date === todayKey() || snapshotDateOverride === meta.date);
-  const status = checkedInToday ? 'present' : 'off';
-  const absent = false;
-  const excused = !checkedInToday;
-  const inactive = !checkedInToday;
-  const base = 0;
-  const c = defaultChecks(emp.checks);
-  // Daily score is projected only from a committed server Ledger event.
+  const base = 0, c = defaultChecks(emp.checks);
   const ledgerScoreDate=String(emp.ledgerScoreDate||'');
   const delta=ledgerScoreDate===effectiveDate?safeNumber(emp.ledgerDailyScore,0):0;
-  const raw=delta;
-  return {base,delta,raw,score:raw,checks:c,areaDelta:0,improvementDelta:0,individualDelta:0,absent,excused,status,checkedInToday};
+  return {base,delta,raw:delta,score:delta,checks:c,areaDelta:0,improvementDelta:0,individualDelta:0,status:'active'};
 }
 
 function syncEmp(emp) {
@@ -2484,10 +2352,6 @@ function syncEmp(emp) {
   emp.checks.quizDraftFailCount = 0;
   emp.checks.quizQuestion = '';
   emp.checks.quizLocked = emp.checks.quizSessions.some(row => row?.ledgerStatus === 'pending');
-  emp.attendanceStatus = normStatus(emp.attendanceStatus);
-  emp.checkIn = toMin(emp.checkIn) !== null ? String(emp.checkIn) : '';
-  emp.scoreDate = /^\d{4}-\d{2}-\d{2}$/.test(String(emp.scoreDate || '')) ? String(emp.scoreDate) : '';
-  delete emp.checkOut; delete emp.shift; delete emp.lateWaivedOn;
   // Compatibility fields mirror the server-projected daily Ledger value only.
   emp.ledgerBalance = Math.max(-Number.MAX_SAFE_INTEGER,Math.min(Number.MAX_SAFE_INTEGER,Math.trunc(safeNumber(emp.ledgerBalance,0))));
   emp.ledgerDailyScore = Math.max(-Number.MAX_SAFE_INTEGER,Math.min(Number.MAX_SAFE_INTEGER,Math.trunc(safeNumber(emp.ledgerDailyScore,0))));
@@ -2499,13 +2363,11 @@ function syncEmp(emp) {
     day, {...snapshot, netScore:safeNumber(snapshot?.netScore,0)}
   ]));
   delete emp.pointlog;
-  delete emp.history;
   return emp;
 }
 
 function activeScore(emp) {
   const b = scoreBreakdown(emp);
-  if (!b.checkedInToday) return 0;
   return (meta.isClosed || emp.isClosed) ? safeNumber(emp.closingScore, b.score) : b.score;
 }
 
@@ -2523,7 +2385,7 @@ function employeeOperationalPatch(emp) {
   delete patch.operationalAuditRevision;
   // v13 uses the new server-owned Ledger as the sole scoring source.
   // Retire legacy score logs from the employee projection; operational records
-  // such as attendance, requests, and membership remain separate and untouched.
+  // Operational membership and requests remain separate and untouched.
   patch.pointlog = null;
   patch.history = null;
   return patch;
@@ -2607,10 +2469,7 @@ function findEmp(id) { return employees[id] || null; }
 function getSelectedEmployee() { return findEmp(selectedEmpId) || empList()[0] || null; }
 
 function getSortedEmployees() {
-  return empList()
-    .filter(e => scoreBreakdown(e).checkedInToday)
-    .filter(e => !scoreBreakdown(e).excused)
-    .sort((a, b) => activeScore(b) - activeScore(a) || a.name.localeCompare(b.name, 'id') || a.id.localeCompare(b.id));
+  return empList().sort((a, b) => activeScore(b) - activeScore(a) || a.name.localeCompare(b.name, 'id') || a.id.localeCompare(b.id));
 }
 
 /* ---------- toast / copy / confirm ---------- */
@@ -2673,8 +2532,8 @@ function enterAsEmployee() {
   try { sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
   safeRoleUrl('employee');
   showRoleLanding(false);
-  $('guest-app')?.classList.add('hidden'); $('emp-gate')?.classList.remove('hidden');
-  document.body.classList.remove('guest-only');
+  $('emp-gate')?.classList.remove('hidden');
+  
   resolveEmployeeAccess();
   renderApp();
 }
@@ -2687,7 +2546,7 @@ function enterAsSpv() {
   userRole = null; isSpvUnlocked = false; pendingSpvMode = 'spv';
   $('emp-gate')?.classList.add('hidden');
   showRoleLanding(false);
-  document.body.classList.remove('guest-only');
+  
   requestSpvLogin('spv');
 }
 
@@ -2695,23 +2554,16 @@ function enterAsAdmin() {
   if (authBusy) return;
   adminDirectSession = false;
   userRole = null; isSpvUnlocked = false;
-  $('emp-gate')?.classList.add('hidden'); $('guest-app')?.classList.add('hidden');
-  document.body.classList.remove('guest-only');
+  $('emp-gate')?.classList.add('hidden');
+  
   showRoleLanding(false); safeRoleUrl('admin'); openLoginModal('admin');
 }
 
-function enterAsGuest() {
-  userRole = 'guest'; currentMode = 'leaderboard';
-  showRoleLanding(false);
-  $('emp-gate')?.classList.add('hidden');
-  document.body.classList.add('guest-only');
-  $('guest-app')?.classList.remove('hidden');
-  initGuestMode();
-}
 
 function detectRole() {
   const params = new URLSearchParams(location.search);
-  const role = params.get('role');
+  const requestedRole = params.get('role');
+  const role = requestedRole === 'guest' ? 'employee' : requestedRole;
   if (role === 'spv' || role === 'admin') {
     params.delete('role');
     try { const clean = new URL(location.href); clean.search = params.toString(); history.replaceState({}, '', clean); } catch(_) {}
@@ -2720,7 +2572,6 @@ function detectRole() {
   let authenticated = false;
   try { authenticated = sessionStorage.getItem(LS_SPV_AUTH) === 'true'; } catch(_) {}
 
-  if (role === 'guest') { enterAsGuest(); return; }
   if (role === 'employee' || role === 'karyawan') {
     userRole = 'employee'; currentMode = 'employee'; showRoleLanding(false);
     $('emp-gate')?.classList.remove('hidden');
@@ -2820,7 +2671,7 @@ async function doLogout() {
       selfRequestListener = null; selfMembershipListener = null; employeeMembershipEnding = false; selfEmpId = null; empIdentity = '';
       try { localStorage.removeItem(LS_EMP_IDENTITY); localStorage.removeItem(LS + 'emp_token'); } catch(_) {}
     }
-    document.body.classList.remove('guest-only'); $('guest-app')?.classList.add('hidden');
+
     spViewOverride = ''; closeMoreMenu(); closeEmployeeModal();
     window.SOPPulseHistory?.close(); window.SOPPulseWorkforce?.reset();
     individualAuditDraft = null; individualAuditDraftReasons = {}; individualAuditDraftEmpId = null;
@@ -2844,13 +2695,11 @@ const ADMIN_NAV_TARGETS = {'admin-dashboard':'analytics','admin-users':'admin-us
 function setMode(mode) {
   if (mode === 'split') mode = 'spv';
   const employeeModes = ['leaderboard','employee','monthly','performance','requests','profile'];
-  const guestModes = ['leaderboard'];
-  const adminMode = Object.prototype.hasOwnProperty.call(ADMIN_NAV_TARGETS,mode);
+    const adminMode = Object.prototype.hasOwnProperty.call(ADMIN_NAV_TARGETS,mode);
   if (adminMode && !(userRole === 'spv' && isSpvUnlocked && isAdminRole())) {
     showToast('Menu Admin memerlukan sesi Admin Firebase yang terverifikasi.','warning'); return;
   }
-  if (userRole === 'guest' && !guestModes.includes(mode)) { showToast('Mode pengunjung hanya dapat melihat leaderboard demo.', 'info'); return; }
-  if (userRole === 'employee' && !employeeModes.includes(mode)) { requestSpvLogin(mode); return; }
+    if (userRole === 'employee' && !employeeModes.includes(mode)) { requestSpvLogin(mode); return; }
   if (mode === 'admin-settings' && !(userRole === 'spv' && isSpvUnlocked && isAdminRole())) { requestSpvLogin(mode); return; }
   spViewOverride = adminMode ? mode : '';
   currentMode = adminMode ? ADMIN_NAV_TARGETS[mode] : mode;
@@ -2873,36 +2722,22 @@ function applyRoleUI() {
   const nav = $('spv-main-nav'), banner = $('employee-readonly-banner'), badge = $('role-badge-container'), preview = $('btn-open-employee-preview');
   if (!nav) return;
   if (!userRole) { nav.classList.add('hidden'); banner?.classList.add('hidden'); preview?.classList.add('hidden'); if (badge) badge.innerHTML = ''; return; }
-  if (userRole === 'guest') {
-    nav.classList.add('hidden'); banner?.classList.add('hidden'); preview?.classList.add('hidden');
-    if (badge) badge.innerHTML = '<span class="px-2 py-1 rounded-xl text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">🟡 Pengunjung</span>';
-  } else if (userRole === 'employee') {
-    nav.classList.add('hidden'); banner?.classList.remove('hidden'); preview?.classList.add('hidden');
-    if (badge) badge.innerHTML = '<span class="px-2 py-1 rounded-xl text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30">👤 Karyawan</span>';
-  } else {
-    nav.classList.remove('hidden'); banner?.classList.add('hidden'); preview?.classList.remove('hidden');
-    if (badge) badge.innerHTML = adminDirectSession
-      ? '<span class="px-2 py-1 rounded-xl text-[10px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">⚙️ Admin</span>'
-      : '<span class="px-2 py-1 rounded-xl text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">🛡️ SPV' +
-      (spvName ? ': ' + escapeHtml(spvName) : '') + '</span>' +
-      (!isAdminSession ? '<span title="' + escapeHtml(authReason || 'Belum login admin Firebase') + '" class="px-2 py-1 rounded-xl text-[10px] font-bold bg-rose-500/20 text-rose-200 border border-rose-400/30">READ-ONLY</span>' : '');
-  }
-  buildRoleNav();
+    buildRoleNav();
 }
 
 function applyLayoutMode() {
-  const grid = $('workspace-grid'), lb = $('panel-leaderboard'), spv = $('panel-spv'), ana = $('panel-analytics'), mon = $('panel-monthly'), ros = $('panel-roster'), emp = $('panel-employee-att'), perf = $('panel-performance'), admin = $('panel-admin-settings'), security = $('panel-admin-security'), access = $('panel-admin-access'), users = $('panel-admin-users'), inbox = $('panel-inbox');
+  const grid = $('workspace-grid'), lb = $('panel-leaderboard'), spv = $('panel-spv'), ana = $('panel-analytics'), mon = $('panel-monthly'), ros = $('panel-roster'), emp = $('panel-employee-profile'), perf = $('panel-performance'), admin = $('panel-admin-settings'), security = $('panel-admin-security'), access = $('panel-admin-access'), users = $('panel-admin-users'), inbox = $('panel-inbox');
   if (!grid || !lb || !spv || !ana || !mon || !ros || !emp || !perf) return;
   if (!userRole) { [lb, spv, ana, mon, ros, emp, perf, admin, security, access, users, inbox].filter(Boolean).forEach(p => p.classList.add('hidden')); return; }
   const SELF_MODES = ['employee','leaderboard','monthly','performance','requests','profile'];
-  const isSelf = (userRole === 'employee' || userRole === 'guest');
+  const isSelf = userRole === 'employee';
   const rawMode = spViewOverride === 'admin-security' ? 'admin-security' : (currentMode || 'leaderboard');
-  const mode = userRole === 'guest' ? 'leaderboard'
+  const mode = userRole === 'employee' ? 'employee'
     : isSelf ? (SELF_MODES.includes(rawMode) ? rawMode : 'leaderboard')
     : rawMode; 
   document.body.dataset.soppulseMode = rawMode;
 
-  const vsA = $('vs-att'), vsD = $('vs-daily'), vsM = $('vs-monthly');
+  const vsA = $('vs-employee'), vsD = $('vs-daily'), vsM = $('vs-monthly');
   const on = 'px-3 py-1.5 rounded-xl text-xs font-bold border border-indigo-600 bg-indigo-600 text-white';
   const off = 'px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50';
   if (vsA) vsA.className = (isSelf ? '' : 'hidden ') + (mode === 'employee' ? on : off);
@@ -2962,7 +2797,7 @@ function setupAdminSettingsPanel() {
   const panel = document.createElement('section');
   panel.id = 'panel-admin-settings';
   panel.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hidden';
-  panel.innerHTML = '<div class="admin-settings-heading"><h2 class="font-extrabold text-base text-slate-900">Pengaturan Admin</h2><p class="text-xs text-slate-500 mt-1">Konfigurasi teknis dan keamanan koneksi.</p></div><div class="p-4 border-b border-slate-200"><div class="rounded-xl border border-rose-200 bg-rose-50 p-4"><h3 class="font-bold text-sm text-rose-900">Reset penilaian lama</h3><p class="text-xs text-rose-800 mt-1">Menghapus seluruh riwayat skor dan arsip leaderboard lama, lalu menetapkan saldo semua karyawan ke 0. Akun, profil, absensi, pengajuan, dan data operasional tetap dipertahankan.</p><p id="score-reset-status" class="text-xs text-slate-600 mt-2">Hanya Admin Firebase yang dapat menjalankan migrasi satu kali ini.</p><button id="btn-zero-score-reset" type="button" class="mt-3 px-4 py-3 rounded-xl bg-rose-700 text-white text-xs font-bold disabled:opacity-50" disabled>Reset seluruh penilaian ke 0</button></div></div>';
+  panel.innerHTML = '<div class="admin-settings-heading"><h2 class="font-extrabold text-base text-slate-900">Pengaturan Admin</h2><p class="text-xs text-slate-500 mt-1">Konfigurasi teknis dan keamanan koneksi.</p></div><div class="p-4 border-b border-slate-200"><div class="rounded-xl border border-rose-200 bg-rose-50 p-4"><h3 class="font-bold text-sm text-rose-900">Reset penilaian lama</h3><p class="text-xs text-rose-800 mt-1">Menghapus seluruh riwayat skor dan arsip leaderboard lama, lalu menetapkan saldo semua karyawan ke 0. Akun, profil, pengajuan, dan data operasional tetap dipertahankan.</p><p id="score-reset-status" class="text-xs text-slate-600 mt-2">Hanya Admin Firebase yang dapat menjalankan migrasi satu kali ini.</p><button id="btn-zero-score-reset" type="button" class="mt-3 px-4 py-3 rounded-xl bg-rose-700 text-white text-xs font-bold disabled:opacity-50" disabled>Reset seluruh penilaian ke 0</button></div></div>';
   $('workspace-grid')?.insertAdjacentElement('afterend', panel);
   panel.appendChild(card);
   const resetButton=$('btn-zero-score-reset');
@@ -2985,7 +2820,7 @@ function buildRoleNav() {
   const isAdmin = userRole === 'spv' && isSpvUnlocked && isAdminRole();
   if (!isAdmin && String(spViewOverride).startsWith('admin-')) { spViewOverride=''; currentMode='leaderboard'; }
   const items = isEmployee ? [
-    ['leaderboard','⌂','Beranda'],['employee','◷','Absensi'],['performance','↗','Skor'],['requests','▤','Pengajuan'],['profile','◎','Profil']
+    ['leaderboard','⌂','Beranda'],['employee','◷','Profil'],['performance','↗','Skor'],['requests','▤','Pengajuan'],['profile','◎','Profil']
   ] : isAdmin ? [
     ['admin-dashboard','⌂','Dashboard'],['admin-users','♙','Pengguna'],['admin-access','▣','Manajemen Akses'],['admin-settings','⚙','Pengaturan'],['admin-security','🔒','Keamanan']
   ] : [
@@ -3021,7 +2856,7 @@ function openMoreMenu() {
   }
   sheet.innerHTML = '<div role="dialog" aria-label="Menu lainnya"><div class="flex justify-between items-center mb-3"><b>Menu lainnya</b><button type="button" onclick="closeMoreMenu()" style="min-width:52px">✕</button></div><div class="sp-more-grid">' +
     SPV_MORE_ITEMS.map(([m,i,l]) => `<button type="button" data-sp-more="${m}" onclick="spNavigate('${m}')">${i} ${l}</button>`).join('') +
-    '<button type="button" onclick="closeMoreMenu();openShareEmployeeModal()">👤 QR Karyawan</button><button type="button" onclick="closeMoreMenu();openGuestShareModal()">🟡 QR Pengunjung</button></div></div>';
+    '<button type="button" onclick="closeMoreMenu();openShareEmployeeModal()">👤 Bagikan QR / Link Karyawan</button></div></div>';
   sheet.classList.remove('hidden');
 }
 function closeMoreMenu() { $('sp-more-sheet')?.classList.add('hidden'); }
@@ -3218,7 +3053,7 @@ function setupAdminUsersPanel() {
   const panel=document.createElement('section');
   panel.id='panel-admin-users';
   panel.className='bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hidden';
-  panel.innerHTML='<div class="p-4 sm:p-5 border-b border-slate-200"><p class="text-[10px] uppercase tracking-wider font-bold text-indigo-600">Administrasi pengguna</p><h2 class="text-lg font-extrabold text-slate-900 mt-1">Direktori Karyawan</h2><p class="text-xs text-slate-500 mt-1">Data profil yang sudah tersinkron dari database. Pilih karyawan untuk membuka detail.</p></div><div class="p-3 sm:p-5 space-y-3"><div class="grid grid-cols-2 sm:grid-cols-3 gap-2"><article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-[10px] text-slate-500">Total profil</p><b id="admin-users-total" class="text-xl">0</b></article><article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-[10px] text-slate-500">Divisi</p><b id="admin-users-divisions" class="text-xl">0</b></article><article class="rounded-xl border border-slate-200 bg-slate-50 p-3 col-span-2 sm:col-span-1"><p class="text-[10px] text-slate-500">Check-in hari ini</p><b id="admin-users-present" class="text-xl">0</b></article></div><div class="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2"><label class="text-[11px] font-bold text-slate-600">Cari karyawan<input id="admin-users-search" type="search" autocomplete="off" placeholder="Nama, ID, atau divisi..." class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label><label class="text-[11px] font-bold text-slate-600">Filter divisi<select id="admin-users-division" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"><option value="ALL">Semua divisi</option></select></label></div><div class="flex items-center justify-between gap-2"><p id="admin-users-result-count" class="text-[11px] text-slate-500">0 karyawan</p><button id="admin-users-refresh" type="button" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">↻ Segarkan daftar</button></div><div id="admin-users-list" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div><p class="text-[10px] text-slate-400">Direktori ini tidak mengubah akun Firebase atau hak SPV/Admin. Perubahan hak istimewa tetap dilakukan melalui konfigurasi Worker tepercaya.</p></div>';
+  panel.innerHTML='<div class="p-4 sm:p-5 border-b border-slate-200"><p class="text-[10px] uppercase tracking-wider font-bold text-indigo-600">Administrasi pengguna</p><h2 class="text-lg font-extrabold text-slate-900 mt-1">Direktori Karyawan</h2><p class="text-xs text-slate-500 mt-1">Data profil yang sudah tersinkron dari database. Pilih karyawan untuk membuka detail.</p></div><div class="p-3 sm:p-5 space-y-3"><div class="grid grid-cols-2 sm:grid-cols-3 gap-2"><article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-[10px] text-slate-500">Total profil</p><b id="admin-users-total" class="text-xl">0</b></article><article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-[10px] text-slate-500">Divisi</p><b id="admin-users-divisions" class="text-xl">0</b></article><article class="rounded-xl border border-slate-200 bg-slate-50 p-3 col-span-2 sm:col-span-1"><p class="text-[10px] text-slate-500">Akun terdaftar</p><b class="text-xl">—</b></article></div><div class="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2"><label class="text-[11px] font-bold text-slate-600">Cari karyawan<input id="admin-users-search" type="search" autocomplete="off" placeholder="Nama, ID, atau divisi..." class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label><label class="text-[11px] font-bold text-slate-600">Filter divisi<select id="admin-users-division" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"><option value="ALL">Semua divisi</option></select></label></div><div class="flex items-center justify-between gap-2"><p id="admin-users-result-count" class="text-[11px] text-slate-500">0 karyawan</p><button id="admin-users-refresh" type="button" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">↻ Segarkan daftar</button></div><div id="admin-users-list" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div><p class="text-[10px] text-slate-400">Direktori ini tidak mengubah akun Firebase atau hak SPV/Admin. Perubahan hak istimewa tetap dilakukan melalui konfigurasi Worker tepercaya.</p></div>';
   $('workspace-grid')?.insertAdjacentElement('afterend',panel);
   $('admin-users-search')?.addEventListener('input',renderAdminUsersPanel);
   $('admin-users-division')?.addEventListener('change',renderAdminUsersPanel);
@@ -3231,28 +3066,18 @@ function setupAdminUsersPanel() {
   });
 }
 function renderAdminUsersPanel() {
-  const root=$('admin-users-list');if(!root)return;
-  const allowed=userRole==='spv'&&isSpvUnlocked&&isAdminRole();
-  if(!allowed){root.innerHTML='<p class="text-xs text-amber-700">Sesi Admin terverifikasi diperlukan.</p>';return;}
+  const root=$('admin-users-list'); if(!root)return;
+  if(!(userRole==='spv'&&isSpvUnlocked&&isAdminRole())){root.innerHTML='<p class="text-xs text-amber-700">Sesi Admin terverifikasi diperlukan.</p>';return;}
   const all=empList().slice().sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'id'));
   const divisions=[...new Set(all.map(e=>String(e.division||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));
   const select=$('admin-users-division'),previous=select?.value||'ALL';
-  if(select&&select.dataset.optionsKey!==divisions.join('|')){
-    select.innerHTML='<option value="ALL">Semua divisi</option>'+divisions.map(d=>'<option value="'+escapeHtml(d)+'">'+escapeHtml(d)+'</option>').join('');
-    select.dataset.optionsKey=divisions.join('|');
-    select.value=divisions.includes(previous)?previous:'ALL';
-  }
+  if(select&&select.dataset.optionsKey!==divisions.join('|')){select.innerHTML='<option value="ALL">Semua divisi</option>'+divisions.map(d=>'<option value="'+escapeHtml(d)+'">'+escapeHtml(d)+'</option>').join('');select.dataset.optionsKey=divisions.join('|');select.value=divisions.includes(previous)?previous:'ALL';}
   const q=String($('admin-users-search')?.value||'').trim().toLowerCase(),dept=select?.value||'ALL';
   const filtered=all.filter(e=>(dept==='ALL'||String(e.division||'')===dept)&&(!q||[e.name,e.id,e.division].some(v=>String(v||'').toLowerCase().includes(q))));
-  const present=all.filter(e=>!!todayAttendanceByEmp[e.id]).length;
   if($('admin-users-total'))$('admin-users-total').textContent=String(all.length);
   if($('admin-users-divisions'))$('admin-users-divisions').textContent=String(divisions.length);
-  if($('admin-users-present'))$('admin-users-present').textContent=String(present);
   if($('admin-users-result-count'))$('admin-users-result-count').textContent=filtered.length+' dari '+all.length+' karyawan';
-  root.innerHTML=filtered.length?filtered.map(e=>{
-    const checked=!!todayAttendanceByEmp[e.id];
-    return '<button type="button" data-open-employee="'+escapeHtml(e.id)+'" class="w-full min-w-0 text-left rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 p-3 flex items-center justify-between gap-3"><span class="min-w-0"><b class="block text-sm text-slate-900 truncate">'+escapeHtml(e.name||'Tanpa nama')+'</b><span class="block text-[10px] text-slate-500 mt-1">'+escapeHtml(e.id)+' • '+escapeHtml(e.division||'Divisi belum diisi')+'</span></span><span class="shrink-0 text-right"><span class="block text-[10px] font-bold '+(checked?'text-emerald-700':'text-slate-500')+'">'+(checked?'Hadir hari ini':'Belum check-in')+'</span><span class="block text-[10px] text-indigo-600 mt-1">Lihat detail →</span></span></button>';
-  }).join(''):'<p class="col-span-full text-xs text-slate-500 text-center rounded-xl border border-dashed border-slate-300 p-6">Tidak ada karyawan yang cocok dengan pencarian.</p>';
+  root.innerHTML=filtered.length?filtered.map(e=>'<button type="button" data-open-employee="'+escapeHtml(e.id)+'" class="w-full min-w-0 text-left rounded-xl border border-slate-200 bg-white p-3"><b class="block text-sm">'+escapeHtml(e.name||'Tanpa nama')+'</b><span class="block text-[10px] text-slate-500">'+escapeHtml(e.id)+' • '+escapeHtml(e.division||'Divisi belum diisi')+'</span></button>').join(''):'<p class="col-span-full text-xs text-slate-500 text-center rounded-xl border border-dashed border-slate-300 p-6">Tidak ada karyawan yang cocok dengan pencarian.</p>';
 }
 
 function setupAdminAccessPanel() {
@@ -3799,7 +3624,7 @@ async function saveAnnouncement() {
 /* ---------- KPI ---------- ---------- */
 function renderKPI() {
   const list = empList();
-  const scores = list.filter(e => !scoreBreakdown(e).excused).map(activeScore);
+  const scores = list.map(activeScore);
   const avg = scores.length ? scores.reduce((a,b) => a+b, 0) / scores.length : 0;
   if ($('kpi-total-emp')) $('kpi-total-emp').textContent = list.length;
   if ($('kpi-avg-score')) $('kpi-avg-score').textContent = scores.length ? avg.toFixed(1) : '—';
@@ -3830,7 +3655,7 @@ function renderSpvEmployeeList() {
     const chosen = e.id === selectedEmpId, b = scoreBreakdown(e);
     return `<button type="button" onclick="selectEmployeeForSpv('${e.id}')" class="text-left p-2 rounded-lg border text-xs transition ${chosen ? 'bg-indigo-100 border-indigo-400' : 'bg-white border-slate-200 hover:border-indigo-300'}">
       <span class="font-bold truncate block">${escapeHtml(e.name)}</span>
-      <span class="block text-[10px] text-slate-500 truncate">${e.id} • ${escapeHtml(e.division)} • ${b.excused ? 'Belum check-in' : (b.score + ' pts')}</span>
+      <span class="block text-[10px] text-slate-500 truncate">${e.id} • ${escapeHtml(e.division)} • ${b.score} pts</span>
     </button>`;
   }).join('');
   renderSelectedEmployee();
@@ -3851,17 +3676,15 @@ function renderSelectedEmployee() {
     <div class="min-w-0">
       <span class="text-[11px] font-bold text-indigo-700 truncate block">${e.id} • ${escapeHtml(e.division)}</span>
       <h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-0.5 truncate">${escapeHtml(e.name)}</h3>
-      <p class="text-[11px] text-slate-500">${todayAttendanceByEmp[e.id] ? 'Check-in hari ini pukul ' + escapeHtml(e.checkIn || '—') : 'Belum check-in hari ini'}</p>
     </div>
     <div class="text-right bg-white rounded-xl p-2 sm:p-3 border border-indigo-200 shrink-0">
       <span class="block text-[10px] text-slate-400">SKOR</span>
-      <strong class="text-xl sm:text-2xl text-indigo-700">${b.excused ? '—' : b.score}</strong>
+      <strong class="text-xl sm:text-2xl text-indigo-700">${b.score}</strong>
     </div>
   </div>
-  <div class="mt-2 p-3 rounded-xl bg-white border border-indigo-100 text-[11px]">${todayAttendanceByEmp[e.id] ? '<span class="font-bold text-emerald-700">✓ Check-in terverifikasi dari QR SPV</span>' : '<span class="font-bold text-slate-500">Belum check-in — penilaian dikunci</span>'}</div>
   <div class="mt-2 pt-2 border-t border-indigo-200 flex flex-wrap justify-end gap-2">
     <button type="button" onclick="auditTab('person')" class="text-[11px] font-bold text-indigo-700 hover:underline">👤 Profil</button>
-    ${scoreBreakdown(e).checkedInToday ? '<button type="button" onclick="openPointCorrection()" class="text-[11px] font-bold text-emerald-700 hover:underline">✏️ Koreksi poin</button>' : ''}
+    <button type="button" onclick="openPointCorrection()" class="text-[11px] font-bold text-emerald-700 hover:underline">✏️ Koreksi poin</button>
     <button type="button" onclick="openPointHistory()" class="text-[11px] font-bold text-slate-700 hover:underline">📜 Riwayat poin</button>
     <button type="button" onclick="openRulesEditor()" class="text-[11px] font-bold text-amber-700 hover:underline">⚙️ Aturan poin</button>
     <button type="button" onclick="resetEmployeePassword('${escapeHtml(e.id)}')" class="text-[11px] font-bold text-indigo-700 hover:underline">🗝 Reset password</button>
@@ -4120,7 +3943,7 @@ async function approveSignup(empId, ok) {
     }};
     if(ok){
       const existing=findEmp(id);
-      const emp=syncEmp(existing||{id,name:String(p.name||'').slice(0,60),division:String(p.division||'Kasir'),attendanceStatus:'off',checks:{},history:[],createdAt:Date.now()});
+      const emp=syncEmp(existing||{id,name:String(p.name||'').slice(0,60),division:String(p.division||'Kasir'),checks:{},history:[],createdAt:Date.now()});
       event.payload.employee=employeeOperationalPatch(emp);
     }
     await commitSpvOperationalMutation(event);
@@ -4169,8 +3992,8 @@ function renderLeaderboard() {
       return `<tr class="hover:bg-slate-50 cursor-pointer" onclick="openEmployeeModal('${e.id}')">
         <td class="py-2 px-3 font-black text-slate-700">${medal}</td>
         <td class="py-2 px-2"><div class="font-semibold truncate">${escapeHtml(e.name)}</div><div class="text-[10px] text-slate-500">${e.id} • ${escapeHtml(e.division)}</div></td>
-        <td class="py-2 px-2 hidden md:table-cell text-[11px] text-slate-500">${b.excused ? attLabel(e.attendanceStatus) : (b.base + (b.delta>=0?'+':'') + b.delta)}</td>
-        <td class="py-2 px-3 text-right font-black text-indigo-700">${b.excused ? '—' : b.score}</td>
+        <td class="py-2 px-2 hidden md:table-cell text-[11px] text-slate-500">${b.excused ? '—' : (b.base + (b.delta>=0?'+':'') + b.delta)}</td>
+        <td class="py-2 px-3 text-right font-black text-indigo-700">${b.score}</td>
       </tr>`;
     }).join('');
   }
@@ -4194,7 +4017,7 @@ function renderPodium() {
       <p class="text-[10px] font-bold opacity-90">${labels[i]}</p>
       <p class="text-base font-black truncate mt-0.5">${escapeHtml(e.name)}</p>
       <p class="text-[11px] opacity-90">${e.id} • ${escapeHtml(e.division)}</p>
-      <p class="text-xl font-black mt-1">${b.excused ? '—' : b.score}</p>
+      <p class="text-xl font-black mt-1">${b.score}</p>
     </button>`;
   }).join('');
 }
@@ -4202,13 +4025,13 @@ function renderPodium() {
 /* ---------- employee modal ---------- */
 function openEmployeeModal(id) {
   const emp = findEmp(id); if (!emp) return;
-  const b = scoreBreakdown(emp), checked = !!todayAttendanceByEmp[id];
+  const b = scoreBreakdown(emp);
   const box = $('modal-content'); if (!box) return;
   const canEdit=isAdminRole()&&userRole==='spv'&&isSpvUnlocked&&!!spvLease;
   box.innerHTML = '<div class="flex items-start justify-between gap-2 mb-3"><div class="min-w-0"><p class="text-[11px] font-bold text-indigo-700">' + escapeHtml(emp.id) + ' • ' + escapeHtml(emp.division) + '</p><h3 class="text-lg font-extrabold text-slate-900 truncate">' + escapeHtml(emp.name) + '</h3></div><button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 font-bold shrink-0">✕</button></div>' +
-    '<div class="grid grid-cols-3 gap-2 text-center mb-3"><div class="p-2 rounded-xl bg-slate-50 border"><p class="text-[10px] text-slate-500">Dasar</p><p class="text-base font-black">' + b.base + '</p></div><div class="p-2 rounded-xl bg-slate-50 border"><p class="text-[10px] text-slate-500">Delta</p><p class="text-base font-black ' + (b.delta>=0?'text-emerald-600':'text-rose-600') + '">' + (b.delta>=0?'+':'') + b.delta + '</p></div><div class="p-2 rounded-xl bg-indigo-50 border border-indigo-200"><p class="text-[10px] text-indigo-700">Skor</p><p class="text-base font-black text-indigo-700">' + (checked?b.score:'—') + '</p></div></div>' +
-    '<div class="space-y-1 text-[11px] text-slate-600"><p>Kehadiran: <b>' + (checked?'Check-in terverifikasi':'Belum check-in') + '</b></p><p>Waktu check-in: <b>' + (checked?escapeHtml(emp.checkIn || '—'):'—') + '</b></p><p>Area kotor: <b>' + b.checks.dirtyCount + '</b> • Quiz ✓: <b>' + b.checks.quizPassCount + '</b> • Quiz ✗: <b>' + b.checks.quizFailCount + '</b></p></div>' +
-    (canEdit?'<div class="mt-4 pt-3 border-t border-slate-200 space-y-2"><p class="text-xs font-extrabold text-slate-800">Edit profil dasar</p><label class="block text-[11px] font-bold text-slate-600">Nama<input id="employee-profile-name" maxlength="60" value="' + escapeHtml(emp.name||'') + '" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></label><label class="block text-[11px] font-bold text-slate-600">Divisi<input id="employee-profile-division" maxlength="80" value="' + escapeHtml(emp.division||'') + '" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></label><p class="text-[10px] text-slate-500">Perubahan profil tidak mengubah saldo, riwayat audit, penilaian, atau absensi.</p><button id="employee-profile-save" onclick="saveEmployeeProfile(\'' + escapeHtml(emp.id) + '\')" class="w-full px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Simpan profil</button></div>':'') +
+    '<div class="grid grid-cols-3 gap-2 text-center mb-3"><div class="p-2 rounded-xl bg-slate-50 border"><p class="text-[10px] text-slate-500">Dasar</p><p class="text-base font-black">' + b.base + '</p></div><div class="p-2 rounded-xl bg-slate-50 border"><p class="text-[10px] text-slate-500">Delta</p><p class="text-base font-black ' + (b.delta>=0?'text-emerald-600':'text-rose-600') + '">' + (b.delta>=0?'+':'') + b.delta + '</p></div><div class="p-2 rounded-xl bg-indigo-50 border border-indigo-200"><p class="text-[10px] text-indigo-700">Skor</p><p class="text-base font-black text-indigo-700">' + b.score + '</p></div></div>' +
+    '<div class="space-y-1 text-[11px] text-slate-600"><p>Area kotor: <b>' + b.checks.dirtyCount + '</b> • Quiz benar: <b>' + b.checks.quizPassCount + '</b> • Quiz salah: <b>' + b.checks.quizFailCount + '</b></p></div>' +
+    (canEdit?'<div class="mt-4 pt-3 border-t border-slate-200 space-y-2"><p class="text-xs font-extrabold text-slate-800">Edit profil dasar</p><label class="block text-[11px] font-bold text-slate-600">Nama<input id="employee-profile-name" maxlength="60" value="' + escapeHtml(emp.name||'') + '" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></label><label class="block text-[11px] font-bold text-slate-600">Divisi<input id="employee-profile-division" maxlength="80" value="' + escapeHtml(emp.division||'') + '" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></label><p class="text-[10px] text-slate-500">Perubahan profil tidak mengubah saldo, riwayat audit, atau penilaian.</p><button id="employee-profile-save" onclick="saveEmployeeProfile(\'' + escapeHtml(emp.id) + '\')" class="w-full px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Simpan profil</button></div>':'') +
     '<div class="mt-3 flex justify-end"><button onclick="closeEmployeeModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Tutup</button></div>';
   $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
 }
@@ -4270,7 +4093,7 @@ async function maybeRolloverDay() {
     meta = { ...meta, ...remoteMeta };
     lsSet(LS_META, meta);
     await refreshData('all');
-    await refreshTodayAttendance();
+    
     showToast('Hari baru ' + serverDate + ' sudah diproses oleh server. Data diperbarui.', 'success');
   } catch (error) {
     console.warn('server rollover status check', fbErr(error));
@@ -4280,9 +4103,8 @@ async function maybeRolloverDay() {
 }
 
 function monthAggregate(mon) {
-  // Local synthetic/demo month data is permitted only in read-only guest mode.
-  // Operational SPV rankings must use verified server QR-attendance Ledger snapshots only.
-  const legacy = userRole === 'guest' ? lsGet(LS_MONTH(mon), {}) : {};
+  // Monthly aggregates use stored snapshots and the server Ledger projection.
+  // Monthly rankings use committed server Ledger snapshots.
   const aggregate = {};
   const archivedMonth=monthlyArchives&&monthlyArchives[mon]&&monthlyArchives[mon].schemaVersion===2&&monthlyArchives[mon].source==='server_daily_snapshots'?monthlyArchives[mon]:null;
   empList().forEach(emp => {
@@ -4296,19 +4118,17 @@ function monthAggregate(mon) {
       return;
     }
     const snapshots = Object.values(emp.dailySnapshots || {})
-      .filter(s => s && s.schemaVersion >= 2 && s.source === 'qr_attendance_v2' && s.date && String(s.date).slice(0, 7) === mon && Number.isFinite(Number(s.netScore)));
-    const demoEmployee = legacy && legacy.demo && legacy.employees ? legacy.employees[emp.id] : null;
+      .filter(s => s && s.schemaVersion >= 2 && s.date && String(s.date).slice(0, 7) === mon && Number.isFinite(Number(s.netScore)));
     const todaySnapshotExists = snapshots.some(s => s.date === todayKey());
-    const liveToday = mon === thisMonth() && !!todayAttendanceByEmp[emp.id] && !todaySnapshotExists ? scoreBreakdown(emp).score : 0;
-    if (snapshots.length || liveToday !== 0 || (mon === thisMonth() && todayAttendanceByEmp[emp.id])) {
+    const liveToday = mon === thisMonth() && !todaySnapshotExists ? scoreBreakdown(emp).score : 0;
+    if (snapshots.length || liveToday !== 0) {
       aggregate[emp.id] = {
-        days: snapshots.filter(s => s.countedDay).length + (liveToday || (mon === thisMonth() && todayAttendanceByEmp[emp.id] && !todaySnapshotExists) ? 1 : 0),
+        days: snapshots.filter(s => s.countedDay).length + (liveToday !== 0 ? 1 : 0),
         net: snapshots.reduce((sum, s) => sum + Number(s.netScore), 0) + liveToday,
         snapshotCount: snapshots.length, source: 'daily_snapshots'
       };
-    } else if (demoEmployee && Number.isFinite(Number(demoEmployee.net))) {
-      aggregate[emp.id] = { days: Number(demoEmployee.days || 0), net: Number(demoEmployee.net), snapshotCount: Object.keys(demoEmployee.snapshots || {}).length, source: 'demo_snapshots' };
     } else {
+    
       aggregate[emp.id] = { days: 0, net: 0, snapshotCount: 0, source: 'empty' };
     }
   });
@@ -4329,15 +4149,15 @@ function renderMonthly() {
     .filter(e => (dept === 'ALL' || e.division === dept) && (!q || [e.name, e.id].some(v => String(v).toLowerCase().includes(q))))
     .map(e => { const a = agg[e.id] || {days:0,net:0,source:'empty'}; return { emp:e, days:Number(a.days||0), net:a.net === null ? null : Number(a.net||0), source:a.source }; })
     .sort((a,b) => {
-      const aRankable = a.days > 0 && (a.source === 'daily_snapshots' || a.source === 'demo_snapshots');
-      const bRankable = b.days > 0 && (b.source === 'daily_snapshots' || b.source === 'demo_snapshots');
+      const aRankable = a.days > 0 && (a.source === 'daily_snapshots' || a.source === 'server_archive');
+      const bRankable = b.days > 0 && (b.source === 'daily_snapshots' || b.source === 'server_archive');
       if (aRankable !== bRankable) return aRankable ? -1 : 1;
       if (a.source !== b.source && !aRankable) return a.source === 'empty' ? -1 : 1;
       if (a.net === null && b.net !== null) return 1;
       if (b.net === null && a.net !== null) return -1;
       return (b.net || 0) - (a.net || 0) || a.emp.name.localeCompare(b.emp.name);
     });
-  const ranked = rows.filter(r => r.days > 0 && r.net !== null && (r.source === 'daily_snapshots' || r.source === 'demo_snapshots'));
+  const ranked = rows.filter(r => r.days > 0 && r.net !== null && (r.source === 'daily_snapshots' || r.source === 'server_archive'));
   ranked.forEach((r, i) => { r.rank = i + 1; });
   const totalPages = Math.max(1, Math.ceil(rows.length / MONTHLY_PER_PAGE));
   monthlyPage = Math.min(Math.max(1, monthlyPage), totalPages);
@@ -4348,7 +4168,7 @@ function renderMonthly() {
     <td class="py-2 px-3 font-black text-slate-700">${r.rank || '—'}</td>
     <td class="py-2 px-2"><div class="font-semibold truncate">${escapeHtml(r.emp.name)}</div><div class="text-[10px] text-slate-500">${r.emp.id}</div></td>
     <td class="py-2 px-2 hidden md:table-cell">${r.days}</td>
-    <td class="py-2 px-3 text-right font-black text-indigo-700">${r.net === null ? '<span class="text-slate-400 text-[10px]">Arsip lama</span>' : (r.source === 'daily_snapshots' || r.source === 'demo_snapshots' ? r.net.toFixed(1) : '<span class="text-slate-400 text-[10px]">Belum ada</span>')}</td>
+    <td class="py-2 px-3 text-right font-black text-indigo-700">${r.net === null ? '<span class="text-slate-400 text-[10px]">Arsip lama</span>' : (r.source === 'daily_snapshots' || r.source === 'server_archive' ? r.net.toFixed(1) : '<span class="text-slate-400 text-[10px]">Belum ada</span>')}</td>
   </tr>`).join('') : '<tr><td colspan="4" class="py-6 text-center text-xs text-slate-400">Belum ada data bulan ini.</td></tr>';
   if ($('monthly-pagination-info')) $('monthly-pagination-info').textContent = rows.length ? `Hal ${monthlyPage}/${totalPages} • ${rows.length} karyawan • ${ranked.length} punya snapshot` : '—';
   const podium = $('monthly-podium');
@@ -4371,36 +4191,20 @@ function changeMonthlyPage(d) { monthlyPage += d; renderMonthly(); }
 /* ---------- roster ---------- */
 /* ---------- roster ---------- */
 function renderRoster() {
-  const tbody = $('roster-tbody'); if (!tbody) return;
-  const q = ($('roster-search')?.value || '').trim().toLowerCase();
-  const dept = $('roster-dept')?.value || 'ALL';
-  const status = $('roster-status-filter')?.value || 'ALL';
-  const list = empList().filter(e => {
-    const checked = !!todayAttendanceByEmp[e.id];
-    return (dept === 'ALL' || e.division === dept) &&
-      (status === 'ALL' || (status === 'present' ? checked : !checked)) &&
-      (!q || [e.name,e.id].some(v => String(v).toLowerCase().includes(q)));
-  });
-  tbody.innerHTML = list.length ? list.map(e => {
-    const checked = !!todayAttendanceByEmp[e.id];
-    return '<tr class="hover:bg-slate-50 cursor-pointer" tabindex="0" role="button" aria-label="Lihat detail ' + escapeHtml(e.name) + '" onclick="openEmployeeModal(&quot;' + escapeHtml(e.id) + '&quot;)" onkeydown="if(event.key===\'Enter\'){openEmployeeModal(&quot;' + escapeHtml(e.id) + '&quot;)}">' +
-      '<td data-label="Karyawan" class="py-3 px-3"><div class="font-semibold truncate">' + escapeHtml(e.name) + '</div><div class="text-[10px] text-slate-500">' + escapeHtml(e.id) + ' • ' + escapeHtml(e.division) + '</div></td>' +
-      '<td data-label="Kehadiran Hari Ini" class="py-3 px-3"><span class="attendance-status-badge ' + (checked?'is-checked':'is-pending') + '">' + (checked?'✓ Check-in ' + escapeHtml(e.checkIn || ''):'Belum check-in') + '</span></td></tr>';
-  }).join('') : '<tr><td colspan="2" class="py-6 text-center text-xs text-slate-400">Tidak ada karyawan.</td></tr>';
-  const summary = $('roster-summary');
-  if (summary) {
-    const total = empList().length, present = Object.keys(todayAttendanceByEmp).length;
-    summary.innerHTML = '<span class="attendance-summary-badge is-checked">Sudah check-in: ' + present + '</span><span class="attendance-summary-badge is-pending">Belum check-in: ' + Math.max(0,total-present) + '</span>';
-  }
+  const tbody=$('roster-tbody'); if(!tbody)return;
+  const q=($('roster-search')?.value||'').trim().toLowerCase(),dept=$('roster-dept')?.value||'ALL';
+  const list=empList().filter(e=>(dept==='ALL'||e.division===dept)&&(!q||[e.name,e.id].some(v=>String(v).toLowerCase().includes(q))));
+  tbody.innerHTML=list.length?list.map(e=>'<tr class="hover:bg-slate-50 cursor-pointer" tabindex="0" role="button" onclick="openEmployeeModal(&quot;'+escapeHtml(e.id)+'&quot;)"><td data-label="Karyawan" class="py-3 px-3"><div class="font-semibold">'+escapeHtml(e.name)+'</div><div class="text-[10px] text-slate-500">'+escapeHtml(e.id)+' • '+escapeHtml(e.division)+'</div></td><td data-label="Skor" class="py-3 px-3 text-right font-extrabold text-indigo-700">'+activeScore(e)+'</td></tr>').join(''):'<tr><td colspan="2" class="py-6 text-center text-xs text-slate-400">Tidak ada karyawan.</td></tr>';
+  const summary=$('roster-summary'); if(summary)summary.textContent=list.length+' karyawan';
 }
 
-/* ---------- analytics ---------- *//* ---------- analytics ---------- */
+/* ---------- analytics/* ---------- analytics/* ---------- analytics ---------- *//* ---------- analytics ---------- */
 function renderAnalytics() {
   const deptScores = {}, devCounts = {};
   DEPARTMENTS.forEach(d => { deptScores[d] = { sum: 0, n: 0 }; });
   empList().forEach(e => {
     const b = scoreBreakdown(e);
-    if (b.excused) return;
+    
     deptScores[e.division] = deptScores[e.division] || { sum: 0, n: 0 };
     deptScores[e.division].sum += b.score; deptScores[e.division].n += 1;
     if (b.checks.dirtyCount) devCounts['Area kotor'] = (devCounts['Area kotor'] || 0) + b.checks.dirtyCount;
@@ -4517,7 +4321,7 @@ function openIndividualAudit(){
     return `<article class="p-2 rounded-lg border bg-white"><div class="flex justify-between gap-2 text-[10px] text-slate-400"><span>${escapeHtml(h.by||'SPV')}</span><time>${h.ts?new Date(Number(h.ts)).toLocaleString('id-ID'):'Waktu tidak tersedia'}</time></div><p class="text-[11px] text-slate-700 mt-1">${escapeHtml(details)}</p></article>`;
   }).join('');
   const box=$('modal-content'); if(!box)return;
-  box.innerHTML=`<div class="flex justify-between items-start gap-2 mb-3"><div><h3 class="text-lg font-extrabold">👤 Audit Individu</h3><p class="text-xs text-slate-500">${escapeHtml(e.name)} • ${escapeHtml(e.id)} • ${escapeHtml(e.division)}</p></div><button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100">✕</button></div><div class="grid grid-cols-2 gap-2 mb-3"><div class="p-3 rounded-xl bg-indigo-50"><small>Skor akhir</small><b class="block text-2xl">${b.excused?'—':b.score}</b></div><div class="p-3 rounded-xl bg-slate-50"><small>Total audit individu</small><b class="block text-2xl">${b.individualDelta>0?'+':''}${b.individualDelta}</b></div></div><h4 class="text-xs font-extrabold mb-2">Nilai empat aspek saat ini</h4><div class="space-y-1.5">${rows}</div><h4 class="text-xs font-extrabold mt-4 mb-2">Riwayat perubahan audit individu</h4><div class="space-y-2 max-h-64 overflow-y-auto">${historyHtml||'<p class="text-xs text-slate-500">Belum ada riwayat audit individu.</p>'}</div>`;
+  box.innerHTML=`<div class="flex justify-between items-start gap-2 mb-3"><div><h3 class="text-lg font-extrabold">👤 Audit Individu</h3><p class="text-xs text-slate-500">${escapeHtml(e.name)} • ${escapeHtml(e.id)} • ${escapeHtml(e.division)}</p></div><button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100">✕</button></div><div class="grid grid-cols-2 gap-2 mb-3"><div class="p-3 rounded-xl bg-indigo-50"><small>Skor akhir</small><b class="block text-2xl">${b.score}</b></div><div class="p-3 rounded-xl bg-slate-50"><small>Total audit individu</small><b class="block text-2xl">${b.individualDelta>0?'+':''}${b.individualDelta}</b></div></div><h4 class="text-xs font-extrabold mb-2">Nilai empat aspek saat ini</h4><div class="space-y-1.5">${rows}</div><h4 class="text-xs font-extrabold mt-4 mb-2">Riwayat perubahan audit individu</h4><div class="space-y-2 max-h-64 overflow-y-auto">${historyHtml||'<p class="text-xs text-slate-500">Belum ada riwayat audit individu.</p>'}</div>`;
   $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
 }
 function renderAreaChecklist(emp=getSelectedEmployee()){const list=$('area-checklist');if(!list||!emp)return;const rows=defaultChecks(emp.checks).areaFindings,canEdit=canEditAuditInputs();list.innerHTML=rows.length?rows.slice().reverse().map(f=>{const delta=Number(f.ledgerDelta??(f.severity==='berat'?-15:f.severity==='sedang'?-10:-5));const pending=f.ledgerStatus==='pending';return `<article class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 p-3 rounded-xl bg-white border border-slate-200 text-[11px]"><div class="min-w-0"><b class="block break-words text-slate-800">${escapeHtml(f.division)} • ${escapeHtml(f.brand)}</b><p class="mt-1 text-[10px] text-slate-500">${f.severity} • ${f.attributionScope==='brand'?'Brand/Tim':'Individu'} • ${escapeHtml(f.note||'Tanpa keterangan')}</p></div><b class="text-rose-700 text-sm tabular-nums">${delta>0?'+':''}${delta}</b><span class="text-[10px] ${pending?'text-amber-700':'text-emerald-700'} font-semibold">${pending?'Ledger menunggu':'Ledger tersimpan'}</span>${canEdit&&pending?`<button type="button" onclick="retryAreaLedger('audit_area','${escapeHtml(f.id)}')" class="justify-self-end min-h-10 rounded-lg bg-amber-50 px-3 font-bold text-amber-800">Coba ulang</button>`:''}</article>`}).join(''):'<p class="text-[10px] text-slate-400">Belum ada checklist temuan.</p>'; }
@@ -4669,7 +4473,6 @@ function openClaimsList() {
 function openPointCorrection() {
   const e = getSelectedEmployee(); if (!e) return;
   if (!isSpvUnlocked) return;
-  if (!scoreBreakdown(e).checkedInToday) { showToast('Check-in belum tersinkron dengan tanggal poin WIB hari ini. Penilaian dikunci.', 'warning'); return; }
   const box = $('modal-content'); if (!box) return;
   box.innerHTML = `<div class="flex justify-between items-start gap-2 mb-3">
     <h3 class="text-lg font-extrabold">✏️ Koreksi Poin — ${escapeHtml(e.name)}</h3>
@@ -4688,7 +4491,6 @@ function openPointCorrection() {
 async function applyPointCorrection() {
   if (!canPush() || !isSpvUnlocked) return;
   const e = getSelectedEmployee(); if (!e) return;
-  if (!scoreBreakdown(e).checkedInToday) { showToast('Check-in belum tersinkron dengan tanggal poin WIB hari ini. Penilaian dikunci.', 'warning'); return; }
   const delta = Math.round(safeNumber($('pc-adj')?.value, 0));
   const reason = ($('pc-reason')?.value || '').trim().slice(0, 200);
   if (!Number.isSafeInteger(delta) || Math.abs(delta) > 10000) { showToast('Koreksi harus berupa bilangan bulat antara -10.000 sampai 10.000.', 'warning'); return; }
@@ -4803,22 +4605,6 @@ function showEmpSignup(show) {
   $('emp-signup-form')?.classList.toggle('hidden', !show);
   $('emp-gate-msg')?.classList.toggle('hidden', show);
 }
-async function validateEmployeeQr() {
-  const token = new URLSearchParams(location.search).get('qr') || '';
-  if (!/^[A-Za-z0-9_-]{12,64}$/.test(token)) return { ok:false, reason:'QR karyawan tidak memiliki token yang valid. Minta SPV membuka QR terbaru.' };
-  const api = spvLeaseApiUrl();
-  if (!api) return { ok:false, reason:'Server verifikasi QR belum dikonfigurasi. Hubungi Admin.' };
-  try {
-    const response = await withTimeout(fetch(api + '/api/employee/qr/validate', {
-      method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({qrToken:token})
-    }), 15000);
-    let data = {}; try { data = await response.json(); } catch (_) {}
-    if (!response.ok || data.ok !== true || data.valid !== true) return { ok:false, reason:data.error || 'QR sudah kedaluwarsa atau belum dapat diverifikasi. Pindai QR terbaru dari SPV.' };
-    return { ok:true, token };
-  } catch (e) {
-    return { ok:false, reason:'Gagal memvalidasi QR ke server: ' + fbErr(e) };
-  }
-}
 async function restoreOwnAssessmentHistory(emp){
   if(!emp?.id||!firebaseAuth?.currentUser||!firebaseDb)return false;
   const token=await firebaseAuth.currentUser.getIdToken();
@@ -4846,27 +4632,37 @@ async function restoreOwnAssessmentHistory(emp){
   lsSet(LS_EMP(emp.id),emp);
   return true;
 }
+function waitForEmployeeFirebase(timeoutMs = 20000) {
+  return new Promise((resolve, reject) => {
+    if (!firebaseDb || !firebaseAuth) return reject(new Error('Firebase belum diinisialisasi. Periksa konfigurasi Firebase di Admin.'));
+    const started = Date.now();
+    const check = () => {
+      if (firebaseDb && firebaseAuth && dbConnected) { clearInterval(timer); clearTimeout(deadline); resolve(true); return; }
+      if (!navigator.onLine) { clearInterval(timer); clearTimeout(deadline); reject(new Error('Tidak ada koneksi internet. Periksa jaringan lalu coba lagi.')); }
+      else if (Date.now() - started >= timeoutMs) { clearInterval(timer); clearTimeout(deadline); reject(new Error('Realtime Database belum tersambung. Periksa Database URL, Firebase Rules, dan koneksi internet.')); }
+    };
+    const timer = setInterval(check, 250);
+    const deadline = setTimeout(() => { clearInterval(timer); reject(new Error('Waktu tunggu koneksi Firebase habis. Coba lagi.')); }, timeoutMs + 250);
+    check();
+  });
+}
 async function resolveEmployeeAccess() {
   const msg = $('emp-gate-msg'), form = $('emp-gate-form');
   if (!msg || !form) return;
   if (!firebaseDb || !firebaseAuth) {
     const hasConfig = !!lsGet(LS_FB_CONFIG, null);
-    msg.textContent = hasConfig ? 'Menyiapkan koneksi Firebase… Jika terlalu lama, periksa koneksi internet dan Firebase Realtime Database.' : 'QR ini belum membawa konfigurasi Firebase. Minta SPV hubungkan Firebase lalu buat ulang QR.';
+    msg.textContent = hasConfig ? 'Menyiapkan Firebase… Form login akan tersedia setelah SDK siap.' : 'Firebase belum dikonfigurasi pada perangkat ini. Hubungi Admin untuk menghubungkan Firebase satu kali.';
     msg.classList.remove('hidden'); form.classList.add('hidden'); return;
   }
-  msg.textContent = 'Memeriksa QR melalui server tepercaya…'; msg.classList.remove('hidden'); form.classList.add('hidden');
-  const check = await validateEmployeeQr();
-  if (!check.ok) { msg.textContent = check.reason; return; }
-  // QR/link hanya membuka gerbang. Setiap akses karyawan wajib login manual.
   const u = firebaseAuth.currentUser;
   if (u && !u.isAnonymous && isEmpUser(u)) {
     try { await withTimeout(firebaseAuth.signOut(), 10000); await settleAuthFor(null); }
-    catch (e) { msg.textContent = 'Sesi lama belum berhasil ditutup. Muat ulang halaman atau coba lagi: ' + fbErr(e); msg.classList.remove('hidden'); return; }
+    catch (e) { msg.textContent = 'Sesi lama belum berhasil ditutup. Muat ulang halaman atau coba lagi: ' + fbErr(e); msg.classList.remove('hidden'); form.classList.add('hidden'); return; }
   }
   selfEmpId = null;
   try { selfRequestListener?.off(); selfMembershipListener?.off(); } catch(_) {}
   selfRequestListener = null; selfMembershipListener = null; employeeMembershipEnding = false;
-  msg.textContent = 'QR valid. Silakan masuk menggunakan ID dan password karyawan.';
+  msg.textContent = dbConnected ? 'Silakan masuk atau daftar menggunakan ID karyawan. Scan QR tidak diperlukan untuk login maupun pendaftaran.' : 'Menghubungkan ke Firebase… Anda tidak perlu scan QR. Login dan pendaftaran akan aktif setelah koneksi siap.';
   msg.classList.remove('hidden'); form.classList.remove('hidden');
   if ($('emp-id-input')) $('emp-id-input').value = '';
   if ($('emp-pw-input')) $('emp-pw-input').value = '';
@@ -4881,9 +4677,7 @@ async function submitEmployeeId() {
     const pw = ($('emp-pw-input')?.value || '');
     if (!EMP_ID_RE.test(id)) { showToast('Format ID tidak valid.', 'warning'); return; }
     if (pw.length < 6) { showToast('Password minimal 6 karakter.', 'warning'); return; }
-    if (!firebaseAuth) { showToast('Firebase belum tersambung.', 'warning'); return; }
-    const qrCheck = await validateEmployeeQr();
-    if (!qrCheck.ok) { showToast(qrCheck.reason, 'warning'); await resolveEmployeeAccess(); return; }
+    await waitForEmployeeFirebase();
     try {
       // Sesi karyawan hanya berlaku pada tab/browser session ini, bukan login permanen.
       await firebaseAuth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
@@ -4941,29 +4735,9 @@ async function submitEmployeeId() {
     if (!emp) { await firebaseAuth.signOut(); await settleAuthFor(null); showToast('Data karyawan tidak ditemukan di Firebase. Minta SPV periksa profil karyawan.', 'warning'); return; }
     try{await restoreOwnAssessmentHistory(emp);}
     catch(historyError){console.warn('Employee assessment history recovery',historyError);showToast('Riwayat penilaian belum dapat disinkronkan: '+fbErr(historyError), 'warning');}
-    // Check-in hanya boleh dibuat oleh Worker tepercaya dengan waktu WIB dari server.
-    const attendanceApi = spvLeaseApiUrl();
-    if (!attendanceApi) throw new Error('Server absensi belum dikonfigurasi. Hubungi Admin sebelum login karyawan.');
-    const attendanceIdToken = await signedUser.getIdToken();
-    const attendanceResponse = await withTimeout(fetch(attendanceApi + '/api/employee/attendance/check-in', {
-      method:'POST',
-      headers:{authorization:'Bearer ' + attendanceIdToken,'content-type':'application/json'},
-      body:JSON.stringify({qrToken:qrCheck.token})
-    }), 20000);
-    let attendanceData = {};
-    try { attendanceData = await attendanceResponse.json(); } catch (_) {}
-    if (!attendanceResponse.ok || attendanceData.ok !== true) {
-      throw new Error(attendanceData.error || 'Check-in otomatis belum berhasil. Pindai ulang QR SPV dan coba lagi.');
-    }
-    const attendanceRecord = attendanceData.attendance;
-    if (!isVerifiedTodayAttendance(attendanceRecord, id)) {
-      throw new Error('Data check-in dari server tidak valid. Hubungi Admin untuk pemeriksaan.');
-    }
-    todayAttendanceByEmp[id] = true;
-    emp.checkIn = attendanceRecord.checkIn;
-    emp.attendanceStatus = 'present';
+    // Login karyawan selesai setelah autentikasi dan profil resmi terverifikasi.
     syncEmp(emp);
-    // Kunci konteks peran setelah autentikasi dan check-in berhasil.
+    // Kunci konteks peran setelah autentikasi berhasil.
     userRole = 'employee';
     isSpvUnlocked = false;
     selfEmpId = id;
@@ -4974,12 +4748,12 @@ async function submitEmployeeId() {
     startEmployeeIdleWatch();
     safeRoleUrl('employee');
     showRoleLanding(false);
-    $('guest-app')?.classList.add('hidden');
+  
     $('emp-gate')?.classList.add('hidden');
-    document.body.classList.remove('guest-only');
+    
     addLog('EMP_LOGIN', id, 'login', 'Karyawan:' + id);
     renderApp();
-    showToast('Selamat datang, ' + emp.name + '.', 'success');
+    showToast('Login berhasil. Selamat datang, ' + emp.name + '.', 'success');
     employeeLoginComplete = true;
   } catch (e) {
     // Any failure after Firebase Auth succeeds must close the partial employee session.
@@ -5005,9 +4779,7 @@ async function submitEmployeeSignup() {
     if (name.length < 2) { showToast('Nama minimal 2 karakter.', 'warning'); return; }
     if (!EMP_ID_RE.test(id)) { showToast('ID tidak valid (3–20 huruf/angka/-/_).', 'warning'); return; }
     if (pw.length < 6) { showToast('Password minimal 6 karakter.', 'warning'); return; }
-    if (!firebaseAuth || !firebaseDb) { showToast('Firebase belum tersambung.', 'warning'); return; }
-    const qrCheck = await validateEmployeeQr();
-    if (!qrCheck.ok) { showToast(qrCheck.reason, 'warning'); await resolveEmployeeAccess(); return; }
+    await waitForEmployeeFirebase();
     const cred = await firebaseAuth.createUserWithEmailAndPassword(emailFor(id), pw);
     const u = cred.user;
     try { await u.updateProfile({ displayName: name }); } catch(_) {}
@@ -5092,7 +4864,6 @@ async function revokeEmployeeMembershipSession(reason) {
   } catch(error) { console.warn('Employee membership revocation sign-out', error); }
   if (revokedEmpId) {
     delete employees[revokedEmpId];
-    delete todayAttendanceByEmp[revokedEmpId];
     try { localStorage.removeItem(LS_EMP(revokedEmpId)); } catch(_) {}
     persistEmployeeIds();
   }
@@ -5140,118 +4911,13 @@ function renderSelfRequests() {
     ${a.note ? `<p class="text-slate-600">${escapeHtml(a.note)}</p>` : ''}
   </div>`).join('') : '<p class="text-xs text-slate-400">Belum ada pengajuan.</p>';
 }
-function renderSelfCard() {
-  const box = $('emp-self-card'); if (!box) return;
-  const e = selfEmpId ? findEmp(selfEmpId) : null;
-  if (!e) { box.innerHTML = '<p class="text-xs text-slate-500">Belum login sebagai karyawan.</p>'; return; }
-  const b = scoreBreakdown(e);
-  box.innerHTML = `<div class="flex justify-between items-start gap-3">
-    <div class="min-w-0">
-      <p class="text-[11px] font-bold text-sky-700">${e.id} • ${escapeHtml(e.division)}</p>
-      <h3 class="text-base font-extrabold text-slate-900 truncate">${escapeHtml(e.name)}</h3>
-      <p class="text-[11px] text-slate-600">Kehadiran: ${todayAttendanceByEmp[e.id] ? 'Check-in terverifikasi' : 'Belum check-in'}</p>
-      <p class="text-[11px] text-slate-600">Waktu masuk: ${todayAttendanceByEmp[e.id] ? (e.checkIn || '—') : '—'}</p>
-    </div>
-    <div class="text-right bg-white rounded-xl p-2 border border-sky-200 shrink-0">
-      <span class="block text-[10px] text-slate-400">SKOR</span>
-      <strong class="text-xl text-sky-700">${b.excused ? '—' : b.score}</strong>
-    </div>
-  </div>`;
-}
-
-/* ---------- guest mode (safe: localStorage only) ---------- */
-function initGuestMode() {
-  const gate = $('guest-gate'), content = $('guest-content');
-  if (!gate || !content) return;
-  const params = new URLSearchParams(location.search);
-  const token = params.get('t');
-  if (!token || token.length < 6) { gate.textContent = 'QR tidak valid.'; return; }
-  guestState.verified = true;
-  guestState.guestId = 'guest-' + token.slice(0, 8);
-  gate.classList.add('hidden'); content.classList.remove('hidden');
-  renderGuestView();
-  $('guest-checkin-btn')?.addEventListener('click', guestCheckIn, { once: true });
-}
-function guestLogKey() { return LS_GUEST_LOG + todayKey(); }
-function renderGuestView() {
-  const log = lsGet(guestLogKey(), {});
-  const ids = Object.keys(log);
-  if ($('guest-stat-count')) $('guest-stat-count').textContent = ids.length;
-  if ($('guest-stat-me')) $('guest-stat-me').textContent = log[guestState.guestId] ? 'Absen ✓' : 'Belum absen';
-  const list = $('guest-leaderboard');
-  if (list) {
-    const rows = Object.entries(log).sort((a, b) => b[1] - a[1]).slice(0, 10);
-    list.innerHTML = rows.length ? rows.map(([id, pts], i) => `<div class="p-2.5 rounded-xl bg-white border border-slate-200 flex justify-between text-xs">
-      <span class="font-semibold truncate">${i + 1}. ${escapeHtml(id.slice(0, 12))}…</span>
-      <b class="text-indigo-700">${pts}</b>
-    </div>`).join('') : '<p class="text-xs text-slate-400">Belum ada pengunjung absen hari ini.</p>';
-  }
-}
-function guestCheckIn() {
-  if (!guestState.verified) return;
-  const log = lsGet(guestLogKey(), {});
-  if (log[guestState.guestId]) { showToast('Kamu sudah absen hari ini.', 'info'); return; }
-  log[guestState.guestId] = (log[guestState.guestId] || 0) + 100;
-  lsSet(guestLogKey(), log);
-  renderGuestView();
-  showToast('Absen tercatat. +100 poin!', 'success');
-}
+function renderSelfCard() { const box=$('emp-self-card'); if(!box)return; const e=selfEmpId?findEmp(selfEmpId):null; if(!e){box.innerHTML='Belum login sebagai karyawan.';return;} const b=scoreBreakdown(e); box.innerHTML='<b>'+escapeHtml(e.name)+'</b><p>'+escapeHtml(e.id)+' • '+escapeHtml(e.division)+'</p><strong>SKOR '+b.score+'</strong>'; }
 
 /* ---------- QR modals ---------- */
-let employeeQrToken = '';
-function makeEmployeeQrToken() {
-  const bytes = new Uint8Array(9);
-  if (window.crypto?.getRandomValues) window.crypto.getRandomValues(bytes);
-  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
-  let binary = ''; bytes.forEach(b => { binary += String.fromCharCode(b); });
-  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/g, '');
-}
-async function ensureEmployeeQrToken(forceNew = false) {
-  if (!firebaseDb || !dbConnected) throw new Error('Firebase Realtime Database belum terhubung.');
-  if (!isAdminSession || !currentUser || currentUser.isAnonymous || !spvLease) {
-    throw new Error('Login menggunakan akun admin Firebase SPV terlebih dahulu. PIN SPV saja belum cukup untuk memperbarui QR.');
-  }
-  const ref = firebaseDb.ref(P_EMP_QR);
-  if (!forceNew) {
-    const snap = await withTimeout(ref.once('value'), 12000);
-    const saved = snap.val();
-    if (saved && typeof saved.token === 'string' && saved.token.length >= 12) {
-      employeeQrToken = saved.token;
-      return employeeQrToken;
-    }
-  }
-  const token = makeEmployeeQrToken();
-  await withTimeout(ref.set({ token, updatedAt: Date.now() }), 12000);
-  employeeQrToken = token;
-  return employeeQrToken;
-}
 function buildEmployeeShareUrl() {
   const u = new URL(location.href);
-  u.search = ''; u.searchParams.set('role', 'employee');
-  if (employeeQrToken) u.searchParams.set('qr', employeeQrToken);
-  // Firebase Web config is public client configuration, not a private service key.
-  const cfg = lsGet(LS_FB_CONFIG, null);
-  if (!cfg || !cfg.apiKey || !cfg.databaseURL) throw new Error('Hubungkan Firebase terlebih dahulu sebelum membuat QR karyawan.');
-  const workerApiUrl = String(cfg.spvAuthApiUrl || DEFAULT_SPV_AUTH_API_URL).trim().replace(/[/]$/, '');
-  if (!workerApiUrl) throw new Error('Worker SPV Auth belum dikonfigurasi. QR karyawan belum dapat dibagikan dengan aman.');
-  try {
-    const workerApi = new URL(workerApiUrl);
-    if (workerApi.protocol !== 'https:' || workerApi.origin !== workerApiUrl) throw new Error();
-  } catch (_) {
-    throw new Error('URL Worker SPV Auth harus berupa origin HTTPS yang valid.');
-  }
-  u.searchParams.set('fb', JSON.stringify({
-    apiKey: String(cfg.apiKey), projectId: String(cfg.projectId || ''),
-    databaseURL: String(cfg.databaseURL), storageBucket: String(cfg.storageBucket || ''),
-    spvAuthApiUrl: workerApiUrl
-  }));
-  return u.toString();
-}
-function buildGuestShareUrl() {
-  const u = new URL(location.href);
   u.search = '';
-  u.searchParams.set('role', 'guest');
-  u.searchParams.set('t', Math.random().toString(36).slice(2, 10));
+  u.searchParams.set('role', 'employee');
   return u.toString();
 }
 /* QR cadangan (offline): dipakai bila library QRCode dari CDN gagal dimuat. Byte-mode, koreksi galat M, versi 1-15. */
@@ -5381,57 +5047,20 @@ async function drawQr(imgId, statusId, url) {
   if (status) status.textContent = 'QR siap dipindai.' + note + (web ? '' : ' Perhatian: halaman dibuka dari ' + location.protocol + ' sehingga link tidak bisa dibuka dari HP lain. Unggah/host file ini dulu (mis. GitHub Pages atau Firebase Hosting) lalu buka dari alamat https.');
 }
 async function openShareEmployeeModal() {
-  const modal = $('share-employee-modal');
-  if (!modal) return;
-  modal.classList.remove('hidden'); modal.classList.add('flex');
-  const status = $('employee-qr-status');
-  if (status) status.textContent = 'Menyiapkan QR online…';
-  try {
-    await ensureEmployeeQrToken(false);
-    const url = buildEmployeeShareUrl();
-    if ($('employee-share-url')) $('employee-share-url').value = url;
-    await drawQr('employee-qr-img', 'employee-qr-status', url);
-  } catch (e) {
-    if (status) status.textContent = e.message || 'Gagal menyiapkan QR.';
-    showToast(e.message || 'Gagal menyiapkan QR karyawan.', 'warning');
-  }
+  const modal = $('share-employee-modal'); if (!modal) return;
+  const url = buildEmployeeShareUrl(); modal.classList.remove('hidden'); modal.classList.add('flex');
+  if ($('employee-share-url')) $('employee-share-url').value = url;
+  await drawQr('employee-qr-img','employee-qr-status',url);
+  const status=$('employee-qr-status'); if(status)status.textContent='QR ini hanya berisi tautan Sign Up / Log In karyawan.';
 }
 function closeShareEmployeeModal() { $('share-employee-modal')?.classList.add('hidden'); $('share-employee-modal')?.classList.remove('flex'); }
-function openGuestShareModal() {
-  const modal = $('share-guest-modal');
-  if (!modal) return;
-  const url = buildGuestShareUrl();
-  if ($('guest-share-url')) $('guest-share-url').value = url;
-  modal.classList.remove('hidden'); modal.classList.add('flex');
-  drawQr('guest-qr-img', 'guest-qr-status', url);
-}
-function closeGuestShareModal() { $('share-guest-modal')?.classList.add('hidden'); $('share-guest-modal')?.classList.remove('flex'); }
-async function copyEmployeeLink() {
-  try { await ensureEmployeeQrToken(false); copyText(buildEmployeeShareUrl(), 'Link karyawan disalin.'); }
-  catch (e) { showToast(e.message || 'Gagal menyiapkan link karyawan.', 'warning'); }
-}
-function copyGuestLink() { copyText(buildGuestShareUrl(), 'Link pengunjung disalin.'); }
+function copyEmployeeLink() { copyText(buildEmployeeShareUrl(), 'Link karyawan disalin.'); }
+function printEmpQr() { window.print(); }
 function copySpvLink() {
   const u = new URL(location.href); u.search = ''; u.searchParams.set('role', 'spv');
   copyText(u.toString(), 'Link SPV disalin.');
 }
 function printEmpQr() { window.print(); }
-function printGuestQr() { window.print(); }
-async function regenerateEmpQr() {
-  const status = $('employee-qr-status');
-  if (status) status.textContent = 'Membuat token baru dan menonaktifkan QR lama…';
-  try {
-    await ensureEmployeeQrToken(true);
-    const url = buildEmployeeShareUrl();
-    if ($('employee-share-url')) $('employee-share-url').value = url;
-    await drawQr('employee-qr-img', 'employee-qr-status', url);
-    showToast('QR baru aktif. QR sebelumnya sudah kedaluwarsa.', 'success');
-  } catch (e) {
-    if (status) status.textContent = e.message || 'Gagal memperbarui QR.';
-    showToast(e.message || 'Gagal memperbarui QR.', 'warning');
-  }
-}
-function regenerateGuestQr() { drawQr('guest-qr-img', 'guest-qr-status', buildGuestShareUrl()); }
 
 /* ---------- firebase ---------- */
 function readFbConfigForm() {
@@ -5950,24 +5579,6 @@ function onAuthToggleClick() {
   if (b.dataset.authState === 'logout') doLogout(); else openLoginModal();
 }
 
-function ensureDailyScoreDateForCheckedIn() {
-  // Daily scoring state is initialized only by the scheduled server rollover.
-  // A browser observing today's attendance must never reset checks or write employee profiles.
-  if (!isAdminSession || meta.date !== todayKey()) return;
-  Object.values(employees).forEach(syncEmp);
-}
-function isVerifiedTodayAttendance(record, expectedEmpId = '') {
-  if (!record || typeof record !== 'object') return false;
-  const empId = String(record.empId || '').toUpperCase();
-  const checkIn = String(record.checkIn || '');
-  const updatedAt = Number(record.updatedAt);
-  return EMP_ID_RE.test(empId) &&
-    (!expectedEmpId || empId === String(expectedEmpId).toUpperCase()) &&
-    record.date === todayKey() &&
-    record.status === 'present' &&
-    /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(checkIn) &&
-    Number.isFinite(updatedAt) && updatedAt >= 0;
-}
 function applyEmployeeDirectorySnapshot(value) {
   // Firebase is authoritative: never merge absent cloud fields or deleted employees from local cache.
   const previousIds = lsGet(LS_EMP_IDS, []);
@@ -5988,48 +5599,9 @@ function applyEmployeeDirectorySnapshot(value) {
     }
   });
   persistEmployeeIds();
-  ensureDailyScoreDateForCheckedIn();
   if (meta.date !== todayKey()) maybeRolloverDay();
   if (!selectedEmpId || !employees[selectedEmpId]) selectedEmpId = Object.keys(employees)[0] || '';
   renderApp();
-}
-function applyTodayAttendanceSnapshot(value) {
-  const nextAttendance = {};
-  // Clear yesterday's cached attendance before applying today's authoritative snapshot.
-  Object.values(employees).forEach(emp => {
-    emp.checkIn = '';
-    emp.attendanceStatus = 'off';
-  });
-  const attendanceCandidates = new Map();
-  const duplicateEmployeeIds = new Set();
-  Object.entries(value || {}).forEach(([uid,days]) => {
-    const a = days && days[todayKey()];
-    if (!/^[A-Za-z0-9_-]{8,128}$/.test(String(uid)) || !isVerifiedTodayAttendance(a)) return;
-    const empId = String(a.empId).toUpperCase();
-    // An attendance row must point to a current directory profile; orphan rows never create ghost presence.
-    if (!employees[empId]) return;
-    if (attendanceCandidates.has(empId)) {
-      duplicateEmployeeIds.add(empId);
-      attendanceCandidates.delete(empId);
-      return;
-    }
-    if (!duplicateEmployeeIds.has(empId)) attendanceCandidates.set(empId, a);
-  });
-  attendanceCandidates.forEach((a,empId) => {
-    nextAttendance[empId] = true;
-    const emp = employees[empId];
-    emp.checkIn = String(a.checkIn);
-    emp.attendanceStatus = 'present';
-  });
-  todayAttendanceByEmp = nextAttendance;
-  ensureDailyScoreDateForCheckedIn();
-  Object.values(employees).forEach(syncEmp);
-  renderApp();
-}
-async function refreshTodayAttendance() {
-  if (!firebaseDb || !isAdminSession) return;
-  try { const snap = await withTimeout(firebaseDb.ref(P_ATTENDANCE).get(),12000); applyTodayAttendanceSnapshot(snap.val()); }
-  catch (e) { console.warn('attendance refresh', fbErr(e)); }
 }
 function attachRealtimeListeners() {
   if (!firebaseDb) return;
@@ -6053,7 +5625,7 @@ function attachRealtimeListeners() {
     });
     realtimeRefs.push(ref);
   };
-  on(P_META, v => { if (v && typeof v === 'object') { const incomingDate=String(v.date || meta.date || ''); const dateChanged=!!incomingDate && incomingDate!==lastMetaDateSeen; meta = { ...meta, ...v }; if(meta.scoreReset?.status==='completed'&&Number(meta.scoreReset.version)>=ZERO_SCORE_RESET_VERSION)applyZeroScoreResetCache(); if(dateChanged){ lastMetaDateSeen=incomingDate; if(meta.date !== todayKey()) maybeRolloverDay(); else if(isAdminSession) refreshTodayAttendance(); } renderApp(); } });
+  on(P_META, v => { if (v && typeof v === 'object') { const incomingDate=String(v.date || meta.date || ''); const dateChanged=!!incomingDate && incomingDate!==lastMetaDateSeen; meta = { ...meta, ...v }; if(meta.scoreReset?.status==='completed'&&Number(meta.scoreReset.version)>=ZERO_SCORE_RESET_VERSION)applyZeroScoreResetCache(); if(dateChanged){ lastMetaDateSeen=incomingDate; if(meta.date !== todayKey()) maybeRolloverDay(); } renderApp(); } });
   if (currentUser && !currentUser.isAnonymous) {
     on(P_NOTIFICATIONS + '/' + currentUser.uid, v => { personalNotifications = v && typeof v === 'object' && !Array.isArray(v) ? v : {}; renderNotificationCenter(); });
   } else { personalNotifications = {}; renderNotificationCenter(); }
@@ -6081,21 +5653,8 @@ function attachRealtimeListeners() {
       lsSet(LS_EMP(selfEmpId), emp);
       renderApp();
     });
-    const attendanceUid=firebaseAuth.currentUser.uid;
-    on(P_ATTENDANCE+'/'+attendanceUid,days=>{
-      const attendance=days&&days[todayKey()];
-      const emp=findEmp(selfEmpId);
-      if(isVerifiedTodayAttendance(attendance,selfEmpId)){
-        todayAttendanceByEmp[selfEmpId]=true;
-        if(emp){emp.checkIn=String(attendance.checkIn);emp.attendanceStatus='present';emp.scoreDate=todayKey();}
-      }else{
-        delete todayAttendanceByEmp[selfEmpId];
-        if(emp){emp.checkIn='';emp.attendanceStatus='off';}
-      }
-      renderApp();
-    });
-  }
-  // logs/requests/appeals hanya boleh dibaca admin (ADMIN_COND) -> pasang hanya untuk sesi admin
+       }
+   // logs/requests/appeals hanya boleh dibaca admin (ADMIN_COND) -> pasang hanya untuk sesi admin
   if (isAdminSession) {
     on(P_LOGS + '/' + todayKey(), v => { logs = toArr(v); renderKPI(); });
     on(P_REQUESTS + '/' + todayKey(), v => { requests = toArr(v); });
@@ -6104,7 +5663,7 @@ function attachRealtimeListeners() {
       appeals = [...serverEmployeeRequests, ...serverLegacyAppeals].sort((a,b) => safeNumber(b.ts,0)-safeNumber(a.ts,0));
       renderApprovalQueue(); renderKPI();
     });
-    on(P_ATTENDANCE, applyTodayAttendanceSnapshot);
+    
     on(P_EMP_REQUESTS, v => {
       const rows = [];
       Object.entries(v || {}).forEach(([uid, items]) => Object.entries(items || {}).forEach(([id, a]) => {
@@ -6208,7 +5767,7 @@ function closeLoginModal(returnToLanding = true) {
   if (activePrivilegedAuth) firebaseAuth.signOut().catch(e => console.warn('Privileged sign-out after closing login:', e));
   isAdminSession = false; authRole = null;
   userRole = null; currentMode = null; isSpvUnlocked = false; spViewOverride = null;
-  $('guest-app')?.classList.add('hidden'); $('emp-gate')?.classList.add('hidden');
+  $('emp-gate')?.classList.add('hidden');
   showRoleLanding(true);
 }
 async function doLogin() {
@@ -6253,7 +5812,7 @@ async function doLogin() {
     if (!isSpvLogin && r.ok && isAdminSession && adminDirectSession && authRole === 'admin') {
       isSpvUnlocked = true; userRole = 'spv'; spvName = 'Admin';
       currentMode = 'analytics'; spViewOverride = 'admin-dashboard';
-      document.body.classList.remove('guest-only'); $('guest-app')?.classList.add('hidden'); $('emp-gate')?.classList.add('hidden');
+       $('emp-gate')?.classList.add('hidden');
       safeRoleUrl('admin'); showRoleLanding(false); renderApp(); closeLoginModal(false);
       showToast('Login Admin berhasil. Dashboard siap dibuka.', 'success');
       return;
@@ -6414,15 +5973,12 @@ async function refreshData(what = 'all') {
       listenSig = ''; syncListenersToAuth(); // pulihkan listener yang pernah ditolak Rules
     }
     if (firebaseDb && isAdminSession) {
-      const [empSnap, logsSnap, appealSnap, attendanceSnap] = await Promise.all([
+      const [empSnap, logsSnap, appealSnap] = await Promise.all([
         firebaseDb.ref(P_EMP).get(),
         firebaseDb.ref(P_LOGS + '/' + todayKey()).get(),
-        firebaseDb.ref(P_APPEALS + '/' + todayKey()).get(),
-        firebaseDb.ref(P_ATTENDANCE).get()
+        firebaseDb.ref(P_APPEALS + '/' + todayKey()).get()
       ]);
-      // Apply complete authoritative snapshots; local-only employee and attendance state must not survive refresh.
       applyEmployeeDirectorySnapshot(empSnap.exists() ? empSnap.val() : {});
-      applyTodayAttendanceSnapshot(attendanceSnap.exists() ? attendanceSnap.val() : {});
       if (logsSnap.exists()) logs = toArr(logsSnap.val());
       if (appealSnap.exists()) serverLegacyAppeals = toArr(appealSnap.val()).filter(a => !a.uid);
       appeals = [...serverEmployeeRequests, ...serverLegacyAppeals].sort((a,b) => safeNumber(b.ts,0)-safeNumber(a.ts,0));
@@ -6452,7 +6008,7 @@ function performanceEvent(type, title, detail, ts, extra='') {
 }
 function renderPerformanceTimeline() {
   const panel=$('panel-performance'); if(!panel)return;
-  const selfMode=userRole==='employee'||userRole==='guest';
+  const selfMode=userRole==='employee';
   const emp=selfMode ? (selfEmpId?findEmp(selfEmpId):null) : getSelectedEmployee();
   const picker=$('performance-employee-picker');
   if(picker){
@@ -6462,9 +6018,7 @@ function renderPerformanceTimeline() {
   const summary=$('performance-summary'), eventsBox=$('performance-events'), scoreBox=$('performance-score-summary');
   if(!emp){ if(summary)summary.innerHTML='<p class="col-span-full text-xs text-slate-500">Belum ada data karyawan untuk ditampilkan.</p>'; if(eventsBox)eventsBox.innerHTML=''; if(scoreBox)scoreBox.innerHTML='—'; return; }
   const b=scoreBreakdown(emp), checks=defaultChecks(emp.checks), list=[];
-  const attendance=emp.history||emp.attendanceHistory||[];
-  if(Array.isArray(attendance)) attendance.forEach(h=>{const ts=Number(h.ts||h.timestamp||h.dateTs)||0;const status=h.status||h.attendanceStatus||'Riwayat';list.push(performanceEvent('attendance','Riwayat kehadiran',`${attLabel(normStatus(status))} • Masuk ${h.checkIn||h.in||'—'}`,ts)); if(h.score!=null)list.push(performanceEvent('score','Skor harian',`Skor tercatat: ${h.score}`,ts));});
-  if(todayAttendanceByEmp[emp.id]) list.push(performanceEvent('attendance','Check-in QR SPV',`Masuk ${emp.checkIn||'—'}`,Date.now()));
+  
   // Rekap bulanan memakai snapshot harian terverifikasi dan arsip server; tidak menghitung rata-rata per sesi.
   for(let i=0;i<12;i++){const p=wibParts();const d=new Date(Date.UTC(Number(p.year),Number(p.month)-1-i,1));const mon=d.toISOString().slice(0,7);const snap=monthAggregate(mon)?.[emp.id];if(snap)list.push(performanceEvent('score','Skor bulanan '+mon,`Total bersih ${Number(snap.net||0)} poin • ${Number(snap.days||0)} hari tercatat`,new Date(mon+'-28T12:00:00Z').getTime()));}
   const pointRows=emp.pointlog||emp.pointLog||[];
@@ -6477,9 +6031,9 @@ function renderPerformanceTimeline() {
   logs.filter(l=>String(l.target)===String(emp.id)).forEach(l=>{const a=String(l.action||'').toLowerCase();const isEval=/audit|quiz|area|improv|point|score|evaluasi/.test(a);list.push(performanceEvent(isEval?'evaluation':'score',l.action||'Aktivitas SPV',`${l.detail||''}${l.actor?' • oleh '+l.actor:''}`,l.ts));});
   appeals.filter(a=>String(a.empId)===String(emp.id)).forEach(a=>list.push(performanceEvent('request','Pengajuan '+(a.type||'karyawan'),`${a.note||'Tanpa catatan'} • Status: ${a.status||'tidak diketahui'}`,a.ts||a.createdAt)));
   const filter=$('performance-filter')?.value||'all';const filtered=list.filter(x=>filter==='all'||x.type===filter).sort((a,b)=>b.ts-a.ts);
-  if(summary)summary.innerHTML=[['Skor saat ini',b.excused?'—':b.score,'text-indigo-700'],['Check-in',todayAttendanceByEmp[emp.id]?'Terverifikasi':'Belum','text-emerald-700'],['Poin bersih hari ini',b.excused?'0':b.score,'text-amber-700'],['Pengajuan',appeals.filter(a=>String(a.empId)===String(emp.id)).length,'text-sky-700']].map(([t,v,c])=>`<div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><p class="text-[10px] text-slate-500">${t}</p><p class="text-lg font-extrabold ${c} mt-1">${v}</p></div>`).join('');
-  if(scoreBox)scoreBox.innerHTML=`<div class="flex justify-between"><span class="text-slate-500">Skor dasar</span><b>${b.base}</b></div><div class="flex justify-between"><span class="text-slate-500">Perubahan total</span><b class="${b.delta>=0?'text-emerald-700':'text-rose-700'}">${b.delta>0?'+':''}${b.delta}</b></div><div class="flex justify-between"><span class="text-slate-500">Audit area</span><b>${b.areaDelta>0?'+':''}${b.areaDelta}</b></div><div class="flex justify-between"><span class="text-slate-500">Audit individu</span><b>${b.individualDelta>0?'+':''}${b.individualDelta}</b></div><div class="pt-2 border-t border-slate-200 flex justify-between font-extrabold"><span>Skor akhir</span><span class="text-indigo-700">${b.excused?'—':b.score}</span></div><p class="text-[10px] text-slate-500">Skor bulanan diambil dari arsip agregat leaderboard yang tersimpan. Skor harian ditampilkan jika catatannya tersedia di riwayat.</p>`;
-  if(eventsBox){eventsBox.innerHTML=filtered.length?filtered.map(x=>{const color=x.type==='attendance'?'bg-emerald-500':x.type==='request'?'bg-amber-500':x.type==='evaluation'?'bg-violet-500':'bg-indigo-500';const icon=x.type==='attendance'?'🕒':x.type==='request'?'📨':x.type==='evaluation'?'📝':'⭐';return `<article class="relative pl-8"><span class="absolute left-1 top-3 w-3 h-3 rounded-full ${color} ring-4 ring-white shadow"></span><div class="p-3 rounded-xl border border-slate-200 bg-white shadow-sm"><div class="flex flex-wrap justify-between gap-1"><b class="text-xs text-slate-900">${icon} ${escapeHtml(x.title)}</b><time class="text-[10px] text-slate-400">${performanceDate(x.ts)}</time></div><p class="text-[11px] text-slate-600 mt-1">${escapeHtml(x.detail)}</p></div></article>`}).join(''):'<div class="p-5 rounded-xl border border-dashed border-slate-300 text-center text-xs text-slate-500">Belum ada aktivitas pada filter ini.</div>';}
+  if(summary)summary.innerHTML=[['Skor saat ini',b.score,'text-indigo-700'],['Poin bersih hari ini',b.score,'text-amber-700'],['Pengajuan',appeals.filter(a=>String(a.empId)===String(emp.id)).length,'text-sky-700']].map(([t,v,c])=>`<div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><p class="text-[10px] text-slate-500">${t}</p><p class="text-lg font-extrabold ${c} mt-1">${v}</p></div>`).join('');
+  if(scoreBox)scoreBox.innerHTML=`<div class="flex justify-between"><span class="text-slate-500">Skor dasar</span><b>${b.base}</b></div><div class="flex justify-between"><span class="text-slate-500">Perubahan total</span><b class="${b.delta>=0?'text-emerald-700':'text-rose-700'}">${b.delta>0?'+':''}${b.delta}</b></div><div class="flex justify-between"><span class="text-slate-500">Audit area</span><b>${b.areaDelta>0?'+':''}${b.areaDelta}</b></div><div class="flex justify-between"><span class="text-slate-500">Audit individu</span><b>${b.individualDelta>0?'+':''}${b.individualDelta}</b></div><div class="pt-2 border-t border-slate-200 flex justify-between font-extrabold"><span>Skor akhir</span><span class="text-indigo-700">${b.score}</span></div><p class="text-[10px] text-slate-500">Skor bulanan diambil dari arsip agregat leaderboard yang tersimpan. Skor harian ditampilkan jika catatannya tersedia di riwayat.</p>`;
+  if(eventsBox){eventsBox.innerHTML=filtered.length?filtered.map(x=>{const color=x.type==='request'?'bg-amber-500':x.type==='evaluation'?'bg-violet-500':'bg-indigo-500';const icon=x.type==='request'?'📨':x.type==='evaluation'?'📝':'⭐';return `<article class="relative pl-8"><span class="absolute left-1 top-3 w-3 h-3 rounded-full ${color} ring-4 ring-white shadow"></span><div class="p-3 rounded-xl border border-slate-200 bg-white shadow-sm"><div class="flex flex-wrap justify-between gap-1"><b class="text-xs text-slate-900">${icon} ${escapeHtml(x.title)}</b><time class="text-[10px] text-slate-400">${performanceDate(x.ts)}</time></div><p class="text-[11px] text-slate-600 mt-1">${escapeHtml(x.detail)}</p></div></article>`}).join(''):'<div class="p-5 rounded-xl border border-dashed border-slate-300 text-center text-xs text-slate-500">Belum ada aktivitas pada filter ini.</div>';}
   const count=$('performance-event-count');if(count)count.textContent=`${filtered.length} aktivitas`;
   const note=$('performance-data-note');if(note)note.textContent='Sumber: data karyawan, riwayat lokal yang tersedia, log audit yang sedang dimuat, dan pengajuan yang tersedia. Log audit pada versi ini dimuat per hari berjalan; histori lintas hari memerlukan arsip harian/snapshot tersimpan.';
 }
@@ -6527,38 +6081,19 @@ if (syncChannel) {
 }
 
 /* ---------- boot ---------- */
+async function fetchPublicFirebaseConfig() {
+  const api = DEFAULT_SPV_AUTH_API_URL.replace(/[/]$/, '');
+  const response = await withTimeout(fetch(api + '/api/public/firebase-config', {method:'GET',headers:{accept:'application/json'}}), 12000);
+  let data = {}; try { data = await response.json(); } catch (_) {}
+  if (!response.ok || data.ok !== true || !data.config) throw new Error(data.error || 'Konfigurasi Firebase publik tidak dapat dimuat dari server.');
+  const cfg = {...data.config,spvAuthApiUrl:api};
+  const validation = validateFbConfig(cfg);
+  if (validation.errors.length) throw new Error(validation.errors.join(' '));
+  return cfg;
+}
 function boot() {
   loadAll();
-  // QR employee passes public Firebase client config so a new device can connect.
-  const params = new URLSearchParams(location.search);
-  const sharedConfig = params.get('fb');
-  if (sharedConfig) {
-    try {
-      const incoming = JSON.parse(sharedConfig);
-      const validation = validateFbConfig(incoming);
-      if (!validation.errors.length) {
-        const workerApiUrl = String(incoming.spvAuthApiUrl || '').trim().replace(/[/]$/, '');
-        if (workerApiUrl) {
-          const workerApi = new URL(workerApiUrl);
-          if (workerApi.protocol !== 'https:' || workerApi.origin !== workerApiUrl) throw new Error('Invalid Worker API URL');
-        }
-        lsSet(LS_FB_CONFIG, {
-          apiKey: String(incoming.apiKey), projectId: String(incoming.projectId || ''),
-          databaseURL: String(incoming.databaseURL), storageBucket: String(incoming.storageBucket || ''),
-          spvAuthApiUrl: workerApiUrl
-        });
-      } else {
-        const msg = $('emp-gate-msg');
-        if (msg) { msg.textContent = 'Konfigurasi Firebase pada QR tidak valid: ' + validation.errors.join(' '); msg.classList.remove('hidden'); }
-      }
-    } catch (_) {
-      const msg = $('emp-gate-msg');
-      if (msg) { msg.textContent = 'Data konfigurasi QR rusak. Minta SPV membuat ulang QR.'; msg.classList.remove('hidden'); }
-    }
-    params.delete('fb');
-    const cleanUrl = new URL(location.href); cleanUrl.search = params.toString();
-    try { history.replaceState({}, '', cleanUrl); } catch(_) {}
-  }
+  // First-time devices load public Firebase configuration from the Worker when needed.
   try { sessionStorage.removeItem(LS_SPV_AUTH); sessionStorage.removeItem(LS_ADMIN_AUTH); } catch(_) {}
   forgetAdminUid();
   detectRole();
@@ -6574,7 +6109,20 @@ function boot() {
     });
   } else {
     if ($('firebase-rules-code')) $('firebase-rules-code').textContent = FIREBASE_RULES;
-    if (userRole === 'employee') resolveEmployeeAccess();
+    // First-time devices obtain public Firebase Web config from the Worker.
+    fetchPublicFirebaseConfig().then(async publicConfig => {
+      lsSet(LS_FB_CONFIG, publicConfig);
+      fillFbConfigForm(publicConfig);
+      await initFirebase(publicConfig);
+      if (userRole === 'employee') resolveEmployeeAccess();
+    }).catch(error => {
+      console.warn('Public Firebase config bootstrap', fbErr(error));
+      if (userRole === 'employee') {
+        const msg = $('emp-gate-msg');
+        if (msg) { msg.textContent = 'Koneksi awal belum tersedia: ' + fbErr(error) + '. Hubungi Admin untuk memastikan Worker konfigurasi aktif.'; msg.classList.remove('hidden'); }
+        if ($('emp-gate-form')) $('emp-gate-form').classList.add('hidden');
+      }
+    });
   }
   // dbConnected dikelola oleh listener .info/connected; event jaringan hanya memperbarui tampilan status
   window.addEventListener('online', () => { updateNetBadge(); renderAuthButton(); });
@@ -6602,7 +6150,7 @@ window.addEventListener('error', function(ev) {
 
 /* ---------- expose for inline handlers ---------- */
 Object.assign(window, {
-  enterAsEmployee, enterAsSpv, enterAsAdmin, enterAsGuest, doLogout, onAuthToggleClick, setMode, setView,
+  enterAsEmployee, enterAsSpv, enterAsAdmin, doLogout, onAuthToggleClick, setMode, setView,
   renderLeaderboard, renderMonthly, renderRoster, renderSignupQueue, onLbFilter, onMonthlyFilter,
   openEmployeeTabDemo, showRoleLanding, requestSpvLogin, closeLoginModal, doLogin,
   openLoginModal, closeLoginModal, doLogin, openConfirm, closeConfirm,
@@ -6615,8 +6163,8 @@ Object.assign(window, {
   openPointHistory, openRulesEditor, saveRules, deleteEmployee, resetEmployeePassword,
   applyResetPw, resetEmpDevice, showEmpSignup, submitEmployeeId, submitEmployeeSignup,
   submitSelfRequest, openShareEmployeeModal, closeShareEmployeeModal,
-  openGuestShareModal, closeGuestShareModal, copyEmployeeLink, copyGuestLink, copySpvLink,
-  printEmpQr, printGuestQr, regenerateEmpQr, regenerateGuestQr, saveFirebaseConfig,
+  copyEmployeeLink, copySpvLink, printEmpQr,
+  saveFirebaseConfig,
   clearFirebaseConfig, copyFirebaseRules,
   refreshData, selectEmployeeForSpv, renderSpvEmployeeList, renderPerformanceTimeline, setIndividualAuditDraft, saveIndividualAuditDraft, setIndividualAuditReason, selectPerformanceEmployee, renderApp, spNavigate, openMoreMenu, closeMoreMenu
 });
@@ -6624,32 +6172,32 @@ Object.assign(window, {
 })();
 </script>
 <script>
-/* digabung dari operational-history.js */
-/* SOPPulse v18: Operational History (read-only, role-scoped) */
+/* SOPPulse: Operational History (requests and audit only, role-scoped) */
 (function(){
 'use strict';
-const ROOT='soppulse_v11', ATT='soppulse_attendance_v11', MEMBERS='soppulse_members_v11', REQUESTS='soppulse_employee_requests_v11', EMP='soppulse_v11/employees';
+const ROOT='soppulse_v11', MEMBERS='soppulse_members_v11', REQUESTS='soppulse_employee_requests_v11', EMP='soppulse_v11/employees';
 const $=id=>document.getElementById(id);
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateKey=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const dateKeyFromTs=ts=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Number(ts)||0));
 const wibMonthStart=()=>new Date(dateKey().slice(0,7)+'-01T00:00:00+07:00');
-let panel, rows=[], active=false, activeEmpId='', auditRows=[], calendarMonth=wibMonthStart();
+let panel, requests=[], active=false, activeEmpId='', auditRows=[], calendarMonth=wibMonthStart();
 function addEntryPoints(){
  const nav=$('spv-main-nav');
  if(nav&&!$('tab-v18-history')){const b=document.createElement('button');b.id='tab-v18-history';b.type='button';b.className='px-2 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-sm font-semibold whitespace-nowrap text-slate-300 hover:bg-slate-700';b.textContent='🗂️ Riwayat';b.addEventListener('click',open);nav.appendChild(b);}
- const emp=$('panel-employee-att');
- if(emp&&!$('emp-history-link')){const b=document.createElement('button');b.id='emp-history-link';b.type='button';b.className='w-full px-3 py-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-sm font-bold';b.textContent='🗂️ Riwayat Absensi & Pengajuan';b.addEventListener('click',open);const anchor=emp.querySelector('.p-3.sm\\:p-5.space-y-3');if(anchor)anchor.insertBefore(b,anchor.children[1]||null);}
+ const emp=$('panel-employee-profile');
+ if(emp&&!$('emp-history-link')){const b=document.createElement('button');b.id='emp-history-link';b.type='button';b.className='w-full px-3 py-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-sm font-bold';b.textContent='🗂️ Riwayat Pengajuan & Audit';b.addEventListener('click',open);const anchor=emp.querySelector('.p-3.sm\\:p-5.space-y-3');if(anchor)anchor.insertBefore(b,anchor.children[1]||null);}
 }
 function ensurePanel(){
  if(panel)return panel;
  panel=document.createElement('section');panel.id='v18-history-panel';panel.className='hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden';
- panel.innerHTML='<div class="p-4 sm:p-5 bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 text-white"><div class="flex flex-wrap justify-between gap-3 items-center"><div><p class="text-[10px] uppercase tracking-widest text-indigo-300 font-bold">SOPPulse v18 • P1</p><h2 class="text-xl font-extrabold mt-1">🗂️ Riwayat & Audit Trail</h2><p class="text-xs text-slate-300 mt-1">Riwayat absensi dan pengajuan berdasarkan catatan Firebase.</p></div><button id="v18-history-refresh" class="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-xs font-bold">↻ Muat ulang</button></div></div><div class="p-3 sm:p-5 space-y-4"><div id="v18-employee-pick-wrap" class="hidden"><label class="block text-[11px] font-bold text-slate-500 mb-1">KARYAWAN</label><select id="v18-employee-pick" class="w-full sm:max-w-sm px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"></select></div><div class="rounded-2xl border border-slate-200 overflow-hidden"><div class="p-3 bg-slate-50 border-b flex items-center justify-between gap-2"><button id="v18-cal-prev" type="button" class="px-3 py-2 rounded-lg border bg-white text-xs font-bold">‹</button><b id="v18-cal-title" class="text-sm">Kalender aktivitas</b><button id="v18-cal-next" type="button" class="px-3 py-2 rounded-lg border bg-white text-xs font-bold">›</button></div><div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-500 bg-slate-50"><span class="p-2">Min</span><span class="p-2">Sen</span><span class="p-2">Sel</span><span class="p-2">Rab</span><span class="p-2">Kam</span><span class="p-2">Jum</span><span class="p-2">Sab</span></div><div id="v18-calendar-grid" class="grid grid-cols-7 gap-px bg-slate-200"></div><div class="p-2 text-[10px] text-slate-500">Titik menandakan ada catatan absensi atau pengajuan pada tanggal tersebut.</div></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-[11px] font-bold text-slate-600">DARI TANGGAL<input id="v18-from" type="date" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl"></label><label class="text-[11px] font-bold text-slate-600">SAMPAI TANGGAL<input id="v18-to" type="date" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl"></label></div><div id="v18-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div><div class="flex flex-wrap gap-2"><button id="v18-export-csv" type="button" class="px-3 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">Ekspor Excel (CSV)</button><button id="v18-export-pdf" type="button" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">Cetak / Simpan PDF</button></div><div class="rounded-2xl border border-slate-200 overflow-hidden"><div class="p-3 bg-slate-50 border-b border-slate-200 flex justify-between"><b class="text-sm">📅 Riwayat Absensi</b><span id="v18-count" class="text-[10px] text-slate-500"></span></div><div class="overflow-x-auto"><table class="w-full min-w-[520px] text-left text-xs"><thead class="bg-slate-50 text-slate-500"><tr><th class="p-3">Tanggal</th><th class="p-3">Status</th><th class="p-3">Check-in</th><th class="p-3">Update</th></tr></thead><tbody id="v18-att-rows" class="divide-y divide-slate-100"></tbody></table></div></div><div class="rounded-2xl border border-indigo-200 overflow-hidden"><div class="p-3 bg-indigo-50 border-b border-indigo-100"><b class="text-sm text-indigo-950">🧾 Riwayat Pengajuan & Audit</b><p class="text-[10px] text-indigo-700 mt-1">Catatan yang benar-benar tersedia di database; tidak merekonstruksi data yang tidak pernah tersimpan.</p></div><div id="v18-event-rows" class="p-3 space-y-2"></div></div><div id="v18-audit-wrap" class="hidden rounded-2xl border border-amber-200 overflow-hidden"><div class="p-3 bg-amber-50 border-b border-amber-100"><b class="text-sm text-amber-950">🛡️ Audit Trail SPV</b><p class="text-[10px] text-amber-700 mt-1">Aktivitas operasional yang tersimpan di log Firebase.</p></div><div id="v18-audit-rows" class="p-3 space-y-2"></div></div><p id="v18-note" class="text-[10px] text-slate-500"></p><button id="v18-back" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">← Kembali</button></div>';
+ panel.innerHTML='<div class="p-4 sm:p-5 bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 text-white"><div class="flex flex-wrap justify-between gap-3 items-center"><div><p class="text-[10px] uppercase tracking-widest text-indigo-300 font-bold">SOPPulse • Riwayat</p><h2 class="text-xl font-extrabold mt-1">🗂️ Riwayat & Audit Trail</h2><p class="text-xs text-slate-300 mt-1">Riwayat pengajuan dan aktivitas audit dari catatan Firebase.</p></div><button id="v18-history-refresh" class="px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-xs font-bold">↻ Muat ulang</button></div></div><div class="p-3 sm:p-5 space-y-4"><div id="v18-employee-pick-wrap" class="hidden"><label class="block text-[11px] font-bold text-slate-500 mb-1">KARYAWAN</label><select id="v18-employee-pick" class="w-full sm:max-w-sm px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"></select></div><div class="rounded-2xl border border-slate-200 overflow-hidden"><div class="p-3 bg-slate-50 border-b flex items-center justify-between gap-2"><button id="v18-cal-prev" type="button" class="px-3 py-2 rounded-lg border bg-white text-xs font-bold">‹</button><b id="v18-cal-title" class="text-sm">Kalender aktivitas</b><button id="v18-cal-next" type="button" class="px-3 py-2 rounded-lg border bg-white text-xs font-bold">›</button></div><div class="grid grid-cols-7 text-center text-[10px] font-bold text-slate-500 bg-slate-50"><span class="p-2">Min</span><span class="p-2">Sen</span><span class="p-2">Sel</span><span class="p-2">Rab</span><span class="p-2">Kam</span><span class="p-2">Jum</span><span class="p-2">Sab</span></div><div id="v18-calendar-grid" class="grid grid-cols-7 gap-px bg-slate-200"></div><div class="p-2 text-[10px] text-slate-500">Titik menandakan ada pengajuan atau catatan audit pada tanggal tersebut.</div></div><div class="grid grid-cols-1 sm:grid-cols-2 gap-3"><label class="text-[11px] font-bold text-slate-600">DARI TANGGAL<input id="v18-from" type="date" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl"></label><label class="text-[11px] font-bold text-slate-600">SAMPAI TANGGAL<input id="v18-to" type="date" class="mt-1 w-full px-3 py-2 border border-slate-300 rounded-xl"></label></div><div id="v18-summary" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div><div class="flex flex-wrap gap-2"><button id="v18-export-csv" type="button" class="px-3 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold">Ekspor Excel (CSV)</button><button id="v18-export-pdf" type="button" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">Cetak / Simpan PDF</button></div><div class="rounded-2xl border border-indigo-200 overflow-hidden"><div class="p-3 bg-indigo-50 border-b border-indigo-100"><b class="text-sm text-indigo-950">🧾 Riwayat Pengajuan</b><p class="text-[10px] text-indigo-700 mt-1">Pengajuan yang benar-benar tercatat di database.</p></div><div id="v18-event-rows" class="p-3 space-y-2"></div></div><div id="v18-audit-wrap" class="hidden rounded-2xl border border-amber-200 overflow-hidden"><div class="p-3 bg-amber-50 border-b border-amber-100"><b class="text-sm text-amber-950">🛡️ Audit Trail SPV</b><p class="text-[10px] text-amber-700 mt-1">Aktivitas operasional yang tersimpan di log Firebase.</p></div><div id="v18-audit-rows" class="p-3 space-y-2"></div></div><p id="v18-note" class="text-[10px] text-slate-500"></p><button id="v18-back" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold">← Kembali</button></div>';
  const main=document.querySelector('main');(main||document.body).appendChild(panel);
  $('v18-history-refresh').addEventListener('click',load);
  $('v18-from').addEventListener('change',render);$('v18-to').addEventListener('change',render);$('v18-cal-prev').addEventListener('click',()=>{calendarMonth.setMonth(calendarMonth.getMonth()-1);renderCalendar()});$('v18-cal-next').addEventListener('click',()=>{calendarMonth.setMonth(calendarMonth.getMonth()+1);renderCalendar()});
  $('v18-employee-pick').addEventListener('change',load);
- $('v18-back').addEventListener('click',close);$('v18-export-csv').addEventListener('click',exportCsv);$('v18-export-pdf').addEventListener('click',()=>window.print());if(!$('v18-print-style')){const st=document.createElement('style');st.id='v18-print-style';st.textContent='@media print{body>*:not(main){display:none!important}main>*:not(#v18-history-panel){display:none!important}#v18-history-panel{display:block!important;position:static!important;box-shadow:none!important;border:0!important}#v18-history-panel button{display:none!important}}';document.head.appendChild(st)}
+ $('v18-back').addEventListener('click',close);$('v18-export-csv').addEventListener('click',exportCsv);$('v18-export-pdf').addEventListener('click',()=>window.print());
+ if(!$('v18-print-style')){const st=document.createElement('style');st.id='v18-print-style';st.textContent='@media print{body>*:not(main){display:none!important}main>*:not(#v18-history-panel){display:none!important}#v18-history-panel{display:block!important;position:static!important;box-shadow:none!important;border:0!important}#v18-history-panel button{display:none!important}}';document.head.appendChild(st)}
  return panel;
 }
 function app(){try{return window.firebase&&firebase.apps&&firebase.apps.length?firebase.app():null}catch(e){return null}}
@@ -6663,7 +6211,6 @@ async function open(){
  panel.classList.remove('hidden');
  $('v18-from').value=$('v18-from').value||dateKey().slice(0,7)+'-01';
  $('v18-to').value=$('v18-to').value||dateKey();
- const isEmp=role()==='employee';$('v18-employee-pick-wrap').classList.toggle('hidden',isEmp);
  await load();
 }
 function close(){
@@ -6673,49 +6220,63 @@ function close(){
  else { const grid=$('workspace-grid'); if(grid)grid.classList.remove('hidden'); }
 }
 async function load(){
- const body=$('v18-att-rows');if(!body)return;
- body.innerHTML='<tr><td colspan="4" class="p-4 text-center text-slate-400">Memuat data…</td></tr>';
+ const body=$('v18-event-rows');if(!body)return;
+ body.innerHTML='<p class="p-4 text-center text-slate-400 text-xs">Memuat data…</p>';
  const a=auth(),d=db(),u=a?.currentUser;
- if(!d||!u){$('v18-note').textContent='Firebase belum tersambung atau sesi login belum aktif. Riwayat online memerlukan sesi yang sah.';body.innerHTML='<tr><td colspan="4" class="p-4 text-center text-amber-700">Hubungkan Firebase dan login terlebih dahulu.</td></tr>';return}
+ if(!d||!u){$('v18-note').textContent='Firebase belum tersambung atau sesi login belum aktif. Riwayat online memerlukan sesi yang sah.';body.innerHTML='<p class="p-4 text-center text-amber-700 text-xs">Hubungkan Firebase dan login terlebih dahulu.</p>';return}
  try{
   const member=(await d.ref(MEMBERS+'/'+u.uid).get()).val();
   const isEmployee=member&&member.status==='approved';
   let empId=isEmployee?member.empId:'';
   const adminSnap=await d.ref('soppulse_admins/'+u.uid).get().catch(()=>null);
-  const isAdmin=!!(adminSnap&&adminSnap.val()===true);
-  if(!isEmployee&&!isAdmin)throw new Error('Akun tidak memiliki akses riwayat.');
-  $('v18-employee-pick-wrap').classList.toggle('hidden',!isAdmin);
-  if(isAdmin){
+  const spvSnap=await d.ref('soppulse_spv_uids/'+u.uid).get().catch(()=>null);
+  const isOperator=!!((adminSnap&&adminSnap.val()===true)||(spvSnap&&spvSnap.val()===true));
+  if(!isEmployee&&!isOperator)throw new Error('Akun tidak memiliki akses riwayat.');
+  $('v18-employee-pick-wrap').classList.toggle('hidden',!isOperator);
+  if(isOperator){
    const emps=(await d.ref(EMP).get()).val()||{},sel=$('v18-employee-pick'),prev=sel.value;
    sel.innerHTML=Object.values(emps).filter(e=>e&&e.id).sort((x,y)=>String(x.name).localeCompare(String(y.name),'id')).map(e=>'<option value="'+esc(e.id)+'">'+esc(e.name)+' • '+esc(e.id)+'</option>').join('');
    if(prev&&sel.querySelector('option[value="'+CSS.escape(prev)+'"]'))sel.value=prev;
    empId=sel.value;
   }
   if(!empId)throw new Error('ID karyawan tidak ditemukan.');activeEmpId=empId;auditRows=[];
-  let raw={};
-  if(isAdmin){const all=(await d.ref(ATT).get()).val()||{};Object.values(all).forEach(days=>Object.entries(days||{}).forEach(([day,v])=>{if(v&&v.empId===empId)raw[day]=v}))}
-  else raw=(await d.ref(ATT+'/'+u.uid).get()).val()||{};
-  rows=Object.entries(raw).map(([day,v])=>({...v,date:v.date||day})).sort((x,y)=>String(y.date).localeCompare(String(x.date)));
   let reqs={};
-  if(isAdmin){const all=(await d.ref(REQUESTS).get()).val()||{};Object.values(all).forEach(items=>Object.values(items||{}).forEach(v=>{if(v&&v.empId===empId)reqs[v.id||String(v.ts)]=v}))}
+  if(isOperator){const all=(await d.ref(REQUESTS).get()).val()||{};Object.values(all).forEach(items=>Object.values(items||{}).forEach(v=>{if(v&&v.empId===empId)reqs[v.id||String(v.ts)]=v}))}
   else reqs=(await d.ref(REQUESTS+'/'+u.uid).get()).val()||{};
-  window.__soppulseV18Requests=Object.values(reqs||{});if(isAdmin){const allLogs=(await d.ref(ROOT+'/logs').get()).val()||{};auditRows=Object.entries(allLogs).flatMap(([day,items])=>(Array.isArray(items)?items:Object.values(items||{})).map(v=>({...v,date:v.date||day}))).filter(v=>String(v.target||'')===String(empId)).sort((x,y)=>(y.ts||0)-(x.ts||0)).slice(0,150);$('v18-audit-wrap').classList.remove('hidden')}else $('v18-audit-wrap').classList.add('hidden');
-  $('v18-note').textContent='Terhubung ke Firebase. Akses '+(isAdmin?'SPV admin':'akun karyawan')+'. Data ditampilkan sesuai hak akses database.';
+  requests=Object.values(reqs||{}).map(v=>({...v,date:v.date||(v.ts?dateKeyFromTs(v.ts):'')})).sort((x,y)=>String(y.date).localeCompare(String(x.date)));
+  if(isOperator){const allLogs=(await d.ref(ROOT+'/logs').get()).val()||{};auditRows=Object.entries(allLogs).flatMap(([day,items])=>(Array.isArray(items)?items:Object.values(items||{})).map(v=>({...v,date:v.date||day}))).filter(v=>String(v.target||'')===String(empId)).sort((x,y)=>(y.ts||0)-(x.ts||0)).slice(0,150);$('v18-audit-wrap').classList.remove('hidden')}else $('v18-audit-wrap').classList.add('hidden');
+  $('v18-note').textContent='Terhubung ke Firebase. Akses '+(isOperator?'SPV/Admin':'akun karyawan')+'. Data ditampilkan sesuai hak akses database.';
   render();
- }catch(e){$('v18-note').textContent='Tidak dapat memuat riwayat: '+(e.message||e)+' • Periksa Firebase Rules dan hak akses.';body.innerHTML='<tr><td colspan="4" class="p-4 text-center text-rose-600">'+esc(e.message||e)+'</td></tr>'}
+ }catch(e){$('v18-note').textContent='Tidak dapat memuat riwayat: '+(e.message||e)+' • Periksa Firebase Rules dan hak akses.';body.innerHTML='<p class="p-4 text-center text-rose-600 text-xs">'+esc(e.message||e)+'</p>'}
 }
-function exportCsv(){const from=$('v18-from').value||'0000-00-00',to=$('v18-to').value||'9999-99-99',data=rows.filter(x=>x.date>=from&&x.date<=to),req=(window.__soppulseV18Requests||[]).filter(x=>{const t=Number(x.ts||0),day=x.date||(t?dateKeyFromTs(t):'');return day>=from&&day<=to});const out=[['Jenis','Tanggal','Status/Tipe','Check-in','Keterangan','Waktu'],...data.map(x=>['Absensi',x.date,x.status||'',x.checkIn||'','',x.updatedAt?new Date(x.updatedAt).toLocaleString('id-ID'):'']),...req.map(x=>['Pengajuan',x.date||(x.ts?dateKeyFromTs(x.ts):''),x.type||'', '',x.note||'',x.ts?new Date(x.ts).toLocaleString('id-ID'):''])];const cell=value=>{const isNumber=typeof value==='number'&&Number.isFinite(value);let text=String(value==null?'':value);if(!isNumber&&/^[\u0000-\u0020]*[=+\-@]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"'};const csv='\ufeff'+out.map(r=>r.map(cell).join(';')).join('\r\n'),blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SOPPulse-Riwayat-'+from+'-sd-'+to+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-function renderCalendar(){const grid=$('v18-calendar-grid');if(!grid)return;const y=calendarMonth.getFullYear(),m=calendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();$('v18-cal-title').textContent=calendarMonth.toLocaleDateString('id-ID',{month:'long',year:'numeric'});const att=new Set(rows.map(x=>String(x.date||'')));const req=new Set((window.__soppulseV18Requests||[]).map(x=>{const t=Number(x.ts||0);return x.date|| (t?dateKeyFromTs(t):'' )}));let html='';for(let i=0;i<first;i++)html+='<div class="min-h-12 bg-white"></div>';for(let d=1;d<=days;d++){const key=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'),has=att.has(key)||req.has(key);html+='<div class="min-h-12 bg-white p-1 text-center"><span class="inline-flex items-center justify-center w-7 h-7 rounded-full text-xs '+(has?'bg-indigo-100 text-indigo-800 font-extrabold':'text-slate-600')+'">'+d+'</span>'+(has?'<span class="block mx-auto mt-0.5 w-1.5 h-1.5 rounded-full bg-indigo-500"></span>':'')+'</div>';}grid.innerHTML=html;}
+function exportCsv(){
+ const from=$('v18-from').value||'0000-00-00',to=$('v18-to').value||'9999-99-99';
+ const req=requests.filter(x=>x.date>=from&&x.date<=to),audit=auditRows.filter(x=>String(x.date||'')>=from&&String(x.date||'')<=to);
+ const out=[['Jenis','Tanggal','Status/Tipe','Keterangan','Waktu'],
+ ...req.map(x=>['Pengajuan',x.date||'',x.type||x.status||'',x.note||'',x.ts?new Date(x.ts).toLocaleString('id-ID'):'']),
+ ...audit.map(x=>['Audit',x.date||'',x.action||'',x.detail||'',x.ts?new Date(x.ts).toLocaleString('id-ID'):''])];
+ const cell=value=>{const isNumber=typeof value==='number'&&Number.isFinite(value);let text=String(value==null?'':value);if(!isNumber&&/^[\u0000-\u0020]*[=+\-@]/.test(text))text="'"+text;return '"'+text.replace(/"/g,'""')+'"';};
+ const csv='\ufeff'+out.map(r=>r.map(cell).join(';')).join('\r\n'),blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='SOPPulse-Riwayat-'+from+'-sd-'+to+'.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function renderCalendar(){
+ const grid=$('v18-calendar-grid');if(!grid)return;const y=calendarMonth.getFullYear(),m=calendarMonth.getMonth(),first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();
+ $('v18-cal-title').textContent=calendarMonth.toLocaleDateString('id-ID',{month:'long',year:'numeric'});
+ const marks=new Set(requests.map(x=>String(x.date||'')));auditRows.forEach(x=>marks.add(String(x.date||'')));
+ let html='';for(let i=0;i<first;i++)html+='<div class="min-h-12 bg-white"></div>';
+ for(let d=1;d<=days;d++){const key=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0'),has=marks.has(key);html+='<div class="min-h-12 bg-white p-1 text-center"><span class="inline-flex items-center justify-center w-7 h-7 rounded-full text-xs '+(has?'bg-indigo-100 text-indigo-800 font-extrabold':'text-slate-600')+'">'+d+'</span>'+(has?'<span class="block mx-auto mt-0.5 w-1.5 h-1.5 rounded-full bg-indigo-500"></span>':'')+'</div>';}
+ grid.innerHTML=html;
+}
 function render(){
  renderCalendar();
  const from=$('v18-from').value||'0000-00-00',to=$('v18-to').value||'9999-99-99';
- const data=rows.filter(x=>x.date>=from&&x.date<=to);
- $('v18-att-rows').innerHTML=data.length?data.map(x=>'<tr><td class="p-3 font-semibold">'+esc(x.date)+'</td><td class="p-3">'+esc(x.status||'—')+'</td><td class="p-3">'+esc(x.checkIn||'—')+'</td><td class="p-3">'+(x.updatedAt?new Date(x.updatedAt).toLocaleString('id-ID'):'—')+'</td></tr>').join(''):'<tr><td colspan="4" class="p-4 text-center text-slate-400">Belum ada data pada rentang tanggal ini.</td></tr>';
- const present=data.filter(x=>x.status==='present').length,leave=data.filter(x=>['permit','sick','leave'].includes(x.status)).length,absent=data.filter(x=>x.status==='absent').length;
- $('v18-summary').innerHTML=[['Catatan',data.length],['Hadir',present],['Izin/Sakit/Cuti',leave],['Alpa',absent]].map(x=>'<div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><p class="text-[10px] text-slate-500">'+x[0]+'</p><b class="text-xl">'+x[1]+'</b></div>').join('');
- $('v18-count').textContent=data.length+' catatan';
- const req=(window.__soppulseV18Requests||[]).sort((a,b)=>(b.ts||0)-(a.ts||0));
- $('v18-event-rows').innerHTML=req.length?req.map(x=>'<div class="p-2 rounded-xl border border-slate-200"><div class="flex justify-between gap-2"><b class="text-xs">'+esc(x.type||'Pengajuan')+'</b><span class="text-[10px]">'+esc(x.status||'pending')+'</span></div><p class="text-[11px] text-slate-600 mt-1">'+esc(x.note||'')+'</p><p class="text-[10px] text-slate-400 mt-1">'+(x.ts?new Date(x.ts).toLocaleString('id-ID'):'')+'</p></div>').join(''):'<p class="text-xs text-slate-400">Belum ada pengajuan yang tercatat.</p>';const audit=$('v18-audit-rows');if(audit)audit.innerHTML=auditRows.length?auditRows.map(x=>'<div class="p-2 rounded-xl border border-slate-200"><div class="flex justify-between gap-2"><b class="text-xs">'+esc(x.action||'Aktivitas')+'</b><span class="text-[10px] text-slate-400">'+esc(x.date||'')+' '+esc(x.time||'')+'</span></div><p class="text-[11px] text-slate-600">'+esc(x.detail||'')+'</p><p class="text-[10px] text-slate-400">Oleh '+esc(x.actor||'—')+'</p></div>').join(''):'<p class="text-xs text-slate-400">Belum ada log untuk karyawan ini.</p>';
+ const data=requests.filter(x=>String(x.date||'')>=from&&String(x.date||'')<=to);
+ const audit=auditRows.filter(x=>String(x.date||'')>=from&&String(x.date||'')<=to);
+ const pending=data.filter(x=>String(x.status||'pending')==='pending').length;
+ const approved=data.filter(x=>String(x.status||'')==='approved').length;
+ const rejected=data.filter(x=>String(x.status||'')==='rejected').length;
+ $('v18-summary').innerHTML=[['Pengajuan',data.length],['Menunggu',pending],['Disetujui',approved],['Ditolak',rejected]].map(x=>'<div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><p class="text-[10px] text-slate-500">'+x[0]+'</p><b class="text-xl">'+x[1]+'</b></div>').join('');
+ $('v18-event-rows').innerHTML=data.length?data.map(x=>'<div class="p-2 rounded-xl border border-slate-200"><div class="flex justify-between gap-2"><b class="text-xs">'+esc(x.type||'Pengajuan')+'</b><span class="text-[10px]">'+esc(x.status||'pending')+'</span></div><p class="text-[11px] text-slate-600 mt-1">'+esc(x.note||'')+'</p><p class="text-[10px] text-slate-400 mt-1">'+esc(x.date||'')+' '+(x.ts?new Date(x.ts).toLocaleTimeString('id-ID'):'')+'</p></div>').join(''):'<p class="text-xs text-slate-400">Belum ada pengajuan pada rentang tanggal ini.</p>';
+ const auditBox=$('v18-audit-rows');if(auditBox)auditBox.innerHTML=audit.length?audit.map(x=>'<div class="p-2 rounded-xl border border-slate-200"><div class="flex justify-between gap-2"><b class="text-xs">'+esc(x.action||'Aktivitas')+'</b><span class="text-[10px] text-slate-400">'+esc(x.date||'')+' '+esc(x.time||'')+'</span></div><p class="text-[11px] text-slate-600">'+esc(x.detail||'')+'</p><p class="text-[10px] text-slate-400">Oleh '+esc(x.actor||'—')+'</p></div>').join(''):'<p class="text-xs text-slate-400">Belum ada log untuk karyawan ini.</p>';
 }
 function init(){
  addEntryPoints();

@@ -6,7 +6,7 @@ assert.match(html,/<title>SOPPulse v13 — Retail Operations<\/title>/,'v13 entr
 assert.match(html,/2026-12-13-v13-mobile-rebuild/,'v13 build marker must be explicit');
 assert.doesNotMatch(html,/v14\.1/,'v13 prototype must not retain v14.1 branding');
 assert.match(html,/live-indicator"><\/span> LIVE/,'header live indicator label must remain LIVE');
-assert.match(html,/Absensi otomatis diproses setelah karyawan masuk melalui QR SPV/,'employee banner must not promise legacy attendance points');
+assert.match(html,/Karyawan masuk melalui tautan Sign Up \/ Log In/,'employee banner must explain direct link access without QR scan');
 assert.match(html,/<meta name="viewport"[^>]*width=device-width/,'mobile viewport must be configured');
 assert.equal((html.match(/<style>/g)||[]).length,1,'v13 must use one consolidated stylesheet');
 assert.match(html,/#soppulse-role-nav\s*\{/,'role navigation styles must exist');
@@ -35,19 +35,20 @@ for(const handler of new Set(inlineHandlers)){
   assert.ok(declaredHandlers.has(handler)||assigned,'inline action must resolve to a declared handler: '+handler);
 }
 assert.match(html,/\['leaderboard','⌂','Beranda'\],\['spv','✓','Audit'\],\['roster','♙','Tim'\],\['inbox','▣','Inbox'\],\['analytics','▥','Laporan'\]/,'SPV bottom navigation must include Beranda, Audit, Tim, Inbox, and Laporan');
-assert.match(html,/\['leaderboard','⌂','Beranda'\],\['employee','◷','Absensi'\],\['performance','↗','Skor'\],\['requests','▤','Pengajuan'\],\['profile','◎','Profil'\]/,'employee bottom navigation must include all five operational destinations');
+assert.match(html,/\['leaderboard','⌂','Beranda'\],\['employee','◷','Profil'\],\['performance','↗','Skor'\],\['requests','▤','Pengajuan'\],\['profile','◎','Profil'\]/,'employee bottom navigation must include all five operational destinations');
 const authStart=html.indexOf('async function handleAuthState(u, epoch) {');
 const authEnd=html.indexOf('function reverifyAuth()',authStart);
 const authHandler=authStart>=0&&authEnd>authStart?html.slice(authStart,authEnd):'';
 assert.ok(authHandler.includes("res.status === 'admin' || res.status === 'spv'") && authHandler.includes('await acquireSpvLease(u)'), 'Admin and SPV login must both acquire a server Session Lease before operational writes');
 assert.match(html,/else if \(!spvLease\) why = 'Sesi operasional SPV belum aktif/,'operational mutations must remain blocked without a server Session Lease');
 assert.match(html,/function applyLayoutMode\s*\(/,'existing panel routing must remain wired');
-assert.match(html,/const guestModes = \['leaderboard'\]/,'guest mode must be restricted to the read-only demo leaderboard');
-assert.match(html,/const mode = userRole === 'guest' \? 'leaderboard'/,'guest panel rendering must clamp every requested route back to the leaderboard');
+assert.match(html,/function buildEmployeeShareUrl\s*\(/,'SPV employee QR must be generated from a shareable app link');
+assert.match(html,/searchParams\.set\('role', 'employee'\)/,'employee QR must route directly to employee signup and login');
+assert.doesNotMatch(html,/openGuestShareModal|guest-app|guest-checkin|guest-qr-img/,'visitor QR and guest check-in UI must be removed');
 assert.match(html,/function runZeroScoreResetMigration\s*\(/,'admin reset workflow must remain present');
 assert.doesNotMatch(html,/function closeMonth\s*\(/,'manual month close workflow must be removed for real-time reporting');
 const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
-assert.ok(scripts.length>=2,'v13 must retain its inline application scripts');
+assert.ok(scripts.length>=2,'v13 must retain its main application and operational history scripts');
 for(const src of [...html.matchAll(/<script[^>]+src="([^"]+)"/gi)].map(m=>m[1])){
   if(src.startsWith('./'))assert.ok(fs.existsSync(new URL('../'+src.slice(2),import.meta.url)),'local script must resolve: '+src);
 }

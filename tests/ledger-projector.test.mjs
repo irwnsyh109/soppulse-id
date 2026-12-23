@@ -92,7 +92,7 @@ const events=[
 ];
 const originalFetch=globalThis.fetch;
 let acked=[],writes=0,duplicateReads=0,employeePatches=[],coordinatorCalls=[],ledgerNotifications=[];
-let employeeRecord={id:'EMP001',name:'Test Employee',division:'Kasir',ledgerVersion:0,dailySnapshots:{[scoreDate]:{date:scoreDate,netScore:0,countedDay:true,attendanceStatus:'present',schemaVersion:2,source:'qr_attendance_v2'}}};
+let employeeRecord={id:'EMP001',name:'Test Employee',division:'Kasir',ledgerVersion:0,dailySnapshots:{[scoreDate]:{date:scoreDate,netScore:0,countedDay:true,schemaVersion:3,source:'ledger_daily_v3'}}};
 globalThis.fetch=async(url,init={})=>{
   const target=new URL(String(url));
   if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
@@ -247,7 +247,7 @@ try{
   }
   await verifyReplayAndConcurrency({failFirstAck:true,eventId:'quiz-event-retry00001'});
   await verifyReplayAndConcurrency({concurrent:true,eventId:'quiz-event-race000001'});
-  const resetEmployee={id:'EMP001',name:'Ayu',division:'Display',ledgerBalance:99,ledgerDailyScore:12,ledgerScoreDate:'2026-12-13',ledgerVersion:4,baseScore:20,finalScore:32,manualAdj:8,pointlog:[{delta:8}],history:[{score:12}],checks:{individualAudit:{grooming:-10,uniform:0,hygiene:0,posture:0},individualAuditHistory:[{id:'AUDIT-00000001'}],quizSessions:[{id:'QUIZ-00000001'}],areaFindings:[{id:'FINDING-0001'}],areaImprovements:[{id:'IMPROVE-0001'}],dirtyCount:3,otherOperationalFlag:true},dailySnapshots:{'2026-12-12':{date:'2026-12-12',netScore:25,countedDay:true,attendanceStatus:'present'}}};
+  const resetEmployee={id:'EMP001',name:'Ayu',division:'Display',ledgerBalance:99,ledgerDailyScore:12,ledgerScoreDate:'2026-12-13',ledgerVersion:4,baseScore:20,finalScore:32,manualAdj:8,pointlog:[{delta:8}],history:[{score:12}],checks:{individualAudit:{grooming:-10,uniform:0,hygiene:0,posture:0},individualAuditHistory:[{id:'AUDIT-00000001'}],quizSessions:[{id:'QUIZ-00000001'}],areaFindings:[{id:'FINDING-0001'}],areaImprovements:[{id:'IMPROVE-0001'}],dirtyCount:3,otherOperationalFlag:true},dailySnapshots:{'2026-12-12':{date:'2026-12-12',netScore:25,countedDay:true}}};
   const resetEmployees={EMP001:structuredClone(resetEmployee),EMP002:{id:'EMP002',name:'Budi',division:'Kasir',ledgerBalance:-3}};
   const resetMonths={'2026-11':{EMP001:{net:99}}};
   const resetLogs={'2026-12-12':[{id:'LOG-00000001',action:'POP_QUIZ_SUBMIT'},{id:'LOG-00000002',action:'LOGIN_SPV'}]};
@@ -276,7 +276,7 @@ try{
   assert.equal(resetPatch['soppulse_v11/employees/EMP001'].checks.areaFindings.length,0);
   assert.equal(resetPatch['soppulse_v11/employees/EMP001'].checks.otherOperationalFlag,true,'unrelated employee check state must survive the scoring reset');
   assert.equal(resetPatch['soppulse_v11/employees/EMP001'].dailySnapshots['2026-12-12'].netScore,0);
-  assert.equal(resetPatch['soppulse_v11/employees/EMP001'].dailySnapshots['2026-12-12'].countedDay,true,'attendance snapshot metadata must be preserved');
+  assert.equal(resetPatch['soppulse_v11/employees/EMP001'].dailySnapshots['2026-12-12'].countedDay,true,'daily snapshot metadata must be preserved');
   assert.equal('history' in resetPatch['soppulse_v11/employees/EMP001'],false);
   assert.equal(resetPatch['soppulse_v11/months/2026-11'],null);
   assert.deepEqual(resetPatch['soppulse_v11/logs/2026-12-12'],[{id:'LOG-00000002',action:'LOGIN_SPV'}],'non-scoring operational log must survive');
@@ -296,7 +296,7 @@ try{
   const storeMetaEvent={eventId:'store-meta-save-0001',command:'update_store_meta',actorUid:'spv-user-12345678',payload:{isClosed:true,lastUpdated:11000},createdAt:11000,sessionId:'session-id-placeholder',generation:4};
   const legacyAppealEvent={eventId:'legacy-appeal-save-0001',command:'decide_legacy_appeal',actorUid:'spv-user-12345678',payload:{day:'2026-12-13',request:{id:'APP-legacy-0001',empId:'EMP001',type:'izin',note:'Keperluan keluarga',status:'approved',ts:5000,reviewedAt:'2026-12-13T03:30:00.000Z',reviewedBy:'SPV'}},createdAt:12000,sessionId:'session-id-placeholder',generation:4};
   const profileEvent={eventId:'employee-profile-save-0001',command:'update_employee_profile',actorUid:'admin-user-12345678',payload:{employeeId:'EMP001',expectedRevision:0,revision:1,profile:{name:'Ayu Updated',division:'Display Baru'}},createdAt:14000,sessionId:'session-id-placeholder',generation:4};
-  let profileRecord={id:'EMP001',name:'Ayu',division:'Display',profileRevision:0,ledgerBalance:42,ledgerVersion:7,checks:{individualAudit:{grooming:-5},areaFindings:[{id:'FINDING-1'}]},dailySnapshots:{'2026-12-13':{netScore:12,countedDay:true}},attendanceStatus:'present'};
+  let profileRecord={id:'EMP001',name:'Ayu',division:'Display',profileRevision:0,ledgerBalance:42,ledgerVersion:7,checks:{individualAudit:{grooming:-5},areaFindings:[{id:'FINDING-1'}]},dailySnapshots:{'2026-12-13':{netScore:12,countedDay:true}}};
   globalThis.fetch=async(url,init={})=>{
     const target=new URL(String(url));
     if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
@@ -328,7 +328,7 @@ try{
         projectedLogs=JSON.parse(init.body);return new Response('null',{status:200});
       }
       if(target.pathname==='/soppulse_pending_v11/EMP003.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-123456',empId:'EMP003',name:'Test User',division:'Kasir',ts:7000}),{status:200});
-      if(target.pathname==='/soppulse_v11/employees/EMP009.json'&&!init.method)return new Response(JSON.stringify({id:'EMP009',name:'Deleted User',division:'Kasir',baseScore:80,finalScore:75,ledgerBalance:120,ledgerDailyScore:15,ledgerVersion:9,score:99,points:88,totalScore:77,attendancePoints:12,latePoints:-3,attendanceStatus:'present',checkIn:'08:00',scoreDate:'2026-12-13',pointlog:[{points:5}],history:[{score:9}],scoreHistory:[{score:10}],assessmentHistory:[{score:11}],attendanceHistory:[{date:'2026-12-13'}],dailySnapshots:{'2026-12-13':{netScore:15,countedDay:true}},checks:{individualAudit:{grooming:-5},individualAuditHistory:[{id:'AUD-1'}],quizSessions:[{id:'QUIZ-1'}],areaFindings:[{id:'AREA-1'}],areaImprovements:[{id:'FIX-1'}],quizPassCount:3,quizFailCount:2,dirtyCount:4}}),{status:200});
+      if(target.pathname==='/soppulse_v11/employees/EMP009.json'&&!init.method)return new Response(JSON.stringify({id:'EMP009',name:'Deleted User',division:'Kasir',baseScore:80,finalScore:75,ledgerBalance:120,ledgerDailyScore:15,ledgerVersion:9,score:99,points:88,totalScore:77,pointlog:[{points:5}],history:[{score:9}],scoreHistory:[{score:10}],assessmentHistory:[{score:11}],dailySnapshots:{'2026-12-13':{netScore:15,countedDay:true}},checks:{individualAudit:{grooming:-5},individualAuditHistory:[{id:'AUD-1'}],quizSessions:[{id:'QUIZ-1'}],areaFindings:[{id:'AREA-1'}],areaImprovements:[{id:'FIX-1'}],quizPassCount:3,quizFailCount:2,dirtyCount:4}}),{status:200});
       if(target.pathname==='/soppulse_members_v11.json'&&!init.method)return new Response(JSON.stringify({'employee-user-009':{status:'approved',empId:'EMP009',ts:5000}}),{status:200});
       if(target.pathname==='/soppulse_pending_v11/EMP009.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-other',empId:'EMP009',name:'Unrelated pending signup'}),{status:200});
       if(target.pathname==='/soppulse_employee_id_claims/EMP009.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-009',empId:'EMP009',status:'approved'}),{status:200});
@@ -362,10 +362,7 @@ try{
   assert.equal(employeeDeactivationUpdates['soppulse_disabled_employees_v1/EMP009'].uid,'employee-user-009','recovery archive must remain bound to the disabled membership UID');
   const archivedEmployee=employeeDeactivationUpdates['soppulse_disabled_employees_v1/EMP009'].employee;
   for(const key of ['baseScore','finalScore','liveScore','closingScore','manualAdj','ledgerBalance','ledgerDailyScore','ledgerVersion'])assert.equal(archivedEmployee[key],0,'recovery archive must reset '+key);
-  for(const key of ['score','points','totalScore','attendancePoints','latePoints','pointlog','history','scoreHistory','assessmentHistory','attendanceHistory','checkOut','shift','lateWaivedOn'])assert.equal(Object.hasOwn(archivedEmployee,key),false,'recovery archive must remove retired score/history field '+key);
-  assert.equal(archivedEmployee.attendanceStatus,'off','restoration must not revive prior attendance state');
-  assert.equal(archivedEmployee.checkIn,'','restoration must not revive prior check-in');
-  assert.equal(archivedEmployee.scoreDate,'','restoration must not revive prior score date');
+  for(const key of ['score','points','totalScore','pointlog','history','scoreHistory','assessmentHistory'])assert.equal(Object.hasOwn(archivedEmployee,key),false,'recovery archive must remove retired score/history field '+key);
   assert.equal(archivedEmployee.dailySnapshots['2026-12-13'].netScore,0,'all retained daily snapshots must have zero net score');
   assert.deepEqual(archivedEmployee.checks.individualAuditHistory,[],'assessment history must be cleared');
   assert.deepEqual(archivedEmployee.checks.quizSessions,[],'quiz sessions must be cleared');
@@ -654,7 +651,7 @@ try{
   {
     const approvalEvent={eventId:'signup-approved-e2e-0001',command:'approve_signup',actorUid:'admin-user-12345678',
       payload:{employeeId:'EMP021',employeeUid:'employee-user-021',status:'approved',
-        employee:{id:'EMP021',name:'Nadia Test',division:'Fashion',attendanceStatus:'off',checks:{},history:[]}},
+        employee:{id:'EMP021',name:'Nadia Test',division:'Fashion',checks:{},history:[]}},
       createdAt:19000,sessionId:'session-id-placeholder',generation:4};
     const approvalAcks=[],writes=[];
     const approvalEnv={...env};

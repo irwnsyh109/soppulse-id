@@ -35,30 +35,17 @@ jobs:
       - name: Diagnose production secret availability (no credential values printed)
         env:
           FB_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
-          ATTENDANCE_SERVICE_ACCOUNT: ${{ secrets.ATTENDANCE_WORKER_KEY }}
         run: |
           python3 - <<'PY'
           import json, os
-          names = ("FB_SERVICE_ACCOUNT", "ATTENDANCE_SERVICE_ACCOUNT")
-          parsed = {}
-          for name in names:
-              raw = os.environ.get(name, "")
-              print(f"{name}: present={'yes' if bool(raw) else 'no'}, characters={len(raw)}")
-              try:
-                  value = json.loads(raw) if raw else None
-                  valid = isinstance(value, dict)
-              except Exception:
-                  value, valid = None, False
-              print(f"{name}: valid_json_object={'yes' if valid else 'no'}")
-              if valid:
-                  parsed[name] = value
-          ledger = parsed.get("FB_SERVICE_ACCOUNT")
-          attendance = parsed.get("ATTENDANCE_SERVICE_ACCOUNT")
-          if ledger and attendance:
-              same_project = ledger.get("project_id") == attendance.get("project_id")
-              separate_accounts = ledger.get("client_email") != attendance.get("client_email")
-              print(f"service_accounts_same_project={'yes' if same_project else 'no'}")
-              print(f"service_accounts_separate={'yes' if separate_accounts else 'no'}")
+          raw = os.environ.get("FB_SERVICE_ACCOUNT", "")
+          print(f"FB_SERVICE_ACCOUNT: present={'yes' if bool(raw) else 'no'}, characters={len(raw)}")
+          try:
+              value = json.loads(raw) if raw else None
+              valid = isinstance(value, dict)
+          except Exception:
+              value, valid = None, False
+          print(f"FB_SERVICE_ACCOUNT: valid_json_object={'yes' if valid else 'no'}")
           PY
 
       - name: Validate production configuration
@@ -71,11 +58,10 @@ jobs:
           ADMIN_UIDS: ${{ vars.ADMIN_UID_ALLOWLIST }}
           FB_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           FB_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
-          ATTENDANCE_SERVICE_ACCOUNT: ${{ secrets.ATTENDANCE_WORKER_KEY }}
 
         run: |
           set -euo pipefail
-          for name in CF_API_TOKEN CF_ACCOUNT_ID APP_ORIGIN FB_DATABASE_URL SPV_UIDS ADMIN_UIDS FB_API_KEY FB_SERVICE_ACCOUNT ATTENDANCE_SERVICE_ACCOUNT; do
+          for name in CF_API_TOKEN CF_ACCOUNT_ID APP_ORIGIN FB_DATABASE_URL SPV_UIDS ADMIN_UIDS FB_API_KEY FB_SERVICE_ACCOUNT; do
             if [ -z "${!name}" ]; then echo "Missing production setting: $name"; exit 1; fi
           done
           [[ "$CF_ACCOUNT_ID" =~ ^[a-f0-9]{32}$ ]] || { echo "Invalid Cloudflare Account ID; expected 32 lowercase hexadecimal characters"; exit 1; }
@@ -96,43 +82,22 @@ jobs:
           python3 - <<'PY'
           import json, os
           project = os.environ["FB_PROJECT_ID"]
-          def service_account(name):
-              try:
-                  value = json.loads(os.environ[name])
-              except Exception as exc:
-                  raise SystemExit(f"{name} must contain valid service-account JSON") from exc
-              required = ("type", "project_id", "client_email", "private_key", "token_uri")
-              if value.get("type") != "service_account" or any(not isinstance(value.get(k), str) or not value[k].strip() for k in required):
-                  raise SystemExit(f"{name} is missing required service-account fields")
-              if value["project_id"] != project:
-                  raise SystemExit(f"{name} project_id does not match the production Firebase project")
-              if not value["client_email"].endswith(".iam.gserviceaccount.com") or "BEGIN PRIVATE KEY" not in value["private_key"]:
-                  raise SystemExit(f"{name} does not look like a valid Google service-account credential")
-              return value
-          ledger = service_account("FB_SERVICE_ACCOUNT")
-          attendance = service_account("ATTENDANCE_SERVICE_ACCOUNT")
-          # Validate the actual attendance key cryptographically; never print its contents.
-          import subprocess, tempfile
-          slash = chr(92)
-          key = attendance["private_key"].replace(slash + "r" + slash + "n", "\n").replace(slash + "n", "\n").replace(slash + "r", "")
-          with tempfile.NamedTemporaryFile(mode="w", delete=True) as key_file:
-              os.chmod(key_file.name, 0o600)
-              key_file.write(key)
-              key_file.flush()
-              check = subprocess.run(["openssl", "pkey", "-in", key_file.name, "-check", "-noout"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-              if check.returncode != 0:
-                  raise SystemExit("ATTENDANCE_SERVICE_ACCOUNT private_key is not a valid PKCS#8 key. Replace GitHub secret ATTENDANCE_WORKER_KEY with the original downloaded Firebase service-account JSON.")
-              pub = subprocess.run(["openssl", "pkey", "-in", key_file.name, "-pubout", "-out", os.devnull], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-              if pub.returncode != 0:
-                  raise SystemExit("ATTENDANCE_SERVICE_ACCOUNT private_key could not be parsed. Replace GitHub secret ATTENDANCE_WORKER_KEY.")
-          print("Attendance private key cryptographic validation: passed.")
-          if ledger["client_email"] == attendance["client_email"]:
-              raise SystemExit("Attendance and Ledger must use separate service accounts")
+          try:
+              ledger = json.loads(os.environ["FB_SERVICE_ACCOUNT"])
+          except Exception as exc:
+              raise SystemExit("FB_SERVICE_ACCOUNT must contain valid service-account JSON") from exc
+          required = ("type", "project_id", "client_email", "private_key", "token_uri")
+          if ledger.get("type") != "service_account" or any(not isinstance(ledger.get(k), str) or not ledger[k].strip() for k in required):
+              raise SystemExit("FB_SERVICE_ACCOUNT is missing required service-account fields")
+          if ledger["project_id"] != project:
+              raise SystemExit("FB_SERVICE_ACCOUNT project_id does not match the production Firebase project")
+          if not ledger["client_email"].endswith(".iam.gserviceaccount.com") or "BEGIN PRIVATE KEY" not in ledger["private_key"]:
+              raise SystemExit("FB_SERVICE_ACCOUNT does not look like a valid Google service-account credential")
           spv = {x.strip() for x in os.environ["SPV_UIDS"].split(",") if x.strip()}
           admins = {x.strip() for x in os.environ["ADMIN_UIDS"].split(",") if x.strip()}
           if not spv or not admins or spv & admins:
               raise SystemExit("SPV and Admin UID allowlists must be non-empty and must not overlap")
-          print("Production service-account structure, project binding, and separation verified.")
+          print("Production Ledger service-account structure and project binding verified.")
           PY
 
       - name: Generate internal Ledger token
@@ -148,13 +113,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: c1c62256815e842654c676db6f3ae4d8
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           PROJECTOR_TOKEN: ${{ env.PROJECTOR_TOKEN }}
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
-          ATTENDANCE_SERVICE_ACCOUNT: ${{ secrets.ATTENDANCE_WORKER_KEY }}
         run: |
           set -euo pipefail
           printf '%s' "$FIREBASE_API_KEY" | npx wrangler secret put FIREBASE_API_KEY --config wrangler.spv-auth.toml
           printf '%s' "$PROJECTOR_TOKEN" | npx wrangler secret put LEDGER_PROJECTOR_TOKEN --config wrangler.spv-auth.toml
-          printf '%s' "$ATTENDANCE_SERVICE_ACCOUNT" | npx wrangler secret put FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON --config wrangler.spv-auth.toml
 
       - name: Set production Ledger projector secrets
         env:

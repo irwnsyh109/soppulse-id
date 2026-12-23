@@ -36,7 +36,7 @@ export function analyze(input) {
     sourceCoverage: {
       ledgerProjection: 'Append-only mirror of events committed through the new Ledger only; not yet a complete historical score source.',
       pointlog: 'Legacy score-change log; often overlaps Pop Quiz/Audit Individu and has no reliable event date field beyond ts.',
-      dailySnapshots: 'Daily net snapshots are authoritative for historical daily/monthly archive totals when schemaVersion >= 2 and source is qr_attendance_v2.',
+      dailySnapshots: 'Daily net snapshots are authoritative for historical daily/monthly archive totals when schemaVersion >= 3 and source is ledger_daily_v3.',
       monthlyArchives: 'Legacy average-only archives cannot be safely converted into monthly net totals.'
     },
     summary: {
@@ -136,7 +136,7 @@ export function analyze(input) {
       globalPointIds.set(id,employeeId);
     }
     const snapshots=Object.values(object(emp.dailySnapshots)).filter(s=>
-      s && Number(s.schemaVersion)>=2 && s.source==='qr_attendance_v2' &&
+      s && Number(s.schemaVersion)>=3 && s.source==='ledger_daily_v3' &&
       /^\d{4}-\d{2}-\d{2}$/.test(String(s.date||'')) && num(s.netScore)!==null);
     const snapshotRows=snapshots.map(s=>({
       date:s.date, netScore:num(s.netScore), countedDay:!!s.countedDay,
@@ -155,7 +155,7 @@ export function analyze(input) {
         return /^[0-9]{4}-[0-9]{2}$/.test(month) && row && row.net==null && Number.isFinite(Number(row.avg));
       })
       .map(([key,archive])=>String(key).match(/([0-9]{4}-[0-9]{2})$/)?.[1] || String(archive?.month||''));
-    const legacyScore={finalScore:num(emp.finalScore),liveScore:num(emp.liveScore),closingScore:num(emp.closingScore),scoreDate:emp.scoreDate||null};
+    const legacyScore={finalScore:num(emp.finalScore),liveScore:num(emp.liveScore),closingScore:num(emp.closingScore)};
     const row={
       employeeId, name:String(emp.name||emp.employeeName||''),
       legacyScore, ledger:{eventCount:projectedEvents.length,deltaSum:round(ledgerDelta),types:ledgerTypes,datedEvents:datedCount,undatedEvents:undatedCount,projectedMaxVersion,employeeLedgerVersion,employeeLedgerBalance,latestProjectedBalance:versionRows.length?num(versionRows[versionRows.length-1].event.balanceAfter):null,deltaByWibDate:Object.fromEntries(Object.entries(ledgerByDate).map(([k,v])=>[k,round(v)]))},
