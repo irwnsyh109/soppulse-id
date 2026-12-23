@@ -136,7 +136,7 @@ assert.match(html,/refreshAdminProjectionStatus\(\);/,'signup decisions must ref
 assert.match(html,/if \(!isAdminRole\(\) \|\| userRole !== 'spv' \|\| !isSpvUnlocked\)/,'signup queue must fail closed outside a verified Admin session');
 assert.match(html,/ADMIN_UID_ALLOWLIST[\s\S]*SPV_UID_ALLOWLIST/,'Admin UI must disclose that privileged roles are governed by server environment allowlists');
 assert.match(html,/admin-access-signup-host[\s\S]*appendChild\(legacy\)/,'existing employee signup approval queue must be moved into Admin access center, not duplicated');
-assert.match(html,/onclick="openEmployeeModal\(&quot;'/,'employee directory rows must open the existing employee detail view');
+assert.match(html,/onclick="openEmployeeModal\('/,'employee directory rows must open the existing employee detail view');
 assert.equal((html.match(/id="signup-list"/g)||[]).length,1,'employee signup list must not be duplicated in DOM source');
 assert.match(html,/userRole === 'spv' && isSpvUnlocked && isAdminRole\(\)/,'Admin menu must require the explicit verified Admin role');
 assert.match(html,/\['admin-dashboard','⌂','Dashboard'\][\s\S]*?\['admin-security','🔒','Keamanan'\]/,'Admin navigation must expose Dashboard, Pengguna, Manajemen Akses, Pengaturan, and Keamanan');
