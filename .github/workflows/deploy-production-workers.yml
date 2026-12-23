@@ -45,6 +45,7 @@ jobs:
 
         run: |
           set -euo pipefail
+          for name in CF_API_TOKEN CF_ACCOUNT_ID FB_DATABASE_URL SPV_UIDS ADMIN_UIDS FB_API_KEY FB_SERVICE_ACCOUNT; do
             if [ -z "${!name}" ]; then echo "Missing production setting: $name"; exit 1; fi
           done
           [[ "$CF_ACCOUNT_ID" =~ ^[a-f0-9]{32}$ ]] || { echo "Invalid Cloudflare Account ID; expected 32 lowercase hexadecimal characters"; exit 1; }
@@ -100,7 +101,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: c1c62256815e842654c676db6f3ae4d8
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           PROJECTOR_TOKEN: ${{ env.PROJECTOR_TOKEN }}
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
         run: |
           set -euo pipefail
           printf '%s' "$FIREBASE_API_KEY" | npx wrangler secret put FIREBASE_API_KEY --config wrangler.spv-auth.toml
@@ -144,7 +144,24 @@ jobs:
             --var "SPV_UID_ALLOWLIST:$SPV_UIDS" \
             --var "ADMIN_UID_ALLOWLIST:$ADMIN_UIDS"
 
+      - name: Set daily rollover Worker secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: c1c62256815e842654c676db6f3ae4d8
+          FB_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$FB_SERVICE_ACCOUNT" | npx wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON --config wrangler.toml
+
+      - name: Deploy daily rollover Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN || secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: c1c62256815e842654c676db6f3ae4d8
+          FB_DATABASE_URL: ${{ vars.FIREBASE_DATABASE_URL }}
+        run: |
+          npx wrangler deploy --config wrangler.toml --var "FIREBASE_DATABASE_URL:$FB_DATABASE_URL"
+
       - name: Deployment summary
         run: |
-          echo "Production Workers deployed. This does not execute the score reset."
+          echo "Production SPV Auth, Ledger Projector, and daily rollover Workers deployed. This does not execute the score reset."
           echo "Do not run the Admin reset until the Firebase read-only backup and endpoint checks are complete."
