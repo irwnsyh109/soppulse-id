@@ -1065,21 +1065,20 @@ body.sp-has-nav #inbox-qr-actions button[onclick*="openShareEmployeeModal"]{
 body.sp-has-nav #inbox-qr-actions button[onclick*="openShareEmployeeModal"]{
   background:#17639a!important;border-color:#145681!important;color:#fff!important;
 }
-#share-employee-modal>div,#share-guest-modal>div{
+#share-employee-modal>div{
   background:#fff!important;color:#17243a!important;border:1px solid #d8e1ec!important;
   box-shadow:0 24px 70px rgba(15,35,60,.24)!important;
 }
-#share-employee-modal>div>div:nth-of-type(2),
-#share-guest-modal>div>div:nth-of-type(2){
+#share-employee-modal>div>div:nth-of-type(2){
   background:#f2f6fb!important;border:1px solid #d7e1ec!important;
 }
-#share-employee-modal #employee-qr-status,#share-guest-modal #guest-qr-status{
+#share-employee-modal #employee-qr-status{
   color:#43566f!important;font-weight:600!important;
 }
-#share-employee-modal input,#share-guest-modal input{
+#share-employee-modal input{
   background:#f8fafc!important;color:#17243a!important;border:1px solid #bdcada!important;
 }
-#share-employee-modal label,#share-guest-modal label{color:#52647a!important}
+#share-employee-modal label{color:#52647a!important}
 #share-employee-modal button,#share-guest-modal button{font-weight:800!important}
 
 /* Individual audit: clear white cards over a softly tinted audit workspace. */
@@ -1237,7 +1236,7 @@ body.sp-has-nav #panel-analytics #report-team-ledger-status{color:#52647a!import
 }
 #login-modal #login-submit-btn{color:#ffffff!important}
 
-/* SOPPulse contrast repair — employee attendance, exports and auth cancel labels. */
+/* SOPPulse contrast repair — employee, exports and auth cancel labels. */
 /* Employee workspace: bright, readable content surface with a clear navy header. */
 body.sp-has-nav #panel-employee-att{
   background:#f3f7fc!important;color:#17243a!important;border:1px solid #d5e0ed!important;
@@ -1347,7 +1346,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8){
 }
 
 
-/* SOPPulse contrast correction v13.4 — exact employee, attendance, CSV and auth surfaces. */
+/* SOPPulse contrast correction v13.4 — employee, CSV and auth surfaces. */
 /* Employee sign-in and registration panels. */
 html body.sp-has-nav #emp-gate{
   background:radial-gradient(ellipse at 15% 0%,rgba(59,130,246,.28),transparent 42%),linear-gradient(145deg,#101d35,#1b3558 58%,#13243e)!important;
@@ -1488,28 +1487,6 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8){
 
 
 
-/* SOPPulse v13.5 — distinct attendance states and auth action hierarchy. */
-html body.sp-has-nav #panel-roster .attendance-status-badge,
-html body.sp-has-nav #panel-roster .attendance-summary-badge{
-  display:inline-flex!important;align-items:center!important;gap:5px!important;
-  padding:6px 10px!important;border-radius:999px!important;
-  font-size:11px!important;line-height:1.25!important;font-weight:800!important;
-  border:1px solid transparent!important;white-space:nowrap!important;
-  opacity:1!important;-webkit-text-fill-color:currentColor!important;
-}
-html body.sp-has-nav #panel-roster .attendance-status-badge.is-checked,
-html body.sp-has-nav #panel-roster .attendance-summary-badge.is-checked{
-  background:#d1fae5!important;border-color:#6ee7b7!important;
-  color:#065f46!important;-webkit-text-fill-color:#065f46!important;
-}
-html body.sp-has-nav #panel-roster .attendance-status-badge.is-pending,
-html body.sp-has-nav #panel-roster .attendance-summary-badge.is-pending{
-  background:#fff1d6!important;border-color:#f4c66a!important;
-  color:#8a4b08!important;-webkit-text-fill-color:#8a4b08!important;
-}
-html body.sp-has-nav #panel-roster #roster-summary{
-  display:flex!important;flex-wrap:wrap!important;gap:8px!important;align-items:center!important;
-}
 html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8),
 html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8){
   background:#52657d!important;border:1px solid #40536b!important;
@@ -4235,7 +4212,7 @@ function monthAggregate(mon) {
       return;
     }
     const snapshots = Object.values(emp.dailySnapshots || {})
-      .filter(s => s && s.schemaVersion >= 2 && s.source === 'qr_attendance_v2' && s.date && String(s.date).slice(0, 7) === mon && Number.isFinite(Number(s.netScore)));
+      .filter(s => s && s.schemaVersion >= 2 && s.date && String(s.date).slice(0, 7) === mon && Number.isFinite(Number(s.netScore)));
     const demoEmployee = legacy && legacy.demo && legacy.employees ? legacy.employees[emp.id] : null;
     const todaySnapshotExists = snapshots.some(s => s.date === todayKey());
     const liveToday = mon === thisMonth() && !todaySnapshotExists ? scoreBreakdown(emp).score : 0;
@@ -5705,7 +5682,7 @@ function onAuthToggleClick() {
   if (b.dataset.authState === 'logout') doLogout(); else openLoginModal();
 }
 
-function ensureDailyScoreDateForCheckedIn() {
+function ensureDailyScoreDate() {
   // Daily scoring state is initialized only by the scheduled server rollover.
   // A browser observing the employee directory must never reset checks or write employee profiles.
   if (!isAdminSession || meta.date !== todayKey()) return;
@@ -5731,7 +5708,7 @@ function applyEmployeeDirectorySnapshot(value) {
     }
   });
   persistEmployeeIds();
-  ensureDailyScoreDateForCheckedIn();
+  ensureDailyScoreDate();
   if (meta.date !== todayKey()) maybeRolloverDay();
   if (!selectedEmpId || !employees[selectedEmpId]) selectedEmpId = Object.keys(employees)[0] || '';
   renderApp();
@@ -6310,7 +6287,7 @@ Object.assign(window, {
 })();
 </script>
 <script>
-/* SOPPulse operational history: requests and audit trail only; attendance has been retired. */
+/* SOPPulse operational history: requests and audit trail. */
 (function(){
 'use strict';
 const ROOT='soppulse_v11', MEMBERS='soppulse_members_v11', REQUESTS='soppulse_employee_requests_v11', EMP='soppulse_v11/employees';
