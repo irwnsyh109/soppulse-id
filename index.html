@@ -111,7 +111,6 @@ textarea { min-height:88px; }
 #sp-more-sheet button { min-height:52px; border:1px solid var(--sp-line); border-radius:12px; font-size:13px; font-weight:700; color:var(--sp-ink); background:#f8fafc; }
 body[data-soppulse-role="employee"] #btn-auth-toggle,
 body[data-soppulse-role="employee"] #btn-header-share,
-body[data-soppulse-role="guest"] #btn-auth-toggle,
 body[data-soppulse-role="guest"] #btn-header-share { display:none !important; }
 body[data-soppulse-mode="requests"] #panel-employee-att > div:nth-child(2) > :not([data-emp-sec~="requests"]):not(#emp-history-link) { display:none !important; }
 body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not([data-emp-sec~="profile"]):not(#emp-history-link):not(#emp-workforce-link) { display:none !important; }
@@ -208,7 +207,6 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
   #report-team-ledger > div:first-child > div:last-child button { flex:1 1 130px; min-width:0; white-space:normal; }
   #report-team-ledger-list { max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
   #report-team-ledger-list table { min-width:480px; }
-  #guest-checkin-btn { display:none !important; }
   #panel-spv,#panel-employee-att,#panel-performance,#panel-monthly,#panel-roster,#panel-analytics,#panel-admin-settings { border-radius:16px; }
   #employee-modal,#login-modal,#login-modal { align-items:flex-end !important; padding:8px !important; }
   #employee-modal > div,#login-modal > div,#login-modal > div {
@@ -1066,14 +1064,9 @@ body.sp-has-nav #inbox-qr-actions button[onclick*="openGuestShareModal"]{
 body.sp-has-nav #inbox-qr-actions button[onclick*="openShareEmployeeModal"]{
   background:#17639a!important;border-color:#145681!important;color:#fff!important;
 }
-#share-employee-modal>div,#share-guest-modal>div{
-  background:#fff!important;color:#17243a!important;border:1px solid #d8e1ec!important;
-  box-shadow:0 24px 70px rgba(15,35,60,.24)!important;
-}
+
 #share-employee-modal>div>div:nth-of-type(2),
-#share-guest-modal>div>div:nth-of-type(2){
-  background:#f2f6fb!important;border:1px solid #d7e1ec!important;
-}
+
 #share-employee-modal #employee-qr-status,#share-guest-modal #guest-qr-status{
   color:#43566f!important;font-weight:600!important;
 }
@@ -1490,14 +1483,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8){
 
 
 /* SOPPulse v13.5 — distinct attendance states and auth action hierarchy. */
-html body.sp-has-nav #panel-roster .attendance-status-badge,
-html body.sp-has-nav #panel-roster .attendance-summary-badge{
-  display:inline-flex!important;align-items:center!important;gap:5px!important;
-  padding:6px 10px!important;border-radius:999px!important;
-  font-size:11px!important;line-height:1.25!important;font-weight:800!important;
-  border:1px solid transparent!important;white-space:nowrap!important;
-  opacity:1!important;-webkit-text-fill-color:currentColor!important;
-}
+
 html body.sp-has-nav #panel-roster .attendance-status-badge.is-checked,
 html body.sp-has-nav #panel-roster .attendance-summary-badge.is-checked{
   background:#d1fae5!important;border-color:#6ee7b7!important;
@@ -1644,7 +1630,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
 
 <div id="employee-readonly-banner" class="hidden bg-indigo-950 text-indigo-100 border-b border-indigo-800/80">
   <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-    <div class="flex items-center gap-2"><span class="px-2 py-0.5 rounded-md bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-bold">📱 KARYAWAN</span><span>Karyawan masuk melalui tautan Sign Up / Log In.</span></div>
+    <div class="flex items-center gap-2"><span class="px-2 py-0.5 rounded-md bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-bold">📱 KARYAWAN</span><span>Karyawan dapat membuka aplikasi melalui tautan Sign Up / Log In.</span></div>
     <button onclick="copyEmployeeLink()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold">🔗 Salin Link</button>
   </div>
 </div>
@@ -1796,7 +1782,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
       </div>
     </section>
 
-    <!-- ABSENSI SAYA -->
+    <!-- PROFIL KARYAWAN -->
     <section id="panel-employee-att" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       <div class="p-3 sm:p-5 border-b border-slate-200 flex items-center justify-between gap-3"><div><h2 class="text-base sm:text-lg font-extrabold text-slate-900">Profil Karyawan</h2><p class="text-[11px] text-slate-500 mt-0.5">Karyawan masuk melalui tautan Sign Up / Log In.</p></div><button type="button" onclick="doLogout()" class="shrink-0 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">🚪 Logout</button></div>
       <div class="p-3 sm:p-5 space-y-3 sm:space-y-4">
@@ -2033,7 +2019,6 @@ const LS_REQUESTS = day => LS + 'req_' + day;
 const LS_APPEALS = day => LS + 'appeal_' + day;
 const LS_SPV_AUTH = LS + 'spv_authed';
 const LS_ADMIN_AUTH = LS + 'admin_direct_authed';
-const LS_EMP_TOKEN = LS + 'emp_token_';
 const LS_EMP_IDENTITY = LS + 'emp_identity';
 const LS_FB_CONFIG = LS + 'fb_config';
 const DEFAULT_SPV_AUTH_API_URL = 'https://soppulse-spv-auth.soppulse.workers.dev';
@@ -2399,7 +2384,6 @@ function syncEmp(emp) {
   emp.checks.quizDraftFailCount = 0;
   emp.checks.quizQuestion = '';
   emp.checks.quizLocked = emp.checks.quizSessions.some(row => row?.ledgerStatus === 'pending');
-  delete emp.checkOut; delete emp.shift; delete emp.lateWaivedOn;
   // Compatibility fields mirror the server-projected daily Ledger value only.
   emp.ledgerBalance = Math.max(-Number.MAX_SAFE_INTEGER,Math.min(Number.MAX_SAFE_INTEGER,Math.trunc(safeNumber(emp.ledgerBalance,0))));
   emp.ledgerDailyScore = Math.max(-Number.MAX_SAFE_INTEGER,Math.min(Number.MAX_SAFE_INTEGER,Math.trunc(safeNumber(emp.ledgerDailyScore,0))));
@@ -2411,7 +2395,6 @@ function syncEmp(emp) {
     day, {...snapshot, netScore:safeNumber(snapshot?.netScore,0)}
   ]));
   delete emp.pointlog;
-  delete emp.history;
   return emp;
 }
 
@@ -2434,7 +2417,7 @@ function employeeOperationalPatch(emp) {
   delete patch.operationalAuditRevision;
   // v13 uses the new server-owned Ledger as the sole scoring source.
   // Retire legacy score logs from the employee projection; operational records
-  // such as attendance, requests, and membership remain separate and untouched.
+  // Operational membership and requests remain separate and untouched.
   patch.pointlog = null;
   patch.history = null;
   return patch;
@@ -2581,7 +2564,7 @@ function enterAsEmployee() {
   try { sessionStorage.removeItem(LS_SPV_AUTH); } catch(_) {}
   safeRoleUrl('employee');
   showRoleLanding(false);
-  $('guest-app')?.classList.add('hidden'); $('emp-gate')?.classList.remove('hidden');
+  $('emp-gate')?.classList.remove('hidden');
   document.body.classList.remove('guest-only');
   resolveEmployeeAccess();
   renderApp();
@@ -2608,7 +2591,6 @@ function enterAsAdmin() {
   showRoleLanding(false); safeRoleUrl('admin'); openLoginModal('admin');
 }
 
-function enterAsGuest() { userRole='employee'; currentMode='leaderboard'; resolveEmployeeAccess(); }
 
 function detectRole() {
   const params = new URLSearchParams(location.search);
@@ -2721,7 +2703,7 @@ async function doLogout() {
       selfRequestListener = null; selfMembershipListener = null; employeeMembershipEnding = false; selfEmpId = null; empIdentity = '';
       try { localStorage.removeItem(LS_EMP_IDENTITY); localStorage.removeItem(LS + 'emp_token'); } catch(_) {}
     }
-    document.body.classList.remove('guest-only'); $('guest-app')?.classList.add('hidden');
+    $('guest-app')?.classList.add('hidden');
     spViewOverride = ''; closeMoreMenu(); closeEmployeeModal();
     window.SOPPulseHistory?.close(); window.SOPPulseWorkforce?.reset();
     individualAuditDraft = null; individualAuditDraftReasons = {}; individualAuditDraftEmpId = null;
@@ -4170,7 +4152,7 @@ async function maybeRolloverDay() {
 
 function monthAggregate(mon) {
   // Local synthetic/demo month data is permitted only in read-only guest mode.
-  // Operational SPV rankings must use verified server QR-attendance Ledger snapshots only.
+  // Monthly rankings use committed server Ledger snapshots; attendance is not a scoring condition.
   const legacy = userRole === 'guest' ? lsGet(LS_MONTH(mon), {}) : {};
   const aggregate = {};
   const archivedMonth=monthlyArchives&&monthlyArchives[mon]&&monthlyArchives[mon].schemaVersion===2&&monthlyArchives[mon].source==='server_daily_snapshots'?monthlyArchives[mon]:null;
@@ -4185,7 +4167,7 @@ function monthAggregate(mon) {
       return;
     }
     const snapshots = Object.values(emp.dailySnapshots || {})
-      .filter(s => s && s.schemaVersion >= 2 && s.source === 'qr_attendance_v2' && s.date && String(s.date).slice(0, 7) === mon && Number.isFinite(Number(s.netScore)));
+      .filter(s => s && s.schemaVersion >= 2 && s.date && String(s.date).slice(0, 7) === mon && Number.isFinite(Number(s.netScore)));
     const demoEmployee = legacy && legacy.demo && legacy.employees ? legacy.employees[emp.id] : null;
     const todaySnapshotExists = snapshots.some(s => s.date === todayKey());
     const liveToday = mon === thisMonth() && !todaySnapshotExists ? scoreBreakdown(emp).score : 0;
