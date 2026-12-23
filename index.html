@@ -4643,7 +4643,6 @@ function openClaimsList() {
 function openPointCorrection() {
   const e = getSelectedEmployee(); if (!e) return;
   if (!isSpvUnlocked) return;
-  if (!scoreBreakdown(e).checkedInToday) { showToast('Check-in belum tersinkron dengan tanggal poin WIB hari ini. Penilaian dikunci.', 'warning'); return; }
   const box = $('modal-content'); if (!box) return;
   box.innerHTML = `<div class="flex justify-between items-start gap-2 mb-3">
     <h3 class="text-lg font-extrabold">✏️ Koreksi Poin — ${escapeHtml(e.name)}</h3>
@@ -5083,62 +5082,7 @@ function renderSelfRequests() {
     ${a.note ? `<p class="text-slate-600">${escapeHtml(a.note)}</p>` : ''}
   </div>`).join('') : '<p class="text-xs text-slate-400">Belum ada pengajuan.</p>';
 }
-function renderSelfCard() {
-  const box = $('emp-self-card'); if (!box) return;
-  const e = selfEmpId ? findEmp(selfEmpId) : null;
-  if (!e) { box.innerHTML = '<p class="text-xs text-slate-500">Belum login sebagai karyawan.</p>'; return; }
-  const b = scoreBreakdown(e);
-  box.innerHTML = `<div class="flex justify-between items-start gap-3">
-    <div class="min-w-0">
-      <p class="text-[11px] font-bold text-sky-700">${e.id} • ${escapeHtml(e.division)}</p>
-      <h3 class="text-base font-extrabold text-slate-900 truncate">${escapeHtml(e.name)}</h3>
-      <p class="text-[11px] text-slate-600">Kehadiran: ${todayAttendanceByEmp[e.id] ? 'Check-in terverifikasi' : 'Belum check-in'}</p>
-      <p class="text-[11px] text-slate-600">Waktu masuk: ${todayAttendanceByEmp[e.id] ? (e.checkIn || '—') : '—'}</p>
-    </div>
-    <div class="text-right bg-white rounded-xl p-2 border border-sky-200 shrink-0">
-      <span class="block text-[10px] text-slate-400">SKOR</span>
-      <strong class="text-xl text-sky-700">${b.excused ? '—' : b.score}</strong>
-    </div>
-  </div>`;
-}
-
-/* ---------- guest mode (safe: localStorage only) ---------- */
-function initGuestMode() {
-  const gate = $('guest-gate'), content = $('guest-content');
-  if (!gate || !content) return;
-  const params = new URLSearchParams(location.search);
-  const token = params.get('t');
-  if (!token || token.length < 6) { gate.textContent = 'QR tidak valid.'; return; }
-  guestState.verified = true;
-  guestState.guestId = 'guest-' + token.slice(0, 8);
-  gate.classList.add('hidden'); content.classList.remove('hidden');
-  renderGuestView();
-  $('guest-checkin-btn')?.addEventListener('click', guestCheckIn, { once: true });
-}
-function guestLogKey() { return LS_GUEST_LOG + todayKey(); }
-function renderGuestView() {
-  const log = lsGet(guestLogKey(), {});
-  const ids = Object.keys(log);
-  if ($('guest-stat-count')) $('guest-stat-count').textContent = ids.length;
-  if ($('guest-stat-me')) $('guest-stat-me').textContent = log[guestState.guestId] ? 'Absen ✓' : 'Belum absen';
-  const list = $('guest-leaderboard');
-  if (list) {
-    const rows = Object.entries(log).sort((a, b) => b[1] - a[1]).slice(0, 10);
-    list.innerHTML = rows.length ? rows.map(([id, pts], i) => `<div class="p-2.5 rounded-xl bg-white border border-slate-200 flex justify-between text-xs">
-      <span class="font-semibold truncate">${i + 1}. ${escapeHtml(id.slice(0, 12))}…</span>
-      <b class="text-indigo-700">${pts}</b>
-    </div>`).join('') : '<p class="text-xs text-slate-400">Belum ada pengunjung absen hari ini.</p>';
-  }
-}
-function guestCheckIn() {
-  if (!guestState.verified) return;
-  const log = lsGet(guestLogKey(), {});
-  if (log[guestState.guestId]) { showToast('Kamu sudah absen hari ini.', 'info'); return; }
-  log[guestState.guestId] = (log[guestState.guestId] || 0) + 100;
-  lsSet(guestLogKey(), log);
-  renderGuestView();
-  showToast('Absen tercatat. +100 poin!', 'success');
-}
+function renderSelfCard() { const box=$('emp-self-card'); if(!box)return; const e=selfEmpId?findEmp(selfEmpId):null; if(!e){box.innerHTML='Belum login sebagai karyawan.';return;} const b=scoreBreakdown(e); box.innerHTML='<b>'+escapeHtml(e.name)+'</b><p>'+escapeHtml(e.id)+' • '+escapeHtml(e.division)+'</p><strong>SKOR '+b.score+'</strong>'; }
 
 /* ---------- QR modals ---------- */
 function buildEmployeeShareUrl() {
@@ -5274,57 +5218,18 @@ async function drawQr(imgId, statusId, url) {
   if (status) status.textContent = 'QR siap dipindai.' + note + (web ? '' : ' Perhatian: halaman dibuka dari ' + location.protocol + ' sehingga link tidak bisa dibuka dari HP lain. Unggah/host file ini dulu (mis. GitHub Pages atau Firebase Hosting) lalu buka dari alamat https.');
 }
 async function openShareEmployeeModal() {
-  const modal = $('share-employee-modal');
-  if (!modal) return;
-  modal.classList.remove('hidden'); modal.classList.add('flex');
-  const status = $('employee-qr-status');
-  if (status) status.textContent = 'Menyiapkan QR online…';
-  try {
-    await ensureEmployeeQrToken(false);
-    const url = buildEmployeeShareUrl();
-    if ($('employee-share-url')) $('employee-share-url').value = url;
-    await drawQr('employee-qr-img', 'employee-qr-status', url);
-  } catch (e) {
-    if (status) status.textContent = e.message || 'Gagal menyiapkan QR.';
-    showToast(e.message || 'Gagal menyiapkan QR karyawan.', 'warning');
-  }
+  const modal = $('share-employee-modal'); if (!modal) return;
+  const url = buildEmployeeShareUrl(); modal.classList.remove('hidden'); modal.classList.add('flex');
+  if ($('employee-share-url')) $('employee-share-url').value = url;
+  await drawQr('employee-qr-img','employee-qr-status',url);
+  const status=$('employee-qr-status'); if(status)status.textContent='QR ini hanya berisi tautan Sign Up / Log In karyawan.';
 }
 function closeShareEmployeeModal() { $('share-employee-modal')?.classList.add('hidden'); $('share-employee-modal')?.classList.remove('flex'); }
-function openGuestShareModal() {
-  const modal = $('share-guest-modal');
-  if (!modal) return;
-  const url = buildGuestShareUrl();
-  if ($('guest-share-url')) $('guest-share-url').value = url;
-  modal.classList.remove('hidden'); modal.classList.add('flex');
-  drawQr('guest-qr-img', 'guest-qr-status', url);
-}
-function closeGuestShareModal() { $('share-guest-modal')?.classList.add('hidden'); $('share-guest-modal')?.classList.remove('flex'); }
-async function copyEmployeeLink() {
-  try { await ensureEmployeeQrToken(false); copyText(buildEmployeeShareUrl(), 'Link karyawan disalin.'); }
-  catch (e) { showToast(e.message || 'Gagal menyiapkan link karyawan.', 'warning'); }
-}
-function copyGuestLink() { copyText(buildGuestShareUrl(), 'Link pengunjung disalin.'); }
-function copySpvLink() {
+function copySpvLink()function copySpvLink() {
   const u = new URL(location.href); u.search = ''; u.searchParams.set('role', 'spv');
   copyText(u.toString(), 'Link SPV disalin.');
 }
 function printEmpQr() { window.print(); }
-function printGuestQr() { window.print(); }
-async function regenerateEmpQr() {
-  const status = $('employee-qr-status');
-  if (status) status.textContent = 'Membuat token baru dan menonaktifkan QR lama…';
-  try {
-    await ensureEmployeeQrToken(true);
-    const url = buildEmployeeShareUrl();
-    if ($('employee-share-url')) $('employee-share-url').value = url;
-    await drawQr('employee-qr-img', 'employee-qr-status', url);
-    showToast('QR baru aktif. QR sebelumnya sudah kedaluwarsa.', 'success');
-  } catch (e) {
-    if (status) status.textContent = e.message || 'Gagal memperbarui QR.';
-    showToast(e.message || 'Gagal memperbarui QR.', 'warning');
-  }
-}
-function regenerateGuestQr() { drawQr('guest-qr-img', 'guest-qr-status', buildGuestShareUrl()); }
 
 /* ---------- firebase ---------- */
 function readFbConfigForm() {
@@ -6458,7 +6363,7 @@ window.addEventListener('error', function(ev) {
 
 /* ---------- expose for inline handlers ---------- */
 Object.assign(window, {
-  enterAsEmployee, enterAsSpv, enterAsAdmin, enterAsGuest, doLogout, onAuthToggleClick, setMode, setView,
+  enterAsEmployee, enterAsSpv, enterAsAdmin, doLogout, onAuthToggleClick, setMode, setView,
   renderLeaderboard, renderMonthly, renderRoster, renderSignupQueue, onLbFilter, onMonthlyFilter,
   openEmployeeTabDemo, showRoleLanding, requestSpvLogin, closeLoginModal, doLogin,
   openLoginModal, closeLoginModal, doLogin, openConfirm, closeConfirm,
@@ -6471,8 +6376,8 @@ Object.assign(window, {
   openPointHistory, openRulesEditor, saveRules, deleteEmployee, resetEmployeePassword,
   applyResetPw, resetEmpDevice, showEmpSignup, submitEmployeeId, submitEmployeeSignup,
   submitSelfRequest, openShareEmployeeModal, closeShareEmployeeModal,
-  openGuestShareModal, closeGuestShareModal, copyEmployeeLink, copyGuestLink, copySpvLink,
-  printEmpQr, printGuestQr, regenerateEmpQr, regenerateGuestQr, saveFirebaseConfig,
+  copyEmployeeLink, copySpvLink,
+  saveFirebaseConfig,
   clearFirebaseConfig, copyFirebaseRules,
   refreshData, selectEmployeeForSpv, renderSpvEmployeeList, renderPerformanceTimeline, setIndividualAuditDraft, saveIndividualAuditDraft, setIndividualAuditReason, selectPerformanceEmployee, renderApp, spNavigate, openMoreMenu, closeMoreMenu
 });
