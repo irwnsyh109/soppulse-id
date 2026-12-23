@@ -2102,8 +2102,6 @@ const P_MONTHS = ROOT + '/months';
 const P_ADMINS = 'soppulse_admins';
 const P_PENDING = 'soppulse_pending_v11';
 const P_MEMBERS = 'soppulse_members_v11';
-const P_EMP_QR = 'soppulse_employee_qr/current';
-const P_ATTENDANCE = 'soppulse_attendance_v11';
 const P_EMP_REQUESTS = 'soppulse_employee_requests_v11';
 const P_ANNOUNCEMENTS = 'soppulse_announcements_v1';
 const P_NOTIFICATIONS = 'soppulse_notifications_v1';
@@ -2114,8 +2112,6 @@ const EMP_EMAIL_DOMAIN = 'karyawan.soppulse.app';
 const LB_PER_PAGE = 20;
 const MONTHLY_PER_PAGE = 20;
 const DEPARTMENTS = ['Kasir','Display','Gudang','Admin','Layanan'];
-const ATT_STATUS = ['present','permit','leave','sick','absent','off'];
-const ATT_LABEL = { present:'Hadir', permit:'Izin', leave:'Cuti', sick:'Sakit', absent:'Alpa', off:'Libur' };
 
 const ADMIN_COND = "root.child('soppulse_admins').child(auth.uid).val() === true";
 const SPV_COND = "root.child('soppulse_spv_uids').child(auth.uid).val() === true";
@@ -2274,7 +2270,6 @@ function lsSet(key, val) { try { localStorage.setItem(key, JSON.stringify(val));
 /* ---------- state ---------- */
 let meta = { isClosed:false, date:todayKey(), lastUpdated:Date.now() };
 let employees = {};
-let todayAttendanceByEmp = {};
 let rolloverBusy = false, rolloverTimerStarted = false, snapshotDateOverride = '', lastMetaDateSeen = '';
 let logs = [];
 let teamLedgerReports = null, teamLedgerReportsLoading = false, teamLedgerReportsError = '', teamLedgerReportsLoadedAt = 0;
@@ -2303,7 +2298,6 @@ const isAdminRole = () => authRole === 'admin' && !adminProvisional;
 let adminDirectSession = false; // Admin UID terverifikasi; Dashboard tidak menunggu SPV Worker
 let realtimeRefs = [];
 let syncChannel = null;
-let guestState = { verified:false, guestId:'', checkedIn:false };
 /* v12: sesi, sinkronisasi, refresh */
 let signupBusy = false, loginBusy = false, refreshing = false, warnedNoAdmin = false;
 let authUnsub = null, lastAuthUid = null, authChain = Promise.resolve(), listenerDay = '';
@@ -2397,13 +2391,8 @@ function canPush(silent = false) {
 
 // Hak input penilaian hanya aktif setelah role SPV dibuka DAN UID Firebase
 // terverifikasi sebagai admin pada soppulse_admins/{uid}.
-function isSelectedEmployeeCheckedIn() {
-  const emp = getSelectedEmployee();
-  return !!(emp && scoreBreakdown(emp).checkedInToday);
-}
-function canEditAuditInputs() {
-  return userRole === 'spv' && isSpvUnlocked && canPush(true) && isSelectedEmployeeCheckedIn();
-}
+function isSelectedEmployeeCheckedIn() { return !!getSelectedEmployee(); }
+function canEditAuditInputs() { return userRole === 'spv' && isSpvUnlocked && canPush(true) && !!getSelectedEmployee(); }
 function applyAuditInputAccess() {
   const allowed = canEditAuditInputs();
   ['individual-audit-save-wrap', 'audit-area-inputs', 'area-improvement-inputs'].forEach(id => {
@@ -2453,18 +2442,10 @@ function getRules() {
 }
 function scoreBreakdown(emp) {
   const effectiveDate = snapshotDateOverride || todayKey();
-  const checkedInToday = !!todayAttendanceByEmp[emp.id] && emp.scoreDate === effectiveDate && (meta.date === todayKey() || snapshotDateOverride === meta.date);
-  const status = checkedInToday ? 'present' : 'off';
-  const absent = false;
-  const excused = !checkedInToday;
-  const inactive = !checkedInToday;
-  const base = 0;
-  const c = defaultChecks(emp.checks);
-  // Daily score is projected only from a committed server Ledger event.
+  const base = 0, c = defaultChecks(emp.checks);
   const ledgerScoreDate=String(emp.ledgerScoreDate||'');
   const delta=ledgerScoreDate===effectiveDate?safeNumber(emp.ledgerDailyScore,0):0;
-  const raw=delta;
-  return {base,delta,raw,score:raw,checks:c,areaDelta:0,improvementDelta:0,individualDelta:0,absent,excused,status,checkedInToday};
+  return {base,delta,raw:delta,score:delta,checks:c,areaDelta:0,improvementDelta:0,individualDelta:0,absent:false,excused:false,status:'active'};
 }
 
 function syncEmp(emp) {
@@ -2484,9 +2465,6 @@ function syncEmp(emp) {
   emp.checks.quizDraftFailCount = 0;
   emp.checks.quizQuestion = '';
   emp.checks.quizLocked = emp.checks.quizSessions.some(row => row?.ledgerStatus === 'pending');
-  emp.attendanceStatus = normStatus(emp.attendanceStatus);
-  emp.checkIn = toMin(emp.checkIn) !== null ? String(emp.checkIn) : '';
-  emp.scoreDate = /^\d{4}-\d{2}-\d{2}$/.test(String(emp.scoreDate || '')) ? String(emp.scoreDate) : '';
   delete emp.checkOut; delete emp.shift; delete emp.lateWaivedOn;
   // Compatibility fields mirror the server-projected daily Ledger value only.
   emp.ledgerBalance = Math.max(-Number.MAX_SAFE_INTEGER,Math.min(Number.MAX_SAFE_INTEGER,Math.trunc(safeNumber(emp.ledgerBalance,0))));
@@ -2505,7 +2483,6 @@ function syncEmp(emp) {
 
 function activeScore(emp) {
   const b = scoreBreakdown(emp);
-  if (!b.checkedInToday) return 0;
   return (meta.isClosed || emp.isClosed) ? safeNumber(emp.closingScore, b.score) : b.score;
 }
 
@@ -2607,10 +2584,7 @@ function findEmp(id) { return employees[id] || null; }
 function getSelectedEmployee() { return findEmp(selectedEmpId) || empList()[0] || null; }
 
 function getSortedEmployees() {
-  return empList()
-    .filter(e => scoreBreakdown(e).checkedInToday)
-    .filter(e => !scoreBreakdown(e).excused)
-    .sort((a, b) => activeScore(b) - activeScore(a) || a.name.localeCompare(b.name, 'id') || a.id.localeCompare(b.id));
+  return empList().sort((a, b) => activeScore(b) - activeScore(a) || a.name.localeCompare(b.name, 'id') || a.id.localeCompare(b.id));
 }
 
 /* ---------- toast / copy / confirm ---------- */
@@ -4803,22 +4777,6 @@ function showEmpSignup(show) {
   $('emp-signup-form')?.classList.toggle('hidden', !show);
   $('emp-gate-msg')?.classList.toggle('hidden', show);
 }
-async function validateEmployeeQr() {
-  const token = new URLSearchParams(location.search).get('qr') || '';
-  if (!/^[A-Za-z0-9_-]{12,64}$/.test(token)) return { ok:false, reason:'QR karyawan tidak memiliki token yang valid. Minta SPV membuka QR terbaru.' };
-  const api = spvLeaseApiUrl();
-  if (!api) return { ok:false, reason:'Server verifikasi QR belum dikonfigurasi. Hubungi Admin.' };
-  try {
-    const response = await withTimeout(fetch(api + '/api/employee/qr/validate', {
-      method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({qrToken:token})
-    }), 15000);
-    let data = {}; try { data = await response.json(); } catch (_) {}
-    if (!response.ok || data.ok !== true || data.valid !== true) return { ok:false, reason:data.error || 'QR sudah kedaluwarsa atau belum dapat diverifikasi. Pindai QR terbaru dari SPV.' };
-    return { ok:true, token };
-  } catch (e) {
-    return { ok:false, reason:'Gagal memvalidasi QR ke server: ' + fbErr(e) };
-  }
-}
 async function restoreOwnAssessmentHistory(emp){
   if(!emp?.id||!firebaseAuth?.currentUser||!firebaseDb)return false;
   const token=await firebaseAuth.currentUser.getIdToken();
@@ -4949,42 +4907,7 @@ async function submitEmployeeId() {
     if (!emp) { await firebaseAuth.signOut(); await settleAuthFor(null); showToast('Data karyawan tidak ditemukan di Firebase. Minta SPV periksa profil karyawan.', 'warning'); return; }
     try{await restoreOwnAssessmentHistory(emp);}
     catch(historyError){console.warn('Employee assessment history recovery',historyError);showToast('Riwayat penilaian belum dapat disinkronkan: '+fbErr(historyError), 'warning');}
-    // Login tidak bergantung pada QR/Worker. Check-in tetap hanya dibuat oleh Worker tepercaya.
-    // Jika QR tersedia dan valid, lakukan check-in; jika tidak, login tetap berhasil tetapi
-    // penilaian tetap terkunci sampai kehadiran diverifikasi sesuai aturan operasional.
-    let attendanceReady = false;
-    try {
-      const existingAttendanceSnap = await withTimeout(firebaseDb.ref(P_ATTENDANCE + '/' + signedUser.uid + '/' + todayKey()).get(), 10000);
-      const existingAttendance = existingAttendanceSnap.val();
-      if (isVerifiedTodayAttendance(existingAttendance, id)) {
-        todayAttendanceByEmp[id] = true;
-        emp.checkIn = String(existingAttendance.checkIn);
-        emp.attendanceStatus = 'present';
-        attendanceReady = true;
-      }
-    } catch (attendanceReadError) { console.warn('Existing employee attendance read', fbErr(attendanceReadError)); }
-    const qrToken = new URLSearchParams(location.search).get('qr') || '';
-    if (!attendanceReady && /^[A-Za-z0-9_-]{12,64}$/.test(qrToken)) {
-      const qrCheck = await validateEmployeeQr();
-      if (qrCheck.ok) {
-        try {
-          const attendanceApi = spvLeaseApiUrl();
-          const attendanceIdToken = await signedUser.getIdToken();
-          const attendanceResponse = await withTimeout(fetch(attendanceApi + '/api/employee/attendance/check-in', {
-            method:'POST', headers:{authorization:'Bearer ' + attendanceIdToken,'content-type':'application/json'},
-            body:JSON.stringify({qrToken:qrCheck.token})
-          }), 20000);
-          let attendanceData = {}; try { attendanceData = await attendanceResponse.json(); } catch (_) {}
-          if (!attendanceResponse.ok || attendanceData.ok !== true) throw new Error(attendanceData.error || 'Check-in belum berhasil.');
-          const attendanceRecord = attendanceData.attendance;
-          if (!isVerifiedTodayAttendance(attendanceRecord, id)) throw new Error('Data check-in dari server tidak valid.');
-          todayAttendanceByEmp[id] = true;
-          emp.checkIn = attendanceRecord.checkIn;
-          emp.attendanceStatus = 'present';
-          attendanceReady = true;
-        } catch (attendanceError) { console.warn('Optional QR check-in', fbErr(attendanceError)); }
-      } else { console.info('QR tidak valid; login diteruskan tanpa check-in:', qrCheck.reason); }
-    }
+    // Login karyawan selesai setelah autentikasi dan profil resmi terverifikasi.
     syncEmp(emp);
     // Kunci konteks peran setelah autentikasi dan check-in berhasil.
     userRole = 'employee';
@@ -5002,7 +4925,7 @@ async function submitEmployeeId() {
     document.body.classList.remove('guest-only');
     addLog('EMP_LOGIN', id, 'login', 'Karyawan:' + id);
     renderApp();
-    showToast(attendanceReady ? 'Selamat datang, ' + emp.name + '. Check-in hari ini terverifikasi.' : 'Login berhasil, ' + emp.name + '. Belum check-in; scan QR SPV saat akan melakukan absensi. Penilaian tetap terkunci sampai check-in.', 'success');
+    showToast('Login berhasil. Selamat datang, ' + emp.name + '.', 'success');
     employeeLoginComplete = true;
   } catch (e) {
     // Any failure after Firebase Auth succeeds must close the partial employee session.
@@ -5113,7 +5036,6 @@ async function revokeEmployeeMembershipSession(reason) {
   } catch(error) { console.warn('Employee membership revocation sign-out', error); }
   if (revokedEmpId) {
     delete employees[revokedEmpId];
-    delete todayAttendanceByEmp[revokedEmpId];
     try { localStorage.removeItem(LS_EMP(revokedEmpId)); } catch(_) {}
     persistEmployeeIds();
   }
@@ -5219,60 +5141,10 @@ function guestCheckIn() {
 }
 
 /* ---------- QR modals ---------- */
-let employeeQrToken = '';
-function makeEmployeeQrToken() {
-  const bytes = new Uint8Array(9);
-  if (window.crypto?.getRandomValues) window.crypto.getRandomValues(bytes);
-  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
-  let binary = ''; bytes.forEach(b => { binary += String.fromCharCode(b); });
-  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/g, '');
-}
-async function ensureEmployeeQrToken(forceNew = false) {
-  if (!firebaseDb || !dbConnected) throw new Error('Firebase Realtime Database belum terhubung.');
-  if (!isAdminSession || !currentUser || currentUser.isAnonymous || !spvLease) {
-    throw new Error('Login menggunakan akun admin Firebase SPV terlebih dahulu. PIN SPV saja belum cukup untuk memperbarui QR.');
-  }
-  const ref = firebaseDb.ref(P_EMP_QR);
-  if (!forceNew) {
-    const snap = await withTimeout(ref.once('value'), 12000);
-    const saved = snap.val();
-    if (saved && typeof saved.token === 'string' && saved.token.length >= 12) {
-      employeeQrToken = saved.token;
-      return employeeQrToken;
-    }
-  }
-  const token = makeEmployeeQrToken();
-  await withTimeout(ref.set({ token, updatedAt: Date.now() }), 12000);
-  employeeQrToken = token;
-  return employeeQrToken;
-}
 function buildEmployeeShareUrl() {
   const u = new URL(location.href);
-  u.search = ''; u.searchParams.set('role', 'employee');
-  if (employeeQrToken) u.searchParams.set('qr', employeeQrToken);
-  // Firebase Web config is public client configuration, not a private service key.
-  const cfg = lsGet(LS_FB_CONFIG, null);
-  if (!cfg || !cfg.apiKey || !cfg.databaseURL) throw new Error('Hubungkan Firebase terlebih dahulu sebelum membuat QR karyawan.');
-  const workerApiUrl = String(cfg.spvAuthApiUrl || DEFAULT_SPV_AUTH_API_URL).trim().replace(/[/]$/, '');
-  if (!workerApiUrl) throw new Error('Worker SPV Auth belum dikonfigurasi. QR karyawan belum dapat dibagikan dengan aman.');
-  try {
-    const workerApi = new URL(workerApiUrl);
-    if (workerApi.protocol !== 'https:' || workerApi.origin !== workerApiUrl) throw new Error();
-  } catch (_) {
-    throw new Error('URL Worker SPV Auth harus berupa origin HTTPS yang valid.');
-  }
-  u.searchParams.set('fb', JSON.stringify({
-    apiKey: String(cfg.apiKey), projectId: String(cfg.projectId || ''),
-    databaseURL: String(cfg.databaseURL), storageBucket: String(cfg.storageBucket || ''),
-    spvAuthApiUrl: workerApiUrl
-  }));
-  return u.toString();
-}
-function buildGuestShareUrl() {
-  const u = new URL(location.href);
   u.search = '';
-  u.searchParams.set('role', 'guest');
-  u.searchParams.set('t', Math.random().toString(36).slice(2, 10));
+  u.searchParams.set('role', 'employee');
   return u.toString();
 }
 /* QR cadangan (offline): dipakai bila library QRCode dari CDN gagal dimuat. Byte-mode, koreksi galat M, versi 1-15. */
@@ -5971,24 +5843,6 @@ function onAuthToggleClick() {
   if (b.dataset.authState === 'logout') doLogout(); else openLoginModal();
 }
 
-function ensureDailyScoreDateForCheckedIn() {
-  // Daily scoring state is initialized only by the scheduled server rollover.
-  // A browser observing today's attendance must never reset checks or write employee profiles.
-  if (!isAdminSession || meta.date !== todayKey()) return;
-  Object.values(employees).forEach(syncEmp);
-}
-function isVerifiedTodayAttendance(record, expectedEmpId = '') {
-  if (!record || typeof record !== 'object') return false;
-  const empId = String(record.empId || '').toUpperCase();
-  const checkIn = String(record.checkIn || '');
-  const updatedAt = Number(record.updatedAt);
-  return EMP_ID_RE.test(empId) &&
-    (!expectedEmpId || empId === String(expectedEmpId).toUpperCase()) &&
-    record.date === todayKey() &&
-    record.status === 'present' &&
-    /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(checkIn) &&
-    Number.isFinite(updatedAt) && updatedAt >= 0;
-}
 function applyEmployeeDirectorySnapshot(value) {
   // Firebase is authoritative: never merge absent cloud fields or deleted employees from local cache.
   const previousIds = lsGet(LS_EMP_IDS, []);
@@ -6009,48 +5863,9 @@ function applyEmployeeDirectorySnapshot(value) {
     }
   });
   persistEmployeeIds();
-  ensureDailyScoreDateForCheckedIn();
   if (meta.date !== todayKey()) maybeRolloverDay();
   if (!selectedEmpId || !employees[selectedEmpId]) selectedEmpId = Object.keys(employees)[0] || '';
   renderApp();
-}
-function applyTodayAttendanceSnapshot(value) {
-  const nextAttendance = {};
-  // Clear yesterday's cached attendance before applying today's authoritative snapshot.
-  Object.values(employees).forEach(emp => {
-    emp.checkIn = '';
-    emp.attendanceStatus = 'off';
-  });
-  const attendanceCandidates = new Map();
-  const duplicateEmployeeIds = new Set();
-  Object.entries(value || {}).forEach(([uid,days]) => {
-    const a = days && days[todayKey()];
-    if (!/^[A-Za-z0-9_-]{8,128}$/.test(String(uid)) || !isVerifiedTodayAttendance(a)) return;
-    const empId = String(a.empId).toUpperCase();
-    // An attendance row must point to a current directory profile; orphan rows never create ghost presence.
-    if (!employees[empId]) return;
-    if (attendanceCandidates.has(empId)) {
-      duplicateEmployeeIds.add(empId);
-      attendanceCandidates.delete(empId);
-      return;
-    }
-    if (!duplicateEmployeeIds.has(empId)) attendanceCandidates.set(empId, a);
-  });
-  attendanceCandidates.forEach((a,empId) => {
-    nextAttendance[empId] = true;
-    const emp = employees[empId];
-    emp.checkIn = String(a.checkIn);
-    emp.attendanceStatus = 'present';
-  });
-  todayAttendanceByEmp = nextAttendance;
-  ensureDailyScoreDateForCheckedIn();
-  Object.values(employees).forEach(syncEmp);
-  renderApp();
-}
-async function refreshTodayAttendance() {
-  if (!firebaseDb || !isAdminSession) return;
-  try { const snap = await withTimeout(firebaseDb.ref(P_ATTENDANCE).get(),12000); applyTodayAttendanceSnapshot(snap.val()); }
-  catch (e) { console.warn('attendance refresh', fbErr(e)); }
 }
 function attachRealtimeListeners() {
   if (!firebaseDb) return;
@@ -6074,7 +5889,7 @@ function attachRealtimeListeners() {
     });
     realtimeRefs.push(ref);
   };
-  on(P_META, v => { if (v && typeof v === 'object') { const incomingDate=String(v.date || meta.date || ''); const dateChanged=!!incomingDate && incomingDate!==lastMetaDateSeen; meta = { ...meta, ...v }; if(meta.scoreReset?.status==='completed'&&Number(meta.scoreReset.version)>=ZERO_SCORE_RESET_VERSION)applyZeroScoreResetCache(); if(dateChanged){ lastMetaDateSeen=incomingDate; if(meta.date !== todayKey()) maybeRolloverDay(); else if(isAdminSession) refreshTodayAttendance(); } renderApp(); } });
+  on(P_META, v => { if (v && typeof v === 'object') { const incomingDate=String(v.date || meta.date || ''); const dateChanged=!!incomingDate && incomingDate!==lastMetaDateSeen; meta = { ...meta, ...v }; if(meta.scoreReset?.status==='completed'&&Number(meta.scoreReset.version)>=ZERO_SCORE_RESET_VERSION)applyZeroScoreResetCache(); if(dateChanged){ lastMetaDateSeen=incomingDate; if(meta.date !== todayKey()) maybeRolloverDay(); } renderApp(); } });
   if (currentUser && !currentUser.isAnonymous) {
     on(P_NOTIFICATIONS + '/' + currentUser.uid, v => { personalNotifications = v && typeof v === 'object' && !Array.isArray(v) ? v : {}; renderNotificationCenter(); });
   } else { personalNotifications = {}; renderNotificationCenter(); }
@@ -6435,15 +6250,12 @@ async function refreshData(what = 'all') {
       listenSig = ''; syncListenersToAuth(); // pulihkan listener yang pernah ditolak Rules
     }
     if (firebaseDb && isAdminSession) {
-      const [empSnap, logsSnap, appealSnap, attendanceSnap] = await Promise.all([
+      const [empSnap, logsSnap, appealSnap] = await Promise.all([
         firebaseDb.ref(P_EMP).get(),
         firebaseDb.ref(P_LOGS + '/' + todayKey()).get(),
-        firebaseDb.ref(P_APPEALS + '/' + todayKey()).get(),
-        firebaseDb.ref(P_ATTENDANCE).get()
+        firebaseDb.ref(P_APPEALS + '/' + todayKey()).get()
       ]);
-      // Apply complete authoritative snapshots; local-only employee and attendance state must not survive refresh.
       applyEmployeeDirectorySnapshot(empSnap.exists() ? empSnap.val() : {});
-      applyTodayAttendanceSnapshot(attendanceSnap.exists() ? attendanceSnap.val() : {});
       if (logsSnap.exists()) logs = toArr(logsSnap.val());
       if (appealSnap.exists()) serverLegacyAppeals = toArr(appealSnap.val()).filter(a => !a.uid);
       appeals = [...serverEmployeeRequests, ...serverLegacyAppeals].sort((a,b) => safeNumber(b.ts,0)-safeNumber(a.ts,0));
