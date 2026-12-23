@@ -111,7 +111,6 @@ textarea { min-height:88px; }
 #sp-more-sheet button { min-height:52px; border:1px solid var(--sp-line); border-radius:12px; font-size:13px; font-weight:700; color:var(--sp-ink); background:#f8fafc; }
 body[data-soppulse-role="employee"] #btn-auth-toggle,
 body[data-soppulse-role="employee"] #btn-header-share,
-body[data-soppulse-role="guest"] #btn-header-share { display:none !important; }
 body[data-soppulse-mode="requests"] #panel-employee-att > div:nth-child(2) > :not([data-emp-sec~="requests"]):not(#emp-history-link) { display:none !important; }
 body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not([data-emp-sec~="profile"]):not(#emp-history-link):not(#emp-workforce-link) { display:none !important; }
 #panel-inbox > #inbox-queues > #spv-approval-queue,
@@ -1218,7 +1217,7 @@ body.sp-has-nav #panel-analytics #report-team-ledger-status{color:#52647a!import
 }
 #login-modal #login-submit-btn{color:#ffffff!important}
 
-/* SOPPulse contrast repair — employee attendance, exports and auth cancel labels. */
+/* SOPPulse contrast repair — employee profile, exports and auth labels. */
 /* Employee workspace: bright, readable content surface with a clear navy header. */
 body.sp-has-nav #panel-employee-att{
   background:#f3f7fc!important;color:#17243a!important;border:1px solid #d5e0ed!important;
@@ -1328,7 +1327,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8){
 }
 
 
-/* SOPPulse contrast correction v13.4 — exact employee, attendance, CSV and auth surfaces. */
+/* SOPPulse contrast correction v13.4 — employee profile, CSV and auth surfaces. */
 /* Employee sign-in and registration panels. */
 html body.sp-has-nav #emp-gate{
   background:radial-gradient(ellipse at 15% 0%,rgba(59,130,246,.28),transparent 42%),linear-gradient(145deg,#101d35,#1b3558 58%,#13243e)!important;
@@ -2547,7 +2546,7 @@ function enterAsSpv() {
   userRole = null; isSpvUnlocked = false; pendingSpvMode = 'spv';
   $('emp-gate')?.classList.add('hidden');
   showRoleLanding(false);
-  document.body.classList.remove('guest-only');
+  
   requestSpvLogin('spv');
 }
 
@@ -2563,7 +2562,8 @@ function enterAsAdmin() {
 
 function detectRole() {
   const params = new URLSearchParams(location.search);
-  const role = params.get('role');
+  const requestedRole = params.get('role');
+  const role = requestedRole === 'guest' ? 'employee' : requestedRole;
   if (role === 'spv' || role === 'admin') {
     params.delete('role');
     try { const clean = new URL(location.href); clean.search = params.toString(); history.replaceState({}, '', clean); } catch(_) {}
@@ -2572,7 +2572,6 @@ function detectRole() {
   let authenticated = false;
   try { authenticated = sessionStorage.getItem(LS_SPV_AUTH) === 'true'; } catch(_) {}
 
-  if (role === 'guest') { params.set('role','employee'); }
   if (role === 'employee' || role === 'karyawan') {
     userRole = 'employee'; currentMode = 'employee'; showRoleLanding(false);
     $('emp-gate')?.classList.remove('hidden');
@@ -2696,13 +2695,11 @@ const ADMIN_NAV_TARGETS = {'admin-dashboard':'analytics','admin-users':'admin-us
 function setMode(mode) {
   if (mode === 'split') mode = 'spv';
   const employeeModes = ['leaderboard','employee','monthly','performance','requests','profile'];
-  const guestModes = ['leaderboard'];
-  const adminMode = Object.prototype.hasOwnProperty.call(ADMIN_NAV_TARGETS,mode);
+    const adminMode = Object.prototype.hasOwnProperty.call(ADMIN_NAV_TARGETS,mode);
   if (adminMode && !(userRole === 'spv' && isSpvUnlocked && isAdminRole())) {
     showToast('Menu Admin memerlukan sesi Admin Firebase yang terverifikasi.','warning'); return;
   }
-  if (userRole === 'guest' && !guestModes.includes(mode)) { showToast('Mode pengunjung hanya dapat melihat leaderboard demo.', 'info'); return; }
-  if (userRole === 'employee' && !employeeModes.includes(mode)) { requestSpvLogin(mode); return; }
+    if (userRole === 'employee' && !employeeModes.includes(mode)) { requestSpvLogin(mode); return; }
   if (mode === 'admin-settings' && !(userRole === 'spv' && isSpvUnlocked && isAdminRole())) { requestSpvLogin(mode); return; }
   spViewOverride = adminMode ? mode : '';
   currentMode = adminMode ? ADMIN_NAV_TARGETS[mode] : mode;
@@ -2725,21 +2722,7 @@ function applyRoleUI() {
   const nav = $('spv-main-nav'), banner = $('employee-readonly-banner'), badge = $('role-badge-container'), preview = $('btn-open-employee-preview');
   if (!nav) return;
   if (!userRole) { nav.classList.add('hidden'); banner?.classList.add('hidden'); preview?.classList.add('hidden'); if (badge) badge.innerHTML = ''; return; }
-  if (userRole === 'guest') {
-    nav.classList.add('hidden'); banner?.classList.add('hidden'); preview?.classList.add('hidden');
-    if (badge) badge.innerHTML = '<span class="px-2 py-1 rounded-xl text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">🟡 Pengunjung</span>';
-  } else if (userRole === 'employee') {
-    nav.classList.add('hidden'); banner?.classList.remove('hidden'); preview?.classList.add('hidden');
-    if (badge) badge.innerHTML = '<span class="px-2 py-1 rounded-xl text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30">👤 Karyawan</span>';
-  } else {
-    nav.classList.remove('hidden'); banner?.classList.add('hidden'); preview?.classList.remove('hidden');
-    if (badge) badge.innerHTML = adminDirectSession
-      ? '<span class="px-2 py-1 rounded-xl text-[10px] font-bold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30">⚙️ Admin</span>'
-      : '<span class="px-2 py-1 rounded-xl text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">🛡️ SPV' +
-      (spvName ? ': ' + escapeHtml(spvName) : '') + '</span>' +
-      (!isAdminSession ? '<span title="' + escapeHtml(authReason || 'Belum login admin Firebase') + '" class="px-2 py-1 rounded-xl text-[10px] font-bold bg-rose-500/20 text-rose-200 border border-rose-400/30">READ-ONLY</span>' : '');
-  }
-  buildRoleNav();
+    buildRoleNav();
 }
 
 function applyLayoutMode() {
@@ -2747,9 +2730,9 @@ function applyLayoutMode() {
   if (!grid || !lb || !spv || !ana || !mon || !ros || !emp || !perf) return;
   if (!userRole) { [lb, spv, ana, mon, ros, emp, perf, admin, security, access, users, inbox].filter(Boolean).forEach(p => p.classList.add('hidden')); return; }
   const SELF_MODES = ['employee','leaderboard','monthly','performance','requests','profile'];
-  const isSelf = (userRole === 'employee' || userRole === 'guest');
+  const isSelf = userRole === 'employee';
   const rawMode = spViewOverride === 'admin-security' ? 'admin-security' : (currentMode || 'leaderboard');
-  const mode = userRole === 'guest' ? 'leaderboard'
+  const mode = userRole === 'employee' ? 'employee'
     : isSelf ? (SELF_MODES.includes(rawMode) ? rawMode : 'leaderboard')
     : rawMode; 
   document.body.dataset.soppulseMode = rawMode;
@@ -4122,7 +4105,7 @@ async function maybeRolloverDay() {
 function monthAggregate(mon) {
   // Local synthetic/demo month data is permitted only in read-only guest mode.
   // Monthly rankings use committed server Ledger snapshots; attendance is not a scoring condition.
-  const legacy = userRole === 'guest' ? lsGet(LS_MONTH(mon), {}) : {};
+  const legacy = {};
   const aggregate = {};
   const archivedMonth=monthlyArchives&&monthlyArchives[mon]&&monthlyArchives[mon].schemaVersion===2&&monthlyArchives[mon].source==='server_daily_snapshots'?monthlyArchives[mon]:null;
   empList().forEach(emp => {
@@ -5830,7 +5813,7 @@ async function doLogin() {
     if (!isSpvLogin && r.ok && isAdminSession && adminDirectSession && authRole === 'admin') {
       isSpvUnlocked = true; userRole = 'spv'; spvName = 'Admin';
       currentMode = 'analytics'; spViewOverride = 'admin-dashboard';
-      document.body.classList.remove('guest-only'); $('guest-app')?.classList.add('hidden'); $('emp-gate')?.classList.add('hidden');
+      document.body.classList.remove('guest-only'); $('emp-gate')?.classList.add('hidden');
       safeRoleUrl('admin'); showRoleLanding(false); renderApp(); closeLoginModal(false);
       showToast('Login Admin berhasil. Dashboard siap dibuka.', 'success');
       return;
@@ -6026,7 +6009,7 @@ function performanceEvent(type, title, detail, ts, extra='') {
 }
 function renderPerformanceTimeline() {
   const panel=$('panel-performance'); if(!panel)return;
-  const selfMode=userRole==='employee'||userRole==='guest';
+  const selfMode=userRole==='employee';
   const emp=selfMode ? (selfEmpId?findEmp(selfEmpId):null) : getSelectedEmployee();
   const picker=$('performance-employee-picker');
   if(picker){
