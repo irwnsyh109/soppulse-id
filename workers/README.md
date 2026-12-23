@@ -113,7 +113,7 @@ The Admin settings panel exposes a guarded **Reset seluruh penilaian ke 0** acti
 The migration:
 - Sets each employee's compatibility score fields and the four Individual Audit aspects to zero.
 - Clears old employee point logs, old assessment histories/findings, old monthly score archives, legacy scoring log rows, and the old Firebase Ledger projection.
-- Resets each existing daily snapshot's \`netScore\` to zero **while retaining its date, attendance status, \`countedDay\`, schema version, and other attendance metadata**.
+- Resets each existing daily snapshot's \`netScore\` to zero **while retaining its date, source date, `countedDay`, schema version, and source metadata**.
 - Preserves employee accounts/profiles, authentication identifiers, requests, and non-scoring operational data.
 - Deletes all pre-reset pending as well as committed Pop Quiz and Individual Audit history so no old assessment can be replayed after the zero reset.
 - Clears the Durable Object's old balances/events/outbox and fences old leases. New Ledger commits are locked while the migration is in progress. The Admin route finalizes the reset only after Firebase cleanup completes. A completed reset cannot be repeated against post-reset transactions.
