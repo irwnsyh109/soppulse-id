@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 
 const workflow = readFileSync('.github/workflows/deploy-production-workers.yml', 'utf8');
 
@@ -40,3 +40,7 @@ assert.match(workflow, /SPV_AUTH_URL="https:\/\/soppulse-spv-auth\.\$CF_WORKERS_
 assert.match(workflow, /LEDGER_PROJECTOR_URL="https:\/\/soppulse-ledger-projector\.\$CF_WORKERS_SUBDOMAIN\.workers\.dev"/);
 assert.match(workflow, /echo "SPV_AUTH_URL=\$SPV_AUTH_URL" >> "\$GITHUB_ENV"/);
 assert.match(workflow, /echo "LEDGER_PROJECTOR_URL=\$LEDGER_PROJECTOR_URL" >> "\$GITHUB_ENV"/);
+assert.equal(existsSync('.github/workflows/deploy-spv-auth.yml'), false, 'legacy unguarded SPV deployment workflow must remain retired');
+const rolloverConfig = readFileSync('wrangler.toml', 'utf8');
+assert.match(rolloverConfig, /name = "soppulse-daily-rollover"/);
+assert.match(rolloverConfig, /crons = \["0 17 \\* \\* \\*", "10 17 \\* \\* \\*"\]/);
