@@ -44,4 +44,3 @@ assert.match(workflow, /echo "LEDGER_PROJECTOR_URL=\$LEDGER_PROJECTOR_URL" >> "\
 assert.equal(existsSync('.github/workflows/deploy-spv-auth.yml'), false, 'legacy unguarded SPV deployment workflow must remain retired');
 const rolloverConfig = readFileSync('wrangler.toml', 'utf8');
 assert.ok(rolloverConfig.includes('crons = ["0 17 * * *", "10 17 * * *"]'), 'daily rollover must retain its two WIB-aligned retry triggers');
-assert.match(rolloverConfig, /crons = \["0 17 \\* \\* \\*", "10 17 \\* \\* \\*"\]/);
