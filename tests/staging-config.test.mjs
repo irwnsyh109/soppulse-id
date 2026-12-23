@@ -30,7 +30,7 @@ assert.match(workflow,/soppulse-spv-auth-staging/);
 assert.match(workflow,/soppulse-ledger-projector-staging/);
 assert.match(workflow,/STAGING_FIREBASE_PROJECT_ID/);
 assert.match(workflow,/STAGING_FIREBASE_DATABASE_URL/);
-assert.match(workflow,/STAGING_FIREBASE_SERVICE_ACCOUNT_JSON/);
+assert.match(workflow,/STAGING_FIREBASE_SERVICE_ACCOUNT_JSON/);\nassert.doesNotMatch(workflow,/ATTENDANCE_SERVICE_ACCOUNT|FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON/);
 assert.match(workflow,/STAGING_FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON/);
 assert.match(workflow,/secret put FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON/);
 assert.match(workflow,/ATTENDANCE_SERVICE_ACCOUNT/);
