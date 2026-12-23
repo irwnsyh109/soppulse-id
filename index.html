@@ -5057,6 +5057,7 @@ async function openShareEmployeeModal() {
   const status=$('employee-qr-status'); if(status)status.textContent='QR ini hanya berisi tautan Sign Up / Log In karyawan.';
 }
 function closeShareEmployeeModal() { $('share-employee-modal')?.classList.add('hidden'); $('share-employee-modal')?.classList.remove('flex'); }
+function copyEmployeeLink() { copyText(buildEmployeeShareUrl(), 'Link karyawan disalin.'); }
 function copySpvLink() {
   const u = new URL(location.href); u.search = ''; u.searchParams.set('role', 'spv');
   copyText(u.toString(), 'Link SPV disalin.');
