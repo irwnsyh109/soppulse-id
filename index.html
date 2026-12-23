@@ -1585,7 +1585,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
         <div class="p-3 rounded-2xl bg-white border border-slate-200"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pengunjung hari ini</p><p id="guest-stat-count" class="text-2xl font-black text-slate-900">0</p></div>
         <div class="p-3 rounded-2xl bg-white border border-slate-200"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Posisimu</p><p id="guest-stat-me" class="text-lg font-black text-indigo-700">Belum absen</p></div>
       </div>
-      <button id="guest-checkin-btn" type="button" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow">⏱️ Absen (+100)</button>
+  
       <div id="guest-leaderboard" class="space-y-2"></div>
     </div>
   </div>
@@ -2448,18 +2448,14 @@ function getRules() {
 }
 function scoreBreakdown(emp) {
   const effectiveDate = snapshotDateOverride || todayKey();
-  const checkedInToday = !!todayAttendanceByEmp[emp.id] && emp.scoreDate === effectiveDate && (meta.date === todayKey() || snapshotDateOverride === meta.date);
-  const status = checkedInToday ? 'present' : 'off';
-  const absent = false;
-  const excused = !checkedInToday;
-  const inactive = !checkedInToday;
-  const base = 0;
+  const checkedInToday = true;
+  const status = 'active';
+  const absent = false, excused = false, inactive = false, base = 0;
   const c = defaultChecks(emp.checks);
-  // Daily score is projected only from a committed server Ledger event.
   const ledgerScoreDate=String(emp.ledgerScoreDate||'');
   const delta=ledgerScoreDate===effectiveDate?safeNumber(emp.ledgerDailyScore,0):0;
   const raw=delta;
-  return {base,delta,raw,score:raw,checks:c,areaDelta:0,improvementDelta:0,individualDelta:0,absent,excused,status,checkedInToday};
+  return {base,delta,raw,score:raw,checks:c,areaDelta:0,improvementDelta:0,individualDelta:0,absent,excused,inactive,status,checkedInToday};
 }
 
 function syncEmp(emp) {
@@ -5123,7 +5119,7 @@ function initGuestMode() {
   guestState.guestId = 'guest-' + token.slice(0, 8);
   gate.classList.add('hidden'); content.classList.remove('hidden');
   renderGuestView();
-  $('guest-checkin-btn')?.addEventListener('click', guestCheckIn, { once: true });
+
 }
 function guestLogKey() { return LS_GUEST_LOG + todayKey(); }
 function renderGuestView() {
