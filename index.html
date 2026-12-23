@@ -4149,7 +4149,7 @@ function renderLeaderboard() {
       return `<tr class="hover:bg-slate-50 cursor-pointer" onclick="openEmployeeModal('${e.id}')">
         <td class="py-2 px-3 font-black text-slate-700">${medal}</td>
         <td class="py-2 px-2"><div class="font-semibold truncate">${escapeHtml(e.name)}</div><div class="text-[10px] text-slate-500">${e.id} • ${escapeHtml(e.division)}</div></td>
-        <td class="py-2 px-2 hidden md:table-cell text-[11px] text-slate-500">${b.excused ? attLabel(e.attendanceStatus) : (b.base + (b.delta>=0?'+':'') + b.delta)}</td>
+        <td class="py-2 px-2 hidden md:table-cell text-[11px] text-slate-500">${b.base + (b.delta>=0?'+':'') + b.delta}</td>
         <td class="py-2 px-3 text-right font-black text-indigo-700">${b.excused ? '—' : b.score}</td>
       </tr>`;
     }).join('');
@@ -4641,7 +4641,6 @@ function openClaimsList() {
 function openPointCorrection() {
   const e = getSelectedEmployee(); if (!e) return;
   if (!isSpvUnlocked) return;
-  if (!scoreBreakdown(e).checkedInToday) { showToast('Check-in belum tersinkron dengan tanggal poin WIB hari ini. Penilaian dikunci.', 'warning'); return; }
   const box = $('modal-content'); if (!box) return;
   box.innerHTML = `<div class="flex justify-between items-start gap-2 mb-3">
     <h3 class="text-lg font-extrabold">✏️ Koreksi Poin — ${escapeHtml(e.name)}</h3>
@@ -5062,8 +5061,6 @@ function renderSelfCard() {
     <div class="min-w-0">
       <p class="text-[11px] font-bold text-sky-700">${e.id} • ${escapeHtml(e.division)}</p>
       <h3 class="text-base font-extrabold text-slate-900 truncate">${escapeHtml(e.name)}</h3>
-      <p class="text-[11px] text-slate-600">Kehadiran: ${todayAttendanceByEmp[e.id] ? 'Check-in terverifikasi' : 'Belum check-in'}</p>
-      <p class="text-[11px] text-slate-600">Waktu masuk: ${todayAttendanceByEmp[e.id] ? (e.checkIn || '—') : '—'}</p>
     </div>
     <div class="text-right bg-white rounded-xl p-2 border border-sky-200 shrink-0">
       <span class="block text-[10px] text-slate-400">SKOR</span>
@@ -5100,16 +5097,6 @@ function renderGuestView() {
     </div>`).join('') : '<p class="text-xs text-slate-400">Belum ada pengunjung absen hari ini.</p>';
   }
 }
-function guestCheckIn() {
-  if (!guestState.verified) return;
-  const log = lsGet(guestLogKey(), {});
-  if (log[guestState.guestId]) { showToast('Kamu sudah absen hari ini.', 'info'); return; }
-  log[guestState.guestId] = (log[guestState.guestId] || 0) + 100;
-  lsSet(guestLogKey(), log);
-  renderGuestView();
-  showToast('Absen tercatat. +100 poin!', 'success');
-}
-
 /* ---------- QR modals ---------- */
 let employeeQrToken = '';
 function makeEmployeeQrToken() {
@@ -6420,7 +6407,7 @@ Object.assign(window, {
 /* SOPPulse v18: Operational History (read-only, role-scoped) */
 (function(){
 'use strict';
-const ROOT='soppulse_v11', ATT='soppulse_attendance_v11', MEMBERS='soppulse_members_v11', REQUESTS='soppulse_employee_requests_v11', EMP='soppulse_v11/employees';
+const ROOT='soppulse_v11', MEMBERS='soppulse_members_v11', REQUESTS='soppulse_employee_requests_v11', EMP='soppulse_v11/employees';
 const $=id=>document.getElementById(id);
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateKey=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
