@@ -210,6 +210,19 @@ export default {
       }});
     }
     if (origin && origin !== allowedOrigin) return json({ok:false,error:'Origin not allowed'},403);
+    // Firebase Web configuration is public client configuration, never a service-account secret.
+    // This endpoint lets a first-time employee device connect without opening/scanning an SPV QR.
+    if (url.pathname === '/api/public/firebase-config') {
+      if (request.method !== 'GET') return json({ok:false,error:'Method not allowed'},405,origin || allowedOrigin);
+      const apiKey = String(env.FIREBASE_API_KEY || '').trim();
+      const projectId = String(env.FIREBASE_PROJECT_ID || '').trim();
+      const databaseURL = String(env.FIREBASE_DATABASE_URL || '').trim();
+      let parsedDatabase;
+      try { parsedDatabase = new URL(databaseURL); } catch (_) { return json({ok:false,error:'Firebase Database URL is not configured'},503,origin || allowedOrigin); }
+      const validDatabase = parsedDatabase.protocol === 'https:' && !parsedDatabase.username && !parsedDatabase.password && !parsedDatabase.search && !parsedDatabase.hash && parsedDatabase.pathname === '/' && (parsedDatabase.hostname.toLowerCase().endsWith('.firebaseio.com') || parsedDatabase.hostname.toLowerCase().endsWith('.firebasedatabase.app'));
+      if (!apiKey || !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(projectId) || !validDatabase) return json({ok:false,error:'Firebase public configuration is incomplete or invalid'},503,origin || allowedOrigin);
+      return json({ok:true,config:{apiKey,projectId,databaseURL:parsedDatabase.origin,storageBucket:String(env.FIREBASE_STORAGE_BUCKET || '')}},200,origin || allowedOrigin);
+    }
     const projectorRoutes=new Map([
       ['/internal/ledger/outbox/read','outbox-read'],
       ['/internal/ledger/outbox/ack','outbox-ack'],
