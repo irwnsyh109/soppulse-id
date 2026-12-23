@@ -1692,7 +1692,6 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
 <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-5">
   <div id="toast-container" class="fixed bottom-5 right-3 sm:right-5 z-[200] flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-24px)]"></div>
   <div id="view-switch" class="mb-3 sm:mb-4 flex flex-wrap items-center gap-2">
-    <button type="button" id="vs-att" onclick="setView('att')" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold border">📱 Absensi Saya</button>
     <button type="button" id="vs-daily" onclick="setView('daily')" class="px-3 py-1.5 rounded-xl text-xs font-bold border">📆 Harian</button>
     <button type="button" id="vs-monthly" onclick="setView('monthly')" class="px-3 py-1.5 rounded-xl text-xs font-bold border">🗓️ Bulanan</button>
   </div>
@@ -1890,7 +1889,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
     <!-- ROSTER -->
     <section id="panel-roster" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       <div class="p-3 sm:p-5 border-b border-slate-200">
-        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">👥 Karyawan & Absensi Hari Ini</h2>
+        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">👥 Daftar Karyawan</h2>
         <p class="text-[11px] text-slate-500 mt-0.5">Kelola dan buka detail profil karyawan.</p>
         <div id="roster-summary" class="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-bold"></div>
       </div>
@@ -1898,7 +1897,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
         <input type="text" id="roster-search" oninput="renderRoster()" placeholder="Cari..." class="px-3 py-1.5 text-xs rounded-xl border border-slate-300 outline-none flex-1 sm:flex-none sm:w-40" />
         <select id="roster-dept" onchange="renderRoster()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white outline-none"><option value="ALL">Semua Divisi</option><option>Kasir</option><option>Display</option><option>Gudang</option><option>Admin</option><option>Layanan</option></select>
         <select id="roster-status-filter" onchange="renderRoster()" class="px-2 py-1.5 text-xs rounded-xl border border-slate-300 bg-white outline-none">
-          <option value="ALL">Semua Karyawan</option><option value="unchecked">Belum check-in</option><option value="present">Sudah check-in</option>
+          <option value="ALL">Semua Karyawan</option>
         </select>
       </div>
       <div class="overflow-x-auto max-h-[480px] overflow-y-auto custom-scroll">
@@ -2103,7 +2102,6 @@ const P_ADMINS = 'soppulse_admins';
 const P_PENDING = 'soppulse_pending_v11';
 const P_MEMBERS = 'soppulse_members_v11';
 const P_EMP_QR = 'soppulse_employee_qr/current';
-const P_ATTENDANCE = 'soppulse_attendance_v11';
 const P_EMP_REQUESTS = 'soppulse_employee_requests_v11';
 const P_ANNOUNCEMENTS = 'soppulse_announcements_v1';
 const P_NOTIFICATIONS = 'soppulse_notifications_v1';
@@ -2114,8 +2112,6 @@ const EMP_EMAIL_DOMAIN = 'karyawan.soppulse.app';
 const LB_PER_PAGE = 20;
 const MONTHLY_PER_PAGE = 20;
 const DEPARTMENTS = ['Kasir','Display','Gudang','Admin','Layanan'];
-const ATT_STATUS = ['present','permit','leave','sick','absent','off'];
-const ATT_LABEL = { present:'Hadir', permit:'Izin', leave:'Cuti', sick:'Sakit', absent:'Alpa', off:'Libur' };
 
 const ADMIN_COND = "root.child('soppulse_admins').child(auth.uid).val() === true";
 const SPV_COND = "root.child('soppulse_spv_uids').child(auth.uid).val() === true";
@@ -2251,8 +2247,6 @@ const todayKey = () => { const p=wibParts(); return p.year+'-'+p.month+'-'+p.day
 const thisMonth = () => todayKey().slice(0,7);
 const escapeHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeNumber = (v, f=0) => Number.isFinite(Number(v)) ? Number(v) : f;
-const normStatus = v => ATT_STATUS.includes(v) ? v : 'present';
-const attLabel = v => ATT_LABEL[normStatus(v)];
 const toMin = t => { const m=/^(\d{1,2}):(\d{2})$/.exec(String(t||'')); if(!m) return null; const h=Number(m[1]), mi=Number(m[2]); return (h>23||mi>59)?null:h*60+mi; };
 const uid = p => (p||'ID')+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
 
@@ -2274,7 +2268,6 @@ function lsSet(key, val) { try { localStorage.setItem(key, JSON.stringify(val));
 /* ---------- state ---------- */
 let meta = { isClosed:false, date:todayKey(), lastUpdated:Date.now() };
 let employees = {};
-let todayAttendanceByEmp = {};
 let rolloverBusy = false, rolloverTimerStarted = false, snapshotDateOverride = '', lastMetaDateSeen = '';
 let logs = [];
 let teamLedgerReports = null, teamLedgerReportsLoading = false, teamLedgerReportsError = '', teamLedgerReportsLoadedAt = 0;
@@ -2475,8 +2468,6 @@ function syncEmp(emp) {
   emp.checks.quizDraftFailCount = 0;
   emp.checks.quizQuestion = '';
   emp.checks.quizLocked = emp.checks.quizSessions.some(row => row?.ledgerStatus === 'pending');
-  emp.attendanceStatus = normStatus(emp.attendanceStatus);
-  emp.checkIn = toMin(emp.checkIn) !== null ? String(emp.checkIn) : '';
   emp.scoreDate = /^\d{4}-\d{2}-\d{2}$/.test(String(emp.scoreDate || '')) ? String(emp.scoreDate) : '';
   delete emp.checkOut; delete emp.shift; delete emp.lateWaivedOn;
   // Compatibility fields mirror the server-projected daily Ledger value only.
@@ -2496,7 +2487,6 @@ function syncEmp(emp) {
 
 function activeScore(emp) {
   const b = scoreBreakdown(emp);
-  if (!b.checkedInToday) return 0;
   return (meta.isClosed || emp.isClosed) ? safeNumber(emp.closingScore, b.score) : b.score;
 }
 
@@ -2849,8 +2839,7 @@ function setMode(mode) {
   renderApp();
 }
 function setView(v) {
-  if (v === 'att') setMode('employee');
-  else if (v === 'monthly') setMode('monthly');
+  if (v === 'monthly') setMode('monthly');
   else setMode('leaderboard');
 }
 function openEmployeeTabDemo() {
@@ -4193,12 +4182,12 @@ function renderPodium() {
 /* ---------- employee modal ---------- */
 function openEmployeeModal(id) {
   const emp = findEmp(id); if (!emp) return;
-  const b = scoreBreakdown(emp), checked = !!todayAttendanceByEmp[id];
+  const b = scoreBreakdown(emp);
   const box = $('modal-content'); if (!box) return;
   const canEdit=isAdminRole()&&userRole==='spv'&&isSpvUnlocked&&!!spvLease;
   box.innerHTML = '<div class="flex items-start justify-between gap-2 mb-3"><div class="min-w-0"><p class="text-[11px] font-bold text-indigo-700">' + escapeHtml(emp.id) + ' • ' + escapeHtml(emp.division) + '</p><h3 class="text-lg font-extrabold text-slate-900 truncate">' + escapeHtml(emp.name) + '</h3></div><button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 font-bold shrink-0">✕</button></div>' +
     '<div class="grid grid-cols-3 gap-2 text-center mb-3"><div class="p-2 rounded-xl bg-slate-50 border"><p class="text-[10px] text-slate-500">Dasar</p><p class="text-base font-black">' + b.base + '</p></div><div class="p-2 rounded-xl bg-slate-50 border"><p class="text-[10px] text-slate-500">Delta</p><p class="text-base font-black ' + (b.delta>=0?'text-emerald-600':'text-rose-600') + '">' + (b.delta>=0?'+':'') + b.delta + '</p></div><div class="p-2 rounded-xl bg-indigo-50 border border-indigo-200"><p class="text-[10px] text-indigo-700">Skor</p><p class="text-base font-black text-indigo-700">' + (checked?b.score:'—') + '</p></div></div>' +
-    '<div class="space-y-1 text-[11px] text-slate-600"><p>Kehadiran: <b>' + (checked?'Check-in terverifikasi':'Belum check-in') + '</b></p><p>Waktu check-in: <b>' + (checked?escapeHtml(emp.checkIn || '—'):'—') + '</b></p><p>Area kotor: <b>' + b.checks.dirtyCount + '</b> • Quiz ✓: <b>' + b.checks.quizPassCount + '</b> • Quiz ✗: <b>' + b.checks.quizFailCount + '</b></p></div>' +
+    '<div class="space-y-1 text-[11px] text-slate-600"><p>Area kotor: <b>' + b.checks.dirtyCount + '</b> • Quiz ✓: <b>' + b.checks.quizPassCount + '</b> • Quiz ✗: <b>' + b.checks.quizFailCount + '</b></p></div>' +
     (canEdit?'<div class="mt-4 pt-3 border-t border-slate-200 space-y-2"><p class="text-xs font-extrabold text-slate-800">Edit profil dasar</p><label class="block text-[11px] font-bold text-slate-600">Nama<input id="employee-profile-name" maxlength="60" value="' + escapeHtml(emp.name||'') + '" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></label><label class="block text-[11px] font-bold text-slate-600">Divisi<input id="employee-profile-division" maxlength="80" value="' + escapeHtml(emp.division||'') + '" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></label><p class="text-[10px] text-slate-500">Perubahan profil tidak mengubah saldo, riwayat audit, penilaian, atau absensi.</p><button id="employee-profile-save" onclick="saveEmployeeProfile(\'' + escapeHtml(emp.id) + '\')" class="w-full px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Simpan profil</button></div>':'') +
     '<div class="mt-3 flex justify-end"><button onclick="closeEmployeeModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Tutup</button></div>';
   $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
@@ -6268,9 +6257,6 @@ function renderPerformanceTimeline() {
   const summary=$('performance-summary'), eventsBox=$('performance-events'), scoreBox=$('performance-score-summary');
   if(!emp){ if(summary)summary.innerHTML='<p class="col-span-full text-xs text-slate-500">Belum ada data karyawan untuk ditampilkan.</p>'; if(eventsBox)eventsBox.innerHTML=''; if(scoreBox)scoreBox.innerHTML='—'; return; }
   const b=scoreBreakdown(emp), checks=defaultChecks(emp.checks), list=[];
-  const attendance=emp.history||emp.attendanceHistory||[];
-  if(Array.isArray(attendance)) attendance.forEach(h=>{const ts=Number(h.ts||h.timestamp||h.dateTs)||0;const status=h.status||h.attendanceStatus||'Riwayat';list.push(performanceEvent('attendance','Riwayat kehadiran',`${attLabel(normStatus(status))} • Masuk ${h.checkIn||h.in||'—'}`,ts)); if(h.score!=null)list.push(performanceEvent('score','Skor harian',`Skor tercatat: ${h.score}`,ts));});
-  if(todayAttendanceByEmp[emp.id]) list.push(performanceEvent('attendance','Check-in QR SPV',`Masuk ${emp.checkIn||'—'}`,Date.now()));
   // Rekap bulanan memakai snapshot harian terverifikasi dan arsip server; tidak menghitung rata-rata per sesi.
   for(let i=0;i<12;i++){const p=wibParts();const d=new Date(Date.UTC(Number(p.year),Number(p.month)-1-i,1));const mon=d.toISOString().slice(0,7);const snap=monthAggregate(mon)?.[emp.id];if(snap)list.push(performanceEvent('score','Skor bulanan '+mon,`Total bersih ${Number(snap.net||0)} poin • ${Number(snap.days||0)} hari tercatat`,new Date(mon+'-28T12:00:00Z').getTime()));}
   const pointRows=emp.pointlog||emp.pointLog||[];
@@ -6285,7 +6271,7 @@ function renderPerformanceTimeline() {
   const filter=$('performance-filter')?.value||'all';const filtered=list.filter(x=>filter==='all'||x.type===filter).sort((a,b)=>b.ts-a.ts);
   if(summary)summary.innerHTML=[['Skor saat ini',b.excused?'—':b.score,'text-indigo-700'],['Status', 'Aktif','text-emerald-700'],['Poin bersih hari ini',b.excused?'0':b.score,'text-amber-700'],['Pengajuan',appeals.filter(a=>String(a.empId)===String(emp.id)).length,'text-sky-700']].map(([t,v,c])=>`<div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><p class="text-[10px] text-slate-500">${t}</p><p class="text-lg font-extrabold ${c} mt-1">${v}</p></div>`).join('');
   if(scoreBox)scoreBox.innerHTML=`<div class="flex justify-between"><span class="text-slate-500">Skor dasar</span><b>${b.base}</b></div><div class="flex justify-between"><span class="text-slate-500">Perubahan total</span><b class="${b.delta>=0?'text-emerald-700':'text-rose-700'}">${b.delta>0?'+':''}${b.delta}</b></div><div class="flex justify-between"><span class="text-slate-500">Audit area</span><b>${b.areaDelta>0?'+':''}${b.areaDelta}</b></div><div class="flex justify-between"><span class="text-slate-500">Audit individu</span><b>${b.individualDelta>0?'+':''}${b.individualDelta}</b></div><div class="pt-2 border-t border-slate-200 flex justify-between font-extrabold"><span>Skor akhir</span><span class="text-indigo-700">${b.excused?'—':b.score}</span></div><p class="text-[10px] text-slate-500">Skor bulanan diambil dari arsip agregat leaderboard yang tersimpan. Skor harian ditampilkan jika catatannya tersedia di riwayat.</p>`;
-  if(eventsBox){eventsBox.innerHTML=filtered.length?filtered.map(x=>{const color=x.type==='attendance'?'bg-emerald-500':x.type==='request'?'bg-amber-500':x.type==='evaluation'?'bg-violet-500':'bg-indigo-500';const icon=x.type==='attendance'?'🕒':x.type==='request'?'📨':x.type==='evaluation'?'📝':'⭐';return `<article class="relative pl-8"><span class="absolute left-1 top-3 w-3 h-3 rounded-full ${color} ring-4 ring-white shadow"></span><div class="p-3 rounded-xl border border-slate-200 bg-white shadow-sm"><div class="flex flex-wrap justify-between gap-1"><b class="text-xs text-slate-900">${icon} ${escapeHtml(x.title)}</b><time class="text-[10px] text-slate-400">${performanceDate(x.ts)}</time></div><p class="text-[11px] text-slate-600 mt-1">${escapeHtml(x.detail)}</p></div></article>`}).join(''):'<div class="p-5 rounded-xl border border-dashed border-slate-300 text-center text-xs text-slate-500">Belum ada aktivitas pada filter ini.</div>';}
+  if(eventsBox){eventsBox.innerHTML=filtered.length?filtered.map(x=>{const color=x.type==='request'?'bg-amber-500':x.type==='evaluation'?'bg-violet-500':'bg-indigo-500';const icon=x.type==='request'?'📨':x.type==='evaluation'?'📝':'⭐';return `<article class="relative pl-8"><span class="absolute left-1 top-3 w-3 h-3 rounded-full ${color} ring-4 ring-white shadow"></span><div class="p-3 rounded-xl border border-slate-200 bg-white shadow-sm"><div class="flex flex-wrap justify-between gap-1"><b class="text-xs text-slate-900">${icon} ${escapeHtml(x.title)}</b><time class="text-[10px] text-slate-400">${performanceDate(x.ts)}</time></div><p class="text-[11px] text-slate-600 mt-1">${escapeHtml(x.detail)}</p></div></article>`}).join(''):'<div class="p-5 rounded-xl border border-dashed border-slate-300 text-center text-xs text-slate-500">Belum ada aktivitas pada filter ini.</div>';}
   const count=$('performance-event-count');if(count)count.textContent=`${filtered.length} aktivitas`;
   const note=$('performance-data-note');if(note)note.textContent='Sumber: data karyawan, riwayat lokal yang tersedia, log audit yang sedang dimuat, dan pengajuan yang tersedia. Log audit pada versi ini dimuat per hari berjalan; histori lintas hari memerlukan arsip harian/snapshot tersimpan.';
 }
