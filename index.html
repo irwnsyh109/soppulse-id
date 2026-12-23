@@ -6176,7 +6176,6 @@ if (syncChannel) {
 /* ---------- boot ---------- */
 function boot() {
   loadAll();
-  const params = new URLSearchParams(location.search);
   try { sessionStorage.removeItem(LS_SPV_AUTH); sessionStorage.removeItem(LS_ADMIN_AUTH); } catch(_) {}
   forgetAdminUid();
   detectRole();
