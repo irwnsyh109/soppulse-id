@@ -6549,7 +6549,7 @@ if (syncChannel) {
 
 /* ---------- boot ---------- */
 async function fetchPublicFirebaseConfig() {
-  const api = DEFAULT_SPV_AUTH_API_URL.replace(/\\/$/, '');
+  const api = DEFAULT_SPV_AUTH_API_URL.replace(/[/]$/, '');
   const response = await withTimeout(fetch(api + '/api/public/firebase-config', {method:'GET',headers:{accept:'application/json'}}), 12000);
   let data = {}; try { data = await response.json(); } catch (_) {}
   if (!response.ok || data.ok !== true || !data.config) throw new Error(data.error || 'Konfigurasi Firebase publik tidak dapat dimuat dari server.');
