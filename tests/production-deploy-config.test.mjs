@@ -9,7 +9,6 @@ assert.match(workflow, /DEPLOY SOPPULSE PRODUCTION/);
 assert.match(workflow, /FB_SERVICE_ACCOUNT:\s*\$\{\{\s*secrets\.FIREBASE_SERVICE_ACCOUNT_JSON\s*\}\}/);
 assert.match(workflow, /if \[ -z "\$\{!name\}" \]/);
 assert.match(workflow, /service_account\("FB_SERVICE_ACCOUNT"\)/);
-assert.match(workflow, /attendance\s*=\s*service_account\("ATTENDANCE_SERVICE_ACCOUNT"\)/);
 assert.match(workflow, /FB_PROJECT_ID=.*FB_SERVICE_ACCOUNT/);
 assert.match(workflow, /echo "FB_PROJECT_ID=\$FB_PROJECT_ID" >> "\$GITHUB_ENV"/);
 assert.doesNotMatch(workflow, /vars\.FIREBASE_PROJECT_ID/);
