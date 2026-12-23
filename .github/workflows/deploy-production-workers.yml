@@ -100,8 +100,6 @@ jobs:
           print("Production Ledger service-account structure and project binding verified.")
           PY
 
-      - name: Generate internal Ledger token          PY
-
       - name: Generate internal Ledger token
         run: |
           set -euo pipefail
@@ -115,7 +113,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: c1c62256815e842654c676db6f3ae4d8
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           PROJECTOR_TOKEN: ${{ env.PROJECTOR_TOKEN }}
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
         run: |
           set -euo pipefail
           printf '%s' "$FIREBASE_API_KEY" | npx wrangler secret put FIREBASE_API_KEY --config wrangler.spv-auth.toml
