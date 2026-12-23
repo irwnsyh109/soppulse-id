@@ -5630,7 +5630,13 @@ async function signInAdminWithEmail(email, pw) {
     await settleAuthFor(user);
     if (isAdminSession && ['admin','spv'].includes(authRole) && lastAuthUid === user.uid) return { ok: true, uid: user.uid, role:authRole };
     const reason = authReason || 'Akun ini tidak terverifikasi sebagai admin SPV.';
-    if (authPhase === 'not-admin') { try { await firebaseAuth.signOut(); } catch(_) {} await settleAuthFor(null); }
+    // Every failed privileged login must close its Firebase Auth session. In particular,
+    // a Worker/network failure must not leave a signed-in identity that makes retries
+    // short-circuit through settleAuthFor() with the previous failed auth state.
+    if (firebaseAuth?.currentUser && !firebaseAuth.currentUser.isAnonymous && !isEmpUser(firebaseAuth.currentUser)) {
+      try { await withTimeout(firebaseAuth.signOut(), 10000); await settleAuthFor(null); }
+      catch (signOutError) { console.warn('Privileged login cleanup failed:', signOutError); }
+    }
     return { ok: false, reason, code: authPhase };
   } finally {
     authBusy = false; authBusyKind = '';
