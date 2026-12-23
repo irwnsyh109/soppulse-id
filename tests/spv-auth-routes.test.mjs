@@ -197,10 +197,10 @@ try{
   const publicConfig=await worker.fetch(new Request('https://worker.example/api/public/firebase-config'),env);
   assert.equal(publicConfig.status,200,'fresh employee devices may fetch public Firebase client configuration');
   const publicConfigBody=await publicConfig.json();
-  assert.equal(publicConfigBody.apiKey,'test-api-key');
-  assert.equal(publicConfigBody.projectId,projectId);
-  assert.equal(publicConfigBody.databaseURL,env.FIREBASE_DATABASE_URL);
-  assert.equal(Object.hasOwn(publicConfigBody,'private_key'),false,'public config must never expose service-account private keys');
+  assert.equal(publicConfigBody.config.apiKey,'test-api-key');
+  assert.equal(publicConfigBody.config.projectId,projectId);
+  assert.equal(publicConfigBody.config.databaseURL,env.FIREBASE_DATABASE_URL);
+  assert.equal(Object.hasOwn(publicConfigBody.config,'private_key'),false,'public config must never expose service-account private keys');
 
   const retiredQrValidation=await worker.fetch(new Request('https://worker.example/api/employee/qr/validate',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({qrToken:'legacy-token'})}),env);
   assert.equal(retiredQrValidation.status,404,'tokenized employee QR validation route must be retired');
