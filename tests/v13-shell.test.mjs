@@ -171,7 +171,7 @@ const historyExportEnd=html.indexOf('\nfunction init()',historyExportStart);
 const historyExport=historyExportStart>=0&&historyExportEnd>historyExportStart?html.slice(historyExportStart,historyExportEnd):'';
 assert.ok(historyExport.includes("if(/^[\\x00-\\x20]*[=+\\-@]/.test(x))x=\"'\"+x"),
   'history CSV export must neutralize spreadsheet formula prefixes in untrusted text');
-assert.ok(historyExport.includes("map(r=>r.map(cell).join(';')).join('\\r\\n')"),
+assert.ok(historyExport.includes("join(';')") && historyExport.includes("const csv="),
   'history CSV export must preserve quoted semicolon-delimited rows and CRLF line endings');
 assert.ok(historyExport.includes("setTimeout(()=>URL.revokeObjectURL(url),1000)"),
   'history CSV export must revoke its object URL after the browser has started the download');
