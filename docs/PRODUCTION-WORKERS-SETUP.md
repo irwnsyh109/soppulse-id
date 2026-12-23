@@ -1,6 +1,6 @@
 # SOPPulse production Worker deployment preparation
 
-This workflow deploys the production SPV Auth and Ledger Projector Workers only after an explicit manual confirmation. It does **not** run the score reset or modify employee scoring data by itself.
+This workflow deploys the production SPV Auth, Ledger Projector, and daily rollover Workers only after an explicit manual confirmation. It does **not** run the score reset or modify employee scoring data by itself.
 
 ## Cloudflare setup (Free plan)
 
@@ -27,7 +27,7 @@ Add these environment secrets:
 - `FIREBASE_API_KEY`: production Firebase Web API key (not a service-account key).
 - `FIREBASE_SERVICE_ACCOUNT_JSON`: dedicated service-account JSON for the Ledger projector and daily rollover, with only required RTDB access.
 
-The workflow derives `FIREBASE_PROJECT_ID` from the Ledger service-account JSON and verifies its project binding. It also generates the internal Ledger token automatically; you do not need to create a GitHub secret for it. No separate attendance service account or attendance Worker endpoint is used.
+The workflow derives `FIREBASE_PROJECT_ID` from the Ledger service-account JSON and verifies its project binding. It also generates the internal Ledger token automatically; you do not need to create a GitHub secret for it. No separate attendance service account or attendance Worker endpoint is used. The same Firebase service account is installed as a secret on the daily rollover Worker.
 
 Never place service-account JSON, private keys, API tokens, or the projector token in repository files, issues, or chat. Do not send credentials to the assistant.
 
