@@ -14,6 +14,7 @@ assert.match(workflow, /FB_PROJECT_ID=.*FB_SERVICE_ACCOUNT/);
 assert.match(workflow, /echo "FB_PROJECT_ID=\$FB_PROJECT_ID" >> "\$GITHUB_ENV"/);
 assert.doesNotMatch(workflow, /vars\.FIREBASE_PROJECT_ID/);
 assert.match(workflow, /value\["project_id"\]\s*!=\s*project/);
+assert.match(workflow, /openssl", "pkey", "-in"/);
 assert.doesNotMatch(workflow, /ATTENDANCE_SERVICE_ACCOUNT|FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON|ATTENDANCE_WORKER_KEY/);
 assert.match(workflow, /Generate internal Ledger token/);
 assert.match(workflow, /openssl rand -hex 32/);
