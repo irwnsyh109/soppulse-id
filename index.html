@@ -4955,8 +4955,6 @@ async function submitEmployeeSignup() {
     if (!EMP_ID_RE.test(id)) { showToast('ID tidak valid (3–20 huruf/angka/-/_).', 'warning'); return; }
     if (pw.length < 6) { showToast('Password minimal 6 karakter.', 'warning'); return; }
     if (!firebaseAuth || !firebaseDb) { showToast('Firebase belum tersambung.', 'warning'); return; }
-    const qrCheck = await validateEmployeeQr();
-    if (!qrCheck.ok) { showToast(qrCheck.reason, 'warning'); await resolveEmployeeAccess(); return; }
     const cred = await firebaseAuth.createUserWithEmailAndPassword(emailFor(id), pw);
     const u = cred.user;
     try { await u.updateProfile({ displayName: name }); } catch(_) {}
