@@ -1377,7 +1377,7 @@ html body.sp-has-nav #emp-gate button[onclick="showEmpSignup(true)"]{
 html body.sp-has-nav #emp-gate button[onclick="showEmpSignup(false)"],
 html body.sp-has-nav #emp-gate button[onclick="showRoleLanding(true)"]{color:#fff!important}
 
-/* Karyawan & Absensi Hari Ini (SPV roster), plus employee self-service panel. */
+/* Daftar Karyawan (SPV roster), plus employee self-service panel. */
 html body.sp-has-nav #panel-roster,
 html body.sp-has-nav #panel-employee-att,
 html body.sp-has-nav #panel-monthly,
@@ -1596,7 +1596,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
   <div class="max-w-md mx-auto px-4 py-10">
     <div class="flex items-center gap-3 mb-6">
       <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center font-extrabold text-white shadow">SP</div>
-      <div><h1 class="text-xl font-black text-slate-900">Masuk Karyawan</h1><p class="text-xs text-slate-500">SOPPulse • absensi & leaderboard</p></div>
+      <div><h1 class="text-xl font-black text-slate-900">Masuk Karyawan</h1><p class="text-xs text-slate-500">SOPPulse • skor & evaluasi</p></div>
     </div>
     <div id="emp-gate-msg" class="p-4 rounded-2xl bg-white border border-slate-200 text-sm text-slate-600 text-center">Menghubungkan…</div>
     <div id="emp-gate-form" class="hidden mt-4 p-5 rounded-2xl bg-white border border-slate-200 space-y-3">
@@ -1891,7 +1891,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
     <section id="panel-roster" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       <div class="p-3 sm:p-5 border-b border-slate-200">
         <h2 class="text-base sm:text-lg font-extrabold text-slate-900">👥 Karyawan & Absensi Hari Ini</h2>
-        <p class="text-[11px] text-slate-500 mt-0.5">Pantau check-in karyawan melalui QR SPV.</p>
+        <p class="text-[11px] text-slate-500 mt-0.5">Kelola dan buka detail profil karyawan.</p>
         <div id="roster-summary" class="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-bold"></div>
       </div>
       <div class="p-3 sm:p-5 border-b border-slate-200 flex flex-wrap items-center gap-2">
@@ -1904,7 +1904,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
       <div class="overflow-x-auto max-h-[480px] overflow-y-auto custom-scroll">
         <table class="w-full text-left border-collapse">
           <thead class="sticky top-0 bg-slate-50 z-10"><tr class="border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-            <th class="py-2.5 px-3">Karyawan</th><th class="py-2.5 px-3">Kehadiran Hari Ini</th>
+            <th class="py-2.5 px-3">Karyawan</th>
           </tr></thead>
           <tbody id="roster-tbody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
         </table>
@@ -3235,14 +3235,14 @@ function renderAdminUsersPanel() {
   }
   const q=String($('admin-users-search')?.value||'').trim().toLowerCase(),dept=select?.value||'ALL';
   const filtered=all.filter(e=>(dept==='ALL'||String(e.division||'')===dept)&&(!q||[e.name,e.id,e.division].some(v=>String(v||'').toLowerCase().includes(q))));
-  const present=all.filter(e=>!!todayAttendanceByEmp[e.id]).length;
+  const present=all.length;
   if($('admin-users-total'))$('admin-users-total').textContent=String(all.length);
   if($('admin-users-divisions'))$('admin-users-divisions').textContent=String(divisions.length);
   if($('admin-users-present'))$('admin-users-present').textContent=String(present);
   if($('admin-users-result-count'))$('admin-users-result-count').textContent=filtered.length+' dari '+all.length+' karyawan';
   root.innerHTML=filtered.length?filtered.map(e=>{
-    const checked=!!todayAttendanceByEmp[e.id];
-    return '<button type="button" data-open-employee="'+escapeHtml(e.id)+'" class="w-full min-w-0 text-left rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 p-3 flex items-center justify-between gap-3"><span class="min-w-0"><b class="block text-sm text-slate-900 truncate">'+escapeHtml(e.name||'Tanpa nama')+'</b><span class="block text-[10px] text-slate-500 mt-1">'+escapeHtml(e.id)+' • '+escapeHtml(e.division||'Divisi belum diisi')+'</span></span><span class="shrink-0 text-right"><span class="block text-[10px] font-bold '+(checked?'text-emerald-700':'text-slate-500')+'">'+(checked?'Hadir hari ini':'Belum check-in')+'</span><span class="block text-[10px] text-indigo-600 mt-1">Lihat detail →</span></span></button>';
+    const checked=true;
+    return '<button type="button" data-open-employee="'+escapeHtml(e.id)+'" class="w-full min-w-0 text-left rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 p-3 flex items-center justify-between gap-3"><span class="min-w-0"><b class="block text-sm text-slate-900 truncate">'+escapeHtml(e.name||'Tanpa nama')+'</b><span class="block text-[10px] text-slate-500 mt-1">'+escapeHtml(e.id)+' • '+escapeHtml(e.division||'Divisi belum diisi')+'</span></span><span class="shrink-0 text-right"><span class="block text-[10px] font-bold '+(checked?'text-emerald-700':'text-slate-500')+'">'+'Terdaftar'+'</span><span class="block text-[10px] text-indigo-600 mt-1">Lihat detail →</span></span></button>';
   }).join(''):'<p class="col-span-full text-xs text-slate-500 text-center rounded-xl border border-dashed border-slate-300 p-6">Tidak ada karyawan yang cocok dengan pencarian.</p>';
 }
 
@@ -4365,24 +4365,16 @@ function renderRoster() {
   const tbody = $('roster-tbody'); if (!tbody) return;
   const q = ($('roster-search')?.value || '').trim().toLowerCase();
   const dept = $('roster-dept')?.value || 'ALL';
-  const status = $('roster-status-filter')?.value || 'ALL';
-  const list = empList().filter(e => {
-    const checked = !!todayAttendanceByEmp[e.id];
-    return (dept === 'ALL' || e.division === dept) &&
-      (status === 'ALL' || (status === 'present' ? checked : !checked)) &&
-      (!q || [e.name,e.id].some(v => String(v).toLowerCase().includes(q)));
-  });
-  tbody.innerHTML = list.length ? list.map(e => {
-    const checked = !!todayAttendanceByEmp[e.id];
-    return '<tr class="hover:bg-slate-50 cursor-pointer" tabindex="0" role="button" aria-label="Lihat detail ' + escapeHtml(e.name) + '" onclick="openEmployeeModal(&quot;' + escapeHtml(e.id) + '&quot;)" onkeydown="if(event.key===\'Enter\'){openEmployeeModal(&quot;' + escapeHtml(e.id) + '&quot;)}">' +
-      '<td data-label="Karyawan" class="py-3 px-3"><div class="font-semibold truncate">' + escapeHtml(e.name) + '</div><div class="text-[10px] text-slate-500">' + escapeHtml(e.id) + ' • ' + escapeHtml(e.division) + '</div></td>' +
-      '<td data-label="Kehadiran Hari Ini" class="py-3 px-3"><span class="attendance-status-badge ' + (checked?'is-checked':'is-pending') + '">' + (checked?'✓ Check-in ' + escapeHtml(e.checkIn || ''):'Belum check-in') + '</span></td></tr>';
-  }).join('') : '<tr><td colspan="2" class="py-6 text-center text-xs text-slate-400">Tidak ada karyawan.</td></tr>';
+  const list = empList().filter(e =>
+    (dept === 'ALL' || e.division === dept) &&
+    (!q || [e.name,e.id].some(v => String(v).toLowerCase().includes(q)))
+  );
+  tbody.innerHTML = list.length ? list.map(e =>
+    '<tr class="hover:bg-slate-50 cursor-pointer" tabindex="0" role="button" aria-label="Lihat detail ' + escapeHtml(e.name) + '" onclick="openEmployeeModal(&quot;' + escapeHtml(e.id) + '&quot;)" onkeydown="if(event.key===\\'Enter\\'){openEmployeeModal(&quot;' + escapeHtml(e.id) + '&quot;)}">' +
+    '<td data-label="Karyawan" class="py-3 px-3"><div class="font-semibold truncate">' + escapeHtml(e.name) + '</div><div class="text-[10px] text-slate-500">' + escapeHtml(e.id) + ' • ' + escapeHtml(e.division) + '</div></td></tr>'
+  ).join('') : '<tr><td class="py-6 text-center text-xs text-slate-400">Tidak ada karyawan.</td></tr>';
   const summary = $('roster-summary');
-  if (summary) {
-    const total = empList().length, present = Object.keys(todayAttendanceByEmp).length;
-    summary.innerHTML = '<span class="attendance-summary-badge is-checked">Sudah check-in: ' + present + '</span><span class="attendance-summary-badge is-pending">Belum check-in: ' + Math.max(0,total-present) + '</span>';
-  }
+  if (summary) summary.textContent = empList().length + ' karyawan terdaftar';
 }
 
 /* ---------- analytics ---------- *//* ---------- analytics ---------- */
@@ -5836,18 +5828,6 @@ function ensureDailyScoreDateForCheckedIn() {
   if (!isAdminSession || meta.date !== todayKey()) return;
   Object.values(employees).forEach(syncEmp);
 }
-function isVerifiedTodayAttendance(record, expectedEmpId = '') {
-  if (!record || typeof record !== 'object') return false;
-  const empId = String(record.empId || '').toUpperCase();
-  const checkIn = String(record.checkIn || '');
-  const updatedAt = Number(record.updatedAt);
-  return EMP_ID_RE.test(empId) &&
-    (!expectedEmpId || empId === String(expectedEmpId).toUpperCase()) &&
-    record.date === todayKey() &&
-    record.status === 'present' &&
-    /^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(checkIn) &&
-    Number.isFinite(updatedAt) && updatedAt >= 0;
-}
 function applyEmployeeDirectorySnapshot(value) {
   // Firebase is authoritative: never merge absent cloud fields or deleted employees from local cache.
   const previousIds = lsGet(LS_EMP_IDS, []);
@@ -5873,44 +5853,6 @@ function applyEmployeeDirectorySnapshot(value) {
   if (!selectedEmpId || !employees[selectedEmpId]) selectedEmpId = Object.keys(employees)[0] || '';
   renderApp();
 }
-function applyTodayAttendanceSnapshot(value) {
-  const nextAttendance = {};
-  // Clear yesterday's cached attendance before applying today's authoritative snapshot.
-  Object.values(employees).forEach(emp => {
-    emp.checkIn = '';
-    emp.attendanceStatus = 'off';
-  });
-  const attendanceCandidates = new Map();
-  const duplicateEmployeeIds = new Set();
-  Object.entries(value || {}).forEach(([uid,days]) => {
-    const a = days && days[todayKey()];
-    if (!/^[A-Za-z0-9_-]{8,128}$/.test(String(uid)) || !isVerifiedTodayAttendance(a)) return;
-    const empId = String(a.empId).toUpperCase();
-    // An attendance row must point to a current directory profile; orphan rows never create ghost presence.
-    if (!employees[empId]) return;
-    if (attendanceCandidates.has(empId)) {
-      duplicateEmployeeIds.add(empId);
-      attendanceCandidates.delete(empId);
-      return;
-    }
-    if (!duplicateEmployeeIds.has(empId)) attendanceCandidates.set(empId, a);
-  });
-  attendanceCandidates.forEach((a,empId) => {
-    nextAttendance[empId] = true;
-    const emp = employees[empId];
-    emp.checkIn = String(a.checkIn);
-    emp.attendanceStatus = 'present';
-  });
-  todayAttendanceByEmp = nextAttendance;
-  ensureDailyScoreDateForCheckedIn();
-  Object.values(employees).forEach(syncEmp);
-  renderApp();
-}
-async function refreshTodayAttendance() {
-  if (!firebaseDb || !isAdminSession) return;
-  try { const snap = await withTimeout(firebaseDb.ref(P_ATTENDANCE).get(),12000); applyTodayAttendanceSnapshot(snap.val()); }
-  catch (e) { console.warn('attendance refresh', fbErr(e)); }
-}
 function attachRealtimeListeners() {
   if (!firebaseDb) return;
   if (isAdminRole()) startDailyRolloverWatch();
@@ -5933,7 +5875,7 @@ function attachRealtimeListeners() {
     });
     realtimeRefs.push(ref);
   };
-  on(P_META, v => { if (v && typeof v === 'object') { const incomingDate=String(v.date || meta.date || ''); const dateChanged=!!incomingDate && incomingDate!==lastMetaDateSeen; meta = { ...meta, ...v }; if(meta.scoreReset?.status==='completed'&&Number(meta.scoreReset.version)>=ZERO_SCORE_RESET_VERSION)applyZeroScoreResetCache(); if(dateChanged){ lastMetaDateSeen=incomingDate; if(meta.date !== todayKey()) maybeRolloverDay(); else if(isAdminSession) refreshTodayAttendance(); } renderApp(); } });
+  on(P_META, v => { if (v && typeof v === 'object') { const incomingDate=String(v.date || meta.date || ''); const dateChanged=!!incomingDate && incomingDate!==lastMetaDateSeen; meta = { ...meta, ...v }; if(meta.scoreReset?.status==='completed'&&Number(meta.scoreReset.version)>=ZERO_SCORE_RESET_VERSION)applyZeroScoreResetCache(); if(dateChanged){ lastMetaDateSeen=incomingDate; if(meta.date !== todayKey()) maybeRolloverDay(); } renderApp(); } });
   if (currentUser && !currentUser.isAnonymous) {
     on(P_NOTIFICATIONS + '/' + currentUser.uid, v => { personalNotifications = v && typeof v === 'object' && !Array.isArray(v) ? v : {}; renderNotificationCenter(); });
   } else { personalNotifications = {}; renderNotificationCenter(); }
@@ -5961,19 +5903,6 @@ function attachRealtimeListeners() {
       lsSet(LS_EMP(selfEmpId), emp);
       renderApp();
     });
-    const attendanceUid=firebaseAuth.currentUser.uid;
-    on(P_ATTENDANCE+'/'+attendanceUid,days=>{
-      const attendance=days&&days[todayKey()];
-      const emp=findEmp(selfEmpId);
-      if(isVerifiedTodayAttendance(attendance,selfEmpId)){
-        todayAttendanceByEmp[selfEmpId]=true;
-        if(emp){emp.checkIn=String(attendance.checkIn);emp.attendanceStatus='present';emp.scoreDate=todayKey();}
-      }else{
-        delete todayAttendanceByEmp[selfEmpId];
-        if(emp){emp.checkIn='';emp.attendanceStatus='off';}
-      }
-      renderApp();
-    });
   }
   // logs/requests/appeals hanya boleh dibaca admin (ADMIN_COND) -> pasang hanya untuk sesi admin
   if (isAdminSession) {
@@ -5984,7 +5913,6 @@ function attachRealtimeListeners() {
       appeals = [...serverEmployeeRequests, ...serverLegacyAppeals].sort((a,b) => safeNumber(b.ts,0)-safeNumber(a.ts,0));
       renderApprovalQueue(); renderKPI();
     });
-    on(P_ATTENDANCE, applyTodayAttendanceSnapshot);
     on(P_EMP_REQUESTS, v => {
       const rows = [];
       Object.entries(v || {}).forEach(([uid, items]) => Object.entries(items || {}).forEach(([id, a]) => {
@@ -6294,15 +6222,13 @@ async function refreshData(what = 'all') {
       listenSig = ''; syncListenersToAuth(); // pulihkan listener yang pernah ditolak Rules
     }
     if (firebaseDb && isAdminSession) {
-      const [empSnap, logsSnap, appealSnap, attendanceSnap] = await Promise.all([
+      const [empSnap, logsSnap, appealSnap] = await Promise.all([
         firebaseDb.ref(P_EMP).get(),
         firebaseDb.ref(P_LOGS + '/' + todayKey()).get(),
-        firebaseDb.ref(P_APPEALS + '/' + todayKey()).get(),
-        firebaseDb.ref(P_ATTENDANCE).get()
+        firebaseDb.ref(P_APPEALS + '/' + todayKey()).get()
       ]);
-      // Apply complete authoritative snapshots; local-only employee and attendance state must not survive refresh.
+      // Apply the authoritative employee directory and operational logs.
       applyEmployeeDirectorySnapshot(empSnap.exists() ? empSnap.val() : {});
-      applyTodayAttendanceSnapshot(attendanceSnap.exists() ? attendanceSnap.val() : {});
       if (logsSnap.exists()) logs = toArr(logsSnap.val());
       if (appealSnap.exists()) serverLegacyAppeals = toArr(appealSnap.val()).filter(a => !a.uid);
       appeals = [...serverEmployeeRequests, ...serverLegacyAppeals].sort((a,b) => safeNumber(b.ts,0)-safeNumber(a.ts,0));
