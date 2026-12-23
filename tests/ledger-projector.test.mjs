@@ -276,7 +276,7 @@ try{
   assert.equal(resetPatch['soppulse_v11/employees/EMP001'].checks.areaFindings.length,0);
   assert.equal(resetPatch['soppulse_v11/employees/EMP001'].checks.otherOperationalFlag,true,'unrelated employee check state must survive the scoring reset');
   assert.equal(resetPatch['soppulse_v11/employees/EMP001'].dailySnapshots['2026-12-12'].netScore,0);
-  assert.equal(resetPatch['soppulse_v11/employees/EMP001'].dailySnapshots['2026-12-12'].countedDay,true,'attendance snapshot metadata must be preserved');
+  assert.equal(resetPatch['soppulse_v11/employees/EMP001'].dailySnapshots['2026-12-12'].countedDay,true,'daily snapshot metadata must be preserved');
   assert.equal('history' in resetPatch['soppulse_v11/employees/EMP001'],false);
   assert.equal(resetPatch['soppulse_v11/months/2026-11'],null);
   assert.deepEqual(resetPatch['soppulse_v11/logs/2026-12-12'],[{id:'LOG-00000002',action:'LOGIN_SPV'}],'non-scoring operational log must survive');
@@ -296,7 +296,7 @@ try{
   const storeMetaEvent={eventId:'store-meta-save-0001',command:'update_store_meta',actorUid:'spv-user-12345678',payload:{isClosed:true,lastUpdated:11000},createdAt:11000,sessionId:'session-id-placeholder',generation:4};
   const legacyAppealEvent={eventId:'legacy-appeal-save-0001',command:'decide_legacy_appeal',actorUid:'spv-user-12345678',payload:{day:'2026-12-13',request:{id:'APP-legacy-0001',empId:'EMP001',type:'izin',note:'Keperluan keluarga',status:'approved',ts:5000,reviewedAt:'2026-12-13T03:30:00.000Z',reviewedBy:'SPV'}},createdAt:12000,sessionId:'session-id-placeholder',generation:4};
   const profileEvent={eventId:'employee-profile-save-0001',command:'update_employee_profile',actorUid:'admin-user-12345678',payload:{employeeId:'EMP001',expectedRevision:0,revision:1,profile:{name:'Ayu Updated',division:'Display Baru'}},createdAt:14000,sessionId:'session-id-placeholder',generation:4};
-  let profileRecord={id:'EMP001',name:'Ayu',division:'Display',profileRevision:0,ledgerBalance:42,ledgerVersion:7,checks:{individualAudit:{grooming:-5},areaFindings:[{id:'FINDING-1'}]},dailySnapshots:{'2026-12-13':{netScore:12,countedDay:true}},attendanceStatus:'present'};
+  let profileRecord={id:'EMP001',name:'Ayu',division:'Display',profileRevision:0,ledgerBalance:42,ledgerVersion:7,checks:{individualAudit:{grooming:-5},areaFindings:[{id:'FINDING-1'}]},dailySnapshots:{'2026-12-13':{netScore:12,countedDay:true}}};
   globalThis.fetch=async(url,init={})=>{
     const target=new URL(String(url));
     if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
@@ -328,7 +328,7 @@ try{
         projectedLogs=JSON.parse(init.body);return new Response('null',{status:200});
       }
       if(target.pathname==='/soppulse_pending_v11/EMP003.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-123456',empId:'EMP003',name:'Test User',division:'Kasir',ts:7000}),{status:200});
-      if(target.pathname==='/soppulse_v11/employees/EMP009.json'&&!init.method)return new Response(JSON.stringify({id:'EMP009',name:'Deleted User',division:'Kasir',baseScore:80,finalScore:75,ledgerBalance:120,ledgerDailyScore:15,ledgerVersion:9,score:99,points:88,totalScore:77,attendancePoints:12,latePoints:-3,attendanceStatus:'present',checkIn:'08:00',scoreDate:'2026-12-13',pointlog:[{points:5}],history:[{score:9}],scoreHistory:[{score:10}],assessmentHistory:[{score:11}],attendanceHistory:[{date:'2026-12-13'}],dailySnapshots:{'2026-12-13':{netScore:15,countedDay:true}},checks:{individualAudit:{grooming:-5},individualAuditHistory:[{id:'AUD-1'}],quizSessions:[{id:'QUIZ-1'}],areaFindings:[{id:'AREA-1'}],areaImprovements:[{id:'FIX-1'}],quizPassCount:3,quizFailCount:2,dirtyCount:4}}),{status:200});
+      if(target.pathname==='/soppulse_v11/employees/EMP009.json'&&!init.method)return new Response(JSON.stringify({id:'EMP009',name:'Deleted User',division:'Kasir',baseScore:80,finalScore:75,ledgerBalance:120,ledgerDailyScore:15,ledgerVersion:9,score:99,points:88,totalScore:77,pointlog:[{points:5}],history:[{score:9}],scoreHistory:[{score:10}],assessmentHistory:[{score:11}],dailySnapshots:{'2026-12-13':{netScore:15,countedDay:true}},checks:{individualAudit:{grooming:-5},individualAuditHistory:[{id:'AUD-1'}],quizSessions:[{id:'QUIZ-1'}],areaFindings:[{id:'AREA-1'}],areaImprovements:[{id:'FIX-1'}],quizPassCount:3,quizFailCount:2,dirtyCount:4}}),{status:200});
       if(target.pathname==='/soppulse_members_v11.json'&&!init.method)return new Response(JSON.stringify({'employee-user-009':{status:'approved',empId:'EMP009',ts:5000}}),{status:200});
       if(target.pathname==='/soppulse_pending_v11/EMP009.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-other',empId:'EMP009',name:'Unrelated pending signup'}),{status:200});
       if(target.pathname==='/soppulse_employee_id_claims/EMP009.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-009',empId:'EMP009',status:'approved'}),{status:200});
