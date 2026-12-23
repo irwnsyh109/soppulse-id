@@ -80,10 +80,12 @@ jobs:
         run: node tests/production-deploy-config.test.mjs
       - name: Check expected feature wiring
         run: |
-          grep -q '/api/employee/attendance/check-in' index.html
-          grep -q '/api/employee/attendance/check-in' workers/spv-auth.mjs
-          grep -q 'FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON' workers/spv-auth.mjs
-          grep -q 'todayAttendanceByEmp' index.html
+          ! grep -q '/api/employee/attendance/check-in' index.html
+          ! grep -q '/api/employee/attendance/check-in' workers/spv-auth.mjs
+          ! grep -q 'FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON' workers/spv-auth.mjs
+          ! grep -q 'soppulse_attendance_v11' index.html
+          ! grep -q 'todayAttendanceByEmp' index.html
+          ! grep -q 'validateEmployeeQr' index.html
           grep -q 'maybeRolloverDay' index.html
           grep -q 'Asia/Jakarta' index.html
           node --check --input-type=module < workers/daily-rollover.mjs
