@@ -1555,7 +1555,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
       <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center font-extrabold text-white shadow">SP</div>
       <div><h1 class="text-xl font-black text-slate-900">Leaderboard Pengunjung</h1><p class="text-xs text-slate-500">SOPPulse • peringkat pengunjung</p></div>
     </div>
-    <div id="guest-gate" class="p-5 rounded-2xl bg-white border border-slate-200 text-center text-sm text-slate-600">Memverifikasi QR…</div>
+    <div id="guest-gate" class="p-5 rounded-2xl bg-white border border-slate-200 text-center text-sm text-slate-600">Memuat leaderboard…</div>
     <div id="guest-content" class="hidden space-y-4">
       <div class="p-3 rounded-2xl bg-white border border-slate-200"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Leaderboard karyawan</p><p class="text-sm font-semibold text-slate-700">Akses hanya baca</p></div>
   
@@ -2223,7 +2223,6 @@ const isAdminRole = () => authRole === 'admin' && !adminProvisional;
 let adminDirectSession = false; // Admin UID terverifikasi; Dashboard tidak menunggu SPV Worker
 let realtimeRefs = [];
 let syncChannel = null;
-let guestState = { verified:false };
 /* v12: sesi, sinkronisasi, refresh */
 let signupBusy = false, loginBusy = false, refreshing = false, warnedNoAdmin = false;
 let authUnsub = null, lastAuthUid = null, authChain = Promise.resolve(), listenerDay = '';
@@ -4999,14 +4998,9 @@ function renderSelfCard() {
 function initGuestMode() {
   const gate = $('guest-gate'), content = $('guest-content');
   if (!gate || !content) return;
-  const params = new URLSearchParams(location.search);
-  const token = params.get('t');
-  if (!token || token.length < 6) { gate.textContent = 'QR tidak valid.'; return; }
-  guestState.verified = true;
-  guestState.guestId = 'guest-' + token.slice(0, 8);
-  gate.classList.add('hidden'); content.classList.remove('hidden');
+  gate.classList.add('hidden');
+  content.classList.remove('hidden');
   renderGuestView();
-
 }
 function renderGuestView() {
   const list = $('guest-leaderboard');
