@@ -52,8 +52,8 @@ const monthAggregateEnd = html.indexOf('\nfunction renderMonthly()', monthAggreg
 assert.ok(monthAggregateStart >= 0 && monthAggregateEnd > monthAggregateStart,
   'monthly aggregate function must exist');
 const monthAggregateCode = html.slice(monthAggregateStart, monthAggregateEnd);
-assert.ok(monthAggregateCode.includes("userRole === 'guest' ? lsGet(LS_MONTH(mon), {}) : {}"),
-  'synthetic local monthly demo data must be isolated to guest mode');
+assert.ok(!monthAggregateCode.includes('demoEmployee') && !monthAggregateCode.includes('demo_snapshots'),
+  'monthly ranking must not use synthetic local demo data');
 assert.ok(!monthAggregateCode.includes('legacy_average'),
   'legacy monthly average archives must never be used in net-point ranking');
 assert.ok(monthAggregateCode.includes("source: 'daily_snapshots'"),
