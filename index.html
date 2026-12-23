@@ -2441,14 +2441,13 @@ function getRules() {
 }
 function scoreBreakdown(emp) {
   const effectiveDate = snapshotDateOverride || todayKey();
-  const checkedInToday = true;
   const status = 'active';
   const absent = false, excused = false, inactive = false, base = 0;
   const c = defaultChecks(emp.checks);
   const ledgerScoreDate=String(emp.ledgerScoreDate||'');
   const delta=ledgerScoreDate===effectiveDate?safeNumber(emp.ledgerDailyScore,0):0;
   const raw=delta;
-  return {base,delta,raw,score:raw,checks:c,areaDelta:0,improvementDelta:0,individualDelta:0,absent,excused,inactive,status,checkedInToday};
+  return {base,delta,raw,score:raw,checks:c,areaDelta:0,improvementDelta:0,individualDelta:0,absent,excused,inactive,status};
 }
 
 function syncEmp(emp) {
@@ -2589,7 +2588,7 @@ function getSelectedEmployee() { return findEmp(selectedEmpId) || empList()[0] |
 
 function getSortedEmployees() {
   return empList()
-    .filter(e => scoreBreakdown(e).checkedInToday)
+    .filter(e => !!e)
     .filter(e => !scoreBreakdown(e).excused)
     .sort((a, b) => activeScore(b) - activeScore(a) || a.name.localeCompare(b.name, 'id') || a.id.localeCompare(b.id));
 }
@@ -3841,7 +3840,7 @@ function renderSelectedEmployee() {
   <div class="mt-2 p-3 rounded-xl bg-white border border-indigo-100 text-[11px]"><span class="font-bold text-emerald-700">✓ Penilaian tersedia tanpa absensi</span></div>
   <div class="mt-2 pt-2 border-t border-indigo-200 flex flex-wrap justify-end gap-2">
     <button type="button" onclick="auditTab('person')" class="text-[11px] font-bold text-indigo-700 hover:underline">👤 Profil</button>
-    ${scoreBreakdown(e).checkedInToday ? '<button type="button" onclick="openPointCorrection()" class="text-[11px] font-bold text-emerald-700 hover:underline">✏️ Koreksi poin</button>' : ''}
+    <button type="button" onclick="openPointCorrection()" class="text-[11px] font-bold text-emerald-700 hover:underline">✏️ Koreksi poin</button>
     <button type="button" onclick="openPointHistory()" class="text-[11px] font-bold text-slate-700 hover:underline">📜 Riwayat poin</button>
     <button type="button" onclick="openRulesEditor()" class="text-[11px] font-bold text-amber-700 hover:underline">⚙️ Aturan poin</button>
     <button type="button" onclick="resetEmployeePassword('${escapeHtml(e.id)}')" class="text-[11px] font-bold text-indigo-700 hover:underline">🗝 Reset password</button>
@@ -4279,10 +4278,10 @@ function monthAggregate(mon) {
       .filter(s => s && s.schemaVersion >= 2 && s.source === 'qr_attendance_v2' && s.date && String(s.date).slice(0, 7) === mon && Number.isFinite(Number(s.netScore)));
     const demoEmployee = legacy && legacy.demo && legacy.employees ? legacy.employees[emp.id] : null;
     const todaySnapshotExists = snapshots.some(s => s.date === todayKey());
-    const liveToday = mon === thisMonth() && !!todayAttendanceByEmp[emp.id] && !todaySnapshotExists ? scoreBreakdown(emp).score : 0;
-    if (snapshots.length || liveToday !== 0 || (mon === thisMonth() && todayAttendanceByEmp[emp.id])) {
+    const liveToday = mon === thisMonth() && !todaySnapshotExists ? scoreBreakdown(emp).score : 0;
+    if (snapshots.length || liveToday !== 0) {
       aggregate[emp.id] = {
-        days: snapshots.filter(s => s.countedDay).length + (liveToday || (mon === thisMonth() && todayAttendanceByEmp[emp.id] && !todaySnapshotExists) ? 1 : 0),
+        days: snapshots.filter(s => s.countedDay).length + (liveToday !== 0 ? 1 : 0),
         net: snapshots.reduce((sum, s) => sum + Number(s.netScore), 0) + liveToday,
         snapshotCount: snapshots.length, source: 'daily_snapshots'
       };
