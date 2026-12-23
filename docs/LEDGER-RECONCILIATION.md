@@ -28,7 +28,7 @@ The report marks itself `READ_ONLY` and reports:
 - Per-employee event-version continuity, lifetime `balanceAfter` chain, per-day `dailyBalanceAfter` chain, and comparison with employee `ledgerVersion` / `ledgerBalance`.
 - Legacy pointlog totals and event-ID overlap with Ledger (to reveal likely duplicate representations).
 - Pending Pop Quiz and Individual Audit records that need retry/review.
-- Valid `qr_attendance_v2` daily snapshots, compared with the subset of Ledger events known for each day.
+- Valid Ledger daily snapshots, compared with the subset of Ledger events known for each day.
 - Legacy average-only archive months that cannot be converted into trustworthy monthly net totals.
 
 ## Interpretation safeguards
