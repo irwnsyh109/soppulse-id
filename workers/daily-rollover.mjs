@@ -1,6 +1,5 @@
 const META_PATH = 'soppulse_v11/meta';
 const EMP_PATH = 'soppulse_v11/employees';
-const ATT_PATH = 'soppulse_attendance_v11';
 const LOCK_PATH = META_PATH + '/rolloverLock';
 const WIB_TZ = 'Asia/Jakarta';
 
@@ -20,43 +19,34 @@ function addDays(key, amount) {
   return new Date(Date.UTC(year, month-1, day+amount)).toISOString().slice(0,10);
 }
 
-export function calculateNetScore(emp={}, checkedIn=false, scoreDate='') {
-  if (!checkedIn || String(emp.ledgerScoreDate || '') !== String(scoreDate || '')) return 0;
+export function calculateNetScore(emp={}, scoreDate='') {
+  if (String(emp.ledgerScoreDate || '') !== String(scoreDate || '')) return 0;
   const value = Number(emp.ledgerDailyScore);
   if (!Number.isFinite(value)) return 0;
   return Math.max(-Number.MAX_SAFE_INTEGER, Math.min(Number.MAX_SAFE_INTEGER, Math.trunc(value)));
 }
 
-export function buildRolloverEmployee(source,id,priorDate,today,attendanceDays={},now=Date.now()) {
+export function buildRolloverEmployee(source,id,priorDate,today,now=Date.now()) {
   const emp = {...(source || {}),id};
   const snapshots = emp.dailySnapshots && typeof emp.dailySnapshots === 'object' && !Array.isArray(emp.dailySnapshots)
     ? {...emp.dailySnapshots} : {};
   const alreadyRolled = emp.scoreDate === today &&
     snapshots[priorDate]?.schemaVersion === 2 &&
-    snapshots[priorDate]?.source === 'qr_attendance_v2';
-  const priorAttendance = attendanceDays[priorDate];
-  const hasAttendancePrior = !!priorAttendance;
+    snapshots[priorDate]?.source === 'daily_ledger_v3';
+  const hasScorePrior = String(emp.ledgerScoreDate || '') === priorDate;
 
   // A retry after a partial rollover must preserve the already-created snapshot.
   if (!alreadyRolled) {
     snapshots[priorDate] = {
       date:priorDate,
-      netScore:calculateNetScore(emp,hasAttendancePrior && emp.scoreDate === priorDate,priorDate),
-      attendanceStatus:hasAttendancePrior ? 'present' : 'off',
-      countedDay:hasAttendancePrior,
+      netScore:calculateNetScore(emp,priorDate),
+      countedDay:hasScorePrior,
       snapshotAt:now,
       schemaVersion:2,
-      source:'qr_attendance_v2'
+      source:'daily_ledger_v3'
     };
   }
-  Object.entries(attendanceDays).forEach(([date]) => {
-    if (date !== priorDate && !snapshots[date]) {
-      snapshots[date] = {
-        date,netScore:0,attendanceStatus:'present',countedDay:true,
-        snapshotAt:now,schemaVersion:2,source:'qr_attendance_v2'
-      };
-    }
-  });
+
 
   const oldChecks = emp.checks || {};
   emp.dailySnapshots = snapshots;
@@ -68,14 +58,11 @@ export function buildRolloverEmployee(source,id,priorDate,today,attendanceDays={
     areaFindings:[],areaImprovements:[],dirtyCount:0,remedialFixed:false,
     quizPassCount:0,quizFailCount:0,quizQuestion:''
   };
-  emp.checkIn='';
-  emp.attendanceStatus='off';
   emp.scoreDate=today;
   emp.manualAdj=0;
   emp.isClosed=false;
   emp.baseScore=0;emp.finalScore=0;emp.liveScore=0;emp.closingScore=0;
   emp.updatedAt=now;
-  delete emp.checkOut;delete emp.shift;delete emp.lateWaivedOn;
   delete emp.pwHash;delete emp.firebaseEmail;
   return emp;
 }
@@ -156,10 +143,6 @@ async function releaseLock(base, token, owner) {
   } catch (_) {}
 }
 
-function validAttendance(record, date) {
-  return !!(record && record.date === date && record.status === 'present' &&
-    record.checkIn && /^[A-Z0-9_-]{3,20}$/.test(String(record.empId || '')));
-}
 
 export async function runRollover(env, scheduledTime=Date.now()) {
   if (!env.FIREBASE_DATABASE_URL || !env.FIREBASE_SERVICE_ACCOUNT_JSON) {
@@ -189,10 +172,9 @@ export async function runRollover(env, scheduledTime=Date.now()) {
 
   let lockOwned = true;
   try {
-    const [freshMetaRead, employeesRead, attendanceRead] = await Promise.all([
+    const [freshMetaRead, employeesRead] = await Promise.all([
       getJson(base,META_PATH,token),
-      getJson(base,EMP_PATH,token),
-      getJson(base,ATT_PATH,token)
+      getJson(base,EMP_PATH,token)
     ]);
     const freshMeta = freshMetaRead.value || {};
     if (String(freshMeta.date || '') !== priorDate) {
@@ -201,17 +183,7 @@ export async function runRollover(env, scheduledTime=Date.now()) {
       return {status:'date-already-advanced',date:wibDateKey()};
     }
     const employees = employeesRead.value || {};
-    const attendance = attendanceRead.value || {};
-    const attendanceByEmployee = {};
-    Object.entries(attendance).forEach(([uid,days]) => {
-      Object.entries(days || {}).forEach(([date,record]) => {
-        if (date >= priorDate && date < today && validAttendance(record,date)) {
-          const id = String(record.empId);
-          attendanceByEmployee[id] ||= {};
-          attendanceByEmployee[id][date] = record;
-        }
-      });
-    });
+
 
     // Update each employee with an ETag compare-and-set. If the Ledger projector
     // changes a balance after our read, refetch and rebuild instead of clobbering it.
@@ -221,7 +193,7 @@ export async function runRollover(env, scheduledTime=Date.now()) {
       for (let attempt=0;attempt<5;attempt++) {
         const current = await getJson(base,EMP_PATH+'/'+id,token,true);
         if (!current.value || typeof current.value !== 'object') break;
-        const next = buildRolloverEmployee(current.value,id,priorDate,today,attendanceByEmployee[id] || {},now);
+        const next = buildRolloverEmployee(current.value,id,priorDate,today,now);
         const write = await putJson(base,EMP_PATH+'/'+id,token,next,current.etag || 'null_etag');
         if (write.status === 412) continue;
         if (!write.ok) throw new Error('Firebase employee rollover failed for '+id+': HTTP '+write.status);
