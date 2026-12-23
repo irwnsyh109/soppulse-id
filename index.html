@@ -2197,16 +2197,6 @@ const FIREBASE_RULES = `{
       ".read": "${ADMIN_COND}",
       ".write": false
     },
-    "soppulse_attendance_v11": {
-      ".read": "${OPERATOR_COND}",
-      "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || ${OPERATOR_COND})",
-        "$day": {
-          ".write": "${ADMIN_COND}",
-          ".validate": "newData.hasChildren(['empId','date','checkIn','status','updatedAt']) && newData.child('date').val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/) && newData.child('checkIn').val().matches(/^([01][0-9]|2[0-3]):[0-5][0-9]$/) && newData.child('updatedAt').isNumber() && newData.child('updatedAt').val() >= 0 && newData.child('status').val().matches(/^(present|permit|leave|sick|absent|off)$/)"
-        }
-      }
-    },
     "soppulse_employee_requests_v11": {
       ".read": "${OPERATOR_COND}",
       "$uid": {
