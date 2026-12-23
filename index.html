@@ -2555,7 +2555,7 @@ function enterAsAdmin() {
   adminDirectSession = false;
   userRole = null; isSpvUnlocked = false;
   $('emp-gate')?.classList.add('hidden');
-  document.body.classList.remove('guest-only');
+  
   showRoleLanding(false); safeRoleUrl('admin'); openLoginModal('admin');
 }
 
@@ -4103,7 +4103,7 @@ async function maybeRolloverDay() {
 }
 
 function monthAggregate(mon) {
-  // Local synthetic/demo month data is permitted only in read-only guest mode.
+  // Monthly aggregates use stored snapshots and the server Ledger projection.
   // Monthly rankings use committed server Ledger snapshots; attendance is not a scoring condition.
   const legacy = {};
   const aggregate = {};
@@ -6019,8 +6019,6 @@ function renderPerformanceTimeline() {
   const summary=$('performance-summary'), eventsBox=$('performance-events'), scoreBox=$('performance-score-summary');
   if(!emp){ if(summary)summary.innerHTML='<p class="col-span-full text-xs text-slate-500">Belum ada data karyawan untuk ditampilkan.</p>'; if(eventsBox)eventsBox.innerHTML=''; if(scoreBox)scoreBox.innerHTML='—'; return; }
   const b=scoreBreakdown(emp), checks=defaultChecks(emp.checks), list=[];
-  const attendance=emp.history||emp.attendanceHistory||[];
-  if(Array.isArray(attendance)) attendance.forEach(h=>{const ts=Number(h.ts||h.timestamp||h.dateTs)||0;const status=h.status||h.attendanceStatus||'Riwayat';list.push(performanceEvent('attendance','Riwayat kehadiran',`${attLabel(normStatus(status))} • Masuk ${h.checkIn||h.in||'—'}`,ts)); if(h.score!=null)list.push(performanceEvent('score','Skor harian',`Skor tercatat: ${h.score}`,ts));});
   
   // Rekap bulanan memakai snapshot harian terverifikasi dan arsip server; tidak menghitung rata-rata per sesi.
   for(let i=0;i<12;i++){const p=wibParts();const d=new Date(Date.UTC(Number(p.year),Number(p.month)-1-i,1));const mon=d.toISOString().slice(0,7);const snap=monthAggregate(mon)?.[emp.id];if(snap)list.push(performanceEvent('score','Skor bulanan '+mon,`Total bersih ${Number(snap.net||0)} poin • ${Number(snap.days||0)} hari tercatat`,new Date(mon+'-28T12:00:00Z').getTime()));}
