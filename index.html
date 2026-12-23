@@ -97,7 +97,7 @@ textarea { min-height:88px; }
 #panel-admin-settings { display:none; }
 #panel-admin-settings:not(.hidden) { display:block; }
 #panel-admin-settings > .admin-settings-heading { padding:14px 16px; border-bottom:1px solid var(--sp-line); }
-#workspace-grid > section,#panel-analytics > div,#panel-employee-att,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-spv {
+#workspace-grid > section,#panel-analytics > div,#panel-employee-profile,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-spv {
   min-width:0;
   border-radius:18px;
   box-shadow:0 4px 18px rgba(15,23,42,.045);
@@ -111,8 +111,8 @@ textarea { min-height:88px; }
 #sp-more-sheet button { min-height:52px; border:1px solid var(--sp-line); border-radius:12px; font-size:13px; font-weight:700; color:var(--sp-ink); background:#f8fafc; }
 body[data-soppulse-role="employee"] #btn-auth-toggle,
 body[data-soppulse-role="employee"] #btn-header-share,
-body[data-soppulse-mode="requests"] #panel-employee-att > div:nth-child(2) > :not([data-emp-sec~="requests"]):not(#emp-history-link) { display:none !important; }
-body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not([data-emp-sec~="profile"]):not(#emp-history-link):not(#emp-workforce-link) { display:none !important; }
+body[data-soppulse-mode="requests"] #panel-employee-profile > div:nth-child(2) > :not([data-emp-sec~="requests"]):not(#emp-history-link) { display:none !important; }
+body[data-soppulse-mode="profile"] #panel-employee-profile > div:nth-child(2) > :not([data-emp-sec~="profile"]):not(#emp-history-link):not(#emp-workforce-link) { display:none !important; }
 #panel-inbox > #inbox-queues > #spv-approval-queue,
 #panel-inbox > #inbox-queues > #spv-signup-queue { display:block !important; }
 #panel-inbox #approval-list,#panel-inbox #signup-list { max-height:min(48vh,520px); }
@@ -150,10 +150,10 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
   #view-switch button { flex:0 0 auto; min-height:42px; padding:9px 13px !important; }
   body > section.bg-white.border-b > div,section.bg-white.border-b > div { padding:10px 12px !important; gap:8px !important; }
   section.bg-white.border-b > div > div { min-height:70px; padding:11px !important; border-radius:14px !important; }
-  #panel-employee-att > div:first-child { padding:16px !important; }
-  #panel-employee-att > div:nth-child(2) { padding:14px !important; gap:15px !important; }
+  #panel-employee-profile > div:first-child { padding:16px !important; }
+  #panel-employee-profile > div:nth-child(2) { padding:14px !important; gap:15px !important; }
   #emp-self-card { min-height:118px; padding:18px !important; border-radius:18px !important; }
-  #panel-employee-att button[onclick^="submitSelfRequest"] { min-height:48px; border-radius:13px !important; font-size:11px !important; }
+  #panel-employee-profile button[onclick^="submitSelfRequest"] { min-height:48px; border-radius:13px !important; font-size:11px !important; }
   #panel-spv > div:nth-child(2) { padding:14px !important; }
   #panel-spv input,#panel-spv select,#panel-spv textarea,
   #panel-monthly input,#panel-monthly select,
@@ -186,7 +186,7 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
   #panel-spv #pop-quiz-history button { min-height:44px; padding:9px 14px !important; }
   #panel-spv .individual-audit-history > article { min-width:0; overflow-wrap:anywhere; }
   #panel-spv .individual-audit-history > article ul { padding-left:18px; }
-  #panel-spv button,#panel-employee-att button,#panel-admin-settings button { min-height:44px; }
+  #panel-spv button,#panel-employee-profile button,#panel-admin-settings button { min-height:44px; }
   #panel-leaderboard .overflow-x-auto,#panel-monthly .overflow-x-auto { overflow-x:auto; -webkit-overflow-scrolling:touch; }
   #panel-leaderboard table,#panel-monthly table { min-width:420px; }
   #panel-roster .overflow-x-auto { overflow:visible !important; }
@@ -206,7 +206,7 @@ body[data-soppulse-mode="profile"] #panel-employee-att > div:nth-child(2) > :not
   #report-team-ledger > div:first-child > div:last-child button { flex:1 1 130px; min-width:0; white-space:normal; }
   #report-team-ledger-list { max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch; }
   #report-team-ledger-list table { min-width:480px; }
-  #panel-spv,#panel-employee-att,#panel-performance,#panel-monthly,#panel-roster,#panel-analytics,#panel-admin-settings { border-radius:16px; }
+  #panel-spv,#panel-employee-profile,#panel-performance,#panel-monthly,#panel-roster,#panel-analytics,#panel-admin-settings { border-radius:16px; }
   #employee-modal,#login-modal,#login-modal { align-items:flex-end !important; padding:8px !important; }
   #employee-modal > div,#login-modal > div,#login-modal > div {
     width:100% !important;
@@ -323,7 +323,7 @@ main input:focus,main select:focus,main textarea:focus {
 #panel-roster,
 #panel-leaderboard,
 #panel-performance,
-#panel-employee-att {
+#panel-employee-profile {
   border-color:#e6ebf2 !important;
   background:#fff;
 }
@@ -611,7 +611,7 @@ body.sp-has-nav>section.bg-white.border-b{margin-left:246px;background:rgba(10,2
 body.sp-has-nav>section.bg-white.border-b>div{max-width:none}
 body.sp-has-nav>section.bg-white.border-b>div>div{background:rgba(255,255,255,.065)!important;border:1px solid rgba(176,201,245,.15)!important;border-radius:17px;color:#eaf1ff}
 body.sp-has-nav>section.bg-white.border-b p{color:#9eb3d6!important}body.sp-has-nav>section.bg-white.border-b p[id]{color:#f4f7ff!important}
-body.sp-has-nav #workspace-grid>section,body.sp-has-nav #panel-analytics>div,body.sp-has-nav #panel-employee-att,body.sp-has-nav #panel-monthly,body.sp-has-nav #panel-roster,body.sp-has-nav #panel-leaderboard,body.sp-has-nav #panel-spv{background:rgba(10,24,56,.78)!important;border:1px solid rgba(167,194,241,.17)!important;color:#e8efff;box-shadow:0 18px 50px rgba(0,0,0,.22)!important;backdrop-filter:blur(22px)}
+body.sp-has-nav #workspace-grid>section,body.sp-has-nav #panel-analytics>div,body.sp-has-nav #panel-employee-profile,body.sp-has-nav #panel-monthly,body.sp-has-nav #panel-roster,body.sp-has-nav #panel-leaderboard,body.sp-has-nav #panel-spv{background:rgba(10,24,56,.78)!important;border:1px solid rgba(167,194,241,.17)!important;color:#e8efff;box-shadow:0 18px 50px rgba(0,0,0,.22)!important;backdrop-filter:blur(22px)}
 body.sp-has-nav #workspace-grid h1,body.sp-has-nav #workspace-grid h2,body.sp-has-nav #workspace-grid h3,body.sp-has-nav #workspace-grid h4{color:#f0f5ff}
 body.sp-has-nav #workspace-grid p,body.sp-has-nav #workspace-grid label{color:#aebfda}
 body.sp-has-nav #workspace-grid input,body.sp-has-nav #workspace-grid select,body.sp-has-nav #workspace-grid textarea{background:rgba(231,240,255,.96);color:#142342;border-color:rgba(158,185,230,.5)}
@@ -753,13 +753,13 @@ body.sp-has-nav #workspace-grid strong,body.sp-has-nav #workspace-grid button,
 body.sp-has-nav #panel-analytics,body.sp-has-nav #panel-admin-settings,
 body.sp-has-nav #panel-inbox,body.sp-has-nav #panel-monthly,
 body.sp-has-nav #panel-roster,body.sp-has-nav #panel-leaderboard,
-body.sp-has-nav #panel-performance,body.sp-has-nav #panel-employee-att,
+body.sp-has-nav #panel-performance,body.sp-has-nav #panel-employee-profile,
 body.sp-has-nav #panel-spv{color:#111111!important}
 body.sp-has-nav #soppulse-role-nav{background:rgba(255,255,255,.97)!important;border-color:#e5e7eb!important}
 body.sp-has-nav #soppulse-role-nav button,
 body.sp-has-nav #soppulse-role-nav button[aria-current="page"]{color:#111111!important;background:#f3f4f6!important;border-color:#e5e7eb!important;box-shadow:none!important}
 body.sp-has-nav #workspace-grid>section,body.sp-has-nav #panel-analytics>div,
-body.sp-has-nav #panel-employee-att,body.sp-has-nav #panel-monthly,
+body.sp-has-nav #panel-employee-profile,body.sp-has-nav #panel-monthly,
 body.sp-has-nav #panel-roster,body.sp-has-nav #panel-leaderboard,
 body.sp-has-nav #panel-spv,body.sp-has-nav #panel-inbox,
 body.sp-has-nav #panel-performance,body.sp-has-nav #panel-admin-settings{background:rgba(255,255,255,.97)!important;color:#111111!important;border-color:#e5e7eb!important}
@@ -816,7 +816,7 @@ body.sp-has-nav #panel-monthly,
 body.sp-has-nav #panel-roster,
 body.sp-has-nav #panel-leaderboard,
 body.sp-has-nav #panel-performance,
-body.sp-has-nav #panel-employee-att,
+body.sp-has-nav #panel-employee-profile,
 body.sp-has-nav #panel-spv{
   background:var(--sp-surface)!important;color:var(--sp-ink)!important;
   border:1px solid #e1e8f0!important;border-radius:22px!important;
@@ -849,7 +849,7 @@ body.sp-has-nav #panel-monthly .bg-white,
 body.sp-has-nav #panel-roster .bg-white,
 body.sp-has-nav #panel-leaderboard .bg-white,
 body.sp-has-nav #panel-performance .bg-white,
-body.sp-has-nav #panel-employee-att .bg-white,
+body.sp-has-nav #panel-employee-profile .bg-white,
 body.sp-has-nav #panel-spv .bg-white{
   background:#f5f7fb!important;border-color:#e3eaf2!important;
 }
@@ -872,7 +872,7 @@ body.sp-has-nav #panel-monthly *,
 body.sp-has-nav #panel-roster *,
 body.sp-has-nav #panel-leaderboard *,
 body.sp-has-nav #panel-performance *,
-body.sp-has-nav #panel-employee-att *,
+body.sp-has-nav #panel-employee-profile *,
 body.sp-has-nav #panel-spv *{color:var(--sp-ink)!important}
 body.sp-has-nav #workspace-grid>section>div:first-child *,
 body.sp-has-nav #panel-spv>div:first-child *,
@@ -896,7 +896,7 @@ body.sp-has-nav #panel-monthly button:not([class*="bg-"]),
 body.sp-has-nav #panel-roster button:not([class*="bg-"]),
 body.sp-has-nav #panel-leaderboard button:not([class*="bg-"]),
 body.sp-has-nav #panel-performance button:not([class*="bg-"]),
-body.sp-has-nav #panel-employee-att button:not([class*="bg-"]),
+body.sp-has-nav #panel-employee-profile button:not([class*="bg-"]),
 body.sp-has-nav #panel-spv button:not([class*="bg-"]){
   background:#edf2f8!important;color:#20324c!important;border:1px solid #d7e0eb!important;
 }
@@ -907,7 +907,7 @@ body.sp-has-nav #panel-monthly button[class*="bg-"],
 body.sp-has-nav #panel-roster button[class*="bg-"],
 body.sp-has-nav #panel-leaderboard button[class*="bg-"],
 body.sp-has-nav #panel-performance button[class*="bg-"],
-body.sp-has-nav #panel-employee-att button[class*="bg-"],
+body.sp-has-nav #panel-employee-profile button[class*="bg-"],
 body.sp-has-nav #panel-spv button[class*="bg-"]{
   border-radius:10px!important;box-shadow:0 2px 5px rgba(15,35,64,.07)!important;
 }
@@ -956,18 +956,18 @@ body.sp-has-nav #panel-monthly,
 body.sp-has-nav #panel-roster,
 body.sp-has-nav #panel-leaderboard,
 body.sp-has-nav #panel-performance,
-body.sp-has-nav #panel-employee-att,
+body.sp-has-nav #panel-employee-profile,
 body.sp-has-nav #panel-spv,
 body.sp-has-nav #v18-history-panel{
   color:var(--sp-ink)!important;
 }
 /* Default text: readable dark ink; muted copy remains visibly secondary. */
 body.sp-has-nav #workspace-grid :is(h1,h2,h3,h4,h5,p,label,small,span,strong,b,em,li,th,td,a,dt,dd),
-body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-att,#panel-spv,#v18-history-panel) :is(h1,h2,h3,h4,h5,p,label,small,span,strong,b,em,li,th,td,a,dt,dd){
+body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-profile,#panel-spv,#v18-history-panel) :is(h1,h2,h3,h4,h5,p,label,small,span,strong,b,em,li,th,td,a,dt,dd){
   color:var(--sp-ink)!important;
 }
 body.sp-has-nav #workspace-grid :is(.text-slate-400,.text-slate-500,.text-gray-400,.text-gray-500,.text-zinc-400,.text-zinc-500),
-body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-att,#panel-spv,#v18-history-panel) :is(.text-slate-400,.text-slate-500,.text-gray-400,.text-gray-500,.text-zinc-400,.text-zinc-500){
+body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-profile,#panel-spv,#v18-history-panel) :is(.text-slate-400,.text-slate-500,.text-gray-400,.text-gray-500,.text-zinc-400,.text-zinc-500){
   color:#64748b!important;
 }
 /* Deep navy section headers are the only consistently dark surfaces. */
@@ -990,21 +990,21 @@ body.sp-has-nav #panel-admin-settings>.admin-settings-heading *{
 }
 /* Nested cards must read as separate surfaces, not disappear into the canvas. */
 body.sp-has-nav #workspace-grid :is(.bg-white,[class~="bg-slate-50"],[class~="bg-gray-50"],[class~="bg-slate-100"],[class~="bg-gray-100"]),
-body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-att,#panel-spv,#v18-history-panel) :is(.bg-white,[class~="bg-slate-50"],[class~="bg-gray-50"],[class~="bg-slate-100"],[class~="bg-gray-100"]){
+body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-profile,#panel-spv,#v18-history-panel) :is(.bg-white,[class~="bg-slate-50"],[class~="bg-gray-50"],[class~="bg-slate-100"],[class~="bg-gray-100"]){
   background:#f3f6fa!important;
   border-color:#dce5ef!important;
 }
 body.sp-has-nav #workspace-grid :is(.rounded-xl.border,.rounded-2xl.border,.rounded-lg.border),
-body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-att,#panel-spv,#v18-history-panel) :is(.rounded-xl.border,.rounded-2xl.border,.rounded-lg.border){
+body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-profile,#panel-spv,#v18-history-panel) :is(.rounded-xl.border,.rounded-2xl.border,.rounded-lg.border){
   border-color:#d7e1ec!important;
 }
 /* Form controls retain a clean white inset with a visible boundary. */
 body.sp-has-nav #workspace-grid :is(input,select,textarea),
-body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-att,#panel-spv,#v18-history-panel) :is(input,select,textarea){
+body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-profile,#panel-spv,#v18-history-panel) :is(input,select,textarea){
   background:#fff!important;color:#17243a!important;border:1px solid #bdcada!important;
 }
 body.sp-has-nav #workspace-grid :is(input,select,textarea)::placeholder,
-body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-att,#panel-spv,#v18-history-panel) :is(input,textarea)::placeholder{
+body.sp-has-nav :is(#panel-inbox,#panel-analytics,#panel-admin-settings,#panel-monthly,#panel-roster,#panel-leaderboard,#panel-performance,#panel-employee-profile,#panel-spv,#v18-history-panel) :is(input,textarea)::placeholder{
   color:#718096!important;opacity:1!important;
 }
 /* Preserve intentional status meaning and make each state legible. */
@@ -1039,7 +1039,7 @@ body.sp-has-nav #soppulse-role-nav button[aria-current="page"]{color:#fff!import
  body.sp-has-nav #panel-inbox,body.sp-has-nav #panel-analytics,
  body.sp-has-nav #panel-admin-settings,body.sp-has-nav #panel-monthly,
  body.sp-has-nav #panel-roster,body.sp-has-nav #panel-leaderboard,
- body.sp-has-nav #panel-performance,body.sp-has-nav #panel-employee-att,
+ body.sp-has-nav #panel-performance,body.sp-has-nav #panel-employee-profile,
  body.sp-has-nav #panel-spv{box-shadow:0 7px 22px rgba(20,36,61,.09)!important}
 }
 
@@ -1219,62 +1219,62 @@ body.sp-has-nav #panel-analytics #report-team-ledger-status{color:#52647a!import
 
 /* SOPPulse contrast repair — employee profile, exports and auth labels. */
 /* Employee workspace: bright, readable content surface with a clear navy header. */
-body.sp-has-nav #panel-employee-att{
+body.sp-has-nav #panel-employee-profile{
   background:#f3f7fc!important;color:#17243a!important;border:1px solid #d5e0ed!important;
 }
-body.sp-has-nav #panel-employee-att>div:first-child{
+body.sp-has-nav #panel-employee-profile>div:first-child{
   background:linear-gradient(110deg,#14243d 0%,#1d426d 100%)!important;
   border-color:rgba(255,255,255,.14)!important;
 }
-body.sp-has-nav #panel-employee-att>div:first-child :is(h2,p,span,strong){
+body.sp-has-nav #panel-employee-profile>div:first-child :is(h2,p,span,strong){
   color:#fff!important;
 }
-body.sp-has-nav #panel-employee-att>div:nth-child(2){
+body.sp-has-nav #panel-employee-profile>div:nth-child(2){
   background:#f3f7fc!important;color:#17243a!important;
 }
-body.sp-has-nav #panel-employee-att :is(h2,h3,h4,p,label,small,span,strong,b,li){
+body.sp-has-nav #panel-employee-profile :is(h2,h3,h4,p,label,small,span,strong,b,li){
   color:#263850!important;
 }
-body.sp-has-nav #panel-employee-att #emp-self-card,
-body.sp-has-nav #panel-employee-att [data-emp-sec]{
+body.sp-has-nav #panel-employee-profile #emp-self-card,
+body.sp-has-nav #panel-employee-profile [data-emp-sec]{
   border-color:#d5e0ed!important;
 }
-body.sp-has-nav #panel-employee-att #emp-self-card{
+body.sp-has-nav #panel-employee-profile #emp-self-card{
   background:#fff!important;color:#17243a!important;box-shadow:0 3px 12px rgba(20,36,61,.06)!important;
 }
-body.sp-has-nav #panel-employee-att #emp-self-card *{color:#263850!important}
-body.sp-has-nav #panel-employee-att button{
+body.sp-has-nav #panel-employee-profile #emp-self-card *{color:#263850!important}
+body.sp-has-nav #panel-employee-profile button{
   font-weight:800!important;opacity:1!important;
 }
-body.sp-has-nav #panel-employee-att button[onclick="doLogout()"]{
+body.sp-has-nav #panel-employee-profile button[onclick="doLogout()"]{
   background:#c93648!important;border:1px solid #b52c3d!important;color:#fff!important;
 }
-body.sp-has-nav #panel-employee-att button[onclick="setMode('performance')"]{
+body.sp-has-nav #panel-employee-profile button[onclick="setMode('performance')"]{
   background:#245a91!important;border:1px solid #1e4c7b!important;color:#fff!important;
 }
-body.sp-has-nav #panel-employee-att button[onclick^="submitSelfRequest('permit'"]{
+body.sp-has-nav #panel-employee-profile button[onclick^="submitSelfRequest('permit'"]{
   background:#fff3d6!important;border:1px solid #e5b64e!important;color:#744600!important;
 }
-body.sp-has-nav #panel-employee-att button[onclick^="submitSelfRequest('sick'"]{
+body.sp-has-nav #panel-employee-profile button[onclick^="submitSelfRequest('sick'"]{
   background:#fff0f1!important;border:1px solid #e7a1a8!important;color:#9b2635!important;
 }
-body.sp-has-nav #panel-employee-att button[onclick^="submitSelfRequest('leave'"]{
+body.sp-has-nav #panel-employee-profile button[onclick^="submitSelfRequest('leave'"]{
   background:#eaf4ff!important;border:1px solid #9fc5ed!important;color:#174d7e!important;
 }
-body.sp-has-nav #panel-employee-att button[onclick^="submitSelfRequest('audit-clarify'"]{
+body.sp-has-nav #panel-employee-profile button[onclick^="submitSelfRequest('audit-clarify'"]{
   background:#e6f7f5!important;border:1px solid #8bcfc5!important;color:#12645c!important;
 }
-body.sp-has-nav #panel-employee-att button[onclick^="submitSelfRequest('point-appeal'"]{
+body.sp-has-nav #panel-employee-profile button[onclick^="submitSelfRequest('point-appeal'"]{
   background:#fff1e5!important;border:1px solid #e9b184!important;color:#88410d!important;
 }
-body.sp-has-nav #panel-employee-att button[onclick^="submitSelfRequest('recheck'"]{
+body.sp-has-nav #panel-employee-profile button[onclick^="submitSelfRequest('recheck'"]{
   background:#f1edff!important;border:1px solid #b9a9ed!important;color:#503b91!important;
 }
-body.sp-has-nav #panel-employee-att #emp-self-requests>div{
+body.sp-has-nav #panel-employee-profile #emp-self-requests>div{
   background:#fff!important;border:1px solid #d8e2ee!important;border-radius:12px!important;
   color:#263850!important;
 }
-body.sp-has-nav #panel-employee-att #emp-self-requests :is(p,span,strong,b,small){color:#344a64!important}
+body.sp-has-nav #panel-employee-profile #emp-self-requests :is(p,span,strong,b,small){color:#344a64!important}
 
 /* CSV / export surfaces: white cards, dark copy, strong action buttons. */
 body.sp-has-nav #panel-analytics #report-tools,
@@ -1358,7 +1358,7 @@ html body.sp-has-nav #emp-gate button[onclick="showRoleLanding(true)"]{color:#ff
 
 /* Direktori Karyawan (SPV roster), plus employee self-service panel. */
 html body.sp-has-nav #panel-roster,
-html body.sp-has-nav #panel-employee-att,
+html body.sp-has-nav #panel-employee-profile,
 html body.sp-has-nav #panel-monthly,
 html body.sp-has-nav #panel-leaderboard{
   background:#f4f7fb!important;color:#1c2e46!important;border:1px solid #d6e0ec!important;
@@ -1366,30 +1366,30 @@ html body.sp-has-nav #panel-leaderboard{
 html body.sp-has-nav #panel-roster>div:first-child,
 html body.sp-has-nav #panel-monthly>div:first-child,
 html body.sp-has-nav #panel-leaderboard>div:first-child,
-html body.sp-has-nav #panel-employee-att>div:first-child{
+html body.sp-has-nav #panel-employee-profile>div:first-child{
   background:linear-gradient(110deg,#14243d 0%,#1d426d 100%)!important;
   border-color:rgba(255,255,255,.14)!important;
 }
 html body.sp-has-nav #panel-roster>div:first-child *,
 html body.sp-has-nav #panel-monthly>div:first-child *,
 html body.sp-has-nav #panel-leaderboard>div:first-child *,
-html body.sp-has-nav #panel-employee-att>div:first-child *{color:#fff!important}
+html body.sp-has-nav #panel-employee-profile>div:first-child *{color:#fff!important}
 html body.sp-has-nav #panel-roster>div:nth-child(2),
 html body.sp-has-nav #panel-monthly>div:nth-child(2),
 html body.sp-has-nav #panel-leaderboard>div:nth-child(2),
-html body.sp-has-nav #panel-employee-att>div:nth-child(2){
+html body.sp-has-nav #panel-employee-profile>div:nth-child(2){
   background:#f4f7fb!important;color:#263850!important;
 }
 html body.sp-has-nav #panel-roster :is(h2,h3,h4,p,label,small,span,strong,b,th,td),
 html body.sp-has-nav #panel-monthly :is(h2,h3,h4,p,label,small,span,strong,b,th,td),
 html body.sp-has-nav #panel-leaderboard :is(h2,h3,h4,p,label,small,span,strong,b,th,td),
-html body.sp-has-nav #panel-employee-att :is(h2,h3,h4,p,label,small,span,strong,b,th,td){
+html body.sp-has-nav #panel-employee-profile :is(h2,h3,h4,p,label,small,span,strong,b,th,td){
   color:#263850!important;
 }
 html body.sp-has-nav #panel-roster>div:first-child *,
 html body.sp-has-nav #panel-monthly>div:first-child *,
 html body.sp-has-nav #panel-leaderboard>div:first-child *,
-html body.sp-has-nav #panel-employee-att>div:first-child *{color:#fff!important}
+html body.sp-has-nav #panel-employee-profile>div:first-child *{color:#fff!important}
 html body.sp-has-nav #panel-roster input,
 html body.sp-has-nav #panel-roster select,
 html body.sp-has-nav #panel-monthly input,
@@ -1416,8 +1416,8 @@ html body.sp-has-nav #panel-leaderboard tbody td{
 html body.sp-has-nav #panel-roster tbody tr:nth-child(even) td,
 html body.sp-has-nav #panel-monthly tbody tr:nth-child(even) td,
 html body.sp-has-nav #panel-leaderboard tbody tr:nth-child(even) td{background:#f7f9fc!important}
-html body.sp-has-nav #panel-employee-att #emp-self-card,
-html body.sp-has-nav #panel-employee-att #emp-self-requests>div{
+html body.sp-has-nav #panel-employee-profile #emp-self-card,
+html body.sp-has-nav #panel-employee-profile #emp-self-requests>div{
   background:#fff!important;color:#263850!important;border:1px solid #d6e0ec!important;
 }
 
@@ -1630,7 +1630,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
 <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-5">
   <div id="toast-container" class="fixed bottom-5 right-3 sm:right-5 z-[200] flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-24px)]"></div>
   <div id="view-switch" class="mb-3 sm:mb-4 flex flex-wrap items-center gap-2">
-    <button type="button" id="vs-att" onclick="setView('employee')" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold border">Profil Karyawan</button>
+    <button type="button" id="vs-employee" onclick="setView('employee')" class="hidden px-3 py-1.5 rounded-xl text-xs font-bold border">Profil Karyawan</button>
     <button type="button" id="vs-daily" onclick="setView('daily')" class="px-3 py-1.5 rounded-xl text-xs font-bold border">📆 Harian</button>
     <button type="button" id="vs-monthly" onclick="setView('monthly')" class="px-3 py-1.5 rounded-xl text-xs font-bold border">🗓️ Bulanan</button>
   </div>
@@ -1754,7 +1754,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
     </section>
 
     <!-- PROFIL KARYAWAN -->
-    <section id="panel-employee-att" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <section id="panel-employee-profile" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       <div class="p-3 sm:p-5 border-b border-slate-200 flex items-center justify-between gap-3"><div><h2 class="text-base sm:text-lg font-extrabold text-slate-900">Profil Karyawan</h2><p class="text-[11px] text-slate-500 mt-0.5">Karyawan masuk melalui tautan Sign Up / Log In.</p></div><button type="button" onclick="doLogout()" class="shrink-0 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">🚪 Logout</button></div>
       <div class="p-3 sm:p-5 space-y-3 sm:space-y-4">
         <div data-emp-sec="profile" id="emp-self-card" class="p-3 sm:p-4 rounded-2xl bg-sky-50 border border-sky-200"></div>
@@ -2726,7 +2726,7 @@ function applyRoleUI() {
 }
 
 function applyLayoutMode() {
-  const grid = $('workspace-grid'), lb = $('panel-leaderboard'), spv = $('panel-spv'), ana = $('panel-analytics'), mon = $('panel-monthly'), ros = $('panel-roster'), emp = $('panel-employee-att'), perf = $('panel-performance'), admin = $('panel-admin-settings'), security = $('panel-admin-security'), access = $('panel-admin-access'), users = $('panel-admin-users'), inbox = $('panel-inbox');
+  const grid = $('workspace-grid'), lb = $('panel-leaderboard'), spv = $('panel-spv'), ana = $('panel-analytics'), mon = $('panel-monthly'), ros = $('panel-roster'), emp = $('panel-employee-profile'), perf = $('panel-performance'), admin = $('panel-admin-settings'), security = $('panel-admin-security'), access = $('panel-admin-access'), users = $('panel-admin-users'), inbox = $('panel-inbox');
   if (!grid || !lb || !spv || !ana || !mon || !ros || !emp || !perf) return;
   if (!userRole) { [lb, spv, ana, mon, ros, emp, perf, admin, security, access, users, inbox].filter(Boolean).forEach(p => p.classList.add('hidden')); return; }
   const SELF_MODES = ['employee','leaderboard','monthly','performance','requests','profile'];
@@ -2737,7 +2737,7 @@ function applyLayoutMode() {
     : rawMode; 
   document.body.dataset.soppulseMode = rawMode;
 
-  const vsA = $('vs-att'), vsD = $('vs-daily'), vsM = $('vs-monthly');
+  const vsA = $('vs-employee'), vsD = $('vs-daily'), vsM = $('vs-monthly');
   const on = 'px-3 py-1.5 rounded-xl text-xs font-bold border border-indigo-600 bg-indigo-600 text-white';
   const off = 'px-3 py-1.5 rounded-xl text-xs font-bold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50';
   if (vsA) vsA.className = (isSelf ? '' : 'hidden ') + (mode === 'employee' ? on : off);
@@ -4104,7 +4104,7 @@ async function maybeRolloverDay() {
 
 function monthAggregate(mon) {
   // Monthly aggregates use stored snapshots and the server Ledger projection.
-  // Monthly rankings use committed server Ledger snapshots; attendance is not a scoring condition.
+  // Monthly rankings use committed server Ledger snapshots.
   const legacy = {};
   const aggregate = {};
   const archivedMonth=monthlyArchives&&monthlyArchives[mon]&&monthlyArchives[mon].schemaVersion===2&&monthlyArchives[mon].source==='server_daily_snapshots'?monthlyArchives[mon]:null;
@@ -4753,7 +4753,7 @@ async function submitEmployeeId() {
     showRoleLanding(false);
   
     $('emp-gate')?.classList.add('hidden');
-    document.body.classList.remove('guest-only');
+    
     addLog('EMP_LOGIN', id, 'login', 'Karyawan:' + id);
     renderApp();
     showToast('Login berhasil. Selamat datang, ' + emp.name + '.', 'success');
@@ -5814,7 +5814,7 @@ async function doLogin() {
     if (!isSpvLogin && r.ok && isAdminSession && adminDirectSession && authRole === 'admin') {
       isSpvUnlocked = true; userRole = 'spv'; spvName = 'Admin';
       currentMode = 'analytics'; spViewOverride = 'admin-dashboard';
-      document.body.classList.remove('guest-only'); $('emp-gate')?.classList.add('hidden');
+       $('emp-gate')?.classList.add('hidden');
       safeRoleUrl('admin'); showRoleLanding(false); renderApp(); closeLoginModal(false);
       showToast('Login Admin berhasil. Dashboard siap dibuka.', 'success');
       return;
@@ -6201,7 +6201,7 @@ Object.assign(window, {
 });
 
 })();
-</script></script>
+</script>
 
 </body>
 </html>
