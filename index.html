@@ -6095,36 +6095,7 @@ async function fetchPublicFirebaseConfig() {
 }
 function boot() {
   loadAll();
-  // QR employee passes public Firebase client config so a new device can connect.
-  const params = new URLSearchParams(location.search);
-  const sharedConfig = params.get('fb');
-  if (sharedConfig) {
-    try {
-      const incoming = JSON.parse(sharedConfig);
-      const validation = validateFbConfig(incoming);
-      if (!validation.errors.length) {
-        const workerApiUrl = String(incoming.spvAuthApiUrl || '').trim().replace(/[/]$/, '');
-        if (workerApiUrl) {
-          const workerApi = new URL(workerApiUrl);
-          if (workerApi.protocol !== 'https:' || workerApi.origin !== workerApiUrl) throw new Error('Invalid Worker API URL');
-        }
-        lsSet(LS_FB_CONFIG, {
-          apiKey: String(incoming.apiKey), projectId: String(incoming.projectId || ''),
-          databaseURL: String(incoming.databaseURL), storageBucket: String(incoming.storageBucket || ''),
-          spvAuthApiUrl: workerApiUrl
-        });
-      } else {
-        const msg = $('emp-gate-msg');
-        if (msg) { msg.textContent = 'Konfigurasi Firebase pada QR tidak valid: ' + validation.errors.join(' '); msg.classList.remove('hidden'); }
-      }
-    } catch (_) {
-      const msg = $('emp-gate-msg');
-      if (msg) { msg.textContent = 'Data konfigurasi Firebase pada tautan rusak. Hubungi Admin untuk konfigurasi perangkat.'; msg.classList.remove('hidden'); }
-    }
-    params.delete('fb');
-    const cleanUrl = new URL(location.href); cleanUrl.search = params.toString();
-    try { history.replaceState({}, '', cleanUrl); } catch(_) {}
-  }
+  // First-time devices load public Firebase configuration from the Worker when needed.
   try { sessionStorage.removeItem(LS_SPV_AUTH); sessionStorage.removeItem(LS_ADMIN_AUTH); } catch(_) {}
   forgetAdminUid();
   detectRole();
@@ -6140,7 +6111,7 @@ function boot() {
     });
   } else {
     if ($('firebase-rules-code')) $('firebase-rules-code').textContent = FIREBASE_RULES;
-    // First-time devices obtain the public Firebase Web config from the Worker; no QR scan required.
+    // First-time devices obtain public Firebase Web config from the Worker.
     fetchPublicFirebaseConfig().then(async publicConfig => {
       lsSet(LS_FB_CONFIG, publicConfig);
       fillFbConfigForm(publicConfig);
