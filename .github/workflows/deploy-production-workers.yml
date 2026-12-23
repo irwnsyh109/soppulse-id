@@ -79,8 +79,17 @@ jobs:
               if not value["client_email"].endswith(".iam.gserviceaccount.com") or "BEGIN PRIVATE KEY" not in value["private_key"]:
                   raise SystemExit(f"{name} does not look like a valid Google service-account credential")
               return value
-          service_account("FB_SERVICE_ACCOUNT")
-          print("Production Ledger service-account structure and project binding verified.")
+          account = service_account("FB_SERVICE_ACCOUNT")
+          import os, subprocess, tempfile
+          key = account["private_key"].replace("\\r\\n", "\n").replace("\\n", "\n").replace("\r", "")
+          with tempfile.NamedTemporaryFile(mode="w", delete=True) as key_file:
+              os.chmod(key_file.name, 0o600)
+              key_file.write(key)
+              key_file.flush()
+              check = subprocess.run(["openssl", "pkey", "-in", key_file.name, "-check", "-noout"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+              if check.returncode != 0:
+                  raise SystemExit("FB_SERVICE_ACCOUNT private_key is not a valid PKCS#8 key. Replace the GitHub FIREBASE_SERVICE_ACCOUNT_JSON secret with the original Firebase service-account JSON.")
+          print("Production Ledger service-account structure, PKCS#8 key, and project binding verified.")
           spv = {x.strip() for x in os.environ["SPV_UIDS"].split(",") if x.strip()}
           admins = {x.strip() for x in os.environ["ADMIN_UIDS"].split(",") if x.strip()}
           if not spv or not admins or spv & admins:
