@@ -37,7 +37,7 @@ for(const handler of new Set(inlineHandlers)){
   assert.ok(declaredHandlers.has(handler)||assigned,'inline action must resolve to a declared handler: '+handler);
 }
 assert.match(html,/\['leaderboard','⌂','Beranda'\],\['spv','✓','Audit'\],\['roster','♙','Tim'\],\['inbox','▣','Inbox'\],\['analytics','▥','Laporan'\]/,'SPV bottom navigation must include Beranda, Audit, Tim, Inbox, and Laporan');
-assert.match(html,/\['leaderboard','⌂','Beranda'\],\['employee','◷','Absensi'\],\['performance','↗','Skor'\],\['requests','▤','Pengajuan'\],\['profile','◎','Profil'\]/,'employee bottom navigation must include all five operational destinations');
+assert.match(html,/\['leaderboard','⌂','Beranda'\],\['employee','◎','Akun'\],\['performance','↗','Skor'\],\['requests','▤','Pengajuan'\],\['profile','◎','Profil'\]/,'employee bottom navigation must include all five operational destinations');
 const authStart=html.indexOf('async function handleAuthState(u, epoch) {');
 const authEnd=html.indexOf('function reverifyAuth()',authStart);
 const authHandler=authStart>=0&&authEnd>authStart?html.slice(authStart,authEnd):'';
