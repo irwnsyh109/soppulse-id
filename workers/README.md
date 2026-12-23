@@ -28,7 +28,7 @@ The service account credential is highly privileged. Keep it only in Cloudflare'
 
 ## SPV authorization gate (separate Worker; verify deployment in Cloudflare)
 
-The separate `wrangler.spv-auth.toml` targets `workers/spv-auth.mjs`. It verifies Firebase ID tokens and account status, enforces UID role allowlists, coordinates one active SPV session per UID, and accepts server-authoritative Ledger commits. It also exposes Admin-only, resumable zero-score reset and finalization routes, plus `GET /api/public/firebase-config` for the public Firebase Web client configuration used by first-time employee devices. Employee QR codes are simple share links to the app with `role=employee`; there are no QR tokens or attendance endpoints.
+The separate `wrangler.spv-auth.toml` targets `workers/spv-auth.mjs`. It verifies Firebase ID tokens and account status, enforces UID role allowlists, coordinates one active SPV session per UID, and accepts server-authoritative Ledger commits. It also exposes Admin-only, resumable zero-score reset and finalization routes, plus `GET /api/public/firebase-config` for the public Firebase Web client configuration used by first-time employee devices. Employee QR codes are simple share links to the app with `role=employee`; there are no QR tokens or check-in features.
 
 Before deployment, provision dedicated Firebase Authentication accounts for each SPV. The v13 client uses the shared Firebase email/password login dialog and collects the SPV display name separately. There is no SPV PIN field, embedded master PIN, or PIN-only fallback. Bind each SPV account to its own Firebase UID in the Worker allowlist.
 
