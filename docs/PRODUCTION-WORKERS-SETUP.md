@@ -27,6 +27,18 @@ The workflow currently pins the Cloudflare Account ID, workers.dev subdomain, an
 
 Never place service-account JSON, private keys, API tokens, or the projector token in repository files, issues, or chat. Do not send credentials to the assistant.
 
+## Firebase Rules update (separate from Worker deployment)
+
+The Worker workflow does not publish Realtime Database Rules. The current app contains the access-controlled Rules template and no longer defines attendance or employee-QR token paths.
+
+Before publishing:
+1. Export a backup of the current Realtime Database data and save a copy of the current Rules outside the repository.
+2. Confirm the Firebase project and RTDB instance are the production ones.
+3. In SOPPulse Admin settings, use **Salin** beside the **Rules** panel. In Firebase Console → Realtime Database → Rules, review and publish the copied template.
+4. Test employee sign-up/login, employee self-profile access, SPV/Admin access, scoring, audit, requests, announcements, and notifications.
+
+Publishing Rules is separate from deploying Workers. It does not delete legacy attendance data; those old records remain untouched unless an Admin deliberately removes them in Firebase.
+
 ## Deployment gate
 
 After the environment variables/secrets have been added and independently checked against the production Firebase project, open GitHub Actions → **Deploy SOPPulse production Workers** → Run workflow on `main`. The required confirmation is exactly `DEPLOY SOPPULSE PRODUCTION`. This deploys SPV Auth, Ledger Projector, and the daily rollover Worker. It does not execute the zero-score reset or publish Firebase Rules.
@@ -37,7 +49,7 @@ Do not click the Admin reset yet. First:
 1. Export a read-only backup of the production RTDB and retain it securely outside the repository.
 2. Verify the app origin, Firebase project ID, RTDB host, Cloudflare Worker URLs, and allowlists.
 3. Verify Worker health, Firebase authentication/account lookup, and the SPV lease flow.
-4. Run the migration only after confirming the backup and the exact affected scoring paths. The reset is one-time and clears historical scoring data; it is not reversible from SOPPulse.
+4. Do not run the zero-score migration as part of attendance removal. It is a separate one-time operation that clears historical scoring data and requires separate explicit approval.
 
 ## Cost note
 
