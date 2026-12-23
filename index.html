@@ -6548,6 +6548,16 @@ if (syncChannel) {
 }
 
 /* ---------- boot ---------- */
+async function fetchPublicFirebaseConfig() {
+  const api = DEFAULT_SPV_AUTH_API_URL.replace(/\\/$/, '');
+  const response = await withTimeout(fetch(api + '/api/public/firebase-config', {method:'GET',headers:{accept:'application/json'}}), 12000);
+  let data = {}; try { data = await response.json(); } catch (_) {}
+  if (!response.ok || data.ok !== true || !data.config) throw new Error(data.error || 'Konfigurasi Firebase publik tidak dapat dimuat dari server.');
+  const cfg = {...data.config,spvAuthApiUrl:api};
+  const validation = validateFbConfig(cfg);
+  if (validation.errors.length) throw new Error(validation.errors.join(' '));
+  return cfg;
+}
 function boot() {
   loadAll();
   // QR employee passes public Firebase client config so a new device can connect.
@@ -6595,7 +6605,20 @@ function boot() {
     });
   } else {
     if ($('firebase-rules-code')) $('firebase-rules-code').textContent = FIREBASE_RULES;
-    if (userRole === 'employee') resolveEmployeeAccess();
+    // First-time devices obtain the public Firebase Web config from the Worker; no QR scan required.
+    fetchPublicFirebaseConfig().then(async publicConfig => {
+      lsSet(LS_FB_CONFIG, publicConfig);
+      fillFbConfigForm(publicConfig);
+      await initFirebase(publicConfig);
+      if (userRole === 'employee') resolveEmployeeAccess();
+    }).catch(error => {
+      console.warn('Public Firebase config bootstrap', fbErr(error));
+      if (userRole === 'employee') {
+        const msg = $('emp-gate-msg');
+        if (msg) { msg.textContent = 'Koneksi awal belum tersedia: ' + fbErr(error) + '. Hubungi Admin untuk memastikan Worker konfigurasi aktif.'; msg.classList.remove('hidden'); }
+        if ($('emp-gate-form')) $('emp-gate-form').classList.add('hidden');
+      }
+    });
   }
   // dbConnected dikelola oleh listener .info/connected; event jaringan hanya memperbarui tampilan status
   window.addEventListener('online', () => { updateNetBadge(); renderAuthButton(); });
