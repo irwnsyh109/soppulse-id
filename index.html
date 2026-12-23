@@ -1572,25 +1572,6 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
   </div>
 </section>
 
-<!-- GUEST APP -->
-<section id="guest-app" class="hidden min-h-screen bg-slate-50">
-  <div class="max-w-xl mx-auto px-4 py-6">
-    <div class="flex items-center gap-3 mb-5">
-      <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center font-extrabold text-white shadow">SP</div>
-      <div><h1 class="text-xl font-black text-slate-900">Leaderboard Pengunjung</h1><p class="text-xs text-slate-500">SOPPulse • peringkat pengunjung</p></div>
-    </div>
-    <div id="guest-gate" class="p-5 rounded-2xl bg-white border border-slate-200 text-center text-sm text-slate-600">Memverifikasi QR…</div>
-    <div id="guest-content" class="hidden space-y-4">
-      <div class="grid grid-cols-2 gap-3">
-        <div class="p-3 rounded-2xl bg-white border border-slate-200"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pengunjung hari ini</p><p id="guest-stat-count" class="text-2xl font-black text-slate-900">0</p></div>
-        <div class="p-3 rounded-2xl bg-white border border-slate-200"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Posisimu</p><p id="guest-stat-me" class="text-lg font-black text-indigo-700">Belum absen</p></div>
-      </div>
-      <button id="guest-checkin-btn" type="button" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow">⏱️ Absen (+100)</button>
-      <div id="guest-leaderboard" class="space-y-2"></div>
-    </div>
-  </div>
-</section>
-
 <!-- EMP GATE -->
 <section id="emp-gate" class="hidden fixed inset-0 z-[90] overflow-y-auto bg-slate-50">
   <div class="max-w-md mx-auto px-4 py-10">
@@ -1817,7 +1798,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
 
     <!-- ABSENSI SAYA -->
     <section id="panel-employee-att" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div class="p-3 sm:p-5 border-b border-slate-200 flex items-center justify-between gap-3"><div><h2 class="text-base sm:text-lg font-extrabold text-slate-900">📱 Absensi Saya</h2><p class="text-[11px] text-slate-500 mt-0.5">Absensi otomatis diproses setelah karyawan masuk melalui QR SPV.</p></div><button type="button" onclick="doLogout()" class="shrink-0 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">🚪 Logout</button></div>
+      <div class="p-3 sm:p-5 border-b border-slate-200 flex items-center justify-between gap-3"><div><h2 class="text-base sm:text-lg font-extrabold text-slate-900">Profil Karyawan</h2><p class="text-[11px] text-slate-500 mt-0.5">Karyawan masuk melalui tautan Sign Up / Log In.</p></div><button type="button" onclick="doLogout()" class="shrink-0 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">🚪 Logout</button></div>
       <div class="p-3 sm:p-5 space-y-3 sm:space-y-4">
         <div data-emp-sec="profile" id="emp-self-card" class="p-3 sm:p-4 rounded-2xl bg-sky-50 border border-sky-200"></div>
         <button data-emp-sec="profile" type="button" onclick="setMode('performance')" class="w-full px-3 py-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-sm font-bold">📈 Lihat Performance Timeline</button>
@@ -1890,7 +1871,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
     <!-- ROSTER -->
     <section id="panel-roster" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       <div class="p-3 sm:p-5 border-b border-slate-200">
-        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">👥 Karyawan & Absensi Hari Ini</h2>
+        <h2 class="text-base sm:text-lg font-extrabold text-slate-900">👥 Direktori Karyawan</h2>
         <p class="text-[11px] text-slate-500 mt-0.5">Daftar karyawan dan skor terkini.</p>
         <div id="roster-summary" class="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-bold"></div>
       </div>
@@ -3201,13 +3182,11 @@ function renderAdminUsersPanel() {
   }
   const q=String($('admin-users-search')?.value||'').trim().toLowerCase(),dept=select?.value||'ALL';
   const filtered=all.filter(e=>(dept==='ALL'||String(e.division||'')===dept)&&(!q||[e.name,e.id,e.division].some(v=>String(v||'').toLowerCase().includes(q))));
-  const present=all.filter(e=>!!todayAttendanceByEmp[e.id]).length;
-  if($('admin-users-total'))$('admin-users-total').textContent=String(all.length);
+    if($('admin-users-total'))$('admin-users-total').textContent=String(all.length);
   if($('admin-users-divisions'))$('admin-users-divisions').textContent=String(divisions.length);
-  if($('admin-users-present'))$('admin-users-present').textContent=String(present);
   if($('admin-users-result-count'))$('admin-users-result-count').textContent=filtered.length+' dari '+all.length+' karyawan';
   root.innerHTML=filtered.length?filtered.map(e=>{
-    const checked=!!todayAttendanceByEmp[e.id];
+    const checked=!!false;
     return '<button type="button" data-open-employee="'+escapeHtml(e.id)+'" class="w-full min-w-0 text-left rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 p-3 flex items-center justify-between gap-3"><span class="min-w-0"><b class="block text-sm text-slate-900 truncate">'+escapeHtml(e.name||'Tanpa nama')+'</b><span class="block text-[10px] text-slate-500 mt-1">'+escapeHtml(e.id)+' • '+escapeHtml(e.division||'Divisi belum diisi')+'</span></span><span class="shrink-0 text-right"><span class="block text-[10px] font-bold '+(checked?'text-emerald-700':'text-slate-500')+'">'+(checked?'Hadir hari ini':'Belum check-in')+'</span><span class="block text-[10px] text-indigo-600 mt-1">Lihat detail →</span></span></button>';
   }).join(''):'<p class="col-span-full text-xs text-slate-500 text-center rounded-xl border border-dashed border-slate-300 p-6">Tidak ada karyawan yang cocok dengan pencarian.</p>';
 }
@@ -3756,7 +3735,7 @@ async function saveAnnouncement() {
 /* ---------- KPI ---------- ---------- */
 function renderKPI() {
   const list = empList();
-  const scores = list.filter(e => !scoreBreakdown(e).excused).map(activeScore);
+  const scores = list.map(activeScore);
   const avg = scores.length ? scores.reduce((a,b) => a+b, 0) / scores.length : 0;
   if ($('kpi-total-emp')) $('kpi-total-emp').textContent = list.length;
   if ($('kpi-avg-score')) $('kpi-avg-score').textContent = scores.length ? avg.toFixed(1) : '—';
@@ -3787,7 +3766,7 @@ function renderSpvEmployeeList() {
     const chosen = e.id === selectedEmpId, b = scoreBreakdown(e);
     return `<button type="button" onclick="selectEmployeeForSpv('${e.id}')" class="text-left p-2 rounded-lg border text-xs transition ${chosen ? 'bg-indigo-100 border-indigo-400' : 'bg-white border-slate-200 hover:border-indigo-300'}">
       <span class="font-bold truncate block">${escapeHtml(e.name)}</span>
-      <span class="block text-[10px] text-slate-500 truncate">${e.id} • ${escapeHtml(e.division)} • ${b.excused ? 'Belum check-in' : (b.score + ' pts')}</span>
+      <span class="block text-[10px] text-slate-500 truncate">${e.id} • ${escapeHtml(e.division)} • ${b.score} pts</span>
     </button>`;
   }).join('');
   renderSelectedEmployee();
@@ -3808,17 +3787,15 @@ function renderSelectedEmployee() {
     <div class="min-w-0">
       <span class="text-[11px] font-bold text-indigo-700 truncate block">${e.id} • ${escapeHtml(e.division)}</span>
       <h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-0.5 truncate">${escapeHtml(e.name)}</h3>
-      <p class="text-[11px] text-slate-500">${todayAttendanceByEmp[e.id] ? 'Check-in hari ini pukul ' + escapeHtml(e.checkIn || '—') : 'Belum check-in hari ini'}</p>
     </div>
     <div class="text-right bg-white rounded-xl p-2 sm:p-3 border border-indigo-200 shrink-0">
       <span class="block text-[10px] text-slate-400">SKOR</span>
-      <strong class="text-xl sm:text-2xl text-indigo-700">${b.excused ? '—' : b.score}</strong>
+      <strong class="text-xl sm:text-2xl text-indigo-700">${b.score}</strong>
     </div>
   </div>
-  <div class="mt-2 p-3 rounded-xl bg-white border border-indigo-100 text-[11px]">${todayAttendanceByEmp[e.id] ? '<span class="font-bold text-emerald-700">✓ Check-in terverifikasi dari QR SPV</span>' : '<span class="font-bold text-slate-500">Belum check-in — penilaian dikunci</span>'}</div>
   <div class="mt-2 pt-2 border-t border-indigo-200 flex flex-wrap justify-end gap-2">
     <button type="button" onclick="auditTab('person')" class="text-[11px] font-bold text-indigo-700 hover:underline">👤 Profil</button>
-    ${scoreBreakdown(e).checkedInToday ? '<button type="button" onclick="openPointCorrection()" class="text-[11px] font-bold text-emerald-700 hover:underline">✏️ Koreksi poin</button>' : ''}
+    <button type="button" onclick="openPointCorrection()" class="text-[11px] font-bold text-emerald-700 hover:underline">✏️ Koreksi poin</button>
     <button type="button" onclick="openPointHistory()" class="text-[11px] font-bold text-slate-700 hover:underline">📜 Riwayat poin</button>
     <button type="button" onclick="openRulesEditor()" class="text-[11px] font-bold text-amber-700 hover:underline">⚙️ Aturan poin</button>
     <button type="button" onclick="resetEmployeePassword('${escapeHtml(e.id)}')" class="text-[11px] font-bold text-indigo-700 hover:underline">🗝 Reset password</button>
@@ -4126,7 +4103,7 @@ function renderLeaderboard() {
       return `<tr class="hover:bg-slate-50 cursor-pointer" onclick="openEmployeeModal('${e.id}')">
         <td class="py-2 px-3 font-black text-slate-700">${medal}</td>
         <td class="py-2 px-2"><div class="font-semibold truncate">${escapeHtml(e.name)}</div><div class="text-[10px] text-slate-500">${e.id} • ${escapeHtml(e.division)}</div></td>
-        <td class="py-2 px-2 hidden md:table-cell text-[11px] text-slate-500">${b.excused ? attLabel(e.attendanceStatus) : (b.base + (b.delta>=0?'+':'') + b.delta)}</td>
+        <td class="py-2 px-2 hidden md:table-cell text-[11px] text-slate-500">${b.excused ? '—' : (b.base + (b.delta>=0?'+':'') + b.delta)}</td>
         <td class="py-2 px-3 text-right font-black text-indigo-700">${b.excused ? '—' : b.score}</td>
       </tr>`;
     }).join('');
@@ -4159,11 +4136,11 @@ function renderPodium() {
 /* ---------- employee modal ---------- */
 function openEmployeeModal(id) {
   const emp = findEmp(id); if (!emp) return;
-  const b = scoreBreakdown(emp), checked = !!todayAttendanceByEmp[id];
+  const b = scoreBreakdown(emp);
   const box = $('modal-content'); if (!box) return;
   const canEdit=isAdminRole()&&userRole==='spv'&&isSpvUnlocked&&!!spvLease;
   box.innerHTML = '<div class="flex items-start justify-between gap-2 mb-3"><div class="min-w-0"><p class="text-[11px] font-bold text-indigo-700">' + escapeHtml(emp.id) + ' • ' + escapeHtml(emp.division) + '</p><h3 class="text-lg font-extrabold text-slate-900 truncate">' + escapeHtml(emp.name) + '</h3></div><button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 font-bold shrink-0">✕</button></div>' +
-    '<div class="grid grid-cols-3 gap-2 text-center mb-3"><div class="p-2 rounded-xl bg-slate-50 border"><p class="text-[10px] text-slate-500">Dasar</p><p class="text-base font-black">' + b.base + '</p></div><div class="p-2 rounded-xl bg-slate-50 border"><p class="text-[10px] text-slate-500">Delta</p><p class="text-base font-black ' + (b.delta>=0?'text-emerald-600':'text-rose-600') + '">' + (b.delta>=0?'+':'') + b.delta + '</p></div><div class="p-2 rounded-xl bg-indigo-50 border border-indigo-200"><p class="text-[10px] text-indigo-700">Skor</p><p class="text-base font-black text-indigo-700">' + (checked?b.score:'—') + '</p></div></div>' +
+    '<div class="grid grid-cols-3 gap-2 text-center mb-3"><div class="p-2 rounded-xl bg-slate-50 border"><p class="text-[10px] text-slate-500">Dasar</p><p class="text-base font-black">' + b.base + '</p></div><div class="p-2 rounded-xl bg-slate-50 border"><p class="text-[10px] text-slate-500">Delta</p><p class="text-base font-black ' + (b.delta>=0?'text-emerald-600':'text-rose-600') + '">' + (b.delta>=0?'+':'') + b.delta + '</p></div><div class="p-2 rounded-xl bg-indigo-50 border border-indigo-200"><p class="text-[10px] text-indigo-700">Skor</p><p class="text-base font-black text-indigo-700">' + b.score + '</p></div></div>' +
     '<div class="space-y-1 text-[11px] text-slate-600"><p>Kehadiran: <b>' + (checked?'Check-in terverifikasi':'Belum check-in') + '</b></p><p>Waktu check-in: <b>' + (checked?escapeHtml(emp.checkIn || '—'):'—') + '</b></p><p>Area kotor: <b>' + b.checks.dirtyCount + '</b> • Quiz ✓: <b>' + b.checks.quizPassCount + '</b> • Quiz ✗: <b>' + b.checks.quizFailCount + '</b></p></div>' +
     (canEdit?'<div class="mt-4 pt-3 border-t border-slate-200 space-y-2"><p class="text-xs font-extrabold text-slate-800">Edit profil dasar</p><label class="block text-[11px] font-bold text-slate-600">Nama<input id="employee-profile-name" maxlength="60" value="' + escapeHtml(emp.name||'') + '" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></label><label class="block text-[11px] font-bold text-slate-600">Divisi<input id="employee-profile-division" maxlength="80" value="' + escapeHtml(emp.division||'') + '" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></label><p class="text-[10px] text-slate-500">Perubahan profil tidak mengubah saldo, riwayat audit, penilaian, atau absensi.</p><button id="employee-profile-save" onclick="saveEmployeeProfile(\'' + escapeHtml(emp.id) + '\')" class="w-full px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Simpan profil</button></div>':'') +
     '<div class="mt-3 flex justify-end"><button onclick="closeEmployeeModal()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Tutup</button></div>';
@@ -4227,7 +4204,7 @@ async function maybeRolloverDay() {
     meta = { ...meta, ...remoteMeta };
     lsSet(LS_META, meta);
     await refreshData('all');
-    await refreshTodayAttendance();
+    
     showToast('Hari baru ' + serverDate + ' sudah diproses oleh server. Data diperbarui.', 'success');
   } catch (error) {
     console.warn('server rollover status check', fbErr(error));
@@ -4256,10 +4233,10 @@ function monthAggregate(mon) {
       .filter(s => s && s.schemaVersion >= 2 && s.source === 'qr_attendance_v2' && s.date && String(s.date).slice(0, 7) === mon && Number.isFinite(Number(s.netScore)));
     const demoEmployee = legacy && legacy.demo && legacy.employees ? legacy.employees[emp.id] : null;
     const todaySnapshotExists = snapshots.some(s => s.date === todayKey());
-    const liveToday = mon === thisMonth() && !!todayAttendanceByEmp[emp.id] && !todaySnapshotExists ? scoreBreakdown(emp).score : 0;
-    if (snapshots.length || liveToday !== 0 || (mon === thisMonth() && todayAttendanceByEmp[emp.id])) {
+    const liveToday = mon === thisMonth() && !todaySnapshotExists ? scoreBreakdown(emp).score : 0;
+    if (snapshots.length || liveToday !== 0) {
       aggregate[emp.id] = {
-        days: snapshots.filter(s => s.countedDay).length + (liveToday || (mon === thisMonth() && todayAttendanceByEmp[emp.id] && !todaySnapshotExists) ? 1 : 0),
+        days: snapshots.filter(s => s.countedDay).length + (liveToday !== 0 ? 1 : 0),
         net: snapshots.reduce((sum, s) => sum + Number(s.netScore), 0) + liveToday,
         snapshotCount: snapshots.length, source: 'daily_snapshots'
       };
@@ -4328,36 +4305,19 @@ function changeMonthlyPage(d) { monthlyPage += d; renderMonthly(); }
 /* ---------- roster ---------- */
 /* ---------- roster ---------- */
 function renderRoster() {
-  const tbody = $('roster-tbody'); if (!tbody) return;
-  const q = ($('roster-search')?.value || '').trim().toLowerCase();
-  const dept = $('roster-dept')?.value || 'ALL';
-  const status = $('roster-status-filter')?.value || 'ALL';
-  const list = empList().filter(e => {
-    const checked = !!todayAttendanceByEmp[e.id];
-    return (dept === 'ALL' || e.division === dept) &&
-      (status === 'ALL' || (status === 'present' ? checked : !checked)) &&
-      (!q || [e.name,e.id].some(v => String(v).toLowerCase().includes(q)));
-  });
-  tbody.innerHTML = list.length ? list.map(e => {
-    const checked = !!todayAttendanceByEmp[e.id];
-    return '<tr class="hover:bg-slate-50 cursor-pointer" tabindex="0" role="button" aria-label="Lihat detail ' + escapeHtml(e.name) + '" onclick="openEmployeeModal(&quot;' + escapeHtml(e.id) + '&quot;)" onkeydown="if(event.key===\'Enter\'){openEmployeeModal(&quot;' + escapeHtml(e.id) + '&quot;)}">' +
-      '<td data-label="Karyawan" class="py-3 px-3"><div class="font-semibold truncate">' + escapeHtml(e.name) + '</div><div class="text-[10px] text-slate-500">' + escapeHtml(e.id) + ' • ' + escapeHtml(e.division) + '</div></td>' +
-      '<td data-label="Kehadiran Hari Ini" class="py-3 px-3"><span class="attendance-status-badge ' + (checked?'is-checked':'is-pending') + '">' + (checked?'✓ Check-in ' + escapeHtml(e.checkIn || ''):'Belum check-in') + '</span></td></tr>';
-  }).join('') : '<tr><td colspan="2" class="py-6 text-center text-xs text-slate-400">Tidak ada karyawan.</td></tr>';
-  const summary = $('roster-summary');
-  if (summary) {
-    const total = empList().length, present = Object.keys(todayAttendanceByEmp).length;
-    summary.innerHTML = '<span class="attendance-summary-badge is-checked">Sudah check-in: ' + present + '</span><span class="attendance-summary-badge is-pending">Belum check-in: ' + Math.max(0,total-present) + '</span>';
-  }
+  const tbody=$('roster-tbody'); if(!tbody)return;
+  const q=($('roster-search')?.value||'').trim().toLowerCase(),dept=$('roster-dept')?.value||'ALL';
+  const list=empList().filter(e=>(dept==='ALL'||e.division===dept)&&(!q||[e.name,e.id].some(v=>String(v).toLowerCase().includes(q))));
+  tbody.innerHTML=list.length?list.map(e=>'<tr class="hover:bg-slate-50 cursor-pointer" tabindex="0" role="button" onclick="openEmployeeModal(&quot;'+escapeHtml(e.id)+'&quot;)"><td data-label="Karyawan" class="py-3 px-3">'+escapeHtml(e.name)+' • '+escapeHtml(e.id)+' • '+escapeHtml(e.division)+'</td><td data-label="Skor" class="py-3 px-3 text-right font-extrabold text-indigo-700">'+activeScore(e)+'</td></tr>').join(''):'<tr><td colspan="2" class="py-6 text-center text-xs text-slate-400">Tidak ada karyawan.</td></tr>';
 }
 
-/* ---------- analytics ---------- *//* ---------- analytics ---------- */
+/* ---------- analytics/* ---------- analytics ---------- *//* ---------- analytics ---------- */
 function renderAnalytics() {
   const deptScores = {}, devCounts = {};
   DEPARTMENTS.forEach(d => { deptScores[d] = { sum: 0, n: 0 }; });
   empList().forEach(e => {
     const b = scoreBreakdown(e);
-    if (b.excused) return;
+    
     deptScores[e.division] = deptScores[e.division] || { sum: 0, n: 0 };
     deptScores[e.division].sum += b.score; deptScores[e.division].n += 1;
     if (b.checks.dirtyCount) devCounts['Area kotor'] = (devCounts['Area kotor'] || 0) + b.checks.dirtyCount;
@@ -4474,7 +4434,7 @@ function openIndividualAudit(){
     return `<article class="p-2 rounded-lg border bg-white"><div class="flex justify-between gap-2 text-[10px] text-slate-400"><span>${escapeHtml(h.by||'SPV')}</span><time>${h.ts?new Date(Number(h.ts)).toLocaleString('id-ID'):'Waktu tidak tersedia'}</time></div><p class="text-[11px] text-slate-700 mt-1">${escapeHtml(details)}</p></article>`;
   }).join('');
   const box=$('modal-content'); if(!box)return;
-  box.innerHTML=`<div class="flex justify-between items-start gap-2 mb-3"><div><h3 class="text-lg font-extrabold">👤 Audit Individu</h3><p class="text-xs text-slate-500">${escapeHtml(e.name)} • ${escapeHtml(e.id)} • ${escapeHtml(e.division)}</p></div><button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100">✕</button></div><div class="grid grid-cols-2 gap-2 mb-3"><div class="p-3 rounded-xl bg-indigo-50"><small>Skor akhir</small><b class="block text-2xl">${b.excused?'—':b.score}</b></div><div class="p-3 rounded-xl bg-slate-50"><small>Total audit individu</small><b class="block text-2xl">${b.individualDelta>0?'+':''}${b.individualDelta}</b></div></div><h4 class="text-xs font-extrabold mb-2">Nilai empat aspek saat ini</h4><div class="space-y-1.5">${rows}</div><h4 class="text-xs font-extrabold mt-4 mb-2">Riwayat perubahan audit individu</h4><div class="space-y-2 max-h-64 overflow-y-auto">${historyHtml||'<p class="text-xs text-slate-500">Belum ada riwayat audit individu.</p>'}</div>`;
+  box.innerHTML=`<div class="flex justify-between items-start gap-2 mb-3"><div><h3 class="text-lg font-extrabold">👤 Audit Individu</h3><p class="text-xs text-slate-500">${escapeHtml(e.name)} • ${escapeHtml(e.id)} • ${escapeHtml(e.division)}</p></div><button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100">✕</button></div><div class="grid grid-cols-2 gap-2 mb-3"><div class="p-3 rounded-xl bg-indigo-50"><small>Skor akhir</small><b class="block text-2xl">${b.score}</b></div><div class="p-3 rounded-xl bg-slate-50"><small>Total audit individu</small><b class="block text-2xl">${b.individualDelta>0?'+':''}${b.individualDelta}</b></div></div><h4 class="text-xs font-extrabold mb-2">Nilai empat aspek saat ini</h4><div class="space-y-1.5">${rows}</div><h4 class="text-xs font-extrabold mt-4 mb-2">Riwayat perubahan audit individu</h4><div class="space-y-2 max-h-64 overflow-y-auto">${historyHtml||'<p class="text-xs text-slate-500">Belum ada riwayat audit individu.</p>'}</div>`;
   $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
 }
 function renderAreaChecklist(emp=getSelectedEmployee()){const list=$('area-checklist');if(!list||!emp)return;const rows=defaultChecks(emp.checks).areaFindings,canEdit=canEditAuditInputs();list.innerHTML=rows.length?rows.slice().reverse().map(f=>{const delta=Number(f.ledgerDelta??(f.severity==='berat'?-15:f.severity==='sedang'?-10:-5));const pending=f.ledgerStatus==='pending';return `<article class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 p-3 rounded-xl bg-white border border-slate-200 text-[11px]"><div class="min-w-0"><b class="block break-words text-slate-800">${escapeHtml(f.division)} • ${escapeHtml(f.brand)}</b><p class="mt-1 text-[10px] text-slate-500">${f.severity} • ${f.attributionScope==='brand'?'Brand/Tim':'Individu'} • ${escapeHtml(f.note||'Tanpa keterangan')}</p></div><b class="text-rose-700 text-sm tabular-nums">${delta>0?'+':''}${delta}</b><span class="text-[10px] ${pending?'text-amber-700':'text-emerald-700'} font-semibold">${pending?'Ledger menunggu':'Ledger tersimpan'}</span>${canEdit&&pending?`<button type="button" onclick="retryAreaLedger('audit_area','${escapeHtml(f.id)}')" class="justify-self-end min-h-10 rounded-lg bg-amber-50 px-3 font-bold text-amber-800">Coba ulang</button>`:''}</article>`}).join(''):'<p class="text-[10px] text-slate-400">Belum ada checklist temuan.</p>'; }
@@ -4644,7 +4604,6 @@ function openPointCorrection() {
 async function applyPointCorrection() {
   if (!canPush() || !isSpvUnlocked) return;
   const e = getSelectedEmployee(); if (!e) return;
-  if (!scoreBreakdown(e).checkedInToday) { showToast('Check-in belum tersinkron dengan tanggal poin WIB hari ini. Penilaian dikunci.', 'warning'); return; }
   const delta = Math.round(safeNumber($('pc-adj')?.value, 0));
   const reason = ($('pc-reason')?.value || '').trim().slice(0, 200);
   if (!Number.isSafeInteger(delta) || Math.abs(delta) > 10000) { showToast('Koreksi harus berupa bilangan bulat antara -10.000 sampai 10.000.', 'warning'); return; }
@@ -6172,7 +6131,7 @@ function renderPerformanceTimeline() {
   const b=scoreBreakdown(emp), checks=defaultChecks(emp.checks), list=[];
   const attendance=emp.history||emp.attendanceHistory||[];
   if(Array.isArray(attendance)) attendance.forEach(h=>{const ts=Number(h.ts||h.timestamp||h.dateTs)||0;const status=h.status||h.attendanceStatus||'Riwayat';list.push(performanceEvent('attendance','Riwayat kehadiran',`${attLabel(normStatus(status))} • Masuk ${h.checkIn||h.in||'—'}`,ts)); if(h.score!=null)list.push(performanceEvent('score','Skor harian',`Skor tercatat: ${h.score}`,ts));});
-  if(todayAttendanceByEmp[emp.id]) list.push(performanceEvent('attendance','Check-in QR SPV',`Masuk ${emp.checkIn||'—'}`,Date.now()));
+  if(false) list.push(performanceEvent('attendance','Check-in QR SPV',`Masuk ${emp.checkIn||'—'}`,Date.now()));
   // Rekap bulanan memakai snapshot harian terverifikasi dan arsip server; tidak menghitung rata-rata per sesi.
   for(let i=0;i<12;i++){const p=wibParts();const d=new Date(Date.UTC(Number(p.year),Number(p.month)-1-i,1));const mon=d.toISOString().slice(0,7);const snap=monthAggregate(mon)?.[emp.id];if(snap)list.push(performanceEvent('score','Skor bulanan '+mon,`Total bersih ${Number(snap.net||0)} poin • ${Number(snap.days||0)} hari tercatat`,new Date(mon+'-28T12:00:00Z').getTime()));}
   const pointRows=emp.pointlog||emp.pointLog||[];
