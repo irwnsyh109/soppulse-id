@@ -26,9 +26,8 @@ Add these environment secrets:
 - `CLOUDFLARE_API_TOKEN`: scoped Cloudflare API token.
 - `FIREBASE_API_KEY`: production Firebase Web API key (not a service-account key).
 - `FIREBASE_SERVICE_ACCOUNT_JSON`: dedicated service-account JSON for the Ledger projector, with only required RTDB access.
-- `FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON`: a separate dedicated service-account JSON for the Attendance endpoint, with only required RTDB access.
 
-The workflow derives `FIREBASE_PROJECT_ID` from the Ledger service-account JSON and verifies that both service accounts belong to the same Firebase project. It also generates the internal Ledger token automatically; you do not need to create a GitHub secret for it.
+The workflow derives `FIREBASE_PROJECT_ID` from the Ledger service-account JSON and verifies that it belongs to the production Firebase project. The SPV Auth Worker uses only the public Firebase Web API key for its public client-config endpoint. It also generates the internal Ledger token automatically; you do not need to create a GitHub secret for it.
 
 Never place service-account JSON, private keys, API tokens, or the projector token in repository files, issues, or chat. Do not send credentials to the assistant.
 
