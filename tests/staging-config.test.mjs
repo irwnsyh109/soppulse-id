@@ -1,4 +1,3 @@
-assert.doesNotMatch(workflow,/ATTENDANCE_SERVICE_ACCOUNT|FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON/);
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
@@ -30,6 +29,8 @@ assert.match(workflow,/wrangler\.ledger-projector\.staging\.toml/);
 assert.match(workflow,/soppulse-spv-auth-staging/);
 assert.match(workflow,/soppulse-ledger-projector-staging/);
 assert.match(workflow,/STAGING_FIREBASE_PROJECT_ID/);
+assert.match(workflow,/STAGING_FIREBASE_SERVICE_ACCOUNT_JSON/);
+assert.doesNotMatch(workflow,/ATTENDANCE_SERVICE_ACCOUNT|FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON/);
 assert.match(workflow,/STAGING_FIREBASE_DATABASE_URL/);
 assert.match(workflow,/Refusing production-looking Firebase target/);
 assert.match(workflow,/json\.loads\(os\.environ\[name\]\)/);
