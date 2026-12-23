@@ -1058,23 +1058,10 @@ body.sp-has-nav #inbox-qr-actions button{
   color:#fff!important;font-size:12px!important;font-weight:800!important;
   line-height:1.35;box-shadow:0 3px 9px rgba(20,36,61,.12);
 }
-body.sp-has-nav #inbox-qr-actions button[onclick*="openGuestShareModal"]{
-  background:#a85b08!important;border-color:#914b05!important;color:#fff!important;
-}
 body.sp-has-nav #inbox-qr-actions button[onclick*="openShareEmployeeModal"]{
   background:#17639a!important;border-color:#145681!important;color:#fff!important;
 }
 
-#share-employee-modal>div>div:nth-of-type(2),
-
-#share-employee-modal #employee-qr-status,#share-guest-modal #guest-qr-status{
-  color:#43566f!important;font-weight:600!important;
-}
-#share-employee-modal input,#share-guest-modal input{
-  background:#f8fafc!important;color:#17243a!important;border:1px solid #bdcada!important;
-}
-#share-employee-modal label,#share-guest-modal label{color:#52647a!important}
-#share-employee-modal button,#share-guest-modal button{font-weight:800!important}
 
 /* Individual audit: clear white cards over a softly tinted audit workspace. */
 body.sp-has-nav #panel-spv .audit-accordion{
@@ -1482,21 +1469,6 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8){
 
 
 
-/* SOPPulse v13.5 — distinct attendance states and auth action hierarchy. */
-
-html body.sp-has-nav #panel-roster .attendance-status-badge.is-checked,
-html body.sp-has-nav #panel-roster .attendance-summary-badge.is-checked{
-  background:#d1fae5!important;border-color:#6ee7b7!important;
-  color:#065f46!important;-webkit-text-fill-color:#065f46!important;
-}
-html body.sp-has-nav #panel-roster .attendance-status-badge.is-pending,
-html body.sp-has-nav #panel-roster .attendance-summary-badge.is-pending{
-  background:#fff1d6!important;border-color:#f4c66a!important;
-  color:#8a4b08!important;-webkit-text-fill-color:#8a4b08!important;
-}
-html body.sp-has-nav #panel-roster #roster-summary{
-  display:flex!important;flex-wrap:wrap!important;gap:8px!important;align-items:center!important;
-}
 html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8),
 html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8){
   background:#52657d!important;border:1px solid #40536b!important;
@@ -2166,9 +2138,6 @@ const todayKey = () => { const p=wibParts(); return p.year+'-'+p.month+'-'+p.day
 const thisMonth = () => todayKey().slice(0,7);
 const escapeHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeNumber = (v, f=0) => Number.isFinite(Number(v)) ? Number(v) : f;
-const normStatus = v => ATT_STATUS.includes(v) ? v : 'present';
-const attLabel = v => ATT_LABEL[normStatus(v)];
-const toMin = t => { const m=/^(\d{1,2}):(\d{2})$/.exec(String(t||'')); if(!m) return null; const h=Number(m[1]), mi=Number(m[2]); return (h>23||mi>59)?null:h*60+mi; };
 const uid = p => (p||'ID')+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
 
 async function sha256(text) {
@@ -2565,7 +2534,7 @@ function enterAsEmployee() {
   safeRoleUrl('employee');
   showRoleLanding(false);
   $('emp-gate')?.classList.remove('hidden');
-  document.body.classList.remove('guest-only');
+  
   resolveEmployeeAccess();
   renderApp();
 }
@@ -2586,7 +2555,7 @@ function enterAsAdmin() {
   if (authBusy) return;
   adminDirectSession = false;
   userRole = null; isSpvUnlocked = false;
-  $('emp-gate')?.classList.add('hidden'); $('guest-app')?.classList.add('hidden');
+  $('emp-gate')?.classList.add('hidden');
   document.body.classList.remove('guest-only');
   showRoleLanding(false); safeRoleUrl('admin'); openLoginModal('admin');
 }
@@ -2603,7 +2572,7 @@ function detectRole() {
   let authenticated = false;
   try { authenticated = sessionStorage.getItem(LS_SPV_AUTH) === 'true'; } catch(_) {}
 
-  if (role === 'guest') { role = 'employee'; }
+  if (role === 'guest') { params.set('role','employee'); }
   if (role === 'employee' || role === 'karyawan') {
     userRole = 'employee'; currentMode = 'employee'; showRoleLanding(false);
     $('emp-gate')?.classList.remove('hidden');
@@ -2703,7 +2672,7 @@ async function doLogout() {
       selfRequestListener = null; selfMembershipListener = null; employeeMembershipEnding = false; selfEmpId = null; empIdentity = '';
       try { localStorage.removeItem(LS_EMP_IDENTITY); localStorage.removeItem(LS + 'emp_token'); } catch(_) {}
     }
-    $('guest-app')?.classList.add('hidden');
+
     spViewOverride = ''; closeMoreMenu(); closeEmployeeModal();
     window.SOPPulseHistory?.close(); window.SOPPulseWorkforce?.reset();
     individualAuditDraft = null; individualAuditDraftReasons = {}; individualAuditDraftEmpId = null;
@@ -2845,7 +2814,7 @@ function setupAdminSettingsPanel() {
   const panel = document.createElement('section');
   panel.id = 'panel-admin-settings';
   panel.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hidden';
-  panel.innerHTML = '<div class="admin-settings-heading"><h2 class="font-extrabold text-base text-slate-900">Pengaturan Admin</h2><p class="text-xs text-slate-500 mt-1">Konfigurasi teknis dan keamanan koneksi.</p></div><div class="p-4 border-b border-slate-200"><div class="rounded-xl border border-rose-200 bg-rose-50 p-4"><h3 class="font-bold text-sm text-rose-900">Reset penilaian lama</h3><p class="text-xs text-rose-800 mt-1">Menghapus seluruh riwayat skor dan arsip leaderboard lama, lalu menetapkan saldo semua karyawan ke 0. Akun, profil, absensi, pengajuan, dan data operasional tetap dipertahankan.</p><p id="score-reset-status" class="text-xs text-slate-600 mt-2">Hanya Admin Firebase yang dapat menjalankan migrasi satu kali ini.</p><button id="btn-zero-score-reset" type="button" class="mt-3 px-4 py-3 rounded-xl bg-rose-700 text-white text-xs font-bold disabled:opacity-50" disabled>Reset seluruh penilaian ke 0</button></div></div>';
+  panel.innerHTML = '<div class="admin-settings-heading"><h2 class="font-extrabold text-base text-slate-900">Pengaturan Admin</h2><p class="text-xs text-slate-500 mt-1">Konfigurasi teknis dan keamanan koneksi.</p></div><div class="p-4 border-b border-slate-200"><div class="rounded-xl border border-rose-200 bg-rose-50 p-4"><h3 class="font-bold text-sm text-rose-900">Reset penilaian lama</h3><p class="text-xs text-rose-800 mt-1">Menghapus seluruh riwayat skor dan arsip leaderboard lama, lalu menetapkan saldo semua karyawan ke 0. Akun, profil, pengajuan, dan data operasional tetap dipertahankan.</p><p id="score-reset-status" class="text-xs text-slate-600 mt-2">Hanya Admin Firebase yang dapat menjalankan migrasi satu kali ini.</p><button id="btn-zero-score-reset" type="button" class="mt-3 px-4 py-3 rounded-xl bg-rose-700 text-white text-xs font-bold disabled:opacity-50" disabled>Reset seluruh penilaian ke 0</button></div></div>';
   $('workspace-grid')?.insertAdjacentElement('afterend', panel);
   panel.appendChild(card);
   const resetButton=$('btn-zero-score-reset');
@@ -3101,7 +3070,7 @@ function setupAdminUsersPanel() {
   const panel=document.createElement('section');
   panel.id='panel-admin-users';
   panel.className='bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden hidden';
-  panel.innerHTML='<div class="p-4 sm:p-5 border-b border-slate-200"><p class="text-[10px] uppercase tracking-wider font-bold text-indigo-600">Administrasi pengguna</p><h2 class="text-lg font-extrabold text-slate-900 mt-1">Direktori Karyawan</h2><p class="text-xs text-slate-500 mt-1">Data profil yang sudah tersinkron dari database. Pilih karyawan untuk membuka detail.</p></div><div class="p-3 sm:p-5 space-y-3"><div class="grid grid-cols-2 sm:grid-cols-3 gap-2"><article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-[10px] text-slate-500">Total profil</p><b id="admin-users-total" class="text-xl">0</b></article><article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-[10px] text-slate-500">Divisi</p><b id="admin-users-divisions" class="text-xl">0</b></article><article class="rounded-xl border border-slate-200 bg-slate-50 p-3 col-span-2 sm:col-span-1"><p class="text-[10px] text-slate-500">Check-in hari ini</p><b id="admin-users-present" class="text-xl">0</b></article></div><div class="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2"><label class="text-[11px] font-bold text-slate-600">Cari karyawan<input id="admin-users-search" type="search" autocomplete="off" placeholder="Nama, ID, atau divisi..." class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label><label class="text-[11px] font-bold text-slate-600">Filter divisi<select id="admin-users-division" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"><option value="ALL">Semua divisi</option></select></label></div><div class="flex items-center justify-between gap-2"><p id="admin-users-result-count" class="text-[11px] text-slate-500">0 karyawan</p><button id="admin-users-refresh" type="button" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">↻ Segarkan daftar</button></div><div id="admin-users-list" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div><p class="text-[10px] text-slate-400">Direktori ini tidak mengubah akun Firebase atau hak SPV/Admin. Perubahan hak istimewa tetap dilakukan melalui konfigurasi Worker tepercaya.</p></div>';
+  panel.innerHTML='<div class="p-4 sm:p-5 border-b border-slate-200"><p class="text-[10px] uppercase tracking-wider font-bold text-indigo-600">Administrasi pengguna</p><h2 class="text-lg font-extrabold text-slate-900 mt-1">Direktori Karyawan</h2><p class="text-xs text-slate-500 mt-1">Data profil yang sudah tersinkron dari database. Pilih karyawan untuk membuka detail.</p></div><div class="p-3 sm:p-5 space-y-3"><div class="grid grid-cols-2 sm:grid-cols-3 gap-2"><article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-[10px] text-slate-500">Total profil</p><b id="admin-users-total" class="text-xl">0</b></article><article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-[10px] text-slate-500">Divisi</p><b id="admin-users-divisions" class="text-xl">0</b></article><article class="rounded-xl border border-slate-200 bg-slate-50 p-3 col-span-2 sm:col-span-1"><p class="text-[10px] text-slate-500">Akun terdaftar</p><b class="text-xl">—</b></article></div><div class="grid grid-cols-1 sm:grid-cols-[1fr_220px] gap-2"><label class="text-[11px] font-bold text-slate-600">Cari karyawan<input id="admin-users-search" type="search" autocomplete="off" placeholder="Nama, ID, atau divisi..." class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"></label><label class="text-[11px] font-bold text-slate-600">Filter divisi<select id="admin-users-division" class="mt-1 w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm"><option value="ALL">Semua divisi</option></select></label></div><div class="flex items-center justify-between gap-2"><p id="admin-users-result-count" class="text-[11px] text-slate-500">0 karyawan</p><button id="admin-users-refresh" type="button" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold">↻ Segarkan daftar</button></div><div id="admin-users-list" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div><p class="text-[10px] text-slate-400">Direktori ini tidak mengubah akun Firebase atau hak SPV/Admin. Perubahan hak istimewa tetap dilakukan melalui konfigurasi Worker tepercaya.</p></div>';
   $('workspace-grid')?.insertAdjacentElement('afterend',panel);
   $('admin-users-search')?.addEventListener('input',renderAdminUsersPanel);
   $('admin-users-division')?.addEventListener('change',renderAdminUsersPanel);
@@ -4799,7 +4768,7 @@ async function submitEmployeeId() {
     startEmployeeIdleWatch();
     safeRoleUrl('employee');
     showRoleLanding(false);
-    $('guest-app')?.classList.add('hidden');
+  
     $('emp-gate')?.classList.add('hidden');
     document.body.classList.remove('guest-only');
     addLog('EMP_LOGIN', id, 'login', 'Karyawan:' + id);
@@ -5816,7 +5785,7 @@ function closeLoginModal(returnToLanding = true) {
   if (activePrivilegedAuth) firebaseAuth.signOut().catch(e => console.warn('Privileged sign-out after closing login:', e));
   isAdminSession = false; authRole = null;
   userRole = null; currentMode = null; isSpvUnlocked = false; spViewOverride = null;
-  $('guest-app')?.classList.add('hidden'); $('emp-gate')?.classList.add('hidden');
+  $('emp-gate')?.classList.add('hidden');
   showRoleLanding(true);
 }
 async function doLogin() {
@@ -6084,7 +6053,7 @@ function renderPerformanceTimeline() {
   const filter=$('performance-filter')?.value||'all';const filtered=list.filter(x=>filter==='all'||x.type===filter).sort((a,b)=>b.ts-a.ts);
   if(summary)summary.innerHTML=[['Skor saat ini',b.score,'text-indigo-700'],['Poin bersih hari ini',b.score,'text-amber-700'],['Pengajuan',appeals.filter(a=>String(a.empId)===String(emp.id)).length,'text-sky-700']].map(([t,v,c])=>`<div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><p class="text-[10px] text-slate-500">${t}</p><p class="text-lg font-extrabold ${c} mt-1">${v}</p></div>`).join('');
   if(scoreBox)scoreBox.innerHTML=`<div class="flex justify-between"><span class="text-slate-500">Skor dasar</span><b>${b.base}</b></div><div class="flex justify-between"><span class="text-slate-500">Perubahan total</span><b class="${b.delta>=0?'text-emerald-700':'text-rose-700'}">${b.delta>0?'+':''}${b.delta}</b></div><div class="flex justify-between"><span class="text-slate-500">Audit area</span><b>${b.areaDelta>0?'+':''}${b.areaDelta}</b></div><div class="flex justify-between"><span class="text-slate-500">Audit individu</span><b>${b.individualDelta>0?'+':''}${b.individualDelta}</b></div><div class="pt-2 border-t border-slate-200 flex justify-between font-extrabold"><span>Skor akhir</span><span class="text-indigo-700">${b.score}</span></div><p class="text-[10px] text-slate-500">Skor bulanan diambil dari arsip agregat leaderboard yang tersimpan. Skor harian ditampilkan jika catatannya tersedia di riwayat.</p>`;
-  if(eventsBox){eventsBox.innerHTML=filtered.length?filtered.map(x=>{const color=x.type==='attendance'?'bg-emerald-500':x.type==='request'?'bg-amber-500':x.type==='evaluation'?'bg-violet-500':'bg-indigo-500';const icon=x.type==='attendance'?'🕒':x.type==='request'?'📨':x.type==='evaluation'?'📝':'⭐';return `<article class="relative pl-8"><span class="absolute left-1 top-3 w-3 h-3 rounded-full ${color} ring-4 ring-white shadow"></span><div class="p-3 rounded-xl border border-slate-200 bg-white shadow-sm"><div class="flex flex-wrap justify-between gap-1"><b class="text-xs text-slate-900">${icon} ${escapeHtml(x.title)}</b><time class="text-[10px] text-slate-400">${performanceDate(x.ts)}</time></div><p class="text-[11px] text-slate-600 mt-1">${escapeHtml(x.detail)}</p></div></article>`}).join(''):'<div class="p-5 rounded-xl border border-dashed border-slate-300 text-center text-xs text-slate-500">Belum ada aktivitas pada filter ini.</div>';}
+  if(eventsBox){eventsBox.innerHTML=filtered.length?filtered.map(x=>{const color=x.type==='request'?'bg-amber-500':x.type==='evaluation'?'bg-violet-500':'bg-indigo-500';const icon=x.type==='request'?'📨':x.type==='evaluation'?'📝':'⭐';return `<article class="relative pl-8"><span class="absolute left-1 top-3 w-3 h-3 rounded-full ${color} ring-4 ring-white shadow"></span><div class="p-3 rounded-xl border border-slate-200 bg-white shadow-sm"><div class="flex flex-wrap justify-between gap-1"><b class="text-xs text-slate-900">${icon} ${escapeHtml(x.title)}</b><time class="text-[10px] text-slate-400">${performanceDate(x.ts)}</time></div><p class="text-[11px] text-slate-600 mt-1">${escapeHtml(x.detail)}</p></div></article>`}).join(''):'<div class="p-5 rounded-xl border border-dashed border-slate-300 text-center text-xs text-slate-500">Belum ada aktivitas pada filter ini.</div>';}
   const count=$('performance-event-count');if(count)count.textContent=`${filtered.length} aktivitas`;
   const note=$('performance-data-note');if(note)note.textContent='Sumber: data karyawan, riwayat lokal yang tersedia, log audit yang sedang dimuat, dan pengajuan yang tersedia. Log audit pada versi ini dimuat per hari berjalan; histori lintas hari memerlukan arsip harian/snapshot tersimpan.';
 }
