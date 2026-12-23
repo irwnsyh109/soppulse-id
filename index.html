@@ -1843,7 +1843,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
       </div>
       <div class="p-3 sm:p-5 space-y-4">
         <div id="performance-summary" class="grid grid-cols-2 lg:grid-cols-4 gap-2"></div>
-        <div class="flex flex-wrap items-center gap-2"><span class="text-[11px] font-bold text-slate-500">FILTER RIWAYAT</span><select id="performance-filter" onchange="renderPerformanceTimeline()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"><option value="all">Semua aktivitas</option><option value="attendance">Kehadiran & keterlambatan</option><option value="score">Skor & perubahan poin</option><option value="request">Pengajuan</option><option value="evaluation">Evaluasi SPV</option></select></div>
+        <div class="flex flex-wrap items-center gap-2"><span class="text-[11px] font-bold text-slate-500">FILTER RIWAYAT</span><select id="performance-filter" onchange="renderPerformanceTimeline()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold"><option value="all">Semua aktivitas</option><option value="score">Skor & perubahan poin</option><option value="request">Pengajuan</option><option value="evaluation">Evaluasi SPV</option></select></div>
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <div class="lg:col-span-8"><div class="flex items-center justify-between mb-3"><h3 class="font-extrabold text-sm text-slate-900">Jejak aktivitas</h3><span id="performance-event-count" class="text-[10px] text-slate-400"></span></div><div id="performance-events" class="relative space-y-3"></div></div>
           <aside class="lg:col-span-4 space-y-3"><div class="p-3 rounded-2xl bg-slate-50 border border-slate-200"><h3 class="font-bold text-xs text-slate-800 mb-2">Ringkasan skor</h3><div id="performance-score-summary" class="space-y-2 text-xs"></div></div><div class="p-3 rounded-2xl bg-indigo-50 border border-indigo-100"><h3 class="font-bold text-xs text-indigo-900 mb-1">Cara membaca timeline</h3><p class="text-[11px] text-indigo-800 leading-relaxed">Setiap perubahan skor ditampilkan bersama kategori, alasan, dan pencatat jika datanya tersedia. Catatan historis yang belum tersimpan tidak akan direka ulang.</p></div><div id="performance-data-note" class="text-[10px] leading-relaxed text-slate-500 p-2"></div></aside>
@@ -2101,7 +2101,6 @@ const P_MONTHS = ROOT + '/months';
 const P_ADMINS = 'soppulse_admins';
 const P_PENDING = 'soppulse_pending_v11';
 const P_MEMBERS = 'soppulse_members_v11';
-const P_EMP_QR = 'soppulse_employee_qr/current';
 const P_EMP_REQUESTS = 'soppulse_employee_requests_v11';
 const P_ANNOUNCEMENTS = 'soppulse_announcements_v1';
 const P_NOTIFICATIONS = 'soppulse_notifications_v1';
@@ -2493,7 +2492,7 @@ function employeeOperationalPatch(emp) {
   delete patch.operationalAuditRevision;
   // v13 uses the new server-owned Ledger as the sole scoring source.
   // Retire legacy score logs from the employee projection; operational records
-  // such as attendance, requests, and membership remain separate and untouched.
+  // Requests and membership remain separate and untouched.
   patch.pointlog = null;
   patch.history = null;
   return patch;
@@ -3799,7 +3798,7 @@ function renderSpvEmployeeList() {
     const chosen = e.id === selectedEmpId, b = scoreBreakdown(e);
     return `<button type="button" onclick="selectEmployeeForSpv('${e.id}')" class="text-left p-2 rounded-lg border text-xs transition ${chosen ? 'bg-indigo-100 border-indigo-400' : 'bg-white border-slate-200 hover:border-indigo-300'}">
       <span class="font-bold truncate block">${escapeHtml(e.name)}</span>
-      <span class="block text-[10px] text-slate-500 truncate">${e.id} • ${escapeHtml(e.division)} • ${b.excused ? 'Belum check-in' : (b.score + ' pts')}</span>
+      <span class="block text-[10px] text-slate-500 truncate">${e.id} • ${escapeHtml(e.division)} • ${b.score + ' pts'}</span>
     </button>`;
   }).join('');
   renderSelectedEmployee();
@@ -3827,7 +3826,7 @@ function renderSelectedEmployee() {
       <strong class="text-xl sm:text-2xl text-indigo-700">${b.excused ? '—' : b.score}</strong>
     </div>
   </div>
-  <div class="mt-2 p-3 rounded-xl bg-white border border-indigo-100 text-[11px]"><span class="font-bold text-emerald-700">✓ Penilaian tersedia tanpa absensi</span></div>
+  <div class="mt-2 p-3 rounded-xl bg-white border border-indigo-100 text-[11px]"><span class="font-bold text-emerald-700">✓ Penilaian tersedia tanpa check-in</span></div>
   <div class="mt-2 pt-2 border-t border-indigo-200 flex flex-wrap justify-end gap-2">
     <button type="button" onclick="auditTab('person')" class="text-[11px] font-bold text-indigo-700 hover:underline">👤 Profil</button>
     <button type="button" onclick="openPointCorrection()" class="text-[11px] font-bold text-emerald-700 hover:underline">✏️ Koreksi poin</button>
@@ -4089,7 +4088,7 @@ async function approveSignup(empId, ok) {
     }};
     if(ok){
       const existing=findEmp(id);
-      const emp=syncEmp(existing||{id,name:String(p.name||'').slice(0,60),division:String(p.division||'Kasir'),attendanceStatus:'off',checks:{},history:[],createdAt:Date.now()});
+      const emp=syncEmp(existing||{id,name:String(p.name||'').slice(0,60),division:String(p.division||'Kasir'),checks:{},createdAt:Date.now()});
       event.payload.employee=employeeOperationalPatch(emp);
     }
     await commitSpvOperationalMutation(event);
@@ -4250,7 +4249,7 @@ async function maybeRolloverDay() {
 
 function monthAggregate(mon) {
   // Local synthetic/demo month data is permitted only in read-only guest mode.
-  // Operational SPV rankings must use verified server QR-attendance Ledger snapshots only.
+  // Operational SPV rankings use verified server Ledger snapshots only.
   const legacy = userRole === 'guest' ? lsGet(LS_MONTH(mon), {}) : {};
   const aggregate = {};
   const archivedMonth=monthlyArchives&&monthlyArchives[mon]&&monthlyArchives[mon].schemaVersion===2&&monthlyArchives[mon].source==='server_daily_snapshots'?monthlyArchives[mon]:null;
@@ -4865,7 +4864,7 @@ async function submitEmployeeId() {
     if (!emp) { await firebaseAuth.signOut(); await settleAuthFor(null); showToast('Data karyawan tidak ditemukan di Firebase. Minta SPV periksa profil karyawan.', 'warning'); return; }
     try{await restoreOwnAssessmentHistory(emp);}
     catch(historyError){console.warn('Employee assessment history recovery',historyError);showToast('Riwayat penilaian belum dapat disinkronkan: '+fbErr(historyError), 'warning');}
-    // Kunci konteks peran setelah autentikasi dan check-in berhasil.
+    // Kunci konteks peran setelah autentikasi berhasil.
     userRole = 'employee';
     isSpvUnlocked = false;
     selfEmpId = id;
@@ -5086,33 +5085,6 @@ function renderGuestView() {
   }
 }
 /* ---------- QR modals ---------- */
-let employeeQrToken = '';
-function makeEmployeeQrToken() {
-  const bytes = new Uint8Array(9);
-  if (window.crypto?.getRandomValues) window.crypto.getRandomValues(bytes);
-  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
-  let binary = ''; bytes.forEach(b => { binary += String.fromCharCode(b); });
-  return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/g, '');
-}
-async function ensureEmployeeQrToken(forceNew = false) {
-  if (!firebaseDb || !dbConnected) throw new Error('Firebase Realtime Database belum terhubung.');
-  if (!isAdminSession || !currentUser || currentUser.isAnonymous || !spvLease) {
-    throw new Error('Login menggunakan akun admin Firebase SPV terlebih dahulu. PIN SPV saja belum cukup untuk memperbarui QR.');
-  }
-  const ref = firebaseDb.ref(P_EMP_QR);
-  if (!forceNew) {
-    const snap = await withTimeout(ref.once('value'), 12000);
-    const saved = snap.val();
-    if (saved && typeof saved.token === 'string' && saved.token.length >= 12) {
-      employeeQrToken = saved.token;
-      return employeeQrToken;
-    }
-  }
-  const token = makeEmployeeQrToken();
-  await withTimeout(ref.set({ token, updatedAt: Date.now() }), 12000);
-  employeeQrToken = token;
-  return employeeQrToken;
-}
 function buildEmployeeShareUrl() { return 'https://irwnsyh109.github.io/soppulse-id/'; }
 function buildGuestShareUrl() {
   const u = new URL(location.href);
@@ -5788,7 +5760,7 @@ function onAuthToggleClick() {
 
 function ensureDailyScoreDateForCheckedIn() {
   // Daily scoring state is initialized only by the scheduled server rollover.
-  // A browser observing today's attendance must never reset checks or write employee profiles.
+  // A browser observing the employee directory must never reset checks or write employee profiles.
   if (!isAdminSession || meta.date !== todayKey()) return;
   Object.values(employees).forEach(syncEmp);
 }
