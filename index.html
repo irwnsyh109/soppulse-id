@@ -1596,7 +1596,7 @@ html body #login-modal button[onclick="closeLoginModal()"]:not(.w-8):hover{
   <div class="max-w-md mx-auto px-4 py-10">
     <div class="flex items-center gap-3 mb-6">
       <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center font-extrabold text-white shadow">SP</div>
-      <div><h1 class="text-xl font-black text-slate-900">Masuk Karyawan</h1><p class="text-xs text-slate-500">SOPPulse • absensi & leaderboard</p></div>
+      <div><h1 class="text-xl font-black text-slate-900">Masuk Karyawan</h1><p class="text-xs text-slate-500">Login & pendaftaran tanpa scan QR • SOPPulse</p></div>
     </div>
     <div id="emp-gate-msg" class="p-4 rounded-2xl bg-white border border-slate-200 text-sm text-slate-600 text-center">Menghubungkan…</div>
     <div id="emp-gate-form" class="hidden mt-4 p-5 rounded-2xl bg-white border border-slate-200 space-y-3">
@@ -4846,27 +4846,37 @@ async function restoreOwnAssessmentHistory(emp){
   lsSet(LS_EMP(emp.id),emp);
   return true;
 }
+function waitForEmployeeFirebase(timeoutMs = 20000) {
+  return new Promise((resolve, reject) => {
+    if (!firebaseDb || !firebaseAuth) return reject(new Error('Firebase belum diinisialisasi. Periksa konfigurasi Firebase di Admin.'));
+    const started = Date.now();
+    const check = () => {
+      if (firebaseDb && firebaseAuth && dbConnected) { clearInterval(timer); clearTimeout(deadline); resolve(true); return; }
+      if (!navigator.onLine) { clearInterval(timer); clearTimeout(deadline); reject(new Error('Tidak ada koneksi internet. Periksa jaringan lalu coba lagi.')); }
+      else if (Date.now() - started >= timeoutMs) { clearInterval(timer); clearTimeout(deadline); reject(new Error('Realtime Database belum tersambung. Periksa Database URL, Firebase Rules, dan koneksi internet.')); }
+    };
+    const timer = setInterval(check, 250);
+    const deadline = setTimeout(() => { clearInterval(timer); reject(new Error('Waktu tunggu koneksi Firebase habis. Coba lagi.')); }, timeoutMs + 250);
+    check();
+  });
+}
 async function resolveEmployeeAccess() {
   const msg = $('emp-gate-msg'), form = $('emp-gate-form');
   if (!msg || !form) return;
   if (!firebaseDb || !firebaseAuth) {
     const hasConfig = !!lsGet(LS_FB_CONFIG, null);
-    msg.textContent = hasConfig ? 'Menyiapkan koneksi Firebase… Jika terlalu lama, periksa koneksi internet dan Firebase Realtime Database.' : 'QR ini belum membawa konfigurasi Firebase. Minta SPV hubungkan Firebase lalu buat ulang QR.';
+    msg.textContent = hasConfig ? 'Menyiapkan Firebase… Form login akan tersedia setelah SDK siap.' : 'Firebase belum dikonfigurasi pada perangkat ini. Hubungi Admin untuk menghubungkan Firebase satu kali.';
     msg.classList.remove('hidden'); form.classList.add('hidden'); return;
   }
-  msg.textContent = 'Memeriksa QR melalui server tepercaya…'; msg.classList.remove('hidden'); form.classList.add('hidden');
-  const check = await validateEmployeeQr();
-  if (!check.ok) { msg.textContent = check.reason; return; }
-  // QR/link hanya membuka gerbang. Setiap akses karyawan wajib login manual.
   const u = firebaseAuth.currentUser;
   if (u && !u.isAnonymous && isEmpUser(u)) {
     try { await withTimeout(firebaseAuth.signOut(), 10000); await settleAuthFor(null); }
-    catch (e) { msg.textContent = 'Sesi lama belum berhasil ditutup. Muat ulang halaman atau coba lagi: ' + fbErr(e); msg.classList.remove('hidden'); return; }
+    catch (e) { msg.textContent = 'Sesi lama belum berhasil ditutup. Muat ulang halaman atau coba lagi: ' + fbErr(e); msg.classList.remove('hidden'); form.classList.add('hidden'); return; }
   }
   selfEmpId = null;
   try { selfRequestListener?.off(); selfMembershipListener?.off(); } catch(_) {}
   selfRequestListener = null; selfMembershipListener = null; employeeMembershipEnding = false;
-  msg.textContent = 'QR valid. Silakan masuk menggunakan ID dan password karyawan.';
+  msg.textContent = dbConnected ? 'Silakan masuk atau daftar menggunakan ID karyawan. Scan QR tidak diperlukan untuk login maupun pendaftaran.' : 'Menghubungkan ke Firebase… Anda tidak perlu scan QR. Login dan pendaftaran akan aktif setelah koneksi siap.';
   msg.classList.remove('hidden'); form.classList.remove('hidden');
   if ($('emp-id-input')) $('emp-id-input').value = '';
   if ($('emp-pw-input')) $('emp-pw-input').value = '';
@@ -4881,9 +4891,7 @@ async function submitEmployeeId() {
     const pw = ($('emp-pw-input')?.value || '');
     if (!EMP_ID_RE.test(id)) { showToast('Format ID tidak valid.', 'warning'); return; }
     if (pw.length < 6) { showToast('Password minimal 6 karakter.', 'warning'); return; }
-    if (!firebaseAuth) { showToast('Firebase belum tersambung.', 'warning'); return; }
-    const qrCheck = await validateEmployeeQr();
-    if (!qrCheck.ok) { showToast(qrCheck.reason, 'warning'); await resolveEmployeeAccess(); return; }
+    await waitForEmployeeFirebase();
     try {
       // Sesi karyawan hanya berlaku pada tab/browser session ini, bukan login permanen.
       await firebaseAuth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
@@ -4941,27 +4949,42 @@ async function submitEmployeeId() {
     if (!emp) { await firebaseAuth.signOut(); await settleAuthFor(null); showToast('Data karyawan tidak ditemukan di Firebase. Minta SPV periksa profil karyawan.', 'warning'); return; }
     try{await restoreOwnAssessmentHistory(emp);}
     catch(historyError){console.warn('Employee assessment history recovery',historyError);showToast('Riwayat penilaian belum dapat disinkronkan: '+fbErr(historyError), 'warning');}
-    // Check-in hanya boleh dibuat oleh Worker tepercaya dengan waktu WIB dari server.
-    const attendanceApi = spvLeaseApiUrl();
-    if (!attendanceApi) throw new Error('Server absensi belum dikonfigurasi. Hubungi Admin sebelum login karyawan.');
-    const attendanceIdToken = await signedUser.getIdToken();
-    const attendanceResponse = await withTimeout(fetch(attendanceApi + '/api/employee/attendance/check-in', {
-      method:'POST',
-      headers:{authorization:'Bearer ' + attendanceIdToken,'content-type':'application/json'},
-      body:JSON.stringify({qrToken:qrCheck.token})
-    }), 20000);
-    let attendanceData = {};
-    try { attendanceData = await attendanceResponse.json(); } catch (_) {}
-    if (!attendanceResponse.ok || attendanceData.ok !== true) {
-      throw new Error(attendanceData.error || 'Check-in otomatis belum berhasil. Pindai ulang QR SPV dan coba lagi.');
+    // Login tidak bergantung pada QR/Worker. Check-in tetap hanya dibuat oleh Worker tepercaya.
+    // Jika QR tersedia dan valid, lakukan check-in; jika tidak, login tetap berhasil tetapi
+    // penilaian tetap terkunci sampai kehadiran diverifikasi sesuai aturan operasional.
+    let attendanceReady = false;
+    try {
+      const existingAttendanceSnap = await withTimeout(firebaseDb.ref(P_ATTENDANCE + '/' + signedUser.uid + '/' + todayKey()).get(), 10000);
+      const existingAttendance = existingAttendanceSnap.val();
+      if (isVerifiedTodayAttendance(existingAttendance, id)) {
+        todayAttendanceByEmp[id] = true;
+        emp.checkIn = String(existingAttendance.checkIn);
+        emp.attendanceStatus = 'present';
+        attendanceReady = true;
+      }
+    } catch (attendanceReadError) { console.warn('Existing employee attendance read', fbErr(attendanceReadError)); }
+    const qrToken = new URLSearchParams(location.search).get('qr') || '';
+    if (!attendanceReady && /^[A-Za-z0-9_-]{12,64}$/.test(qrToken)) {
+      const qrCheck = await validateEmployeeQr();
+      if (qrCheck.ok) {
+        try {
+          const attendanceApi = spvLeaseApiUrl();
+          const attendanceIdToken = await signedUser.getIdToken();
+          const attendanceResponse = await withTimeout(fetch(attendanceApi + '/api/employee/attendance/check-in', {
+            method:'POST', headers:{authorization:'Bearer ' + attendanceIdToken,'content-type':'application/json'},
+            body:JSON.stringify({qrToken:qrCheck.token})
+          }), 20000);
+          let attendanceData = {}; try { attendanceData = await attendanceResponse.json(); } catch (_) {}
+          if (!attendanceResponse.ok || attendanceData.ok !== true) throw new Error(attendanceData.error || 'Check-in belum berhasil.');
+          const attendanceRecord = attendanceData.attendance;
+          if (!isVerifiedTodayAttendance(attendanceRecord, id)) throw new Error('Data check-in dari server tidak valid.');
+          todayAttendanceByEmp[id] = true;
+          emp.checkIn = attendanceRecord.checkIn;
+          emp.attendanceStatus = 'present';
+          attendanceReady = true;
+        } catch (attendanceError) { console.warn('Optional QR check-in', fbErr(attendanceError)); }
+      } else { console.info('QR tidak valid; login diteruskan tanpa check-in:', qrCheck.reason); }
     }
-    const attendanceRecord = attendanceData.attendance;
-    if (!isVerifiedTodayAttendance(attendanceRecord, id)) {
-      throw new Error('Data check-in dari server tidak valid. Hubungi Admin untuk pemeriksaan.');
-    }
-    todayAttendanceByEmp[id] = true;
-    emp.checkIn = attendanceRecord.checkIn;
-    emp.attendanceStatus = 'present';
     syncEmp(emp);
     // Kunci konteks peran setelah autentikasi dan check-in berhasil.
     userRole = 'employee';
@@ -4979,7 +5002,7 @@ async function submitEmployeeId() {
     document.body.classList.remove('guest-only');
     addLog('EMP_LOGIN', id, 'login', 'Karyawan:' + id);
     renderApp();
-    showToast('Selamat datang, ' + emp.name + '.', 'success');
+    showToast(attendanceReady ? 'Selamat datang, ' + emp.name + '. Check-in hari ini terverifikasi.' : 'Login berhasil, ' + emp.name + '. Belum check-in; scan QR SPV saat akan melakukan absensi. Penilaian tetap terkunci sampai check-in.', 'success');
     employeeLoginComplete = true;
   } catch (e) {
     // Any failure after Firebase Auth succeeds must close the partial employee session.
@@ -5005,9 +5028,7 @@ async function submitEmployeeSignup() {
     if (name.length < 2) { showToast('Nama minimal 2 karakter.', 'warning'); return; }
     if (!EMP_ID_RE.test(id)) { showToast('ID tidak valid (3–20 huruf/angka/-/_).', 'warning'); return; }
     if (pw.length < 6) { showToast('Password minimal 6 karakter.', 'warning'); return; }
-    if (!firebaseAuth || !firebaseDb) { showToast('Firebase belum tersambung.', 'warning'); return; }
-    const qrCheck = await validateEmployeeQr();
-    if (!qrCheck.ok) { showToast(qrCheck.reason, 'warning'); await resolveEmployeeAccess(); return; }
+    await waitForEmployeeFirebase();
     const cred = await firebaseAuth.createUserWithEmailAndPassword(emailFor(id), pw);
     const u = cred.user;
     try { await u.updateProfile({ displayName: name }); } catch(_) {}
@@ -6553,7 +6574,7 @@ function boot() {
       }
     } catch (_) {
       const msg = $('emp-gate-msg');
-      if (msg) { msg.textContent = 'Data konfigurasi QR rusak. Minta SPV membuat ulang QR.'; msg.classList.remove('hidden'); }
+      if (msg) { msg.textContent = 'Data konfigurasi Firebase pada tautan rusak. Hubungi Admin untuk konfigurasi perangkat.'; msg.classList.remove('hidden'); }
     }
     params.delete('fb');
     const cleanUrl = new URL(location.href); cleanUrl.search = params.toString();
