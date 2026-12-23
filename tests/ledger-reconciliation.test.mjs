@@ -17,7 +17,7 @@ const fixture = {
           individualAuditHistory: [{id:'AUDIT_EVENT_0000001',ledgerStatus:'pending'}]
         },
         dailySnapshots: {
-          '2026-12-12': {date:'2026-12-12',netScore:-5,countedDay:true,schemaVersion:2,source:'qr_attendance_v2'}
+          '2026-12-12': {date:'2026-12-12',netScore:-5,countedDay:true,schemaVersion:3,source:'ledger_daily_v3'}
         }
       }
     },
