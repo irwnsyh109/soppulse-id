@@ -6,14 +6,14 @@ const worker = fs.readFileSync('workers/spv-auth.mjs', 'utf8');
 const rollover = fs.readFileSync('workers/daily-rollover.mjs', 'utf8');
 const projector = fs.readFileSync('workers/ledger-projector.mjs', 'utf8');
 
-const adminMatch = html.match(/const ADMIN_COND = ("(?:\\\\.|[^"])*");/);
+const adminMatch = html.match(/const ADMIN_COND = ("(?:\\.|[^"])*");/);
 assert(adminMatch, 'ADMIN_COND must exist');
 const adminCondition = JSON.parse(adminMatch[1]);
-const spvMatch = html.match(/const SPV_COND = ("(?:\\\\.|[^"])*");/);
+const spvMatch = html.match(/const SPV_COND = ("(?:\\.|[^"])*");/);
 assert(spvMatch, 'SPV_COND must exist');
 const spvCondition = JSON.parse(spvMatch[1]);
 const operatorCondition = '(' + adminCondition + ' || ' + spvCondition + ')';
-const rulesMatch = html.match(/const FIREBASE_RULES = `([\\s\\S]*?)`;/);
+const rulesMatch = html.match(/const FIREBASE_RULES = `([\s\S]*?)`;/);
 assert(rulesMatch, 'FIREBASE_RULES template must exist');
 const config = JSON.parse(rulesMatch[1].replaceAll('${ADMIN_COND}', adminCondition).replaceAll('${OPERATOR_COND}', operatorCondition));
 const rules = config.rules;
