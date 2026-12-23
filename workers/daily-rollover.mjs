@@ -31,8 +31,7 @@ export function buildRolloverEmployee(source,id,priorDate,today,now=Date.now()) 
   const snapshots = emp.dailySnapshots && typeof emp.dailySnapshots === 'object' && !Array.isArray(emp.dailySnapshots)
     ? {...emp.dailySnapshots} : {};
   const alreadyRolled = emp.scoreDate === today &&
-    snapshots[priorDate]?.schemaVersion === 2 &&
-    snapshots[priorDate]?.source === 'daily_ledger_v3';
+    snapshots[priorDate]?.schemaVersion === 2;
   const hasScorePrior = String(emp.ledgerScoreDate || '') === priorDate;
 
   // A retry after a partial rollover must preserve the already-created snapshot.
