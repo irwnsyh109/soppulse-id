@@ -5055,6 +5055,7 @@ async function openShareEmployeeModal() {
 }
 function closeShareEmployeeModal() { $('share-employee-modal')?.classList.add('hidden'); $('share-employee-modal')?.classList.remove('flex'); }
 function copyEmployeeLink() { copyText(buildEmployeeShareUrl(), 'Link karyawan disalin.'); }
+function printEmpQr() { window.print(); }
 function copySpvLink() {
   const u = new URL(location.href); u.search = ''; u.searchParams.set('role', 'spv');
   copyText(u.toString(), 'Link SPV disalin.');
@@ -6162,7 +6163,7 @@ Object.assign(window, {
   openPointHistory, openRulesEditor, saveRules, deleteEmployee, resetEmployeePassword,
   applyResetPw, resetEmpDevice, showEmpSignup, submitEmployeeId, submitEmployeeSignup,
   submitSelfRequest, openShareEmployeeModal, closeShareEmployeeModal,
-  copyEmployeeLink, copySpvLink,
+  copyEmployeeLink, copySpvLink, printEmpQr,
   saveFirebaseConfig,
   clearFirebaseConfig, copyFirebaseRules,
   refreshData, selectEmployeeForSpv, renderSpvEmployeeList, renderPerformanceTimeline, setIndividualAuditDraft, saveIndividualAuditDraft, setIndividualAuditReason, selectPerformanceEmployee, renderApp, spNavigate, openMoreMenu, closeMoreMenu
