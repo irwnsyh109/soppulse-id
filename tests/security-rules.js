@@ -6,13 +6,13 @@ const workerAuth = fs.readFileSync('workers/spv-auth.mjs', 'utf8');
 const rolloverWorker = fs.readFileSync('workers/daily-rollover.mjs', 'utf8');
 const scoreResetProjector = fs.readFileSync('workers/ledger-projector.mjs', 'utf8');
 
-const adminMatch = html.match(/const ADMIN_COND = ("(?:\\\\.|[^"])*");/);
-const spvMatch = html.match(/const SPV_COND = ("(?:\\\\.|[^"])*");/);
+const adminMatch = html.match(/const ADMIN_COND = ("(?:\\.|[^"])*");/);
+const spvMatch = html.match(/const SPV_COND = ("(?:\\.|[^"])*");/);
 assert(adminMatch && spvMatch, 'Firebase privileged role conditions must exist');
 const adminCondition = JSON.parse(adminMatch[1]);
 const spvCondition = JSON.parse(spvMatch[1]);
 const operatorCondition = '(' + adminCondition + ' || ' + spvCondition + ')';
-const rulesMatch = html.match(/const FIREBASE_RULES = \`([\\s\\S]*?)\`;/);
+const rulesMatch = html.match(/const FIREBASE_RULES = \`([\s\S]*?)\`;/);
 assert(rulesMatch, 'Firebase Rules template must exist');
 const rules = JSON.parse(rulesMatch[1].replaceAll('${ADMIN_COND}', adminCondition).replaceAll('${OPERATOR_COND}', operatorCondition)).rules;
 
