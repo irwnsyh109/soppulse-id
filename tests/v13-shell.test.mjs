@@ -9,6 +9,9 @@ assert.match(html,/live-indicator"><\/span> LIVE/,'header live indicator label m
 assert.match(html,/Masuk ke SOPPulse untuk melihat skor, riwayat penilaian, dan pengajuan/,'employee banner must describe the employee workspace without attendance');
 assert.doesNotMatch(html,/function validateEmployeeQr\s*\(/,'employee login must not contain a QR attendance validation gate');
 assert.doesNotMatch(html,/Absensi otomatis diproses setelah karyawan masuk melalui QR SPV/,'employee workspace must not promise QR attendance');
+assert.doesNotMatch(html,/soppulse_attendance_v11|todayAttendanceByEmp|refreshTodayAttendance|applyTodayAttendanceSnapshot|validateEmployeeQr|ensureEmployeeQrToken/,'employee access and scoring must not depend on QR attendance');
+assert.doesNotMatch(html,/openGuestShareModal|guestCheckIn|guestLogKey/,'QR sharing must be limited to the employee application link, with no visitor check-in flow');
+
 assert.match(html,/<meta name="viewport"[^>]*width=device-width/,'mobile viewport must be configured');
 assert.equal((html.match(/<style>/g)||[]).length,1,'v13 must use one consolidated stylesheet');
 assert.match(html,/#soppulse-role-nav\s*\{/,'role navigation styles must exist');
