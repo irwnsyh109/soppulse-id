@@ -7,6 +7,7 @@ assert.match(workflow, /confirm_production_deploy/);
 assert.match(workflow, /DEPLOY SOPPULSE PRODUCTION/);
 
 assert.match(workflow, /FB_SERVICE_ACCOUNT:\s*\$\{\{\s*secrets\.FIREBASE_SERVICE_ACCOUNT_JSON\s*\}\}/);
+assert.match(workflow, /for name in CF_API_TOKEN CF_ACCOUNT_ID FB_DATABASE_URL SPV_UIDS ADMIN_UIDS FB_API_KEY FB_SERVICE_ACCOUNT; do/);
 assert.match(workflow, /if \[ -z "\$\{!name\}" \]/);
 assert.match(workflow, /service_account\("FB_SERVICE_ACCOUNT"\)/);
 assert.match(workflow, /FB_PROJECT_ID=.*FB_SERVICE_ACCOUNT/);
@@ -21,6 +22,8 @@ assert.match(workflow, /FIREBASE_API_KEY --config wrangler\.spv-auth\.toml/);
 assert.match(workflow, /LEDGER_PROJECTOR_TOKEN --config wrangler\.spv-auth\.toml/);
 assert.match(workflow, /wrangler deploy --config wrangler\.ledger-projector\.toml/);
 assert.match(workflow, /wrangler deploy --config wrangler\.spv-auth\.toml/);
+assert.match(workflow, /secret put FIREBASE_SERVICE_ACCOUNT_JSON --config wrangler\.toml/);
+assert.match(workflow, /wrangler deploy --config wrangler\.toml/);
 
 console.log('Production Worker deployment configuration guards passed.');
 
