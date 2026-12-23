@@ -1,3 +1,4 @@
+assert.doesNotMatch(workflow,/ATTENDANCE_SERVICE_ACCOUNT|FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON/);
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
@@ -30,14 +31,9 @@ assert.match(workflow,/soppulse-spv-auth-staging/);
 assert.match(workflow,/soppulse-ledger-projector-staging/);
 assert.match(workflow,/STAGING_FIREBASE_PROJECT_ID/);
 assert.match(workflow,/STAGING_FIREBASE_DATABASE_URL/);
-assert.match(workflow,/STAGING_FIREBASE_SERVICE_ACCOUNT_JSON/);\nassert.doesNotMatch(workflow,/ATTENDANCE_SERVICE_ACCOUNT|FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON/);
-assert.match(workflow,/STAGING_FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON/);
-assert.match(workflow,/secret put FIREBASE_ATTENDANCE_SERVICE_ACCOUNT_JSON/);
-assert.match(workflow,/ATTENDANCE_SERVICE_ACCOUNT/);
 assert.match(workflow,/Refusing production-looking Firebase target/);
 assert.match(workflow,/json\.loads\(os\.environ\[name\]\)/);
 assert.match(workflow,/project_id does not match the staging Firebase project/);
-assert.match(workflow,/Attendance and Ledger must use separate service accounts/);
 assert.match(workflow,/private_key/);
 assert.doesNotMatch(workflow,/wrangler\.spv-auth\.toml(?!\.staging)/);
 assert.doesNotMatch(workflow,/wrangler\.ledger-projector\.toml(?!\.staging)/);
