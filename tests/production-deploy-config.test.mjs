@@ -26,6 +26,13 @@ assert.match(workflow, /wrangler deploy --config wrangler\.spv-auth\.toml/);
 assert.match(workflow, /secret put FIREBASE_SERVICE_ACCOUNT_JSON --config wrangler\.toml/);
 assert.match(workflow, /wrangler deploy --config wrangler\.toml/);
 
+const projectorConfig = readFileSync('wrangler.ledger-projector.toml', 'utf8');
+assert.match(projectorConfig, /\[observability\][\s\S]*enabled = true/, 'Ledger projector must publish Worker logs and traces to Cloudflare observability');
+const spvAuthConfig = readFileSync('wrangler.spv-auth.toml', 'utf8');
+assert.match(spvAuthConfig, /\[observability\][\s\S]*enabled = true/, 'SPV auth Worker must retain Cloudflare observability');
+const dailyRolloverConfig = readFileSync('wrangler.toml', 'utf8');
+assert.match(dailyRolloverConfig, /\[observability\][\s\S]*enabled = true/, 'daily rollover Worker must retain Cloudflare observability');
+
 console.log('Production Worker deployment configuration guards passed.');
 
 assert.doesNotMatch(workflow, /vars\.APP_ORIGIN/);
