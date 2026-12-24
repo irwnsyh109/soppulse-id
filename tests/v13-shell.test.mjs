@@ -94,6 +94,8 @@ assert.match(html,/P_NOTIFICATIONS\+'\/'\+memberUid/,'announcement notifications
 assert.match(html,/const notificationId='REQDEC_'\+safeRequestId\+'_'\+nextStatus\.toUpperCase\(\)/,'request decision notification IDs must be stable across retries');
 assert.match(html,/const notificationId = 'ANN_' \+ String\(id\)\.replace\(\/\[\^A-Za-z0-9_-\]\/g,'_'\)/,'announcement notification IDs must be stable across retries');
 assert.match(html,/newData\.child\('read'\)\.val\(\) === true/,'notification owners may only mark their own existing notifications as read');
+assert.match(html,/const pendingIds=notificationRows\(\)\.filter\(row=>row\.read!==true&&\/\^\[A-Za-z0-9_-\]\{1,64\}\$\/\.test\(row\.id\)\)\.map\(row=>row\.id\)/,'mark-all must snapshot only valid unread notification IDs');
+assert.match(html,/pendingIds\.forEach\(id=>\{if\(next\[id\]\)next\[id\]=\{\.\.\.next\[id\],read:true\};\}\)/,'mark-all must preserve notifications arriving while its write is in flight');
 assert.match(html,/id="announcement-audience"/,'announcements must support audience targeting');
 assert.match(html,/id="announcement-priority"/,'announcements must support priority selection');
 assert.match(html,/row\.audience === audienceRole/,'announcement visibility must respect selected audience');
