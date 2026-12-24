@@ -286,6 +286,21 @@ async function projectSignupDecisionNotification(base,token,event,uid,status){
   if(!existing||existing.id!==id||existing.uid!==uid||existing.title!==notification.title||existing.body!==notification.body||existing.ts!==notification.ts||existing.source!==notification.source||existing.sourceId!==notification.sourceId||existing.target!=='inbox'||typeof existing.read!=='boolean')throw new Error('Employee signup decision notification ID collision');
   return {status:existing.read?'already-read':'already-written',uid,notificationId:id};
 }
+async function projectEmployeeAccountNotification(base,token,event,uid,title,body){
+  if(!/^[-A-Za-z0-9_]{8,128}$/.test(String(uid||'')))throw new Error('Employee account notification target UID is invalid');
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(event.eventId))));
+  const id='ACCOUNT_'+Array.from(digest.slice(0,16),byte=>byte.toString(16).padStart(2,'0')).join('');
+  const notification={id,uid,title:String(title).slice(0,120),body:String(body).slice(0,500),ts:Number(event.createdAt)||Date.now(),read:false,source:'operations',sourceId:String(event.eventId),target:'inbox'};
+  const path='soppulse_notifications_v1/'+encodeURIComponent(uid)+'/'+id;
+  const write=await firebaseRequest(base,path,token,{method:'PUT',headers:{'content-type':'application/json','if-match':'null_etag'},body:JSON.stringify(notification)});
+  if(write.ok)return {status:'written',uid,notificationId:id};
+  if(write.status!==412)throw new Error('Employee account notification write failed: HTTP '+write.status);
+  const verify=await firebaseRequest(base,path,token);
+  if(!verify.ok)throw new Error('Employee account notification replay verification failed: HTTP '+verify.status);
+  const existing=await verify.json();
+  if(!existing||existing.id!==id||existing.uid!==uid||existing.title!==notification.title||existing.body!==notification.body||existing.ts!==notification.ts||existing.source!==notification.source||existing.sourceId!==notification.sourceId||existing.target!=='inbox'||typeof existing.read!=='boolean')throw new Error('Employee account notification ID collision');
+  return {status:existing.read?'already-read':'already-written',uid,notificationId:id};
+}
 async function projectEvent(base,token,event,env={}){
   const path=projectionPath(event),headers={'content-type':'application/json'};
   const put=await firebaseRequest(base,path,token,{method:'PUT',headers:{...headers,'if-match':'null_etag'},body:JSON.stringify(event)});
@@ -453,7 +468,7 @@ export async function runOperationalProjection(env){
         if(!auditRead.ok)throw new Error('Operational mutation replay verification failed: HTTP '+auditRead.status);
         if(canonical(await auditRead.json())!==canonical(event))throw new Error('Operational mutation event ID collision');
       }
-      let target;
+      let target,employeeAccountNotification=null;
       if(event.command==='update_point_rules'){
         const pts=event.payload?.pts,keys=['dirtyLight','dirtyMedium','dirtyHeavy','remedial','quizPass','quizFail'];
         if(!pts||typeof pts!=='object'||Array.isArray(pts)||Object.keys(pts).length!==keys.length||keys.some(key=>!Number.isSafeInteger(pts[key])||Math.abs(pts[key])>100))throw new Error('Invalid point-rules mutation payload');
@@ -474,6 +489,7 @@ export async function runOperationalProjection(env){
         if(!employeeRead.ok||!membersRead.ok||!pendingRead.ok||!archiveRead.ok||!claimRead.ok)throw new Error('Employee deactivation precondition read failed');
         const [employee,members,pending,existingArchive,claim]=await Promise.all([employeeRead.json(),membersRead.json(),pendingRead.json(),archiveRead.json(),claimRead.json()]);
         const matches=Object.entries(members||{}).filter(([,member])=>member&&String(member.empId||'').toUpperCase()===employeeId);
+        let notificationUid=String(existingArchive?.uid||'');
         if(matches.length>1)throw new Error('Employee deactivation conflict: multiple Firebase memberships use this employee ID');
         const memberEntry=matches[0]||null;
         const archivedUid=String(existingArchive?.uid||'');
@@ -485,6 +501,7 @@ export async function runOperationalProjection(env){
           if(!employee||typeof employee!=='object'||Array.isArray(employee)||String(employee.id||'')!==employeeId)throw new Error('Employee deactivation conflict: active employee profile is missing or malformed');
           if(!memberEntry||! /^[A-Za-z0-9_-]{8,128}$/.test(String(memberEntry[0]))||memberEntry[1].status!=='approved')throw new Error('Employee deactivation conflict: no unique approved Firebase membership owns this employee ID');
           if(!claim||String(claim.uid||'')!==String(memberEntry[0])||String(claim.empId||'')!==employeeId||claim.status!=='approved')throw new Error('Employee deactivation conflict: Employee ID claim does not match the approved membership');
+          notificationUid=String(memberEntry[0]);
           const updates={['soppulse_v11/employees/'+employeeId]:null};
           updates['soppulse_disabled_employees_v1/'+employeeId]={employee:zeroScoreProjectionEmployee(employee,employeeId),uid:memberEntry[0],archivedAt:Number(event.createdAt)||Date.now(),reason:'profile_removed'};
           updates['soppulse_members_v11/'+memberEntry[0]]={...memberEntry[1],status:'disabled',disabledAt:Number(event.createdAt)||Date.now(),disabledReason:'profile_removed'};
@@ -492,6 +509,7 @@ export async function runOperationalProjection(env){
           target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
           if(!target.ok)throw new Error('Employee profile archive and membership deactivation failed: HTTP '+target.status);
         }
+        if(notificationUid)employeeAccountNotification={uid:notificationUid,title:'Akun dinonaktifkan',body:'Akun SOPPulse Anda telah dinonaktifkan. Hubungi Admin apabila Anda memerlukan informasi lebih lanjut.'};
       }else if(event.command==='reopen_rejected_signup'){
         const employeeId=String(event.payload?.employeeId||''),uid=String(event.payload?.employeeUid||''),name=String(event.payload?.name||'').trim(),division=String(event.payload?.division||'').trim();
         if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!/^[A-Za-z0-9_-]{8,128}$/.test(uid)||name.length<2||name.length>60||division.length<2||division.length>80)throw new Error('Invalid rejected signup reopening identity');
@@ -549,6 +567,7 @@ export async function runOperationalProjection(env){
           })});
           if(!target.ok)throw new Error('Employee profile restoration failed: HTTP '+target.status);
         }
+        employeeAccountNotification={uid,title:'Akun dipulihkan',body:'Akun SOPPulse Anda telah diaktifkan kembali. Skor dimulai dari nol sesuai proses pemulihan akun.'};
       }else if(event.command==='decide_employee_request'){
         const request=event.payload?.request,notification=event.payload?.notification;
         const uid=String(request?.uid||''),requestId=String(request?.id||''),notificationId=String(notification?.id||'');
@@ -586,6 +605,15 @@ export async function runOperationalProjection(env){
           saved=true;break;
         }
         if(!saved)throw new Error('Employee profile remained contended after five compare-and-set attempts');
+        const [membersRead,claimRead]=await Promise.all([
+          firebaseRequest(base,'soppulse_members_v11',token),
+          firebaseRequest(base,'soppulse_employee_id_claims/'+encodeURIComponent(employeeId),token)
+        ]);
+        if(!membersRead.ok||!claimRead.ok)throw new Error('Employee profile notification ownership lookup failed');
+        const [members,claim]=await Promise.all([membersRead.json(),claimRead.json()]);
+        const owners=Object.entries(members||{}).filter(([,member])=>member&&member.status==='approved'&&String(member.empId||'')===employeeId);
+        if(owners.length!==1||!claim||String(claim.uid||'')!==String(owners[0][0])||String(claim.empId||'')!==employeeId||claim.status!=='approved')throw new Error('Employee profile notification target is not a uniquely approved membership');
+        employeeAccountNotification={uid:owners[0][0],title:'Profil diperbarui',body:'Data profil SOPPulse Anda telah diperbarui oleh Admin.'};
       }else if(event.command==='approve_signup'){
         const employeeId=String(event.payload?.employeeId||''),uid=String(event.payload?.employeeUid||''),status=String(event.payload?.status||'');
         if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!/^[A-Za-z0-9_-]{8,128}$/.test(uid)||!['approved','rejected'].includes(status))throw new Error('Invalid signup approval projection identity');
@@ -743,6 +771,7 @@ export async function runOperationalProjection(env){
         }
         if(!appended)throw new Error('Operational log remained contended after five compare-and-set attempts');
       }else throw new Error('Unsupported operational mutation command');
+      if(employeeAccountNotification)await projectEmployeeAccountNotification(base,token,event,employeeAccountNotification.uid,employeeAccountNotification.title,employeeAccountNotification.body);
       await callOutbox(apiUrl.toString(),'/internal/operations/outbox/ack',apiToken,{eventId:event.eventId});
       processed++;acknowledged++;
     }catch(error){
