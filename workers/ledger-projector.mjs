@@ -267,6 +267,29 @@ async function projectEmployeeLedgerNotification(base,token,event){
   if(canonical(await verify.json())!==canonical(notification))throw new Error('Employee Ledger notification ID collision');
   return {status:'already-written',uid:targetUid,notificationId:id};
 }
+export const OPERATIONAL_FAILURE_NOTIFICATION_THRESHOLD=3;
+export async function projectOperationalFailureNotification(base,token,event,outboxRow){
+  const failureCount=Number(outboxRow?.failureCount||0);
+  if(failureCount<OPERATIONAL_FAILURE_NOTIFICATION_THRESHOLD)return {status:'below-threshold',failureCount};
+  const uid=String(event?.actorUid||'');
+  if(!/^[-A-Za-z0-9_]{8,128}$/.test(uid))return {status:'skipped-invalid-recipient'};
+  const eventId=String(event?.eventId||'');
+  if(!ID_RE.test(eventId))throw new Error('Operational failure notification event ID is invalid');
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(eventId)));
+  const id='SYNC_FAIL_'+Array.from(digest.slice(0,16),byte=>byte.toString(16).padStart(2,'0')).join('');
+  const commandLabels={approve_signup:'persetujuan pendaftaran',delete_employee:'penonaktifan akun',restore_employee:'pemulihan akun',update_employee_profile:'pembaruan profil',update_employee_audit_state:'pembaruan audit karyawan',update_point_rules:'perubahan aturan poin',decide_employee_request:'keputusan pengajuan',reopen_rejected_signup:'pembukaan ulang pendaftaran',write_operational_log:'pencatatan operasional'};
+  const workflow=commandLabels[String(event.command||'')]||'operasi administrasi';
+  const notification={id,uid,title:'Sinkronisasi perlu perhatian',body:'Proses '+workflow+' belum berhasil disinkronkan setelah '+failureCount+' percobaan. Periksa koneksi dan status proses di Laporan/operasional, lalu hubungi Admin jika masih tertahan.',ts:Number(outboxRow.lastFailedAt)||Number(event.createdAt)||Date.now(),read:false,source:'operations',sourceId:eventId,target:'inbox'};
+  const path='soppulse_notifications_v1/'+encodeURIComponent(uid)+'/'+id;
+  const write=await firebaseRequest(base,path,token,{method:'PUT',headers:{'content-type':'application/json','if-match':'null_etag'},body:JSON.stringify(notification)});
+  if(write.ok)return {status:'written',uid,notificationId:id,failureCount};
+  if(write.status!==412)throw new Error('Operational sync failure notification write failed: HTTP '+write.status);
+  const verify=await firebaseRequest(base,path,token);
+  if(!verify.ok)throw new Error('Operational sync failure notification replay verification failed: HTTP '+verify.status);
+  const existing=await verify.json();
+  if(!existing||existing.id!==id||existing.uid!==uid||existing.title!==notification.title||existing.body!==notification.body||existing.source!==notification.source||existing.sourceId!==eventId||existing.target!=='inbox'||typeof existing.read!=='boolean')throw new Error('Operational sync failure notification ID collision');
+  return {status:existing.read?'already-read':'already-written',uid,notificationId:id,failureCount};
+}
 export async function projectSpvAuditNotification(base,token,event){
   const type=String(event.type||'');
   if(!['individual_audit_session','audit_area','area_improvement'].includes(type))return {status:'skipped'};
@@ -812,8 +835,13 @@ export async function runOperationalProjection(env){
       failed++;
       const message=String(error?.message||error).replace(/[\\r\\n\\t]+/g,' ').slice(0,200);
       failures.push({eventId:String(event?.eventId||'unknown').slice(0,128),error:message});
-      try{await callOutbox(apiUrl.toString(),'/internal/operations/outbox/fail',apiToken,{eventId:event?.eventId,error:message});}
-      catch(reportError){failures.push({eventId:String(event?.eventId||'unknown').slice(0,128),error:'Failure diagnostic could not be persisted: '+String(reportError?.message||reportError).slice(0,140)});}
+      try{
+        const failureResult=await callOutbox(apiUrl.toString(),'/internal/operations/outbox/fail',apiToken,{eventId:event?.eventId,error:message});
+        if(failureResult.row&&Number(failureResult.row.failureCount)>=OPERATIONAL_FAILURE_NOTIFICATION_THRESHOLD){
+          try{await projectOperationalFailureNotification(base,token,event,failureResult.row);}
+          catch(notificationError){failures.push({eventId:String(event?.eventId||'unknown').slice(0,128),error:'Actionable sync-failure notification could not be persisted: '+String(notificationError?.message||notificationError).slice(0,140)});}
+        }
+      }catch(reportError){failures.push({eventId:String(event?.eventId||'unknown').slice(0,128),error:'Failure diagnostic could not be persisted: '+String(reportError?.message||reportError).slice(0,140)});}
     }
   }
   return {status:failed?'processed_with_errors':'processed',processed,failed,acknowledged,at:new Date().toISOString()};
