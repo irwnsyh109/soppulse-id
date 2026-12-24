@@ -114,13 +114,15 @@ These are material gates, not cosmetic TODOs:
 - [ ] Guest access remains read-only.
 
 ### Operational workflows
-- [ ] QR attendance is verified against the signed-in employee and current WIB date.
-- [ ] Individual Audit saves a history row and its Ledger event exactly once, including safe retry after network interruption.
-- [ ] Pop-Quiz saves correct/incorrect counts and derives points from server rules.
-- [ ] Area Audit and Area Improvement preserve history; do not post team points until verified team attribution is configured.
-- [ ] Employee can view their own assessment history and score.
+- [ ] Guest QR/link opens the public app URL and never creates attendance, check-in, or scoring records.
+- [ ] Employee can sign up and sign in directly without scanning a QR; pending, rejected, disabled, and approved states are clear.
+- [ ] Admin can review signup requests and approve/reject accounts; employee lifecycle actions remain Admin-only.
+- [ ] SPV can open all divisions, run Individual Audit, provide a reason for each changed aspect, and see a saved history entry.
+- [ ] Pop Quiz accepts one daily quiz workflow; correct answers award +5 and incorrect answers award 0, with no deduction.
+- [ ] Area Audit and Area Improvement preserve their history; do not post team points until verified team attribution is configured.
+- [ ] Employee can view their own score and assessment history; guest leaderboard remains read-only.
 - [ ] SPV/Admin reports, monthly views, and CSV exports reconcile with the accepted test dataset.
-- [ ] Inbox, requests, and approval decisions respect role access.
+- [ ] Inbox, employee requests, announcements, and approval decisions work and respect role access.
 
 ### Device and reliability
 - [ ] Repeat critical flows at 360/390 px, tablet, and desktop widths.
