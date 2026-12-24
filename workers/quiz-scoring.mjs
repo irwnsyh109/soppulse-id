@@ -1,4 +1,4 @@
-export const DEFAULT_QUIZ_RULES = Object.freeze({quizPass:5,quizFail:-5});
+export const DEFAULT_QUIZ_RULES = Object.freeze({quizPass:5,quizFail:0});
 
 export function normalizeQuizRules(raw){
   const source=raw&&typeof raw==='object'?raw:{};
@@ -9,7 +9,7 @@ export function normalizeQuizRules(raw){
   };
   return {
     quizPass:number(source.quizPass,DEFAULT_QUIZ_RULES.quizPass,0,100),
-    quizFail:number(source.quizFail,DEFAULT_QUIZ_RULES.quizFail,-100,0)
+    quizFail:0 // Incorrect answers never deduct points; ignore legacy Firebase/Worker values.
   };
 }
 
