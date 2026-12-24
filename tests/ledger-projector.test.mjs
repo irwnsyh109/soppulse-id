@@ -10,7 +10,7 @@ import {runLedgerProjection,resetLedgerProjection,completeScoreResetProjection,r
   globalThis.fetch=async(url,init={})=>{
     const target=new URL(String(url));
     assert.ok(target.pathname.startsWith('/soppulse_notifications_v1/admin-user-12345678/'));
-    assert.match(target.pathname,/SYNC_FAIL_[a-f0-9]{32}\\.json$/);
+    assert.match(target.pathname,/SYNC_FAIL_[a-f0-9]{32}\.json$/);
     if(init.method==='PUT'){
       writes++;const next=JSON.parse(init.body);
       assert.equal(init.headers['if-match'],'null_etag');
