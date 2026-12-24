@@ -287,7 +287,7 @@ try{
   assert.equal(resetMarker.status,'completed');
 
   const rulesEvent={eventId:'rules-project-000001',command:'update_point_rules',actorUid:'spv-user-12345678',payload:{pts:{dirtyLight:-5,dirtyMedium:-10,dirtyHeavy:-15,remedial:5,quizPass:7,quizFail:-3}},createdAt:5000,sessionId:'session-id-placeholder',generation:4};
-  let projectedRules=null,operationalAck=[],employeeDeactivationUpdates=null,requestDecisionUpdates=null,signupUpdates=null,signupClaim=null,assessmentUpdates=null,projectedLogs=[],projectedAppeals=[{id:'APP-legacy-0001',empId:'EMP001',type:'izin',note:'Keperluan keluarga',status:'pending',ts:5000}],projectedMeta={date:'2026-12-13',scoreReset:{version:1,status:'completed'}};
+  let projectedRules=null,operationalAck=[],employeeDeactivationUpdates=null,requestDecisionUpdates=null,signupUpdates=null,signupClaim=null,assessmentUpdates=null,accountNotifications=[],projectedLogs=[],projectedAppeals=[{id:'APP-legacy-0001',empId:'EMP001',type:'izin',note:'Keperluan keluarga',status:'pending',ts:5000}],projectedMeta={date:'2026-12-13',scoreReset:{version:1,status:'completed'}};
   const signupEvent={eventId:'signup-approval-0001',command:'approve_signup',actorUid:'admin-user-12345678',payload:{employeeId:'EMP003',employeeUid:'employee-user-123456',status:'rejected'},createdAt:8000,sessionId:'session-id-placeholder',generation:4};
   const requestDecisionEvent={eventId:'request-decision-0001',command:'decide_employee_request',actorUid:'spv-user-12345678',payload:{requestId:'APP0001',request:{id:'APP0001',uid:'employee-user-123456',empId:'EMP001',type:'izin',note:'Keperluan keluarga',status:'approved',ts:1000,reviewedAt:'2026-12-13T03:15:00.000Z',reviewedBy:'SPV'},notification:{id:'NOTIF-000000000001',uid:'employee-user-123456',title:'Pengajuan disetujui',body:'Pengajuan izin Anda telah disetujui.',ts:2000,read:false}},createdAt:7000,sessionId:'session-id-placeholder',generation:4};
   const deleteEvent={eventId:'employee-delete-00001',command:'delete_employee',actorUid:'spv-user-12345678',payload:{employeeId:'EMP009'},createdAt:6000,sessionId:'session-id-placeholder',generation:4};
@@ -329,13 +329,14 @@ try{
       }
       if(target.pathname==='/soppulse_pending_v11/EMP003.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-123456',empId:'EMP003',name:'Test User',division:'Kasir',ts:7000}),{status:200});
       if(target.pathname==='/soppulse_v11/employees/EMP009.json'&&!init.method)return new Response(JSON.stringify({id:'EMP009',name:'Deleted User',division:'Kasir',baseScore:80,finalScore:75,ledgerBalance:120,ledgerDailyScore:15,ledgerVersion:9,score:99,points:88,totalScore:77,attendancePoints:12,latePoints:-3,attendanceStatus:'present',checkIn:'08:00',scoreDate:'2026-12-13',pointlog:[{points:5}],history:[{score:9}],scoreHistory:[{score:10}],assessmentHistory:[{score:11}],attendanceHistory:[{date:'2026-12-13'}],dailySnapshots:{'2026-12-13':{netScore:15,countedDay:true}},checks:{individualAudit:{grooming:-5},individualAuditHistory:[{id:'AUD-1'}],quizSessions:[{id:'QUIZ-1'}],areaFindings:[{id:'AREA-1'}],areaImprovements:[{id:'FIX-1'}],quizPassCount:3,quizFailCount:2,dirtyCount:4}}),{status:200});
-      if(target.pathname==='/soppulse_members_v11.json'&&!init.method)return new Response(JSON.stringify({'employee-user-009':{status:'approved',empId:'EMP009',ts:5000}}),{status:200});
+      if(target.pathname==='/soppulse_members_v11.json'&&!init.method)return new Response(JSON.stringify({'employee-user-009':{status:'approved',empId:'EMP009',ts:5000},'employee-user-001':{status:'approved',empId:'EMP001',ts:5000}}),{status:200});
       if(target.pathname==='/soppulse_pending_v11/EMP009.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-other',empId:'EMP009',name:'Unrelated pending signup'}),{status:200});
       if(target.pathname==='/soppulse_employee_id_claims/EMP009.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-009',empId:'EMP009',status:'approved'}),{status:200});
+      if(target.pathname==='/soppulse_employee_id_claims/EMP001.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-001',empId:'EMP001',status:'approved'}),{status:200});
       if(target.pathname==='/soppulse_disabled_employees_v1/EMP009.json'&&!init.method)return new Response('null',{status:200});
       if(target.pathname==='/soppulse_members_v11/employee-user-123456.json'&&!init.method)return new Response('null',{status:200});
       if(target.pathname==='/soppulse_employee_id_claims/EMP003.json'&&!init.method)return new Response('null',{status:200});
-      if(target.pathname.startsWith('/soppulse_notifications_v1/')&&init.method==='PUT')return new Response('null',{status:200});
+      if(target.pathname.startsWith('/soppulse_notifications_v1/')&&init.method==='PUT'){accountNotifications.push(JSON.parse(init.body));return new Response('null',{status:200});}
       if(target.pathname==='/soppulse_employee_id_claims/EMP003.json'&&init.method==='PUT'){
         assert.equal(init.headers['if-match'],'null_etag','employee ID claim must be created conditionally');
         signupClaim=JSON.parse(init.body);return new Response('null',{status:200});
@@ -356,6 +357,8 @@ try{
   assert.equal(profileRecord.profileRevision,1);
   assert.equal(profileRecord.ledgerBalance,42,'profile edits must preserve Ledger balance');
   assert.equal(profileRecord.ledgerVersion,7,'profile edits must preserve Ledger version');
+  assert.ok(accountNotifications.some(row=>row.uid==='employee-user-009'&&row.title==='Akun dinonaktifkan'&&row.sourceId===deleteEvent.eventId),'employee deactivation must create a notice in the exact disabled account inbox');
+  assert.ok(accountNotifications.some(row=>row.uid==='employee-user-001'&&row.title==='Profil diperbarui'&&row.sourceId===profileEvent.eventId),'profile changes must notify the uniquely verified employee membership');
   assert.deepEqual(profileRecord.checks.areaFindings,[{id:'FINDING-1'}],'profile edits must preserve audit history and area findings');
   assert.equal(profileRecord.dailySnapshots['2026-12-13'].netScore,12,'profile edits must preserve daily score snapshots');
   assert.deepEqual(projectedRules,rulesEvent.payload.pts,'only the validated point-rules payload is written to its fixed RTDB path');
