@@ -131,3 +131,8 @@ Additional projector Worker configuration:
 The SPV auth Worker also needs the same \`LEDGER_PROJECTOR_TOKEN\` secret, plus its existing Firebase Auth configuration and allowlists. Configure \`LEDGER_PROJECTOR_URL\` in the SPV auth Worker vars. Never put service-account private keys or tokens in the repository or chat.
 
 The reset endpoint deletes only the legacy scoring paths \`soppulse_v11/ledgerProjection\`, \`soppulse_v11/pointlog\`, and \`soppulse_v11/audits\` from Firebase. Review the actual RTDB export and environment paths before deploying. It does not delete the root employee, request, or authentication trees; any legacy attendance data remains untouched and is no longer used. Keep PR #6 in draft until CI passes and a read-only export has been reviewed. No production reset or deployment is authorized by this code change.
+
+
+## Production Worker observability
+
+All three production Worker configs enable Cloudflare Observability (`[observability] enabled = true`): SPV auth, Ledger projector, and daily rollover. The Ledger projector previously relied only on its scheduled console summary; its config now explicitly enables the same platform log/trace collection. After deploying a config change, inspect each Worker in Cloudflare Dashboard → Workers & Pages → Worker → Observability/Logs. Check the scheduled projector summary for `status`, `ledger.failed`, `operations.failed`, and `lockReleased`; inspect error logs for failed projection runs. These are operational signals, not a substitute for verifying Firebase projection state or outbox reconciliation. Avoid logging bearer tokens, service-account JSON, employee personal data, or full event payloads.
