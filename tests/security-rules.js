@@ -49,7 +49,10 @@ assert(html.includes("const P_EMP_ANNOUNCEMENTS = 'soppulse_employee_announcemen
 assert(html.includes("updates[P_EMP_ANNOUNCEMENTS+'/'+id] = audience === 'spv_admin' ? null : record"), 'SPV/Admin-only announcements must never be written to the employee mirror');
 assert(html.includes('on(P_EMP_ANNOUNCEMENTS, v =>'), 'employees must subscribe only to the employee-safe announcement mirror');
 assert(html.includes('on(P_ANNOUNCEMENTS, v =>') && html.includes('isAdminSession'), 'verified operators must retain access to the full announcement feed');
-assert(rules.soppulse_employee_requests_v11['$uid']['$rid']['.write'].includes("newData.child('status').val() === 'pending'"), 'employees may only create pending requests');
+const employeeRequestRules=rules.soppulse_employee_requests_v11['$uid']['$rid'];
+assert(employeeRequestRules['.write'].includes("newData.child('status').val() === 'pending'") && employeeRequestRules['.write'].includes('!data.exists()'), 'employees may only create their own pending requests');
+assert(employeeRequestRules['.validate'].includes('newData.numChildren() === 7') && employeeRequestRules['.validate'].includes("newData.child('id').val() === $rid") && employeeRequestRules['.validate'].includes("newData.child('uid').val() === $uid") && employeeRequestRules['.validate'].includes("newData.child('note').val().length <= 500") && employeeRequestRules['.validate'].includes("newData.child('ts').isNumber()"), 'employee requests must use the exact seven-field schema with bounded note and validated identity/timestamp');
+assert(html.includes("const verifiedOperator = userRole === 'spv' && isSpvUnlocked && isAdminSession") && html.includes("!!spvLease") && html.includes("authUser.uid === currentUser.uid"), 'operational exports must require a verified Firebase operator and active session lease');
 assert.equal(Object.hasOwn(rules, 'soppulse_attendance_v11'), false, 'attendance Firebase rules must be removed');
 assert.equal(Object.hasOwn(rules, 'soppulse_employee_qr'), false, 'employee QR token database rules must be removed');
 
