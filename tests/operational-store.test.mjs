@@ -8,6 +8,8 @@ class MemoryStorage {
     const tx={get:async k=>structuredClone(snapshot.get(k)),put:async(k,v)=>snapshot.set(k,structuredClone(v)),delete:async k=>snapshot.delete(k),list:async({prefix='',startAfter='',limit=100}={})=>new Map([...snapshot.entries()].filter(([k])=>k.startsWith(prefix)&&(!startAfter||k>startAfter)).sort(([a],[b])=>a.localeCompare(b)).slice(0,limit).map(([k,v])=>[k,structuredClone(v)]))};
     try{const value=await fn(tx);this.data=snapshot;return value;}finally{release();}}
 }
+const originalClock=Date.now;
+Date.now=()=>Date.parse('2026-12-12T04:00:00.000Z'); // Fixed WIB date for deterministic Ledger tests.
 const storage=new MemoryStorage(),object=new OperationalStore({storage},{});
 const call=async payload=>{const res=await object.fetch(new Request('https://operational-store.internal/session',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)}));return {status:res.status,body:await res.json()};};
 const uidA='spv-user-12345678',uidB='spv-user-87654321';
@@ -113,15 +115,17 @@ const onlineQuizEventId='ONLINEQUIZ_'+todayWib.replace(/-/g,'')+'_'+onlineQuiz.i
 assert.equal((await call({operation:'outbox-ack',eventId:onlineQuizEventId})).status,200,'online quiz award must enter the durable Ledger outbox');
 
 
-const event={eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_session',scoreDate:'2026-12-12',passCount:1,failCount:2,question:'SOP kasir',delta:9999};
+const event={eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_session',scoreDate:'2099-12-31',passCount:1,failCount:2,question:'SOP kasir',delta:9999};
 const quizRules={quizPass:5,quizFail:0};
 const commit=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event,quizRules});
-assert.equal(commit.status,200);assert.equal(commit.body.balance,5);assert.equal(commit.body.event.delta,5);assert.equal(commit.body.event.correctDelta,5);assert.equal(commit.body.event.wrongDelta,0);
+assert.equal(commit.status,200);assert.equal(commit.body.balance,5);assert.equal(commit.body.event.delta,5);assert.equal(commit.body.event.scoreDate,todayWib,'Ledger must ignore client-supplied future dates and assign the server WIB date');assert.equal(commit.body.event.correctDelta,5);assert.equal(commit.body.event.wrongDelta,0);
 assert.equal(commit.body.event.dailyBalanceAfter,5,'dated quiz points must update the daily balance');assert.equal(commit.body.event.ledgerVersion,1,'first employee event must receive projection version one');assert.equal(commit.body.duplicate,false);
 // Simulate a lost HTTP response: the server commits once, the browser retries after a fresh SPV session.
 const recoverySession=await call({operation:'claim',uid:uidA});
 assert.equal(recoverySession.status,200);
+const beforeRetryClock=Date.now;Date.now=()=>Date.parse('2026-12-13T04:00:00.000Z');
 const replayAfterLostResponse=await call({operation:'ledger-commit',uid:uidA,sessionId:recoverySession.body.sessionId,generation:recoverySession.body.generation,event,quizRules});
+Date.now=beforeRetryClock;
 assert.equal(replayAfterLostResponse.status,200);
 assert.equal(replayAfterLostResponse.body.duplicate,true,'retry after a lost commit response must return the original Ledger event');
 assert.equal(replayAfterLostResponse.body.event.ledgerVersion,1,'lost-response retry must preserve the original event version');
@@ -159,7 +163,9 @@ assert.equal(replayAfterRenewal.status,200);assert.equal(replayAfterRenewal.body
 const zeroNet=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{...event,eventId:'quiz-event-00000003',passCount:1,failCount:1},quizRules});
 assert.equal(zeroNet.status,200);assert.equal(zeroNet.body.event.delta,5);assert.equal(zeroNet.body.balance,10,'wrong answers must be recorded without deducting points');
 assert.equal(zeroNet.body.event.dailyBalanceAfter,10,'wrong answers must not reduce the daily balance');assert.equal(zeroNet.body.event.ledgerVersion,2,'each new event advances the employee projection version once');
-const nextDayQuiz=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{...event,eventId:'quiz-event-nextday01',scoreDate:'2026-12-13',passCount:2,failCount:0},quizRules});
+const beforeNextDayClock=Date.now;Date.now=()=>Date.parse('2026-12-13T04:00:00.000Z');
+const nextDayQuiz=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{...event,eventId:'quiz-event-nextday01',scoreDate:'2099-12-31',passCount:2,failCount:0},quizRules});
+Date.now=beforeNextDayClock;
 assert.equal(nextDayQuiz.status,200);
 assert.equal(nextDayQuiz.body.event.dailyBalanceAfter,10,'next-day quiz points must start a fresh daily balance');
 const tamperedQuizRules=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{...event,eventId:'quiz-event-tamper001',scoreDate:'2026-12-13',passCount:1,failCount:0},quizRules:{quizPass:100,quizFail:0}});
@@ -168,7 +174,8 @@ assert.equal(tamperedQuizRules.body.event.delta,5,'browser-supplied quiz rules m
 assert.equal(tamperedQuizRules.body.event.quizPassPoints,5,'server default quiz pass rule must be authoritative');
 await call({operation:'outbox-ack',eventId:'quiz-event-tamper001'});
 const quizWithoutDate=await call({operation:'ledger-commit',uid:uidA,sessionId:renewed.body.sessionId,generation:renewed.body.generation,event:{...event,eventId:'quiz-event-nodate01',scoreDate:null},quizRules});
-assert.equal(quizWithoutDate.status,400,'dated point events must reject missing WIB dates');
+assert.equal(quizWithoutDate.status,200,'server must assign a WIB score date when the client omits it');
+assert.equal(quizWithoutDate.body.event.scoreDate,todayWib);
 for(let i=0;i<100;i++)storage.data.set('ledger:outbox:000000000000'+String(i).padStart(4,'0'),{eventId:'archived-'+i,status:'acknowledged',createdAt:i});
 const firstOutboxPage=await call({operation:'outbox-read'});
 assert.equal(firstOutboxPage.status,200);
@@ -229,8 +236,8 @@ const auditMissingTeam=await call({operation:'ledger-commit',uid:uidA,sessionId:
 assert.equal(auditMissingTeam.status,400,'Audit Area is not accepted as an employee Ledger transaction');
 const auditAreaWithTeam=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{...event,eventId:'audit-area-team-000001',type:'audit_area',teamId:'TEAM001',delta:-5}});
 assert.equal(auditAreaWithTeam.status,400,'team attribution alone must not route Audit Area points into an employee balance');
-const undatedReward=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{eventId:'audit-reward-000001',employeeId:'EMP004',type:'individual_audit_reward',delta:5,auditSessionId:'audit-session-000001'}});
-assert.equal(undatedReward.status,400,'every employee point event must carry a WIB score date so the projector cannot silently skip its balance');
+const retiredReward=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event:{eventId:'audit-reward-000001',employeeId:'EMP004',type:'individual_audit_reward',scoreDate:todayWib,delta:5,auditSessionId:'audit-session-000001'}});
+assert.equal(retiredReward.status,400,'retired client-controlled reward events must be rejected');
 assert.equal((await call({operation:'claim',uid:'bad'})).status,400);
 assert.equal((await object.fetch(new Request('https://operational-store.internal/session',{method:'GET'}))).status,405);
 // One-time zero-baseline reset clears old state, blocks commits until completion,
@@ -600,3 +607,5 @@ Date.now=restoreClock;
 const orderedIds=resumedOrderedRead.body.items.filter(item=>[orderedDeferredId,orderedLaterId].includes(item.event.eventId)).map(item=>item.event.eventId);
 assert.deepEqual(orderedIds,[orderedDeferredId,orderedLaterId],
   'deferred mutation and later mutation must resume in global acceptance order');
+
+Date.now=originalClock;
