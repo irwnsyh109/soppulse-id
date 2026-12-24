@@ -165,7 +165,7 @@ function todayWib(){
 export async function projectEmployeeBalance(base,token,event){
   const day=String(event.scoreDate||''),daily=Number(event.dailyBalanceAfter),lifetime=Number(event.balanceAfter),version=Number(event.ledgerVersion);
   if(!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(day)||!Number.isSafeInteger(daily)||!Number.isSafeInteger(lifetime)||!Number.isSafeInteger(version)||version<1)return {status:'skipped'};
-  if(!['pop_quiz_session','online_quiz_answer','individual_audit_session','audit_area','area_improvement','individual_audit_reward','spv_appreciation','point_adjustment','employee_ledger_reset'].includes(String(event.type)))return {status:'skipped'};
+  if(!['pop_quiz_session','online_quiz_answer','individual_audit_session','audit_area','area_improvement','point_adjustment','employee_ledger_reset'].includes(String(event.type)))return {status:'skipped'};
   const path='soppulse_v11/employees/'+encodeURIComponent(String(event.employeeId));
   for(let attempt=0;attempt<5;attempt++){
     const read=await firebaseRequest(base,path,token,{headers:{'X-Firebase-ETag':'true'}});
@@ -183,7 +183,7 @@ export async function projectEmployeeBalance(base,token,event){
     if(version!==currentVersion+1)throw new Error('Ledger projection sequence gap for '+event.employeeId+': expected '+(currentVersion+1)+' but received '+version);
     const patch={ledgerBalance:lifetime,ledgerVersion:version};
     const snapshot=employee.dailySnapshots?.[day];
-    if(snapshot&&Number(snapshot.schemaVersion)>=2&&snapshot.source==='qr_attendance_v2')patch['dailySnapshots/'+day+'/netScore']=daily;
+    if(snapshot&&Number(snapshot.schemaVersion)>=2&&snapshot.date===day&&['daily_ledger_v3','qr_attendance_v2'].includes(String(snapshot.source||'')))patch['dailySnapshots/'+day+'/netScore']=daily;
     if(day===todayWib())Object.assign(patch,{ledgerScoreDate:day,ledgerDailyScore:daily,baseScore:0,finalScore:daily,liveScore:daily,closingScore:daily,manualAdj:0});
     const etag=read.headers.get('etag');
     const update=await firebaseRequest(base,path,token,{method:'PATCH',headers:{'content-type':'application/json',...(etag?{'if-match':etag}:{})},body:JSON.stringify(patch)});
@@ -235,7 +235,7 @@ async function projectTeamBalance(base,token,event){
 }
 async function projectEmployeeLedgerNotification(base,token,event){
   const type=String(event.type||''),scope=String(event.attributionScope||'individual');
-  const eligible=new Set(['pop_quiz_session','online_quiz_answer','individual_audit_session','individual_audit_reward','spv_appreciation','point_adjustment','audit_area','area_improvement']);
+  const eligible=new Set(['pop_quiz_session','online_quiz_answer','individual_audit_session','point_adjustment','audit_area','area_improvement']);
   if(!eligible.has(type)||(['audit_area','area_improvement'].includes(type)&&scope!=='individual'))return {status:'skipped'};
   const employeeId=String(event.employeeId||'');
   if(!EMP_RE.test(employeeId)||!ID_RE.test(String(event.eventId||'')))throw new Error('Ledger notification identity is invalid');
