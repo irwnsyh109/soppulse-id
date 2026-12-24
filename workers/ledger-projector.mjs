@@ -267,6 +267,25 @@ async function projectEmployeeLedgerNotification(base,token,event){
   if(canonical(await verify.json())!==canonical(notification))throw new Error('Employee Ledger notification ID collision');
   return {status:'already-written',uid:targetUid,notificationId:id};
 }
+async function projectSignupDecisionNotification(base,token,event,uid,status){
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(event.eventId))));
+  const id='SIGNUP_'+Array.from(digest.slice(0,16),byte=>byte.toString(16).padStart(2,'0')).join('');
+  const approved=status==='approved';
+  const notification={
+    id,uid,title:approved?'Pendaftaran disetujui':'Pendaftaran ditolak',
+    body:approved?'Pendaftaran Anda telah disetujui. Akun SOPPulse Anda sudah aktif.':'Pendaftaran Anda belum dapat disetujui. Silakan hubungi Admin untuk informasi lebih lanjut.',
+    ts:Number(event.createdAt)||Date.now(),read:false,source:'operations',sourceId:String(event.eventId),target:'inbox'
+  };
+  const path='soppulse_notifications_v1/'+encodeURIComponent(uid)+'/'+id;
+  const write=await firebaseRequest(base,path,token,{method:'PUT',headers:{'content-type':'application/json','if-match':'null_etag'},body:JSON.stringify(notification)});
+  if(write.ok)return {status:'written',uid,notificationId:id};
+  if(write.status!==412)throw new Error('Employee signup decision notification write failed: HTTP '+write.status);
+  const verify=await firebaseRequest(base,path,token);
+  if(!verify.ok)throw new Error('Employee signup decision notification replay verification failed: HTTP '+verify.status);
+  const existing=await verify.json();
+  if(!existing||existing.id!==id||existing.uid!==uid||existing.title!==notification.title||existing.body!==notification.body||existing.ts!==notification.ts||existing.source!==notification.source||existing.sourceId!==notification.sourceId||existing.target!=='inbox'||typeof existing.read!=='boolean')throw new Error('Employee signup decision notification ID collision');
+  return {status:existing.read?'already-read':'already-written',uid,notificationId:id};
+}
 async function projectEvent(base,token,event,env={}){
   const path=projectionPath(event),headers={'content-type':'application/json'};
   const put=await firebaseRequest(base,path,token,{method:'PUT',headers:{...headers,'if-match':'null_etag'},body:JSON.stringify(event)});
@@ -610,6 +629,7 @@ export async function runOperationalProjection(env){
           target=await firebaseRequest(base,'',token,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify(updates)});
           if(!target.ok)throw new Error('Employee signup approval projection failed: HTTP '+target.status);
         }
+        await projectSignupDecisionNotification(base,token,event,uid,status);
       }else if(event.command==='save_assessment_history'){
         const employeeId=String(event.payload?.employeeId||''),kind=String(event.payload?.kind||''),assessment=event.payload?.assessment;
         if(!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!['pop_quiz','individual_audit'].includes(kind)||!assessment||typeof assessment!=='object')throw new Error('Invalid assessment history projection identity');
