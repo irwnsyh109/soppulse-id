@@ -2244,7 +2244,7 @@ const FIREBASE_RULES = `{
         ".read": "auth != null && (auth.uid === $uid || ${OPERATOR_COND})",
         "$rid": {
           ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && !data.exists() && root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved' && root.child('soppulse_members_v11').child(auth.uid).child('empId').val() === newData.child('empId').val() && newData.child('status').val() === 'pending')",
-          ".validate": "newData.hasChildren(['id','uid','empId','type','note','status','ts']) && newData.child('uid').val() === $uid && newData.child('status').val().matches(/^(pending|approved|rejected)$/) && newData.child('type').val().matches(/^(permit|sick|leave|audit-clarify|point-appeal|recheck)$/)"
+          ".validate": "newData.hasChildren(['id','uid','empId','type','note','status','ts']) && newData.numChildren() === 7 && newData.child('id').val() === $rid && newData.child('uid').val() === $uid && newData.child('empId').isString() && newData.child('empId').val().matches(/^[A-Z0-9_-]{3,20}$/) && newData.child('type').isString() && newData.child('type').val().matches(/^(permit|sick|leave|audit-clarify|point-appeal|recheck)$/) && newData.child('note').isString() && newData.child('note').val().length >= 1 && newData.child('note').val().length <= 500 && newData.child('status').isString() && newData.child('status').val().matches(/^(pending|approved|rejected)$/) && newData.child('ts').isNumber() && newData.child('ts').val() >= 0"
         }
       }
     },
@@ -4448,8 +4448,12 @@ function downloadBlob(name, content, mime = 'text/plain') {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function canExportOperationalData() {
-  if (userRole === 'spv' && isSpvUnlocked) return true;
-  showToast('Ekspor data operasional hanya tersedia untuk SPV yang sudah login.', 'warning');
+  const authUser = firebaseAuth?.currentUser;
+  const verifiedOperator = userRole === 'spv' && isSpvUnlocked && isAdminSession &&
+    !!spvLease && !!currentUser && !currentUser.isAnonymous &&
+    !!authUser && !authUser.isAnonymous && authUser.uid === currentUser.uid;
+  if (verifiedOperator) return true;
+  showToast('Ekspor data operasional hanya tersedia untuk SPV/Admin dengan identitas dan Session Lease terverifikasi.', 'warning');
   return false;
 }
 function toCSV(rows) {
