@@ -335,6 +335,7 @@ try{
       if(target.pathname==='/soppulse_disabled_employees_v1/EMP009.json'&&!init.method)return new Response('null',{status:200});
       if(target.pathname==='/soppulse_members_v11/employee-user-123456.json'&&!init.method)return new Response('null',{status:200});
       if(target.pathname==='/soppulse_employee_id_claims/EMP003.json'&&!init.method)return new Response('null',{status:200});
+      if(target.pathname.startsWith('/soppulse_notifications_v1/')&&init.method==='PUT')return new Response('null',{status:200});
       if(target.pathname==='/soppulse_employee_id_claims/EMP003.json'&&init.method==='PUT'){
         assert.equal(init.headers['if-match'],'null_etag','employee ID claim must be created conditionally');
         signupClaim=JSON.parse(init.body);return new Response('null',{status:200});
