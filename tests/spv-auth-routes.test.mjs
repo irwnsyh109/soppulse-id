@@ -32,6 +32,7 @@ globalThis.fetch=async (url,init={})=>{
     assert.equal(parsed.search,'','Firebase service tokens must never be placed in request URLs');
     assert.match(init.headers.authorization||'',/^Bearer [A-Za-z0-9._-]+$/,'Firebase ID token must be sent in the Authorization header');
     if(parsed.pathname.includes('/soppulse_members_v11/'))return new Response(JSON.stringify(employeeMembership),{status:200});
+    if(parsed.pathname.includes('/soppulse_admins/')||parsed.pathname.includes('/soppulse_spv_uids/'))return new Response('true',{status:200});
     return new Response(JSON.stringify({quizPass:7,quizFail:-4}),{status:200});
   }
   return new Response(JSON.stringify({users:[{localId:'spv-user-12345678',disabled:false,validSince:String(now-60)},{localId:'admin-user-12345678',disabled:false,validSince:String(now-60)},{localId:'employee-user-12345678',disabled:false,validSince:String(now-60)}]}),{status:200});
