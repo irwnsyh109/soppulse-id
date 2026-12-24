@@ -111,6 +111,23 @@ async function verifyAccountStatus(token, claims, env, fetchImpl=fetch) {
   }
 }
 
+async function verifyRoleRegistry(uid, role, token, env, fetchImpl=fetch) {
+  let databaseUrl;
+  try { databaseUrl = new URL(String(env.FIREBASE_DATABASE_URL || '')); }
+  catch (_) { throw Object.assign(new Error('Firebase Database URL is not configured for role verification'),{status:503}); }
+  if (databaseUrl.protocol !== 'https:' || databaseUrl.username || databaseUrl.password || databaseUrl.search || databaseUrl.hash ||
+      databaseUrl.pathname !== '/' || !(databaseUrl.hostname.toLowerCase().endsWith('.firebaseio.com') || databaseUrl.hostname.toLowerCase().endsWith('.firebasedatabase.app'))) {
+    throw Object.assign(new Error('Firebase Database URL is invalid for role verification'),{status:503});
+  }
+  const path = role === 'admin' ? 'soppulse_admins' : 'soppulse_spv_uids';
+  const response = await fetchImpl(databaseUrl.origin + '/' + path + '/' + encodeURIComponent(uid) + '.json', {
+    headers:{accept:'application/json',authorization:'Bearer '+token}
+  });
+  if (!response.ok) throw Object.assign(new Error('Firebase role registry could not be verified'),{status:503});
+  const registered = await response.json();
+  if (registered !== true) throw Object.assign(new Error('Firebase role registry does not authorize this UID; Worker allowlist and Firebase registry must both match'),{status:403});
+}
+
 export async function authorizeSpvRequest(request, env, fetchImpl=fetch) {
   const header = request.headers.get('authorization') || '';
   const match = header.match(/^Bearer ([^\s]+)$/i);
@@ -124,6 +141,7 @@ export async function authorizeSpvRequest(request, env, fetchImpl=fetch) {
     const spvUids = allowedUids(env.SPV_UID_ALLOWLIST);
     const role = adminUids.has(claims.sub) ? 'admin' : spvUids.has(claims.sub) ? 'spv' : null;
     if (!role) return {ok:false,status:403,reason:'This Firebase UID is not authorized for SPV operations'};
+    await verifyRoleRegistry(claims.sub,role,token,env,fetchImpl);
     return {ok:true,uid:claims.sub,role,authTime:claims.auth_time};
   } catch (error) {
     return {ok:false,status:error?.status || 401,reason:error?.message || 'Token verification failed'};
