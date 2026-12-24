@@ -14,7 +14,7 @@ const spvCondition = JSON.parse(spvMatch[1]);
 const operatorCondition = '(' + adminCondition + ' || ' + spvCondition + ')';
 const rulesMatch = html.match(/const FIREBASE_RULES = \`([\s\S]*?)\`;/);
 assert(rulesMatch, 'Firebase Rules template must exist');
-const rules = JSON.parse(rulesMatch[1].replaceAll('${ADMIN_COND}', adminCondition).replaceAll('${OPERATOR_COND}', operatorCondition)).rules;
+const rules = JSON.parse(rulesMatch[1].replaceAll('${ADMIN_COND}', adminCondition).replaceAll('${SPV_COND}', spvCondition).replaceAll('${OPERATOR_COND}', operatorCondition)).rules;
 
 assert(rules.soppulse_v11, 'operational Firebase rules must exist');
 assert.equal(Object.hasOwn(rules.soppulse_v11, '.read'), false, 'operational root must not grant broad reads');
