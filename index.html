@@ -4,13 +4,13 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=5" />
 <meta name="theme-color" content="#0f172a" />
-<meta name="soppulse-build" content="2026-12-13-v13-mobile-rebuild" />
+<meta name="soppulse-build" content="2026-12-24-v0.9-legacy-cleanup" />
 <meta name="description" content="SOPPulse v0.9 — platform operasional retail untuk audit SOP, penilaian, tim, dan laporan." />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="SOPPulse" />
-<title>SOPPulse v13 — Retail Operations</title>
+<title>SOPPulse v0.9 — Retail Performance</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -1645,7 +1645,7 @@ main label{color:#52657b}
         <div class="mt-5 text-center">
           <p class="text-xs text-slate-300">SPV dan Admin menggunakan akun terdaftar · Karyawan dapat masuk atau daftar langsung.</p>
         </div>
-        <div class="mt-6 pt-4 border-t border-white/15 flex items-center justify-between gap-3 text-[11px] text-slate-300"><span>SOPPulse v13</span><span>Retail Excellence Platform</span></div>
+        <div class="mt-6 pt-4 border-t border-white/15 flex items-center justify-between gap-3 text-[11px] text-slate-300"><span>SOPPulse v0.9</span><span>Retail Excellence Platform</span></div>
       </div>
     </div>
   </div>
@@ -1710,7 +1710,7 @@ main label{color:#52657b}
       <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center font-extrabold text-base sm:text-lg shadow-md shrink-0">SP</div>
       <div class="min-w-0">
         <div class="flex items-center gap-1.5 flex-wrap">
-          <h1 class="font-bold text-sm sm:text-lg tracking-tight">SOPPulse <span class="text-[10px] font-normal text-slate-400">v13</span></h1>
+          <h1 class="font-bold text-sm sm:text-lg tracking-tight">SOPPulse <span class="text-[10px] font-normal text-slate-400">V 0.9</span></h1>
           <span class="px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 live-indicator"></span> LIVE
           </span>
@@ -1813,10 +1813,10 @@ main label{color:#52657b}
         <div class="p-3 rounded-xl border border-indigo-200 bg-indigo-50/60 space-y-2">
           <p class="text-[11px] font-bold text-indigo-800">🔗 QR Akses Cepat</p>
           <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="openShareEmployeeModal()" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">👤 QR Karyawan</button>
+            <button type="button" onclick="openShareEmployeeModal()" class="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold">🔗 QR Tautan Akses</button>
           </div>
         </div>
-        <div id="spv-checklist-controls" class="space-y-3"><div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">2. Checklist Penilaian SOP</span><span class="text-[11px] text-slate-400">Skor dasar = 100</span></div>
+        <div id="spv-checklist-controls" class="space-y-3"><div class="flex items-center justify-between"><span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">2. Checklist Penilaian SOP</span><span class="text-[11px] text-slate-400">Skor awal = 0 • saldo bersih</span></div>
 <details class="audit-accordion rounded-2xl border border-slate-200 bg-white shadow-sm" open><summary class="cursor-pointer list-none flex items-center justify-between gap-3 px-3.5 py-3 text-sm font-extrabold text-slate-800"><span>👤 Audit Individu</span><span class="audit-chevron text-slate-400 text-xs">⌄</span></summary><div class="px-2 pb-2 sm:px-3 sm:pb-3"><section class="rounded-xl border border-violet-100 bg-violet-50/40 p-2.5 sm:p-3 space-y-3"><p class="text-[11px] text-slate-600">Nilai empat aspek sesuai standar SOP. Geser nilai untuk memilih tingkat temuan.</p><div id="individual-audit-bars" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div><div class="rounded-xl border border-violet-200 bg-white p-3 space-y-2"><div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-slate-600">Total audit individu</span><strong id="individual-audit-total" class="text-xl font-black text-slate-800 tabular-nums">0</strong></div><div id="individual-audit-save-wrap"><button type="button" onclick="saveIndividualAuditDraft()" class="w-full min-h-11 px-4 py-3 rounded-xl bg-violet-700 hover:bg-violet-800 text-white text-sm font-extrabold shadow-sm">Simpan Hasil Audit</button></div></div></section></div></details>
 <div id="audit-input-lock-notice" class="hidden rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">🔒 Mode lihat saja. Login menggunakan email Firebase yang UID-nya terdaftar sebagai SPV/Admin untuk membuka penginputan penilaian.</div>
 <details class="audit-accordion rounded-2xl border border-slate-200 bg-white shadow-sm"><summary class="cursor-pointer list-none flex items-center justify-between gap-3 px-3.5 py-3 text-sm font-extrabold text-slate-800"><span>🧹 Audit Area — Temuan (Minus)</span><span class="audit-chevron text-slate-400 text-xs">⌄</span></summary><div class="px-2 pb-2 sm:px-3 sm:pb-3"><div class="rounded-xl border border-rose-100 bg-rose-50/40 p-2.5 sm:p-3 space-y-3"><p class="text-[11px] text-slate-600">Catat temuan berdasarkan area dan tentukan siapa penerima pengurangan poin.</p>
@@ -1834,7 +1834,7 @@ main label{color:#52657b}
                 <div class="mt-2 flex items-center justify-between gap-1"><button type="button" aria-label="Kurangi jawaban tepat" data-audit-input data-quiz-control onclick="adjustQuizPassCount(-1)" class="min-w-10 min-h-10 px-3 rounded-lg bg-white border border-emerald-300 text-emerald-700 font-black text-lg">−</button><span id="val-quiz-pass-count" class="text-xl font-black text-emerald-700 min-w-[1.5rem] text-center tabular-nums">0</span><button type="button" aria-label="Tambah jawaban tepat" data-audit-input data-quiz-control onclick="adjustQuizPassCount(1)" class="min-w-10 min-h-10 px-3 rounded-lg bg-emerald-600 text-white font-black text-lg">+</button></div>
               </div>
               <div class="min-w-0 p-2.5 rounded-xl bg-rose-50 border border-rose-200">
-                <div class="flex flex-wrap items-center justify-between gap-1"><p class="text-xs font-extrabold text-rose-800">✗ Gagal</p><span class="text-[10px] font-bold text-rose-700">−5 poin</span></div>
+                <div class="flex flex-wrap items-center justify-between gap-1"><p class="text-xs font-extrabold text-rose-800">✗ Gagal</p><span class="text-[10px] font-bold text-slate-600">0 poin • tanpa penalti</span></div>
                 <div class="mt-2 flex items-center justify-between gap-1"><button type="button" aria-label="Kurangi jawaban gagal" data-audit-input data-quiz-control onclick="adjustQuizFailCount(-1)" class="min-w-10 min-h-10 px-3 rounded-lg bg-white border border-rose-300 text-rose-700 font-black text-lg">−</button><span id="val-quiz-fail-count" class="text-xl font-black text-rose-700 min-w-[1.5rem] text-center tabular-nums">0</span><button type="button" aria-label="Tambah jawaban gagal" data-audit-input data-quiz-control onclick="adjustQuizFailCount(1)" class="min-w-10 min-h-10 px-3 rounded-lg bg-rose-600 text-white font-black text-lg">+</button></div>
               </div>
             </div>
@@ -1911,7 +1911,7 @@ main label{color:#52657b}
     <section id="panel-performance" class="lg:col-span-12 hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
       <div class="p-4 sm:p-6 bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 text-white">
         <div class="flex flex-wrap items-start justify-between gap-3">
-          <div><span class="text-[10px] uppercase tracking-[.18em] font-bold text-indigo-300">People analytics • Employee journey</span><h2 class="text-xl sm:text-2xl font-extrabold mt-1">📈 Performance Timeline</h2><p class="text-xs text-slate-300 mt-1">Perjalanan kehadiran, evaluasi, pengajuan, dan perubahan skor dalam satu halaman.</p></div>
+          <div><span class="text-[10px] uppercase tracking-[.18em] font-bold text-indigo-300">People analytics • Employee journey</span><h2 class="text-xl sm:text-2xl font-extrabold mt-1">📈 Performance Timeline</h2><p class="text-xs text-slate-300 mt-1">Riwayat evaluasi, pengajuan, dan perubahan skor dalam satu halaman.</p></div>
           <button type="button" onclick="renderPerformanceTimeline()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold">↻ Perbarui</button>
         </div>
         <div id="performance-employee-picker" class="mt-4"></div>
@@ -2019,7 +2019,7 @@ main label{color:#52657b}
               </div>
               <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Database URL</label><input type="text" id="fb-db-url" placeholder="https://xxx-default-rtdb.asia-southeast1.firebasedatabase.app" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /></div>
               <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Storage Bucket <span class="font-normal text-slate-400">(opsional, untuk foto audit)</span></label><input type="text" id="fb-bucket" placeholder="xxx.firebasestorage.app atau xxx.appspot.com (salin dari Firebase Console → Storage)" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /></div>
-              <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Worker API (Sesi SPV) <span class="font-normal text-slate-500">(diatur satu kali oleh Admin)</span></label><input type="url" id="fb-spv-auth-url" placeholder="https://nama-worker.workers.dev" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /><p class="text-[10px] text-slate-500 mt-1">Masukkan origin HTTPS Worker SPV Auth setelah dipasang. URL ini dipakai untuk verifikasi sesi dan operasi SPV.</p></div>
+              <div><label class="block text-[11px] font-bold text-slate-700 mb-1">Backend Operasional SPV/Admin <span class="font-normal text-slate-500">(konfigurasi admin)</span></label><input type="url" id="fb-spv-auth-url" placeholder="https://nama-worker.workers.dev" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono" /><p class="text-[10px] text-slate-500 mt-1">Layanan backend ini memverifikasi role, mengelola Session Lease, dan memproses transaksi audit serta Ledger. Jangan dihapus tanpa pengganti backend tepercaya.</p></div>
               <div class="flex flex-wrap items-center gap-2 pt-1">
                 <button onclick="saveFirebaseConfig()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold">☁️ Hubungkan</button>
                 <button onclick="copySpvLink()" class="px-3 py-1.5 rounded-xl border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold">📋 Link SPV</button>
@@ -2079,11 +2079,11 @@ main label{color:#52657b}
 <div id="share-employee-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/65 modal-backdrop p-4">
   <div class="bg-white rounded-2xl max-w-md w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 p-4 sm:p-6 space-y-3">
     <div class="flex items-start justify-between gap-2">
-      <div><span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-700">AKSES KARYAWAN</span><h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">QR Karyawan</h3><p class="text-[11px] text-slate-500">Scan → pilih Karyawan → isi ID + password.</p></div>
+      <div><span class="px-2 py-0.5 text-[11px] font-bold rounded-full bg-emerald-100 text-emerald-700">TAUTAN APLIKASI</span><h3 class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">QR Link SOPPulse</h3><p class="text-[11px] text-slate-500">Scan untuk membuka aplikasi. Karyawan dapat sign-up atau login langsung; QR tidak digunakan untuk absensi.</p></div>
       <button onclick="closeShareEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold shrink-0">✕</button>
     </div>
     <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex flex-col items-center text-center">
-      <div class="bg-white p-2.5 rounded-xl border border-slate-200"><img id="employee-qr-img" alt="QR Karyawan" class="w-40 h-40 sm:w-52 sm:h-52 object-contain" /></div>
+      <div class="bg-white p-2.5 rounded-xl border border-slate-200"><img id="employee-qr-img" alt="QR tautan aplikasi SOPPulse" class="w-40 h-40 sm:w-52 sm:h-52 object-contain" /></div>
       <p id="employee-qr-status" class="text-[11px] text-slate-500 mt-2">Menyiapkan…</p>
     </div>
     <div class="grid grid-cols-2 gap-2">
@@ -2091,7 +2091,7 @@ main label{color:#52657b}
       <button onclick="regenerateEmpQr()" class="px-3 py-2.5 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">♻️ Baru</button>
     </div>
     <div>
-      <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tautan Karyawan</label>
+      <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tautan Aplikasi SOPPulse</label>
       <div class="flex items-center gap-2">
         <input type="text" id="employee-share-url" readonly class="flex-1 min-w-0 px-3 py-2 text-[11px] font-mono bg-slate-100 border border-slate-300 rounded-xl text-slate-700 outline-none" />
         <button onclick="copyEmployeeLink()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">📋</button>
@@ -2458,14 +2458,14 @@ function defaultChecks(raw = {}) {
   };
 }
 
-const DEFAULT_RULES = { pts: { dirtyLight:-5, dirtyMedium:-10, dirtyHeavy:-15, remedial:5, quizPass:5, quizFail:-5 } };
+const DEFAULT_RULES = { pts: { dirtyLight:-5, dirtyMedium:-10, dirtyHeavy:-15, remedial:5, quizPass:5, quizFail:0 } };
 function getRules() {
   const p = (meta.rules && meta.rules.pts) || {}, d = DEFAULT_RULES.pts;
   const n = (v, f, lo, hi) => Math.max(lo, Math.min(hi, Math.round(safeNumber(v, f))));
   return { pts: {
     dirtyLight:n(p.dirtyLight,d.dirtyLight,-100,0), dirtyMedium:n(p.dirtyMedium,d.dirtyMedium,-100,0),
     dirtyHeavy:n(p.dirtyHeavy,d.dirtyHeavy,-100,0), remedial:n(p.remedial,d.remedial,0,100),
-    quizPass:n(p.quizPass,d.quizPass,0,100), quizFail:n(p.quizFail,d.quizFail,-100,0)
+    quizPass:n(p.quizPass,d.quizPass,0,100), quizFail:0
   } };
 }
 function scoreBreakdown(emp) {
@@ -3899,7 +3899,7 @@ function renderPopQuizPanel(emp=getSelectedEmployee()) {
   const pass=$('val-quiz-pass-count'),fail=$('val-quiz-fail-count');
   if(pass)pass.textContent=String(c.quizDraftPassCount);if(fail)fail.textContent=String(c.quizDraftFailCount);
   const status=$('pop-quiz-status');if(status){status.textContent=locked?'Penilaian terkunci':'Penilaian berlangsung';status.className='text-[11px] font-bold '+(locked?'text-emerald-700':'text-amber-700');}
-  const points=c.quizDraftPassCount*5-c.quizDraftFailCount*5,pe=$('pop-quiz-draft-points');if(pe)pe.textContent='Nilai sesi ini: '+(points>0?'+':'')+points+' poin';
+  const points=c.quizDraftPassCount*5,pe=$('pop-quiz-draft-points');if(pe)pe.textContent='Nilai sesi ini: '+(points>0?'+':'')+points+' poin';
   document.querySelectorAll('[data-quiz-control]').forEach(el=>el.disabled=!allowed||locked);
   const input=$('pop-quiz-question');if(input)input.disabled=!allowed||locked;
   const submit=$('btn-submit-pop-quiz'),next=$('btn-next-pop-quiz');
@@ -4728,7 +4728,7 @@ function openRulesEditor() {
     <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Area berat</label><input id="rl-heavy" type="number" value="${R.pts.dirtyHeavy}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
     <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Remedial</label><input id="rl-remedial" type="number" value="${R.pts.remedial}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
     <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Quiz ✓</label><input id="rl-pass" type="number" value="${R.pts.quizPass}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
-    <div><label class="block text-[11px] font-bold text-slate-600 mb-1">Quiz ✗</label><input id="rl-fail" type="number" value="${R.pts.quizFail}" class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300" /></div>
+    <div class="rounded-xl border border-slate-200 bg-slate-50 p-3"><span class="block text-[11px] font-bold text-slate-600 mb-1">Quiz ✗</span><strong class="text-sm text-slate-800">0 poin</strong><p class="text-[10px] text-slate-500">Jawaban salah tidak mengurangi skor.</p></div>
   </div>
   <div class="flex justify-end gap-2">
     <button onclick="closeEmployeeModal()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold">Batal</button>
@@ -4741,7 +4741,7 @@ async function saveRules() {
   const n = (id, f) => safeNumber($(id)?.value, f);
   const pts = {
     dirtyLight:Math.min(0,n('rl-light',-5)), dirtyMedium:Math.min(0,n('rl-medium',-10)), dirtyHeavy:Math.min(0,n('rl-heavy',-15)),
-    remedial:Math.max(0,n('rl-remedial',5)), quizPass:n('rl-pass',5), quizFail:n('rl-fail',-5)
+    remedial:Math.max(0,n('rl-remedial',5)), quizPass:n('rl-pass',5), quizFail:0
   };
   try {
     await commitSpvOperationalMutation({eventId:uid('OPR'),command:'update_point_rules',payload:{pts}});
@@ -5715,7 +5715,7 @@ async function settleAuthFor(user) {
   await authChain;
 }
 
-/* Login admin tunggal (dipakai tombol Login dan form PIN SPV). */
+/* Login Admin/SPV menggunakan akun Firebase terdaftar dan verifikasi role server. */
 async function signInAdminWithEmail(email, pw) {
   if (authBusy) return { ok: false, reason: 'Proses autentikasi masih berjalan. Tunggu sebentar.' };
   if (!firebaseAuth || !firebaseDb) return { ok: false, reason: 'Firebase belum tersambung. Hubungkan lewat panel Analitik → Firebase.' };
