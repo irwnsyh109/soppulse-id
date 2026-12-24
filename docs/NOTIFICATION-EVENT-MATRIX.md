@@ -5,7 +5,7 @@ Scope: in-app notifications. Push notifications are a separate phase.
 
 ## Progress summary
 
-There are **12 agreed event groups**. Current source review finds **7 implemented in code**, **1 partially implemented**, and **4 not yet implemented end-to-end**. For planning, count **5 event groups remaining** because the partial group still needs completion.
+There are **12 agreed event groups**. Current source review finds **8 implemented in code**, **1 partially implemented**, and **3 not yet implemented end-to-end**. For planning, count **4 event groups remaining** because the partial group still needs completion.
 
 | # | Event | Recipient | Current status | Notes / remaining work |
 |---:|---|---|---|---|
@@ -13,7 +13,7 @@ There are **12 agreed event groups**. Current source review finds **7 implemente
 | 2 | New employee request (leave/sick/permit/appeal) | Each authorized active SPV → own Inbox | Implemented in code; depends on published Firebase Rules | Every verified SPV session reads the authorized request feed and creates a deterministic, self-scoped notification for each pending request. Snapshot catch-up handles requests created while the SPV was offline. SPV can create only in its own inbox; no cross-user writes or broader read permissions are added. |
 | 3 | Request approved/rejected | Relevant employee | Implemented | Stable request-decision ID; written through the operational outbox. |
 | 4 | New employee registration | Admin → Pengguna | Implemented | Pending signup listener creates stable Admin notification. |
-| 5 | Signup approved/rejected | Relevant employee | Implemented in projector code | The trusted operational projector creates a deterministic, create-only notification in the exact employee UID inbox after membership decision projection; replay verifies an existing notice without resetting its read state. Delivery depends on the operational Worker/projector being configured and running. |
+| 5 | Signup decision + employee account lifecycle (profile update, deactivation, restoration) | Relevant employee | Implemented in projector code | The trusted operational projector creates deterministic, create-only notices in the exact employee UID inbox after the membership/profile projection. Replays verify the same notice without resetting its read state. A deactivation notice remains in the disabled account inbox and is visible if the account is later restored. Delivery depends on the operational Worker/projector being configured and running. |
 | 6 | Individual audit completed | Employee + SPV | Partial | Employee Ledger notification exists; SPV notification still missing. |
 | 7 | Area audit issue / improvement | SPV | Not implemented end-to-end | Needs role-targeted SPV notification from trusted audit event; brand-level attribution must not expose individual-only details. |
 | 8 | Points added/corrected | Relevant employee | Implemented | Ledger projector covers supported point/audit/recognition event types with deterministic notification IDs. |
@@ -22,13 +22,12 @@ There are **12 agreed event groups**. Current source review finds **7 implemente
 | 11 | Security/access event | Admin | Not implemented end-to-end | Add events for unauthorized access, role/access changes, and relevant security incidents. Avoid notifying on routine successful navigation. |
 | 12 | Sync failure requiring action | Responsible role | Not implemented end-to-end | Notify only actionable/repeated failures; include affected workflow and recovery destination, not raw tokens or secrets. |
 
-## Remaining work — 5 event groups
+## Remaining work — 4 event groups
 
-1. Signup decision → relevant employee.
-2. Individual audit → SPV side of the employee + SPV pair.
-3. Area audit finding/improvement → SPV.
-4. Security/access incident → Admin.
-5. Actionable sync failure → responsible role.
+1. Individual audit → SPV side of the employee + SPV pair (employee notification already exists).
+2. Area audit finding/improvement → SPV.
+3. Security/access incident → Admin.
+4. Actionable sync failure → responsible role.
 
 ## Implementation rules
 
