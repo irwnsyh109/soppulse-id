@@ -121,9 +121,9 @@ const commit=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.ses
 assert.equal(commit.status,200);assert.equal(commit.body.balance,5);assert.equal(commit.body.event.delta,5);assert.equal(commit.body.event.scoreDate,todayWib,'Ledger must ignore client-supplied future dates and assign the server WIB date');assert.equal(commit.body.event.correctDelta,5);assert.equal(commit.body.event.wrongDelta,0);
 assert.equal(commit.body.event.dailyBalanceAfter,5,'dated quiz points must update the daily balance');assert.equal(commit.body.event.ledgerVersion,1,'first employee event must receive projection version one');assert.equal(commit.body.duplicate,false);
 // Simulate a lost HTTP response: the server commits once, the browser retries after a fresh SPV session.
+const beforeRetryClock=Date.now;Date.now=()=>Date.parse('2026-12-13T04:00:00.000Z');
 const recoverySession=await call({operation:'claim',uid:uidA});
 assert.equal(recoverySession.status,200);
-const beforeRetryClock=Date.now;Date.now=()=>Date.parse('2026-12-13T04:00:00.000Z');
 const replayAfterLostResponse=await call({operation:'ledger-commit',uid:uidA,sessionId:recoverySession.body.sessionId,generation:recoverySession.body.generation,event,quizRules});
 Date.now=beforeRetryClock;
 assert.equal(replayAfterLostResponse.status,200);
