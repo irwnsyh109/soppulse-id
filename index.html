@@ -2222,7 +2222,7 @@ const FIREBASE_RULES = `{
       ".read": "${ADMIN_COND}",
       "$emp": {
         ".write": "auth != null && (${ADMIN_COND} || (!data.exists() && newData.child('uid').val() === auth.uid))",
-        ".validate": "newData.hasChildren(['uid','empId','name','division','ts']) && newData.child('empId').val() === $emp && $emp.matches(/^[A-Z0-9_-]{3,20}$/) && newData.child('name').val().length <= 60"
+        ".validate": "newData.hasChildren(['uid','empId','name','division','ts']) && newData.numChildren() === 5 && newData.child('uid').isString() && newData.child('uid').val().matches(/^[A-Za-z0-9_-]{8,128}$/) && newData.child('empId').isString() && newData.child('empId').val() === $emp && $emp.matches(/^[A-Z0-9_-]{3,20}$/) && newData.child('name').isString() && newData.child('name').val().length >= 2 && newData.child('name').val().length <= 60 && newData.child('division').isString() && newData.child('division').val().length >= 2 && newData.child('division').val().length <= 80 && newData.child('ts').isNumber() && newData.child('ts').val() >= 0"
       }
     },
     "soppulse_members_v11": {
@@ -2230,7 +2230,7 @@ const FIREBASE_RULES = `{
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || ${OPERATOR_COND})",
         ".write": "${ADMIN_COND} || (auth != null && auth.uid === $uid && !data.exists() && newData.child('status').val() === 'pending')",
-        ".validate": "newData.hasChildren(['status','empId','ts'])"
+        ".validate": "newData.hasChildren(['status','empId','ts']) && newData.numChildren() === 3 && newData.child('status').val() === 'pending' && newData.child('empId').isString() && newData.child('empId').val().matches(/^[A-Z0-9_-]{3,20}$/) && newData.child('ts').isNumber() && newData.child('ts').val() >= 0"
       }
     },
     "soppulse_disabled_employees_v1": {
