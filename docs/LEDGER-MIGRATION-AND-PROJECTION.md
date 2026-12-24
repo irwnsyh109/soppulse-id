@@ -45,9 +45,7 @@ Projection rules:
 
 The bullets below supersede older scoring assumptions in this proposal. Do not implement historical attendance or quiz-negative rules from archived fixtures.
 
-The existing app has several distinct concepts: base score, daily score date, manual adjustment, area and individual audit deltas, Pop Quiz session totals, daily snapshots, monthly aggregates, attendance and closing score. The current UI derives scores through scoreBreakdown() and stores employee objects under soppulse_v11/employees/{empId}.
-
-The ledger migration must preserve those semantics rather than replacing every score field with one lifetime balance:
+The legacy data model contains several distinct fields: base score, daily score date, manual adjustment, area and individual audit values, Pop Quiz session totals, daily snapshots, monthly aggregates, and historical attendance/closing fields. These names describe legacy storage and must not be read as confirmation that the old attendance-gated scoring flow is active. Any migration must distinguish retained historical fields from active business rules rather than replacing every score field with one lifetime balance:
 - Point events retain their category, reason, actor, source/session reference and effective WIB business date.
 - Daily net score is a date-scoped projection of eligible scoring events. Base score starts at 0; attendance is not a scoring input or eligibility gate.
 - Monthly leaderboard remains the sum of daily net snapshots for the month, with no average-per-session normalization.
