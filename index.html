@@ -2425,8 +2425,8 @@ function canPush(silent = false) {
   return false;
 }
 
-// Hak input penilaian hanya aktif setelah role SPV dibuka DAN UID Firebase
-// terverifikasi sebagai admin pada soppulse_admins/{uid}.
+// Hak input penilaian hanya aktif setelah role SPV dibuka, role Worker terverifikasi,
+// registry Firebase sesuai, dan Session Lease server aktif.
 function isSelectedEmployeeCheckedIn() { return !!getSelectedEmployee(); }
 function canEditAuditInputs() { return userRole === 'spv' && isSpvUnlocked && canPush(true) && !!getSelectedEmployee(); }
 function applyAuditInputAccess() {
