@@ -1,7 +1,42 @@
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
-import {runLedgerProjection,resetLedgerProjection,completeScoreResetProjection,runOperationalProjection,runScheduledProjection,summarizeMembershipIntegrity,projectTeamBalance,projectEmployeeBalance,projectSpvAuditNotification} from '../workers/ledger-projector.mjs';
+import {runLedgerProjection,resetLedgerProjection,completeScoreResetProjection,runOperationalProjection,runScheduledProjection,summarizeMembershipIntegrity,projectTeamBalance,projectEmployeeBalance,projectSpvAuditNotification,projectOperationalFailureNotification,OPERATIONAL_FAILURE_NOTIFICATION_THRESHOLD} from '../workers/ledger-projector.mjs';
 
+// Repeated operational projection failures notify only the responsible actor and remain idempotent.
+{
+  const original=globalThis.fetch;
+  const event={eventId:'sync-failure-event-00000001',command:'approve_signup',actorUid:'admin-user-12345678',createdAt:1700000000000};
+  let stored=null,writes=0;
+  globalThis.fetch=async(url,init={})=>{
+    const target=new URL(String(url));
+    assert.ok(target.pathname.startsWith('/soppulse_notifications_v1/admin-user-12345678/'));
+    assert.match(target.pathname,/SYNC_FAIL_[a-f0-9]{32}\\.json$/);
+    if(init.method==='PUT'){
+      writes++;const next=JSON.parse(init.body);
+      assert.equal(init.headers['if-match'],'null_etag');
+      if(stored)return new Response('precondition failed',{status:412});
+      stored=next;return new Response('null',{status:200});
+    }
+    return new Response(JSON.stringify({...stored,read:true}),{status:200});
+  };
+  try{
+    assert.equal((await projectOperationalFailureNotification('https://soppulse-test-default-rtdb.firebaseio.com','firebase-token',event,{failureCount:2,lastFailedAt:1700000001000})).status,'below-threshold');
+    assert.equal(writes,0,'transient failures must not notify');
+    assert.equal(OPERATIONAL_FAILURE_NOTIFICATION_THRESHOLD,3);
+    const first=await projectOperationalFailureNotification('https://soppulse-test-default-rtdb.firebaseio.com','firebase-token',event,{failureCount:3,lastFailedAt:1700000002000});
+    assert.equal(first.status,'written');
+    assert.equal(stored.uid,event.actorUid);
+    assert.equal(stored.target,'inbox');
+    assert.equal(stored.source,'operations');
+    assert.match(stored.title,/Sinkronisasi/);
+    assert.match(stored.body,/3 percobaan/);
+    assert.doesNotMatch(stored.body,/token|secret|private.?key/i,'notification must not expose credentials');
+    const replay=await projectOperationalFailureNotification('https://soppulse-test-default-rtdb.firebaseio.com','firebase-token',event,{failureCount:4,lastFailedAt:1700000003000});
+    assert.equal(replay.status,'already-read','retries must preserve read state');
+    assert.equal(writes,2);
+    assert.equal((await projectOperationalFailureNotification('https://soppulse-test-default-rtdb.firebaseio.com','firebase-token',{...event,actorUid:'invalid'},{failureCount:3})).status,'skipped-invalid-recipient');
+  }finally{globalThis.fetch=original;}
+}
 const originalSpvNotificationFetch=globalThis.fetch;
 const spvAuditWrites=[];
 const spvAuditEvent={eventId:'spv-area-audit-event-0001',employeeId:'EMP021',actorUid:'spv-user-12345678',type:'audit_area',delta:-10,attributionScope:'brand',division:'Fashion',brand:'Brand A',severity:'sedang',createdAt:1700000000000};
