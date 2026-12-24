@@ -1,16 +1,16 @@
 # SOPPulse v13 — Notification Event Matrix
 
-Last reviewed: 2026-12-14  
+Last reviewed: 2026-12-24  
 Scope: in-app notifications. Push notifications are a separate phase.
 
 ## Progress summary
 
-There are **12 agreed event groups**. Current source review finds **6 implemented**, **1 partially implemented**, and **5 not yet implemented end-to-end**. For planning, count **6 event groups remaining** because the partial group still needs completion.
+There are **12 agreed event groups**. Current source review finds **7 implemented in code**, **1 partially implemented**, and **4 not yet implemented end-to-end**. For planning, count **5 event groups remaining** because the partial group still needs completion.
 
 | # | Event | Recipient | Current status | Notes / remaining work |
 |---:|---|---|---|---|
 | 1 | New announcement | Selected audience: Employee, SPV, Admin | Implemented in code; Firebase Rules publication pending | Stable per-announcement ID; audience filtering; self-scoped creation. Publish reviewed Rules before live use. |
-| 2 | New employee request (leave/sick/permit/appeal) | SPV Inbox | Partial / incomplete | Current listener creates a notification for the current Admin session, not a reliable fan-out to authorized SPV accounts. Must be delivered by trusted server path; do not widen client read rules. |
+| 2 | New employee request (leave/sick/permit/appeal) | Each authorized active SPV → own Inbox | Implemented in code; depends on published Firebase Rules | Every verified SPV session reads the authorized request feed and creates a deterministic, self-scoped notification for each pending request. Snapshot catch-up handles requests created while the SPV was offline. SPV can create only in its own inbox; no cross-user writes or broader read permissions are added. |
 | 3 | Request approved/rejected | Relevant employee | Implemented | Stable request-decision ID; written through the operational outbox. |
 | 4 | New employee registration | Admin → Pengguna | Implemented | Pending signup listener creates stable Admin notification. |
 | 5 | Signup approved/rejected | Relevant employee | Not implemented end-to-end | Add trusted projector notification only after approval decision is committed. |
@@ -22,18 +22,18 @@ There are **12 agreed event groups**. Current source review finds **6 implemente
 | 11 | Security/access event | Admin | Not implemented end-to-end | Add events for unauthorized access, role/access changes, and relevant security incidents. Avoid notifying on routine successful navigation. |
 | 12 | Sync failure requiring action | Responsible role | Not implemented end-to-end | Notify only actionable/repeated failures; include affected workflow and recovery destination, not raw tokens or secrets. |
 
-## Remaining work — 6 event groups
+## Remaining work — 5 event groups
 
-1. Request submitted → authorized SPV recipients.
-2. Signup decision → relevant employee.
-3. Individual audit → SPV side of the employee + SPV pair.
-4. Area audit finding/improvement → SPV.
-5. Security/access incident → Admin.
-6. Actionable sync failure → responsible role.
+1. Signup decision → relevant employee.
+2. Individual audit → SPV side of the employee + SPV pair.
+3. Area audit finding/improvement → SPV.
+4. Security/access incident → Admin.
+5. Actionable sync failure → responsible role.
 
 ## Implementation rules
 
-- Use trusted Worker / operational outbox for privileged or cross-user notifications. Do not widen Firebase client read/write rules to make fan-out easier.
+- Use trusted Worker / operational outbox for privileged or cross-user notifications. For request alerts, each verified SPV writes only to its own inbox after reading the authorized request feed; do not add cross-user writes or widen Firebase client rules.
+- Request alerts are eventual for active SPV sessions: the realtime listener catches up pending requests on login. They are not push notifications and cannot alert an offline SPV until the next session.
 - Every event needs a deterministic ID so retries and realtime listener replays do not create duplicates.
 - Notification payload must contain only the minimum necessary data; never include credentials, tokens, PINs, or sensitive request details.
 - Users may read and mark only their own notifications.
