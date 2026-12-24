@@ -36,7 +36,7 @@ export function analyze(input) {
     sourceCoverage: {
       ledgerProjection: 'Append-only mirror of events committed through the new Ledger only; not yet a complete historical score source.',
       pointlog: 'Legacy score-change log; often overlaps Pop Quiz/Audit Individu and has no reliable event date field beyond ts.',
-      dailySnapshots: 'Daily net snapshots are authoritative for historical daily/monthly archive totals when schemaVersion >= 2 and source is qr_attendance_v2.',
+      dailySnapshots: 'Daily net snapshots are authoritative for historical daily/monthly archive totals when schemaVersion >= 2 and source is daily_ledger_v3 (or retained legacy qr_attendance_v2).',
       monthlyArchives: 'Legacy average-only archives cannot be safely converted into monthly net totals.'
     },
     summary: {
@@ -136,7 +136,7 @@ export function analyze(input) {
       globalPointIds.set(id,employeeId);
     }
     const snapshots=Object.values(object(emp.dailySnapshots)).filter(s=>
-      s && Number(s.schemaVersion)>=2 && s.source==='qr_attendance_v2' &&
+      s && Number(s.schemaVersion)>=2 && ['daily_ledger_v3','qr_attendance_v2'].includes(String(s.source||'')) &&
       /^\d{4}-\d{2}-\d{2}$/.test(String(s.date||'')) && num(s.netScore)!==null);
     const snapshotRows=snapshots.map(s=>({
       date:s.date, netScore:num(s.netScore), countedDay:!!s.countedDay,
