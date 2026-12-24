@@ -267,6 +267,39 @@ async function projectEmployeeLedgerNotification(base,token,event){
   if(canonical(await verify.json())!==canonical(notification))throw new Error('Employee Ledger notification ID collision');
   return {status:'already-written',uid:targetUid,notificationId:id};
 }
+export async function projectSpvAuditNotification(base,token,event){
+  const type=String(event.type||'');
+  if(!['individual_audit_session','audit_area','area_improvement'].includes(type))return {status:'skipped'};
+  const targetUid=String(event.actorUid||'');
+  if(!/^[-A-Za-z0-9_]{8,128}$/.test(targetUid))throw new Error('SPV audit notification actor UID is invalid');
+  const scope=String(event.attributionScope||'individual');
+  if(!['individual','brand'].includes(scope))throw new Error('SPV audit notification attribution scope is invalid');
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(event.eventId||''))));
+  const id='SPV_AUDIT_'+Array.from(digest.slice(0,16),byte=>byte.toString(16).padStart(2,'0')).join('');
+  const delta=Number(event.delta)||0;
+  const employeeLabel=scope==='individual'?' untuk karyawan '+String(event.employeeId||''):'';
+  let title,body;
+  if(type==='individual_audit_session'){
+    title='Audit individu selesai';
+    body='Audit individu'+employeeLabel+' selesai. '+(delta>0?'Skor berubah naik '+delta+' poin.':delta<0?'Skor berubah turun '+Math.abs(delta)+' poin.':'Tidak ada perubahan poin.');
+  }else if(type==='audit_area'){
+    title='Temuan Audit Area';
+    body='Temuan area '+String(event.brand||'')+' — '+String(event.division||'')+'. Tingkat '+String(event.severity||'')+'.'+(scope==='individual'?' Poin terkait karyawan '+String(event.employeeId||'')+'.':'');
+  }else{
+    title='Perbaikan Area selesai';
+    body='Perbaikan area '+String(event.brand||'')+' — '+String(event.division||'')+' telah dicatat.'+(scope==='individual'?' Poin terkait karyawan '+String(event.employeeId||'')+'.':'');
+  }
+  const notification={id,uid:targetUid,title,body:body.slice(0,500),ts:Number(event.createdAt)||Date.now(),read:false,source:'ledger_event',sourceId:String(event.eventId),target:'spv'};
+  const path='soppulse_notifications_v1/'+encodeURIComponent(targetUid)+'/'+id;
+  const write=await firebaseRequest(base,path,token,{method:'PUT',headers:{'content-type':'application/json','if-match':'null_etag'},body:JSON.stringify(notification)});
+  if(write.ok)return {status:'written',uid:targetUid,notificationId:id};
+  if(write.status!==412)throw new Error('SPV audit notification write failed: HTTP '+write.status);
+  const verify=await firebaseRequest(base,path,token);
+  if(!verify.ok)throw new Error('SPV audit notification replay verification failed: HTTP '+verify.status);
+  const existing=await verify.json();
+  if(!existing||existing.id!==id||existing.uid!==targetUid||existing.title!==notification.title||existing.body!==notification.body||existing.ts!==notification.ts||existing.source!==notification.source||existing.sourceId!==notification.sourceId||existing.target!=='spv'||typeof existing.read!=='boolean')throw new Error('SPV audit notification ID collision');
+  return {status:existing.read?'already-read':'already-written',uid:targetUid,notificationId:id};
+}
 async function projectSignupDecisionNotification(base,token,event,uid,status){
   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(event.eventId))));
   const id='SIGNUP_'+Array.from(digest.slice(0,16),byte=>byte.toString(16).padStart(2,'0')).join('');
@@ -315,9 +348,10 @@ async function projectEvent(base,token,event,env={}){
   }
   const employeeProjection=await projectEmployeeBalance(base,token,event);
   const teamProjection=event.attributionScope==='brand'?await projectTeamBalance(base,token,event):{status:'skipped'};
-  const notificationProjection=String(env.ENABLE_LEDGER_NOTIFICATIONS||'').toLowerCase()==='true'
-    ?await projectEmployeeLedgerNotification(base,token,event):{status:'disabled'};
-  return {status,employeeProjection,teamProjection,notificationProjection};
+  const notificationsEnabled=String(env.ENABLE_LEDGER_NOTIFICATIONS||'').toLowerCase()==='true';
+  const notificationProjection=notificationsEnabled?await projectEmployeeLedgerNotification(base,token,event):{status:'disabled'};
+  const spvNotificationProjection=notificationsEnabled?await projectSpvAuditNotification(base,token,event):{status:'disabled'};
+  return {status,employeeProjection,teamProjection,notificationProjection,spvNotificationProjection};
 }
 async function callOutbox(apiRoot,route,token,payload={}){
   const url=new URL(route,apiRoot.endsWith('/')?apiRoot:apiRoot+'/');
