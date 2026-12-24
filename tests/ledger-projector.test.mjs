@@ -455,7 +455,7 @@ try{
 
   // Replaying an already-applied approval must remain idempotent after an Admin profile edit.
   const approvedReplayEvent={eventId:'signup-approved-replay-0001',command:'approve_signup',actorUid:'admin-user-12345678',payload:{employeeId:'EMP015',employeeUid:'employee-user-654321',status:'approved',employee:{id:'EMP015',name:'Original Name',division:'Kasir'}},createdAt:16000,sessionId:'session-id-placeholder',generation:6};
-  let approvedReplayAck=0,approvedReplayFailure=0,approvedReplayWrites=0;
+  let approvedReplayAck=0,approvedReplayFailure=0,approvedReplayWrites=0,approvedReplayNotice=null;
   globalThis.fetch=async(url,init={})=>{
     const target=new URL(String(url));
     if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
@@ -471,7 +471,8 @@ try{
       if(target.pathname==='/soppulse_v11/employees/EMP015.json')return new Response(JSON.stringify({id:'EMP015',name:'Admin Edited Name',division:'Display'}),{status:200});
       if(target.pathname==='/soppulse_members_v11.json')return new Response(JSON.stringify({'employee-user-654321':{status:'approved',empId:'EMP015',ts:16000}}),{status:200});
       if(target.pathname==='/soppulse_employee_id_claims/EMP015.json')return new Response(JSON.stringify({uid:'employee-user-654321',empId:'EMP015',status:'approved',createdAt:16000}),{status:200});
-      if(target.pathname.startsWith('/soppulse_notifications_v1/')&&init.method==='PUT'){approvedReplayWrites++;return new Response('null',{status:200});}
+      if(target.pathname.startsWith('/soppulse_notifications_v1/')&&init.method==='PUT'){approvedReplayWrites++;approvedReplayNotice={...JSON.parse(init.body),read:true};return new Response('null',{status:412});}
+      if(target.pathname.startsWith('/soppulse_notifications_v1/')&&!init.method)return new Response(JSON.stringify(approvedReplayNotice),{status:200});
       if(init.method==='PATCH')approvedReplayWrites++;
     }
     throw new Error('Unexpected approved-signup replay test fetch: '+url);
@@ -483,6 +484,7 @@ try{
   assert.equal(approvedReplayAck,1,'completed approval replay must be acknowledged');
   assert.equal(approvedReplayFailure,0,'profile edits must not turn a completed approval into a projection failure');
   assert.equal(approvedReplayWrites,1,'approval replay must ensure its deterministic notification exists without rewriting the newer employee profile');
+  assert.equal(approvedReplayNotice.read,true,'replayed signup decision must preserve an employee notification already marked as read');
 
   // A fresh Admin approval must atomically publish the approved membership and employee profile.
   const freshApprovalEvent={eventId:'signup-approved-live-0001',command:'approve_signup',actorUid:'admin-user-12345678',payload:{employeeId:'EMP016',employeeUid:'employee-user-abcdef',status:'approved',employee:{id:'EMP016',name:'Fresh Employee',division:'Kasir',ledgerBalance:0,ledgerVersion:0}},createdAt:17000,sessionId:'session-id-placeholder',generation:7};
