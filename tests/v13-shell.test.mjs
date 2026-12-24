@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
-assert.match(html,/<title>SOPPulse v13 — Retail Operations<\/title>/,'v13 entrypoint title must identify the new build');
-assert.match(html,/2026-12-13-v13-mobile-rebuild/,'v13 build marker must be explicit');
+assert.match(html,/<title>SOPPulse v0\.9 — Retail Performance<\/title>/,'v0.9 entrypoint title must identify the beta build');
+assert.match(html,/2026-12-24-v0\.9\.1-legacy-cleanup/,'v0.9.1 cleanup build marker must be explicit');
 assert.doesNotMatch(html,/v14\.1/,'v13 prototype must not retain v14.1 branding');
 assert.match(html,/live-indicator"><\/span> LIVE/,'header live indicator label must remain LIVE');
 assert.match(html,/Masuk ke SOPPulse untuk melihat skor, riwayat penilaian, dan pengajuan/,'employee banner must describe the employee workspace without attendance');
@@ -12,6 +12,9 @@ assert.doesNotMatch(html,/Absensi otomatis diproses setelah karyawan masuk melal
 assert.doesNotMatch(html,/soppulse_attendance_v11|todayAttendanceByEmp|refreshTodayAttendance|applyTodayAttendanceSnapshot|validateEmployeeQr|ensureEmployeeQrToken/,'employee access and scoring must not depend on QR attendance');
 assert.doesNotMatch(html,/\babsensi\b|\battendance\b|checkOut|lateWaivedOn|todayAttendanceByEmp|soppulse_attendance_v11/i,'active application shell must not contain attendance features or legacy attendance field mutations');
 assert.doesNotMatch(html,/openGuestShareModal|guestCheckIn|guestLogKey/,'QR sharing must be limited to the employee application link, with no visitor check-in flow');
+assert.match(html,/QR Link SOPPulse/,'QR must be labeled as an application link');
+assert.match(html,/quizFail:0/,'wrong Pop Quiz answers must never deduct points');
+assert.doesNotMatch(html,/Skor dasar = 100|−5 poin/,'legacy base score and wrong-answer penalty labels must be removed');
 
 assert.match(html,/<meta name="viewport"[^>]*width=device-width/,'mobile viewport must be configured');
 assert.equal((html.match(/<style>/g)||[]).length,1,'v13 must use one consolidated stylesheet');
