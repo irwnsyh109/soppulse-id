@@ -3579,7 +3579,7 @@ async function notifyApprovedEmployees(eventKey,title,body){
   if(!firebaseDb||!isAdminSession||!spvLease)return {sent:0,failed:0};
   const snapshot=await withTimeout(firebaseDb.ref(P_MEMBERS).get(),12000),members=snapshot.val()||{};
   const recipients=Object.entries(members).filter(([uid,member])=>/^[-A-Za-z0-9_]{8,128}$/.test(uid)&&member?.status==='approved');
-  const results=await Promise.allSettled(recipients.map(([uid])=>writeNotificationOnce(uid,eventKey,title,body,'system')));
+  const results=await Promise.allSettled(recipients.map(([uid])=>writeNotificationOnce(uid,eventKey,title,body,'system','leaderboard')));
   return {sent:results.filter(row=>row.status==='fulfilled'&&row.value).length,failed:results.filter(row=>row.status==='rejected').length};
 }
 async function markNotificationRead(id){
