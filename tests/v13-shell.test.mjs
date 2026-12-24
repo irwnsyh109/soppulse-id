@@ -74,7 +74,7 @@ assert.match(html,/function writeNotificationOnce\s*\(/,'notification creation m
 assert.match(html,/function notifyApprovedEmployees\s*\(/,'employee announcements and quizzes must target approved accounts');
 assert.match(html,/const canManage = userRole === 'spv' && isSpvUnlocked && isAdminSession && !!spvLease/,'verified SPV operators must see the announcement editor');
 assert.match(html,/async function saveAnnouncement\(\)\s*\{\s*if \(!\(userRole === 'spv' && isSpvUnlocked && canPush\(\)\)\) return;/,'SPV announcement publishing must require a verified operational session');
-assert.match(html,/async function publishOnlineQuiz\(\)\s*\{\s*if \(!\(userRole==='spv'&&isSpvUnlocked&&!!spvLease&&!!currentUser&&!currentUser\.isAnonymous\)\)return;/,'SPV must be able to publish online quizzes with an active Session Lease');
+assert.match(html,/async function publishOnlineQuiz\(\)\s*\{\s*if\s*\(!\(userRole\s*===\s*'spv'\s*&&\s*isSpvUnlocked\s*&&\s*!!spvLease\s*&&\s*!!currentUser\s*&&\s*!currentUser\.isAnonymous\)\)\s*return;/,'SPV must be able to publish online quizzes with an active Session Lease');
 assert.match(html,/onlineQuizApiRequest\('\/api\/spv\/online-quiz',\{action:'publish'/,'online quiz publishing must use the authenticated SPV Worker endpoint');
 assert.match(html,/\/api\/employee\/online-quiz',\{action:'submit'/,'employees must submit quiz answers through the employee Worker endpoint');
 assert.match(html,/\/api\/employee\/online-quiz',\{action:'submit',selectedOptionIndex:onlineQuizSelected/,'quiz submission must preserve selected option index for server-side scoring');
