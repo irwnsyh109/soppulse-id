@@ -3542,8 +3542,15 @@ async function writeNotificationOnce(targetUid,eventKey,title,body,source='syste
   if(!/^[-A-Za-z0-9_]{4,64}$/.test(id))return false;
   const safeTarget=['inbox','admin-users','admin-access','admin-security','spv','leaderboard'].includes(String(target))?String(target):'';
   const row={id,uid:targetUid,title:String(title||'Pemberitahuan').slice(0,100),body:String(body||'').slice(0,1000),ts:Date.now()+firebaseServerOffset,read:false,source,...(safeTarget?{target:safeTarget}:{})};
-  const result=await withTimeout(firebaseDb.ref(P_NOTIFICATIONS+'/'+targetUid+'/'+id).transaction(current=>current||row),10000);
-  return result.committed===true;
+  try{
+    await withTimeout(firebaseDb.ref(P_NOTIFICATIONS+'/'+targetUid+'/'+id).set(row),10000);
+    return true;
+  }catch(error){
+    // SPV hanya boleh membuat notifikasi baru. PERMISSION_DENIED pada ID deterministik
+    // berarti record sudah ada atau target tidak lagi memenuhi syarat; jangan menimpa record.
+    if(isPermErr(error))return false;
+    throw error;
+  }
 }
 async function notifyCurrentAdminOnce(eventKey,title,body,target='inbox'){
   const user=firebaseAuth?.currentUser;
