@@ -28,16 +28,21 @@ async function token(overrides={}, signingKey=pair.privateKey) {
 const env = {
   FIREBASE_PROJECT_ID:projectId,
   FIREBASE_API_KEY:'test-api-key',
+  FIREBASE_DATABASE_URL:'https://soppulse-beta-12345-default-rtdb.firebaseio.com',
   SPV_UID_ALLOWLIST:'spv-user-12345678',
   ADMIN_UID_ALLOWLIST:'admin-user-12345678'
 };
 const req = async value => new Request('https://worker.example/api/spv/auth-check',{
   method:'GET',headers:value?{authorization:'Bearer '+value}:{}
 });
-const mockFetch = (account={localId:'spv-user-12345678',disabled:false,validSince:String(now-100)}) =>
+const mockFetch = (account={localId:'spv-user-12345678',disabled:false,validSince:String(now-100)},registry=true) =>
   async url => {
-    if (String(url).startsWith('https://www.googleapis.com/service_accounts/')) {
+    const target=String(url);
+    if (target.startsWith('https://www.googleapis.com/service_accounts/')) {
       return new Response(JSON.stringify({keys:[jwk]}),{status:200,headers:{'content-type':'application/json'}});
+    }
+    if (target.includes('/soppulse_spv_uids/') || target.includes('/soppulse_admins/')) {
+      return new Response(JSON.stringify(registry),{status:200,headers:{'content-type':'application/json'}});
     }
     return new Response(JSON.stringify({users:[account]}),{status:200,headers:{'content-type':'application/json'}});
   };
@@ -62,11 +67,21 @@ assert.equal(valid.ok,true);
 assert.equal(valid.role,'spv');
 assert.equal(valid.uid,'spv-user-12345678');
 
+const registryMismatch = await authorizeSpvRequest(await req(await token()),env,mockFetch(undefined,false));
+assert.equal(registryMismatch.ok,false);
+assert.equal(registryMismatch.status,403);
+
+const registryUnavailable = await authorizeSpvRequest(await req(await token()),{...env,FIREBASE_DATABASE_URL:''},mockFetch());
+assert.equal(registryUnavailable.ok,false);
+assert.equal(registryUnavailable.status,503);
+
 const adminToken = await token({sub:'admin-user-12345678'});
 const adminFetch = async url => {
-  if (String(url).startsWith('https://www.googleapis.com/service_accounts/')) {
+  const target=String(url);
+  if (target.startsWith('https://www.googleapis.com/service_accounts/')) {
     return new Response(JSON.stringify({keys:[jwk]}),{status:200});
   }
+  if (target.includes('/soppulse_admins/')) return new Response('true',{status:200});
   return new Response(JSON.stringify({users:[{localId:'admin-user-12345678',disabled:false,validSince:String(now-100)}]}),{status:200});
 };
 const admin = await authorizeSpvRequest(await req(adminToken),env,adminFetch);
