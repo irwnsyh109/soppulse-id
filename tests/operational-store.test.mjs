@@ -13,7 +13,7 @@ Date.now=()=>Date.parse('2026-12-12T04:00:00.000Z'); // Fixed WIB date for deter
 const storage=new MemoryStorage(),object=new OperationalStore({storage},{});
 const call=async payload=>{const res=await object.fetch(new Request('https://operational-store.internal/session',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)}));return {status:res.status,body:await res.json()};};
 const uidA='spv-user-12345678',uidB='spv-user-87654321';
-const scoreDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+const scoreDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Date.now()));
 for(let i=0;i<1001;i++)storage.data.set('operation:outbox:archived-'+String(i).padStart(4,'0'),{eventId:'archived-operation-'+i,status:'acknowledged',createdAt:i});
 storage.data.set('operation:outbox:signup-event-000001',{eventId:'signup-event-000001',status:'pending',createdAt:2000,sequence:1002});
 storage.data.set('operation:event:signup-event-000001',{eventId:'signup-event-000001',command:'approve_signup',createdAt:2000,operationSequence:1002,payload:{employeeId:'EMP009',status:'approved',employeeUid:'private-uid-must-not-leak'}});
