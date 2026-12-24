@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { wibDateKey, calculateNetScore, buildRolloverEmployee } from '../workers/daily-rollover.mjs';
+import { wibDateKey, calculateNetScore, buildRolloverEmployee, buildRolloverEmployees } from '../workers/daily-rollover.mjs';
 import { readFileSync } from 'node:fs';
 const workerSource = readFileSync(new URL('../workers/daily-rollover.mjs', import.meta.url), 'utf8');
 
@@ -53,11 +53,24 @@ const retried = buildRolloverEmployee({...rolled,ledgerDailyScore:18,ledgerScore
   'EMP1','2026-12-10','2026-12-11',5678);
 assert.equal(retried.dailySnapshots['2026-12-10'].netScore,12,
   'partial rollover retry must not replace an already-created prior-day snapshot');
-assert(workerSource.includes('getJson(base,EMP_PATH+\'/\'+id,token,true)'),
-  'each employee must be read with an ETag before rollover writes');
-assert(workerSource.includes('putJson(base,EMP_PATH+\'/\'+id,token,next,current.etag'),
-  'employee rollover writes must use ETag compare-and-set against concurrent Ledger projection');
+assert(workerSource.includes('getJson(base,EMP_PATH,token,true)'),
+  'rollover must read the employee collection with one ETag snapshot');
+assert(workerSource.includes('putJson(base,EMP_PATH,token,batch.employees,employeesRead.etag'),
+  'the whole employee collection must use one conditional PUT to stay under Free subrequest limits');
+assert(!workerSource.includes('getJson(base,EMP_PATH+\'/\'+id,token,true)'),
+  'rollover must not issue one Firebase read per employee');
 assert(workerSource.includes('if (!alreadyRolled)'),
   'rollover must document and preserve partial-run retry safety');
+
+const roster = Object.fromEntries(Array.from({length:300},(_,i)=>['EMP'+String(i+1).padStart(3,'0'),{
+  ledgerScoreDate:'2026-12-10',ledgerDailyScore:i-150,ledgerBalance:i,ledgerVersion:i+1
+}]));
+const rosterBatch = buildRolloverEmployees(roster,'2026-12-10','2026-12-11',4321);
+assert.equal(rosterBatch.processed,300,'a 300-employee roster must be transformed in one in-memory batch');
+assert.equal(Object.keys(rosterBatch.employees).length,300,'batch rollover must preserve every employee record');
+assert.equal(rosterBatch.employees.EMP001.dailySnapshots['2026-12-10'].netScore,-149,
+  'batch rollover must snapshot each employee Ledger daily score');
+assert.equal(rosterBatch.employees.EMP300.ledgerBalance,299,
+  'batch rollover must preserve every lifetime Ledger balance');
 
 console.log('WIB clock and Ledger-based daily rollover tests passed.');
