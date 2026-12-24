@@ -53,6 +53,7 @@ assert(rules.soppulse_employee_requests_v11['$uid']['$rid']['.write'].includes("
 assert.equal(Object.hasOwn(rules, 'soppulse_attendance_v11'), false, 'attendance Firebase rules must be removed');
 assert.equal(Object.hasOwn(rules, 'soppulse_employee_qr'), false, 'employee QR token database rules must be removed');
 
+assert.equal(rules.soppulse_notifications_v1['$uid']['.read'], 'auth != null && auth.uid === $uid', 'private notifications must be readable only by their owner');
 const notificationWrite = rules.soppulse_notifications_v1['$uid']['$nid']['.write'];
 assert(notificationWrite.includes(adminCondition), 'Admin must retain notification management access');
 assert(notificationWrite.includes(spvCondition) && notificationWrite.includes('!data.exists()'), 'SPV notification access must be create-only, never update or delete existing notifications');
