@@ -226,6 +226,10 @@ assert.match(html,/function reopenRejectedSignupFromPanel\s*\(/,'Admin must have
 assert.match(html,/command:'reopen_rejected_signup'/,'rejected signup reopening must use the typed server command');
 assert.match(projector,/projectSignupDecisionNotification\(base,token,event,uid,status\)/,'trusted signup decision projector must notify the exact approved or rejected employee');
 assert.match(projector,/source:'operations',sourceId:String\(event\.eventId\),target:'inbox'/,'signup decision notices must be deterministic, role-safe, and routed to the employee inbox');
+assert.match(projector,/projectEmployeeAccountNotification\(base,token,event,employeeAccountNotification\.uid,employeeAccountNotification\.title,employeeAccountNotification\.body\)/,'employee lifecycle notices must be persisted by the trusted operational projector');
+assert.match(projector,/title:'Profil diperbarui'/,'profile changes must notify the affected employee');
+assert.match(projector,/title:'Akun dinonaktifkan'/,'account deactivation must notify the affected employee inbox');
+assert.match(projector,/title:'Akun dipulihkan'/,'account restoration must notify the affected employee inbox');
 assert.match(html,/admin-reopen-uid/,'reopening must require the original Firebase UID');
 assert.match(html,/reopen_rejected_signup/,'Admin panel must wire rejected signup reopening');
 
