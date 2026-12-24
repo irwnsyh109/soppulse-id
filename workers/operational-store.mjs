@@ -674,7 +674,7 @@ export class OperationalStore {
           delta=severity==='ringan'?Number(rules.dirtyLight):severity==='sedang'?Number(rules.dirtyMedium):Number(rules.dirtyHeavy);
           areaFields={severity};
         }else{
-          const rules=await this.ctx.storage.get('operation:point-rules')||{dirtyLight:-5,dirtyMedium:-10,dirtyHeavy:-15,remedial:5,quizPass:5,quizFail:-5};
+          const rules=await this.ctx.storage.get('operation:point-rules')||{dirtyLight:-5,dirtyMedium:-10,dirtyHeavy:-15,remedial:5,quizPass:5,quizFail:0};
           delta=Number(rules.remedial);
         }
         if(!Number.isSafeInteger(delta)||Math.abs(delta)>100|| (type==='audit_area'&&delta>0)||(type==='area_improvement'&&delta<0))return json({ok:false,error:'Configured area point rule is invalid'},400);
