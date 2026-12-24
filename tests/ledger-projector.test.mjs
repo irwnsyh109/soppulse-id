@@ -485,7 +485,7 @@ try{
 
   // A fresh Admin approval must atomically publish the approved membership and employee profile.
   const freshApprovalEvent={eventId:'signup-approved-live-0001',command:'approve_signup',actorUid:'admin-user-12345678',payload:{employeeId:'EMP016',employeeUid:'employee-user-abcdef',status:'approved',employee:{id:'EMP016',name:'Fresh Employee',division:'Kasir',ledgerBalance:0,ledgerVersion:0}},createdAt:17000,sessionId:'session-id-placeholder',generation:7};
-  let freshApprovalAck=0,freshApprovalFailure=0,freshApprovalClaim=null,freshApprovalPatch=null;
+  let freshApprovalAck=0,freshApprovalFailure=0,freshApprovalClaim=null,freshApprovalPatch=null,freshApprovalNotice=null;
   globalThis.fetch=async(url,init={})=>{
     const target=new URL(String(url));
     if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
@@ -506,7 +506,7 @@ try{
         freshApprovalClaim=JSON.parse(init.body);return new Response('null',{status:200});
       }
       if(target.pathname==='/.json'&&init.method==='PATCH'){freshApprovalPatch=JSON.parse(init.body);return new Response('null',{status:200});}
-      if(target.pathname.startsWith('/soppulse_notifications_v1/')&&init.method==='PUT'){writes.push({kind:'notification',value:JSON.parse(init.body)});return new Response('null',{status:200});}
+      if(target.pathname.startsWith('/soppulse_notifications_v1/')&&init.method==='PUT'){freshApprovalNotice=JSON.parse(init.body);return new Response('null',{status:200});}
     }
     throw new Error('Unexpected fresh approval test fetch: '+url);
   };
@@ -520,6 +520,10 @@ try{
   assert.equal(freshApprovalPatch['soppulse_members_v11/employee-user-abcdef'].status,'approved');
   assert.equal(freshApprovalPatch['soppulse_pending_v11/EMP016'],null);
   assert.equal(freshApprovalPatch['soppulse_v11/employees/EMP016'].name,'Fresh Employee','approved employee profile must be published from the trusted projection');
+  assert.equal(freshApprovalNotice.uid,'employee-user-abcdef');
+  assert.equal(freshApprovalNotice.title,'Pendaftaran disetujui');
+  assert.equal(freshApprovalNotice.sourceId,freshApprovalEvent.eventId);
+  assert.equal(freshApprovalNotice.target,'inbox');
 
   // Approval recovery: Employee ID reservation succeeds, the atomic membership/profile
   // publish fails once, and the scheduled replay completes without reserving the ID twice.
@@ -683,7 +687,7 @@ try{
           writes.push({kind:'claim',value:JSON.parse(init.body)});
           return new Response('null',{status:200});
         }
-        if(target.pathname.startsWith('/soppulse_notifications_v1/')&&init.method==='PUT')return new Response('null',{status:200});
+        if(target.pathname.startsWith('/soppulse_notifications_v1/')&&init.method==='PUT'){writes.push({kind:'notification',value:JSON.parse(init.body)});return new Response('null',{status:200});}
         if(target.pathname==='/.json'&&init.method==='PATCH'){
           const patch=JSON.parse(init.body);writes.push({kind:'patch',value:patch});
           return new Response('null',{status:200});
