@@ -29,7 +29,7 @@ import {runLedgerProjection,resetLedgerProjection,completeScoreResetProjection,r
     assert.equal(stored.target,'inbox');
     assert.equal(stored.source,'operations');
     assert.match(stored.title,/Sinkronisasi/);
-    assert.match(stored.body,/3 percobaan/);
+    assert.match(stored.body,/beberapa percobaan/);
     assert.doesNotMatch(stored.body,/token|secret|private.?key/i,'notification must not expose credentials');
     const replay=await projectOperationalFailureNotification('https://soppulse-test-default-rtdb.firebaseio.com','firebase-token',event,{failureCount:4,lastFailedAt:1700000003000});
     assert.equal(replay.status,'already-read','retries must preserve read state');
