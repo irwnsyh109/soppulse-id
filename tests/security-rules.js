@@ -61,6 +61,10 @@ assert(notificationWrite.includes("root.child('soppulse_members_v11').child($uid
 assert(notificationWrite.includes("matches(/^(announcement|system|operations)$/)"), 'SPV notification creation must use approved notification sources only');
 assert(notificationWrite.includes("newData.child('source').val() === 'announcement'") && notificationWrite.includes("newData.child('uid').val() === auth.uid"), 'employees may create only their own announcement notifications');
 assert(notificationWrite.includes("newData.child('read').val() === true"), 'employees may only mark their own existing notifications as read');
+const notificationWriterStart=html.indexOf('async function writeNotificationOnce(');
+const notificationWriterEnd=html.indexOf('async function notifyCurrentAdminOnce(',notificationWriterStart);
+const notificationWriter=html.slice(notificationWriterStart,notificationWriterEnd);
+assert(notificationWriterStart>=0&&notificationWriterEnd>notificationWriterStart&&notificationWriter.includes('.set(row)')&&!notificationWriter.includes('.transaction('), 'SPV notification dispatch must not require reading or mutating another user notification');
 
 assert(html.includes('async function checkWorkerRole(u)') && html.includes('/api/spv/auth-check'), 'SPV and Admin roles must be verified by the trusted Worker');
 assert(html.includes('async function checkSpvUidRecord(u)') && html.includes('soppulse_spv_uids'), 'SPV UID must exist in the read-only Firebase registry');
