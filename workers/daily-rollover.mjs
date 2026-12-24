@@ -66,6 +66,22 @@ export function buildRolloverEmployee(source,id,priorDate,today,now=Date.now()) 
   return emp;
 }
 
+export function buildRolloverEmployees(source={},priorDate,today,now=Date.now()) {
+  const employees = source && typeof source === 'object' && !Array.isArray(source) ? source : {};
+  const next = {...employees};
+  let processed = 0;
+  for (const id of Object.keys(employees)) {
+    if (!/^[A-Za-z0-9_-]{2,40}$/.test(id)) continue;
+    const employee = employees[id];
+    if (!employee || typeof employee !== 'object' || Array.isArray(employee)) {
+      throw new Error('Employee rollover found an invalid profile at '+id+'.');
+    }
+    next[id] = buildRolloverEmployee(employee,id,priorDate,today,now);
+    processed++;
+  }
+  return {employees:next,processed};
+}
+
 function pemBytes(pem) {
   const base64 = String(pem || '').replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,'');
   const binary = atob(base64);
@@ -171,36 +187,32 @@ export async function runRollover(env, scheduledTime=Date.now()) {
 
   let lockOwned = true;
   try {
-    const [freshMetaRead, employeesRead] = await Promise.all([
-      getJson(base,META_PATH,token),
-      getJson(base,EMP_PATH,token)
-    ]);
+    const freshMetaRead = await getJson(base,META_PATH,token);
     const freshMeta = freshMetaRead.value || {};
     if (String(freshMeta.date || '') !== priorDate) {
       await releaseLock(base,token,owner);
       lockOwned = false;
       return {status:'date-already-advanced',date:wibDateKey()};
     }
-    const employees = employeesRead.value || {};
 
-
-    // Update each employee with an ETag compare-and-set. If the Ledger projector
-    // changes a balance after our read, refetch and rebuild instead of clobbering it.
-    for (const id of Object.keys(employees)) {
-      if (!/^[A-Za-z0-9_-]{2,40}$/.test(id)) continue;
-      let saved = false;
-      for (let attempt=0;attempt<5;attempt++) {
-        const current = await getJson(base,EMP_PATH+'/'+id,token,true);
-        if (!current.value || typeof current.value !== 'object') break;
-        const next = buildRolloverEmployee(current.value,id,priorDate,today,now);
-        const write = await putJson(base,EMP_PATH+'/'+id,token,next,current.etag || 'null_etag');
-        if (write.status === 412) continue;
-        if (!write.ok) throw new Error('Firebase employee rollover failed for '+id+': HTTP '+write.status);
-        saved = true;
-        break;
-      }
-      if (!saved) throw new Error('Employee rollover remained contended for '+id+'; retry will resume safely.');
+    // Rebuild the full employee collection from one ETag snapshot, then conditionally
+    // replace that collection in one PUT. RTDB does not support If-Match on PATCH.
+    // Any concurrent Ledger/profile write changes the collection ETag and forces a
+    // fresh read/rebuild, so a 300-person roster stays below the Workers Free
+    // 50-subrequest ceiling without weakening the score-write fence.
+    let employeeCount = 0;
+    let saved = false;
+    for (let attempt=0;attempt<5;attempt++) {
+      const employeesRead = await getJson(base,EMP_PATH,token,true);
+      const batch = buildRolloverEmployees(employeesRead.value || {},priorDate,today,now);
+      const write = await putJson(base,EMP_PATH,token,batch.employees,employeesRead.etag || 'null_etag');
+      if (write.status === 412) continue;
+      if (!write.ok) throw new Error('Firebase employee rollover batch failed: HTTP '+write.status);
+      employeeCount = batch.processed;
+      saved = true;
+      break;
     }
+    if (!saved) throw new Error('Employee rollover remained contended after five collection compare-and-set attempts; retry will resume safely.');
 
     // Advance the date only after every employee write is durable. A retry is safe:
     // buildRolloverEmployee preserves a snapshot already written for this priorDate.
@@ -218,7 +230,7 @@ export async function runRollover(env, scheduledTime=Date.now()) {
     if (metaWrite.status === 412) throw new Error('Rollover metadata changed during finalization; retry safely.');
     if (!metaWrite.ok) throw new Error('Firebase rollover metadata update failed: HTTP '+metaWrite.status);
     lockOwned = false;
-    return {status:'rolled-over',from:priorDate,to:today,employees:Object.keys(employees).length};
+    return {status:'rolled-over',from:priorDate,to:today,employees:employeeCount};
   } finally {
     if (lockOwned) await releaseLock(base,token,owner);
   }
