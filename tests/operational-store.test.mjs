@@ -178,6 +178,7 @@ await call({operation:'outbox-ack',eventId:'quiz-event-tamper001'});
 const quizWithoutDate=await call({operation:'ledger-commit',uid:uidA,sessionId:renewedAfterDateTest.body.sessionId,generation:renewedAfterDateTest.body.generation,event:{...event,eventId:'quiz-event-nodate01',scoreDate:null},quizRules});
 assert.equal(quizWithoutDate.status,200,'server must assign a WIB score date when the client omits it');
 assert.equal(quizWithoutDate.body.event.scoreDate,todayWib);
+await call({operation:'outbox-ack',eventId:'quiz-event-nodate01'});
 for(let i=0;i<100;i++)storage.data.set('ledger:outbox:000000000000'+String(i).padStart(4,'0'),{eventId:'archived-'+i,status:'acknowledged',createdAt:i});
 const firstOutboxPage=await call({operation:'outbox-read'});
 assert.equal(firstOutboxPage.status,200);
