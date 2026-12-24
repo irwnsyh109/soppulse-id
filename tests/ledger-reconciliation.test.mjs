@@ -17,7 +17,7 @@ const fixture = {
           individualAuditHistory: [{id:'AUDIT_EVENT_0000001',ledgerStatus:'pending'}]
         },
         dailySnapshots: {
-          '2026-12-12': {date:'2026-12-12',netScore:-5,countedDay:true,schemaVersion:2,source:'qr_attendance_v2'}
+          '2026-12-12': {date:'2026-12-12',netScore:-5,countedDay:true,schemaVersion:2,source:'daily_ledger_v3'}
         }
       }
     },
@@ -48,6 +48,7 @@ assert.equal(employee.ledger.employeeLedgerVersion,2);
 assert.equal(employee.ledger.employeeLedgerBalance,-10);
 assert.equal(employee.ledger.latestProjectedBalance,-10);
 assert.ok(!employee.warnings.some(x=>x.includes('does not reconcile')));
+assert.equal(employee.dailySnapshots.length,1,'current daily_ledger_v3 snapshots must be included in reconciliation');
 assert.equal(employee.dailySnapshots[0].netScore,-5);
 assert.equal(employee.dailySnapshots[0].ledgerKnownDelta,-10);
 assert.equal(employee.dailySnapshots[0].unexplainedVsKnownLedger,5);
