@@ -40,7 +40,15 @@ assert(memberRules['.write'].includes("newData.child('status').val() === 'pendin
 assert(memberRules['.validate'].includes('newData.numChildren() === 3') && memberRules['.validate'].includes("newData.child('status').val() === 'pending'") && memberRules['.validate'].includes("newData.child('empId').isString()"),'self-created membership must contain only the pending status, employee ID, and timestamp');
 
 assert.equal(rules.soppulse_disabled_employees_v1['.read'], adminCondition, 'disabled employee archive must remain Admin-only');
+assert.equal(rules.soppulse_announcements_v1['.read'], operatorCondition, 'the full announcement feed must be restricted to verified operators');
 assert.equal(rules.soppulse_announcements_v1['$id']['.write'], operatorCondition, 'verified operators may publish announcements');
+assert.equal(rules.soppulse_employee_announcements_v1['.read'], "auth != null && (" + operatorCondition + " || root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved')", 'approved employees may read only the employee-safe announcement mirror');
+assert.equal(rules.soppulse_employee_announcements_v1['$id']['.write'], operatorCondition, 'only verified operators may publish employee-safe announcements');
+assert(rules.soppulse_employee_announcements_v1['$id']['.validate'].includes("matches(/^(all|employee)$/)"), 'employee-safe mirror must reject SPV/Admin-only audience values');
+assert(html.includes("const P_EMP_ANNOUNCEMENTS = 'soppulse_employee_announcements_v1'"), 'employee announcement mirror path must be defined');
+assert(html.includes("updates[P_EMP_ANNOUNCEMENTS+'/'+id] = audience === 'spv_admin' ? null : record"), 'SPV/Admin-only announcements must never be written to the employee mirror');
+assert(html.includes('on(P_EMP_ANNOUNCEMENTS, v =>'), 'employees must subscribe only to the employee-safe announcement mirror');
+assert(html.includes('on(P_ANNOUNCEMENTS, v =>') && s.includes('isAdminSession'), 'verified operators must retain access to the full announcement feed');
 assert(rules.soppulse_employee_requests_v11['$uid']['$rid']['.write'].includes("newData.child('status').val() === 'pending'"), 'employees may only create pending requests');
 assert.equal(Object.hasOwn(rules, 'soppulse_attendance_v11'), false, 'attendance Firebase rules must be removed');
 assert.equal(Object.hasOwn(rules, 'soppulse_employee_qr'), false, 'employee QR token database rules must be removed');
