@@ -14,7 +14,7 @@ This is a source-code review, not a live Firebase Rules inspection or penetratio
 | Data | Browser write path | Required boundary |
 | --- | --- | --- |
 | Employee signup queue and initial membership | One atomic RTDB multi-location update | Firebase Auth UID must own the new pending record; create-only; strict field validation |
-| Employee self-service requests | Create own request node | Auth UID must match request owner and approved membership; only pending creation |
+| Employee self-service requests | Create own request node | Auth UID must match request owner and approved membership; create-only; exact seven-field schema (`id`, `uid`, `empId`, `type`, `note`, `status`, `ts`); bounded note (1–500 chars), allowlisted type, matching request ID/UID, valid timestamp |
 | Private notifications | Create deterministic notification; owner may mark read | Owner-only reads; SPV creates only new notices; employee can only mark own notice read |
 | Announcements | SPV/Admin writes announcement and employee-safe mirror | Verified operator UID in Firebase Rules; employee mirror validates audience |
 | Ledger events and balances | No direct browser RTDB score write | SPV Worker verifies Firebase ID token, account status, role allowlists and Firebase role registry; active SPV session lease; server validates event and calculates Ledger effects |
@@ -30,7 +30,8 @@ This is a source-code review, not a live Firebase Rules inspection or penetratio
 4. Employee account/profile lifecycle commands are Admin-only at the Worker route.
 5. Ledger and team Ledger projections are read-only to clients in the Rules template.
 6. SPV access remains store-wide; this audit does not introduce division restrictions.
-7. Attendance and QR attendance-token rules remain absent.
+7. Operational CSV/JSON export is a client-side convenience, not a security boundary by itself. The UI guard now requires a verified Firebase operator identity, matching authenticated UID, and a present SPV Session Lease; Firebase Rules continue to restrict the underlying operational reads to verified operators.
+8. Attendance and QR attendance-token rules remain absent; QR is only a shareable application URL.
 
 ## Follow-up / deployment boundary
 
