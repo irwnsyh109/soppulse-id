@@ -48,7 +48,7 @@ assert(rules.soppulse_employee_announcements_v1['$id']['.validate'].includes("ma
 assert(html.includes("const P_EMP_ANNOUNCEMENTS = 'soppulse_employee_announcements_v1'"), 'employee announcement mirror path must be defined');
 assert(html.includes("updates[P_EMP_ANNOUNCEMENTS+'/'+id] = audience === 'spv_admin' ? null : record"), 'SPV/Admin-only announcements must never be written to the employee mirror');
 assert(html.includes('on(P_EMP_ANNOUNCEMENTS, v =>'), 'employees must subscribe only to the employee-safe announcement mirror');
-assert(html.includes('on(P_ANNOUNCEMENTS, v =>') && s.includes('isAdminSession'), 'verified operators must retain access to the full announcement feed');
+assert(html.includes('on(P_ANNOUNCEMENTS, v =>') && html.includes('isAdminSession'), 'verified operators must retain access to the full announcement feed');
 assert(rules.soppulse_employee_requests_v11['$uid']['$rid']['.write'].includes("newData.child('status').val() === 'pending'"), 'employees may only create pending requests');
 assert.equal(Object.hasOwn(rules, 'soppulse_attendance_v11'), false, 'attendance Firebase rules must be removed');
 assert.equal(Object.hasOwn(rules, 'soppulse_employee_qr'), false, 'employee QR token database rules must be removed');
