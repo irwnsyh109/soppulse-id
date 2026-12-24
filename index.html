@@ -3590,10 +3590,17 @@ async function markNotificationRead(id){
 }
 async function markAllNotificationsRead(){
   const user=firebaseAuth?.currentUser;if(!user||user.isAnonymous||user.uid!==currentUser?.uid)return;
-  const updates={};notificationRows().filter(row=>row.read!==true).forEach(row=>{if(/^[A-Za-z0-9_-]{1,64}$/.test(row.id))updates[row.id+'/read']=true;});
-  if(!Object.keys(updates).length)return;
-  try{await withTimeout(firebaseDb.ref(P_NOTIFICATIONS+'/'+user.uid).update(updates),12000);personalNotifications=Object.fromEntries(Object.entries(personalNotifications).map(([id,row])=>[id,{...row,read:true}]));renderNotificationCenter();showToast('Semua notifikasi ditandai sudah dibaca.','success');}
-  catch(error){showToast('Notifikasi belum dapat diperbarui: '+fbErr(error),'warning');}
+  const pendingIds=notificationRows().filter(row=>row.read!==true&&/^[A-Za-z0-9_-]{1,64}$/.test(row.id)).map(row=>row.id);
+  const updates={};pendingIds.forEach(id=>{updates[id+'/read']=true;});
+  if(!pendingIds.length)return;
+  try{
+    await withTimeout(firebaseDb.ref(P_NOTIFICATIONS+'/'+user.uid).update(updates),12000);
+    // Merge only the IDs included in this request; preserve notifications arriving while the write is in flight.
+    const next={...personalNotifications};
+    pendingIds.forEach(id=>{if(next[id])next[id]={...next[id],read:true};});
+    personalNotifications=next;
+    renderNotificationCenter();showToast('Semua notifikasi ditandai sudah dibaca.','success');
+  }catch(error){showToast('Notifikasi belum dapat diperbarui: '+fbErr(error),'warning');}
 }
 
 /* ---------- papan pengumuman ---------- */
