@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const projector=fs.readFileSync(new URL('../workers/ledger-projector.mjs',import.meta.url),'utf8');
 assert.match(html,/<title>SOPPulse v0\.9 — Retail Performance<\/title>/,'v0.9 entrypoint title must identify the beta build');
 assert.match(html,/2026-12-24-v0\.9\.1-legacy-cleanup/,'v0.9.1 cleanup build marker must be explicit');
 assert.doesNotMatch(html,/v14\.1/,'v13 prototype must not retain v14.1 branding');
@@ -223,8 +224,8 @@ assert.match(html,/profileRecoveryHints/,'Admin audit must render guarded profil
 assert.match(html,/Tidak ada profil yang dibuat atau ditimpa otomatis/,'Admin recovery guidance must explicitly confirm no automatic profile writes');
 assert.match(html,/function reopenRejectedSignupFromPanel\s*\(/,'Admin must have a controlled workflow to reopen a rejected signup');
 assert.match(html,/command:'reopen_rejected_signup'/,'rejected signup reopening must use the typed server command');
-assert.match(html,/projectSignupDecisionNotification\(base,token,event,uid,status\)/,'trusted signup decision projector must notify the exact approved or rejected employee');
-assert.match(html,/source:'operations',sourceId:String\(event\.eventId\),target:'inbox'/,'signup decision notices must be deterministic, role-safe, and routed to the employee inbox');
+assert.match(projector,/projectSignupDecisionNotification\(base,token,event,uid,status\)/,'trusted signup decision projector must notify the exact approved or rejected employee');
+assert.match(projector,/source:'operations',sourceId:String\(event\.eventId\),target:'inbox'/,'signup decision notices must be deterministic, role-safe, and routed to the employee inbox');
 assert.match(html,/admin-reopen-uid/,'reopening must require the original Firebase UID');
 assert.match(html,/reopen_rejected_signup/,'Admin panel must wire rejected signup reopening');
 
