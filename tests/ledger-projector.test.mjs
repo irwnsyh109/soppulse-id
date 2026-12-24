@@ -165,7 +165,7 @@ try{
     if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
     if(target.hostname==='worker.example'){
       if(target.pathname.endsWith('/read'))return new Response(JSON.stringify({ok:true,items:[{event:badEvent}],hasMore:false}),{status:200});
-      if(target.pathname.endsWith('/read'))return new Response(JSON.stringify({ok:true,items:[{outbox:{eventId:rulesEvent.eventId,status:'pending'},event:rulesEvent},{outbox:{eventId:deleteEvent.eventId,status:'pending'},event:deleteEvent},{outbox:{eventId:requestDecisionEvent.eventId,status:'pending'},event:requestDecisionEvent},{outbox:{eventId:signupEvent.eventId,status:'pending'},event:signupEvent},{outbox:{eventId:assessmentEvent.eventId,status:'pending'},event:assessmentEvent},{outbox:{eventId:operationalLogEvent.eventId,status:'pending'},event:operationalLogEvent},{outbox:{eventId:storeMetaEvent.eventId,status:'pending'},event:storeMetaEvent},{outbox:{eventId:legacyAppealEvent.eventId,status:'pending'},event:legacyAppealEvent},{outbox:{eventId:profileEvent.eventId,status:'pending'},event:profileEvent}],hasMore:false,nextCursor:null}),{status:200});
+      if(target.pathname.endsWith('/read'))return new Response(JSON.stringify({ok:true,items:[{outbox:{eventId:rulesEvent.eventId,status:'pending'},event:rulesEvent},{outbox:{eventId:deleteEvent.eventId,status:'pending'},event:deleteEvent},{outbox:{eventId:restoreEvent.eventId,status:'pending'},event:restoreEvent},{outbox:{eventId:requestDecisionEvent.eventId,status:'pending'},event:requestDecisionEvent},{outbox:{eventId:signupEvent.eventId,status:'pending'},event:signupEvent},{outbox:{eventId:assessmentEvent.eventId,status:'pending'},event:assessmentEvent},{outbox:{eventId:operationalLogEvent.eventId,status:'pending'},event:operationalLogEvent},{outbox:{eventId:storeMetaEvent.eventId,status:'pending'},event:storeMetaEvent},{outbox:{eventId:legacyAppealEvent.eventId,status:'pending'},event:legacyAppealEvent},{outbox:{eventId:profileEvent.eventId,status:'pending'},event:profileEvent}],hasMore:false,nextCursor:null}),{status:200});
       if(target.pathname.endsWith('/ack')){acked.push(JSON.parse(init.body).eventId);return new Response(JSON.stringify({ok:true}),{status:200});}
     }
     if(target.hostname.endsWith('firebaseio.com')){
@@ -287,10 +287,11 @@ try{
   assert.equal(resetMarker.status,'completed');
 
   const rulesEvent={eventId:'rules-project-000001',command:'update_point_rules',actorUid:'spv-user-12345678',payload:{pts:{dirtyLight:-5,dirtyMedium:-10,dirtyHeavy:-15,remedial:5,quizPass:7,quizFail:-3}},createdAt:5000,sessionId:'session-id-placeholder',generation:4};
-  let projectedRules=null,operationalAck=[],employeeDeactivationUpdates=null,requestDecisionUpdates=null,signupUpdates=null,signupClaim=null,assessmentUpdates=null,accountNotifications=[],projectedLogs=[],projectedAppeals=[{id:'APP-legacy-0001',empId:'EMP001',type:'izin',note:'Keperluan keluarga',status:'pending',ts:5000}],projectedMeta={date:'2026-12-13',scoreReset:{version:1,status:'completed'}};
+  let projectedRules=null,operationalAck=[],employeeDeactivationUpdates=null,restoreUpdates=null,requestDecisionUpdates=null,signupUpdates=null,signupClaim=null,assessmentUpdates=null,accountNotifications=[],projectedLogs=[],projectedAppeals=[{id:'APP-legacy-0001',empId:'EMP001',type:'izin',note:'Keperluan keluarga',status:'pending',ts:5000}],projectedMeta={date:'2026-12-13',scoreReset:{version:1,status:'completed'}};
   const signupEvent={eventId:'signup-approval-0001',command:'approve_signup',actorUid:'admin-user-12345678',payload:{employeeId:'EMP003',employeeUid:'employee-user-123456',status:'rejected'},createdAt:8000,sessionId:'session-id-placeholder',generation:4};
   const requestDecisionEvent={eventId:'request-decision-0001',command:'decide_employee_request',actorUid:'spv-user-12345678',payload:{requestId:'APP0001',request:{id:'APP0001',uid:'employee-user-123456',empId:'EMP001',type:'izin',note:'Keperluan keluarga',status:'approved',ts:1000,reviewedAt:'2026-12-13T03:15:00.000Z',reviewedBy:'SPV'},notification:{id:'NOTIF-000000000001',uid:'employee-user-123456',title:'Pengajuan disetujui',body:'Pengajuan izin Anda telah disetujui.',ts:2000,read:false}},createdAt:7000,sessionId:'session-id-placeholder',generation:4};
   const deleteEvent={eventId:'employee-delete-00001',command:'delete_employee',actorUid:'spv-user-12345678',payload:{employeeId:'EMP009'},createdAt:6000,sessionId:'session-id-placeholder',generation:4};
+  const restoreEvent={eventId:'employee-restore-0001',command:'restore_employee',actorUid:'admin-user-12345678',payload:{employeeId:'EMP010',employeeUid:'employee-user-010',ledgerReset:{eventId:'employee-restore-0001',employeeId:'EMP010',scoreDate:'2026-12-13',ledgerVersion:2}},createdAt:6500,sessionId:'session-id-placeholder',generation:4};
   const assessmentEvent={eventId:'quiz-history-save-0001',command:'save_assessment_history',actorUid:'spv-user-12345678',payload:{employeeId:'EMP001',kind:'pop_quiz',assessment:{history:[{id:'QUIZ-session-00001',scoreDate:'2026-12-13',question:'SOP greeting',passCount:2,failCount:1,points:5,ts:5000,ledgerStatus:'pending'}],passCount:2,failCount:1,locked:true,question:'SOP greeting'}},createdAt:9000,sessionId:'session-id-placeholder',generation:4};
   const operationalLogEvent={eventId:'operational-log-save-0001',command:'append_operational_log',actorUid:'spv-user-12345678',payload:{day:'2026-12-13',entry:{id:'LOG-entry-00000001',ts:10000,time:'18:30',actor:'SPV',action:'AUDIT_INDIVIDU',target:'EMP001',detail:'Pemeriksaan selesai'}},createdAt:10000,sessionId:'session-id-placeholder',generation:4};
   const storeMetaEvent={eventId:'store-meta-save-0001',command:'update_store_meta',actorUid:'spv-user-12345678',payload:{isClosed:true,lastUpdated:11000},createdAt:11000,sessionId:'session-id-placeholder',generation:4};
@@ -329,11 +330,15 @@ try{
       }
       if(target.pathname==='/soppulse_pending_v11/EMP003.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-123456',empId:'EMP003',name:'Test User',division:'Kasir',ts:7000}),{status:200});
       if(target.pathname==='/soppulse_v11/employees/EMP009.json'&&!init.method)return new Response(JSON.stringify({id:'EMP009',name:'Deleted User',division:'Kasir',baseScore:80,finalScore:75,ledgerBalance:120,ledgerDailyScore:15,ledgerVersion:9,score:99,points:88,totalScore:77,attendancePoints:12,latePoints:-3,attendanceStatus:'present',checkIn:'08:00',scoreDate:'2026-12-13',pointlog:[{points:5}],history:[{score:9}],scoreHistory:[{score:10}],assessmentHistory:[{score:11}],attendanceHistory:[{date:'2026-12-13'}],dailySnapshots:{'2026-12-13':{netScore:15,countedDay:true}},checks:{individualAudit:{grooming:-5},individualAuditHistory:[{id:'AUD-1'}],quizSessions:[{id:'QUIZ-1'}],areaFindings:[{id:'AREA-1'}],areaImprovements:[{id:'FIX-1'}],quizPassCount:3,quizFailCount:2,dirtyCount:4}}),{status:200});
-      if(target.pathname==='/soppulse_members_v11.json'&&!init.method)return new Response(JSON.stringify({'employee-user-009':{status:'approved',empId:'EMP009',ts:5000},'employee-user-001':{status:'approved',empId:'EMP001',ts:5000}}),{status:200});
+      if(target.pathname==='/soppulse_members_v11.json'&&!init.method)return new Response(JSON.stringify({'employee-user-009':{status:'approved',empId:'EMP009',ts:5000},'employee-user-001':{status:'approved',empId:'EMP001',ts:5000},'employee-user-010':{status:'disabled',empId:'EMP010',disabledReason:'profile_removed'}}),{status:200});
       if(target.pathname==='/soppulse_pending_v11/EMP009.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-other',empId:'EMP009',name:'Unrelated pending signup'}),{status:200});
       if(target.pathname==='/soppulse_employee_id_claims/EMP009.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-009',empId:'EMP009',status:'approved'}),{status:200});
       if(target.pathname==='/soppulse_employee_id_claims/EMP001.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-001',empId:'EMP001',status:'approved'}),{status:200});
       if(target.pathname==='/soppulse_disabled_employees_v1/EMP009.json'&&!init.method)return new Response('null',{status:200});
+      if(target.pathname==='/soppulse_disabled_employees_v1/EMP010.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-010',employee:{id:'EMP010',name:'Restored User',division:'Kasir',ledgerBalance:0},reason:'profile_removed'}),{status:200});
+      if(target.pathname==='/soppulse_members_v11/employee-user-010.json'&&!init.method)return new Response(JSON.stringify({status:'disabled',empId:'EMP010',disabledReason:'profile_removed'}),{status:200});
+      if(target.pathname==='/soppulse_v11/employees/EMP010.json'&&!init.method)return new Response('null',{status:200});
+      if(target.pathname==='/soppulse_employee_id_claims/EMP010.json'&&!init.method)return new Response(JSON.stringify({uid:'employee-user-010',empId:'EMP010',status:'approved'}),{status:200});
       if(target.pathname==='/soppulse_members_v11/employee-user-123456.json'&&!init.method)return new Response('null',{status:200});
       if(target.pathname==='/soppulse_employee_id_claims/EMP003.json'&&!init.method)return new Response('null',{status:200});
       if(target.pathname.startsWith('/soppulse_notifications_v1/')&&init.method==='PUT'){accountNotifications.push(JSON.parse(init.body));return new Response('null',{status:200});}
@@ -344,14 +349,14 @@ try{
       if(target.pathname==='/soppulse_v11/employees/EMP003.json'&&!init.method)return new Response('null',{status:200});
       if(target.pathname.includes('/operationalMutationLog/')&&init.method==='PUT')return new Response('null',{status:200});
       if(target.pathname.endsWith('/meta/rules/pts.json')&&init.method==='PUT'){projectedRules=JSON.parse(init.body);return new Response('null',{status:200});}
-      if(target.pathname==='/.json'&&init.method==='PATCH'){const patch=JSON.parse(init.body);if(patch['soppulse_members_v11/employee-user-009'])employeeDeactivationUpdates=patch;else if(patch['soppulse_members_v11/employee-user-123456'])signupUpdates=patch;else if(patch['soppulse_v11/employees/EMP001/checks/quizSessions'])assessmentUpdates=patch;else requestDecisionUpdates=patch;return new Response('null',{status:200});}
+      if(target.pathname==='/.json'&&init.method==='PATCH'){const patch=JSON.parse(init.body);if(patch['soppulse_members_v11/employee-user-009'])employeeDeactivationUpdates=patch;else if(patch['soppulse_v11/employees/EMP010'])restoreUpdates=patch;else if(patch['soppulse_members_v11/employee-user-123456'])signupUpdates=patch;else if(patch['soppulse_v11/employees/EMP001/checks/quizSessions'])assessmentUpdates=patch;else requestDecisionUpdates=patch;return new Response('null',{status:200});}
     }
     throw new Error('Unexpected operational projection fetch: '+url);
   };
   const operationalResult=await runOperationalProjection(env);
-  assert.equal(operationalResult.processed,9,JSON.stringify(operationalResult.failures));
-  assert.equal(operationalResult.acknowledged,9);
-  assert.deepEqual(operationalAck,[rulesEvent.eventId,deleteEvent.eventId,requestDecisionEvent.eventId,signupEvent.eventId,assessmentEvent.eventId,operationalLogEvent.eventId,storeMetaEvent.eventId,legacyAppealEvent.eventId,profileEvent.eventId],'mutations are acknowledged only after Firebase projection succeeds');
+  assert.equal(operationalResult.processed,10,JSON.stringify(operationalResult.failures));
+  assert.equal(operationalResult.acknowledged,10);
+  assert.deepEqual(operationalAck,[rulesEvent.eventId,deleteEvent.eventId,restoreEvent.eventId,requestDecisionEvent.eventId,signupEvent.eventId,assessmentEvent.eventId,operationalLogEvent.eventId,storeMetaEvent.eventId,legacyAppealEvent.eventId,profileEvent.eventId],'mutations are acknowledged only after Firebase projection succeeds');
   assert.equal(profileRecord.name,'Ayu Updated');
   assert.equal(profileRecord.division,'Display Baru');
   assert.equal(profileRecord.profileRevision,1);
@@ -359,6 +364,10 @@ try{
   assert.equal(profileRecord.ledgerVersion,7,'profile edits must preserve Ledger version');
   assert.ok(accountNotifications.some(row=>row.uid==='employee-user-009'&&row.title==='Akun dinonaktifkan'&&row.sourceId===deleteEvent.eventId),'employee deactivation must create a notice in the exact disabled account inbox');
   assert.ok(accountNotifications.some(row=>row.uid==='employee-user-001'&&row.title==='Profil diperbarui'&&row.sourceId===profileEvent.eventId),'profile changes must notify the uniquely verified employee membership');
+  assert.ok(accountNotifications.some(row=>row.uid==='employee-user-010'&&row.title==='Akun dipulihkan'&&row.sourceId===restoreEvent.eventId),'account restoration must notify the exact restored employee inbox');
+  assert.equal(restoreUpdates['soppulse_members_v11/employee-user-010'].status,'approved');
+  assert.equal(restoreUpdates['soppulse_disabled_employees_v1/EMP010'],null);
+  assert.equal(restoreUpdates['soppulse_v11/employees/EMP010'].ledgerBalance,0,'restored account notification must not revive old scores');
   assert.deepEqual(profileRecord.checks.areaFindings,[{id:'FINDING-1'}],'profile edits must preserve audit history and area findings');
   assert.equal(profileRecord.dailySnapshots['2026-12-13'].netScore,12,'profile edits must preserve daily score snapshots');
   assert.deepEqual(projectedRules,rulesEvent.payload.pts,'only the validated point-rules payload is written to its fixed RTDB path');
