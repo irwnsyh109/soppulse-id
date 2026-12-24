@@ -92,7 +92,7 @@ const events=[
 ];
 const originalFetch=globalThis.fetch;
 let acked=[],writes=0,duplicateReads=0,employeePatches=[],coordinatorCalls=[],ledgerNotifications=[];
-let employeeRecord={id:'EMP001',name:'Test Employee',division:'Kasir',ledgerVersion:0,dailySnapshots:{[scoreDate]:{date:scoreDate,netScore:0,countedDay:true,attendanceStatus:'present',schemaVersion:2,source:'qr_attendance_v2'}}};
+let employeeRecord={id:'EMP001',name:'Test Employee',division:'Kasir',ledgerVersion:0,dailySnapshots:{[scoreDate]:{date:scoreDate,netScore:0,countedDay:true,attendanceStatus:'present',schemaVersion:2,source:'daily_ledger_v3'}}};
 globalThis.fetch=async(url,init={})=>{
   const target=new URL(String(url));
   if(target.hostname==='oauth2.googleapis.com')return new Response(JSON.stringify({access_token:'firebase-oauth-token'}),{status:200});
