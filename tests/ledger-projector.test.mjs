@@ -1,7 +1,37 @@
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
-import {runLedgerProjection,resetLedgerProjection,completeScoreResetProjection,runOperationalProjection,runScheduledProjection,summarizeMembershipIntegrity,projectTeamBalance,projectEmployeeBalance} from '../workers/ledger-projector.mjs';
+import {runLedgerProjection,resetLedgerProjection,completeScoreResetProjection,runOperationalProjection,runScheduledProjection,summarizeMembershipIntegrity,projectTeamBalance,projectEmployeeBalance,projectSpvAuditNotification} from '../workers/ledger-projector.mjs';
 
+const originalSpvNotificationFetch=globalThis.fetch;
+const spvAuditWrites=[];
+const spvAuditEvent={eventId:'spv-area-audit-event-0001',employeeId:'EMP021',actorUid:'spv-user-12345678',type:'audit_area',delta:-10,attributionScope:'brand',division:'Fashion',brand:'Brand A',severity:'sedang',createdAt:1700000000000};
+let storedSpvAuditNotice=null;
+globalThis.fetch=async(url,init={})=>{
+  const target=new URL(String(url));
+  assert.equal(target.pathname,'/soppulse_notifications_v1/spv-user-12345678/'+(storedSpvAuditNotice?.id||new URLSearchParams(target.search).get('id')||''));
+  if(init.method==='PUT'){
+    spvAuditWrites.push(JSON.parse(init.body));
+    if(storedSpvAuditNotice)return new Response('precondition failed',{status:412});
+    storedSpvAuditNotice=JSON.parse(init.body);
+    return new Response('null',{status:200});
+  }
+  return new Response(JSON.stringify({...storedSpvAuditNotice,read:true}),{status:200});
+};
+try{
+  const firstSpvNotice=await projectSpvAuditNotification('https://soppulse-test-default-rtdb.firebaseio.com','firebase-token',spvAuditEvent);
+  assert.equal(firstSpvNotice.status,'written');
+  assert.equal(storedSpvAuditNotice.uid,spvAuditEvent.actorUid);
+  assert.equal(storedSpvAuditNotice.target,'spv');
+  assert.equal(storedSpvAuditNotice.source,'ledger_event');
+  assert.match(storedSpvAuditNotice.title,/Audit Area/);
+  assert.match(storedSpvAuditNotice.body,/Brand A/);
+  assert.doesNotMatch(storedSpvAuditNotice.body,/EMP021/,'brand-scoped SPV notice must not expose individual employee identity');
+  const replaySpvNotice=await projectSpvAuditNotification('https://soppulse-test-default-rtdb.firebaseio.com','firebase-token',spvAuditEvent);
+  assert.equal(replaySpvNotice.status,'already-read','replay must preserve an SPV notification that has already been read');
+  assert.equal(spvAuditWrites.length,2);
+  assert.equal(spvAuditWrites[0].id,spvAuditWrites[1].id,'SPV audit notification ID must be deterministic');
+  await assert.rejects(()=>projectSpvAuditNotification('https://soppulse-test-default-rtdb.firebaseio.com','firebase-token',{...spvAuditEvent,actorUid:'invalid'}),/actor UID is invalid/);
+}finally{globalThis.fetch=originalSpvNotificationFetch;}
 const membershipAudit=summarizeMembershipIntegrity({
   members:{uidApproved123:{empId:'EMP001',status:'approved'},uidPending123:{empId:'EMP002',status:'pending'},uidRejected123:{empId:'EMP003',status:'rejected'}},
   claims:{EMP001:{uid:'uidApproved123',empId:'EMP001',status:'approved'},EMP002:{uid:'uidPending123',empId:'EMP002',status:'pending'},EMP003:{uid:'uidRejected123',empId:'EMP003',status:'rejected'}},
