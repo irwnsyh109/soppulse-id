@@ -32,6 +32,13 @@ assert.equal(rules.soppulse_spv_uids['$uid']['.write'], false, 'clients cannot g
 assert.equal(rules.soppulse_admins['$uid']['.write'], false, 'clients cannot grant themselves Admin status');
 assert.equal(rules.soppulse_members_v11['.read'], operatorCondition, 'membership reads must be restricted to verified operators');
 assert.equal(rules.soppulse_pending_v11['.read'], adminCondition, 'employee signup queue must remain Admin-only');
+const pendingSignupRules=rules.soppulse_pending_v11['$emp'];
+assert(pendingSignupRules['.write'].includes("!data.exists()") && pendingSignupRules['.write'].includes("newData.child('uid').val() === auth.uid"),'employee signup must be create-only and bound to the authenticated UID');
+assert(pendingSignupRules['.validate'].includes('newData.numChildren() === 5') && pendingSignupRules['.validate'].includes("newData.child('division').isString()") && pendingSignupRules['.validate'].includes("newData.child('ts').isNumber()"),'pending signup must reject extra fields and validate all required field types');
+const memberRules=rules.soppulse_members_v11['$uid'];
+assert(memberRules['.write'].includes("newData.child('status').val() === 'pending'") && memberRules['.write'].includes('!data.exists()'),'employees may only create their own initial pending membership');
+assert(memberRules['.validate'].includes('newData.numChildren() === 3') && memberRules['.validate'].includes("newData.child('status').val() === 'pending'") && memberRules['.validate'].includes("newData.child('empId').isString()"),'self-created membership must contain only the pending status, employee ID, and timestamp');
+
 assert.equal(rules.soppulse_disabled_employees_v1['.read'], adminCondition, 'disabled employee archive must remain Admin-only');
 assert.equal(rules.soppulse_announcements_v1['$id']['.write'], operatorCondition, 'verified operators may publish announcements');
 assert(rules.soppulse_employee_requests_v11['$uid']['$rid']['.write'].includes("newData.child('status').val() === 'pending'"), 'employees may only create pending requests');
