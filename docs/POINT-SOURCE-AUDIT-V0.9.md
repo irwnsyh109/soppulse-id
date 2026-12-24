@@ -1,5 +1,7 @@
 # SOPPulse Point Source Audit — v0.9
 
+> **HISTORICAL READ-ONLY AUDIT — NOT CURRENT POLICY OR CURRENT MAIN STATUS.** This audit describes an older branch/source snapshot. Its references to attendance gating, QR check-in, negative Pop Quiz answers, employee-scoped Audit Area scoring, and legacy score formulas are superseded. Current policy: attendance is retired and does not gate scoring; QR is only an app link; base score is 0; Pop Quiz correct = +5 and incorrect = 0; Audit Individu uses validated per-session aspect deltas with a reason for each changed aspect; Audit Area is team-scoped and team points remain disabled until team identity/membership is verified. Keep this file only as historical evidence; do not implement its old rules.
+
 Branch: `security-hardening-v0.9`  
 Scope: read-only audit of the current `index.html` scoring and write paths.  
 Safety: this document does not change application behavior, Firebase data, rules, PINs, or deployed services.
