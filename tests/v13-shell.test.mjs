@@ -85,6 +85,8 @@ assert.match(html,/notifyVisibleAnnouncements\(announcements\)/,'announcement sn
 assert.match(html,/\['all',isEmpUser\(user\)\?'employee':'spv_admin'\]\.includes\(String\(announcement\.audience\|\|'all'\)\)/,'self-notifications must respect the selected announcement audience');
 assert.match(html,/7\*24\*60\*60\*1000/,'announcement notification catch-up must be bounded to recent announcements');
 assert.match(html,/notifyCurrentAdminOnce\('REQUEST_'/,'Admin must be notified when an employee request arrives');
+assert.match(html,/async function notifyCurrentAdminOnce\(eventKey,title,body,target='inbox'\)\s*\{\s*const user=firebaseAuth\?\.currentUser;\s*if\(!user\|\|user\.isAnonymous\|\|!isAdminSession\|\|!spvLease\)return false;\s*return writeNotificationOnce\(user\.uid,eventKey,title,body,'operations',target\);/,'each active verified SPV must create request alerts only in its own inbox');
+assert.match(html,/rows\.filter\(row=>row\.status==='pending'\)\.forEach\(row=>notifyCurrentAdminOnce\('REQUEST_'/,'SPV request snapshot must catch up pending request notifications after login');
 assert.match(html,/notifyCurrentAdminOnce\('SIGNUP_'/,'Admin must be notified when a new employee registers');
 assert.match(html,/notifyCurrentAdminOnce\('SIGNUP_'\+row\.empId,[\s\S]*?'admin-users'/,'new employee signup notifications must open the Admin employee-management queue');
 assert.match(html,/notifyCurrentAdminOnce\('REQUEST_'\+row\.id,[\s\S]*?'inbox'/,'new employee request notifications must open the SPV Inbox');
