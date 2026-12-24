@@ -64,6 +64,12 @@ assert(notificationWrite.includes("root.child('soppulse_members_v11').child($uid
 assert(notificationWrite.includes("matches(/^(announcement|system|operations)$/)") && notificationWrite.includes("matches(/^(announcement|system)$/)"), 'SPV may send announcement/system notices to approved employees but operations notices only to its own inbox');
 assert(notificationWrite.includes("newData.child('source').val() === 'announcement'") && notificationWrite.includes("newData.child('uid').val() === auth.uid"), 'employees may create only their own announcement notifications');
 assert(notificationWrite.includes("newData.child('read').val() === true"), 'employees may only mark their own existing notifications as read');
+const requestNotifyStart=html.indexOf('async function notifyCurrentAdminOnce(');
+const requestNotifyEnd=html.indexOf('async function notifyOwnAnnouncementOnce(',requestNotifyStart);
+const requestNotify=html.slice(requestNotifyStart,requestNotifyEnd);
+assert(requestNotifyStart>=0&&requestNotifyEnd>requestNotifyStart&&requestNotify.includes('writeNotificationOnce(user.uid,eventKey,title,body,\'operations\',target)'), 'SPV request notifications must be self-scoped rather than cross-writing another operator inbox');
+assert(requestNotify.includes('!spvLease')&&requestNotify.includes('!isAdminSession'), 'SPV request notifications must require a verified active operator session');
+assert(html.includes("rows.filter(row=>row.status==='pending').forEach(row=>notifyCurrentAdminOnce('REQUEST_'+row.id"), 'each SPV request snapshot must create a deterministic notification for pending requests');
 const notificationWriterStart=html.indexOf('async function writeNotificationOnce(');
 const notificationWriterEnd=html.indexOf('async function notifyCurrentAdminOnce(',notificationWriterStart);
 const notificationWriter=html.slice(notificationWriterStart,notificationWriterEnd);
