@@ -451,7 +451,7 @@ export class OperationalStore {
         if(!pts||typeof pts!=='object'||Array.isArray(pts)||Object.keys(pts).length!==keys.length||keys.some(k=>!Object.hasOwn(pts,k)))return json({ok:false,error:'Point rules payload is incomplete'},400);
         const normalized={};
         for(const field of keys){const value=Number(pts[field]);if(!Number.isSafeInteger(value)||Math.abs(value)>100)return json({ok:false,error:'Invalid point rule: '+field},400);normalized[field]=value;}
-        if(normalized.dirtyLight>0||normalized.dirtyMedium>normalized.dirtyLight||normalized.dirtyHeavy>normalized.dirtyMedium||normalized.remedial<0||normalized.quizPass<0||normalized.quizFail>0)return json({ok:false,error:'Point rules must preserve severity order, non-negative remedial/pass points, and non-positive deductions/fail points'},400);
+        if(normalized.dirtyLight>0||normalized.dirtyMedium>normalized.dirtyLight||normalized.dirtyHeavy>normalized.dirtyMedium||normalized.remedial<0||normalized.quizPass<0||normalized.quizFail!==0)return json({ok:false,error:'Invalid point rules: failed Pop Quiz answers must be worth exactly 0 points'},400);
         normalizedPayload={pts:normalized};
       }else if(command==='delete_employee'){
         const employeeId=String(payload?.employeeId||'');
@@ -670,7 +670,7 @@ export class OperationalStore {
         if(type==='audit_area'){
           const severity=String(raw.severity||'');
           if(!['ringan','sedang','berat'].includes(severity))return json({ok:false,error:'Invalid Area Audit severity'},400);
-          const rules=await this.ctx.storage.get('operation:point-rules')||{dirtyLight:-5,dirtyMedium:-10,dirtyHeavy:-15,remedial:5,quizPass:5,quizFail:-5};
+          const rules=await this.ctx.storage.get('operation:point-rules')||{dirtyLight:-5,dirtyMedium:-10,dirtyHeavy:-15,remedial:5,quizPass:5,quizFail:0};
           delta=severity==='ringan'?Number(rules.dirtyLight):severity==='sedang'?Number(rules.dirtyMedium):Number(rules.dirtyHeavy);
           areaFields={severity};
         }else{
@@ -683,7 +683,7 @@ export class OperationalStore {
       if(type==='pop_quiz_session'){
         try{
           // Point rules are server-owned Durable Object state. Never trust quizRules from the browser.
-          const serverQuizRules=await this.ctx.storage.get('operation:point-rules')||{quizPass:5,quizFail:-5};
+          const serverQuizRules=await this.ctx.storage.get('operation:point-rules')||{quizPass:5,quizFail:0};
           const derived=deriveQuizDelta(Number(raw.passCount),Number(raw.failCount),serverQuizRules);
           delta=derived.delta;
           quizFields={passCount:Number(raw.passCount),failCount:Number(raw.failCount),question:String(raw.question||'').trim().slice(0,200),quizPassPoints:derived.rules.quizPass,quizFailPoints:derived.rules.quizFail,correctDelta:derived.correctDelta,wrongDelta:derived.wrongDelta};
