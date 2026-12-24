@@ -72,6 +72,7 @@ assert.match(html,/data-notification-open=/,'notification center must provide a 
 assert.match(html,/data-notification-read=/,'notification read actions must use delegated event handling');
 assert.match(html,/function writeNotificationOnce\s*\(/,'notification creation must be idempotent');
 assert.match(html,/function notifyApprovedEmployees\s*\(/,'employee announcements and quizzes must target approved accounts');
+assert.match(html,/writeNotificationOnce\(uid,eventKey,title,body,'system','leaderboard'\)/,'new Pop Quiz notifications must open the employee leaderboard where the quiz is displayed');
 assert.match(html,/const canManage = userRole === 'spv' && isSpvUnlocked && isAdminSession && !!spvLease/,'verified SPV operators must see the announcement editor');
 assert.match(html,/async function saveAnnouncement\(\)\s*\{\s*if \(!\(userRole === 'spv' && isSpvUnlocked && canPush\(\)\)\) return;/,'SPV announcement publishing must require a verified operational session');
 assert.match(html,/async function publishOnlineQuiz\(\)\s*\{\s*if\s*\(!\(userRole\s*===\s*'spv'\s*&&\s*isSpvUnlocked\s*&&\s*!!spvLease\s*&&\s*!!currentUser\s*&&\s*!currentUser\.isAnonymous\)\)\s*return;/,'SPV must be able to publish online quizzes with an active Session Lease');
