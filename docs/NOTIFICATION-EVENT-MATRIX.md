@@ -5,7 +5,7 @@ Scope: in-app notifications. Push notifications are a separate phase.
 
 ## Progress summary
 
-There are **12 agreed event groups**. Current source review finds **8 implemented in code**, **1 partially implemented**, and **3 not yet implemented end-to-end**. For planning, count **4 event groups remaining** because the partial group still needs completion.
+There are **12 agreed event groups**. Current source review finds **10 implemented in code** and **2 not yet implemented end-to-end**.
 
 | # | Event | Recipient | Current status | Notes / remaining work |
 |---:|---|---|---|---|
@@ -14,26 +14,24 @@ There are **12 agreed event groups**. Current source review finds **8 implemente
 | 3 | Request approved/rejected | Relevant employee | Implemented | Stable request-decision ID; written through the operational outbox. |
 | 4 | New employee registration | Admin → Pengguna | Implemented | Pending signup listener creates stable Admin notification. |
 | 5 | Signup decision + employee account lifecycle (profile update, deactivation, restoration) | Relevant employee | Implemented in projector code | The trusted operational projector creates deterministic, create-only notices in the exact employee UID inbox after the membership/profile projection. Replays verify the same notice without resetting its read state. A deactivation notice remains in the disabled account inbox and is visible if the account is later restored. Delivery depends on the operational Worker/projector being configured and running. |
-| 6 | Individual audit completed | Employee + SPV | Partial | Employee Ledger notification exists; SPV notification still missing. |
-| 7 | Area audit issue / improvement | SPV | Not implemented end-to-end | Needs role-targeted SPV notification from trusted audit event; brand-level attribution must not expose individual-only details. |
+| 6 | Individual audit completed | Employee + acting SPV | Implemented in projector code | Employee receives the score result; the verified operator who submitted the audit receives a deterministic SPV-side notice. |
+| 7 | Area audit issue / improvement | Acting SPV | Implemented in projector code | Trusted Ledger projector sends a deterministic notice to the operator UID that submitted the event. Brand-attributed notices omit employee identity; this is not a broadcast to every SPV. |
 | 8 | Points added/corrected | Relevant employee | Implemented | Ledger projector covers supported point/audit/recognition event types with deterministic notification IDs. |
 | 9 | New online Pop Quiz published | Approved employees | Implemented in code | Triggered after quiz publication; verify delivery when Worker integration is enabled. |
 | 10 | Online Pop Quiz result / points posted | Relevant employee | Implemented in code | Ledger projector handles online quiz answer event; delivery depends on deployed Worker. |
 | 11 | Security/access event | Admin | Not implemented end-to-end | Add events for unauthorized access, role/access changes, and relevant security incidents. Avoid notifying on routine successful navigation. |
 | 12 | Sync failure requiring action | Responsible role | Not implemented end-to-end | Notify only actionable/repeated failures; include affected workflow and recovery destination, not raw tokens or secrets. |
 
-## Remaining work — 4 event groups
+## Remaining work — 2 event groups
 
-1. Individual audit → SPV side of the employee + SPV pair (employee notification already exists).
-2. Area audit finding/improvement → SPV.
-3. Security/access incident → Admin.
-4. Actionable sync failure → responsible role.
+1. Security/access incident → Admin.
+2. Actionable sync failure → responsible role.
 
 ## Implementation rules
 
 - Use trusted Worker / operational outbox for privileged or cross-user notifications. For request alerts, each verified SPV writes only to its own inbox after reading the authorized request feed; do not add cross-user writes or widen Firebase client rules.
 - Request alerts are eventual for active SPV sessions: the realtime listener catches up pending requests on login. They are not push notifications and cannot alert an offline SPV until the next session.
-- Every event needs a deterministic ID so retries and realtime listener replays do not create duplicates.
+- Every event needs a deterministic ID so retries and realtime listener replays do not create duplicates. Audit notices are delivered to the verified operator UID (`actorUid`) that submitted the audit; they are not broadcast to all SPV accounts. Brand-scoped notices must not reveal employee identity.
 - Notification payload must contain only the minimum necessary data; never include credentials, tokens, PINs, or sensitive request details.
 - Users may read and mark only their own notifications.
 - Every deep-link target must be validated against a small allowlist and the recipient's role.
