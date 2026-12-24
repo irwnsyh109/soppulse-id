@@ -101,9 +101,11 @@ These are material gates, not cosmetic TODOs:
 4. The active Individual Audit baseline and all new point outcomes must follow the v13 server-owned Ledger contract. Do not reintroduce legacy client-side scoring.
 5. The one-time zero-score reset is destructive. Require a full RTDB export, review, dedicated staging rehearsal, and explicit owner approval before any production use.
 6. The public repository has one application entrypoint: `index.html` (v13). Confirm GitHub Pages publication separately; a merged source commit is not proof of a completed Pages deployment.
-7. CSV/export, QR attendance, role-specific navigation, reports, and all device layouts still require hands-on acceptance with real test accounts and representative data.
+7. CSV/export, role-specific navigation, reports, and all device layouts have not been accepted with real test accounts and representative data. QR is only a shareable application URL; there is no QR attendance workflow.
 
-## 6. Manual prototype acceptance checklist
+## 6. Deferred manual acceptance checklist
+
+Manual UAT is intentionally deferred in the current engineering sequence. This checklist is retained as a future pre-release reference only; it is not a task being run in this phase and its unchecked items must not be described as passed.
 
 ### Access and identity
 - [ ] New employee can register using a test account.
@@ -133,6 +135,6 @@ These are material gates, not cosmetic TODOs:
 
 ## 7. Release gate
 
-The prototype is ready for a controlled stakeholder demo only after the owner records the manual acceptance results and confirms the demo environment/data. Production readiness is a separate decision requiring live staging evidence, security review, backup/restore rehearsal, and explicit approval.
+Manual acceptance remains a separate pre-release decision and is not being performed in the current engineering phase. Do not describe unchecked items as passed. Production readiness still requires live staging evidence, security review, backup/restore rehearsal, and explicit approval.
 
 **Do not publish Firebase Rules, deploy Workers, run the score reset, or change production data merely because source CI is green.**
