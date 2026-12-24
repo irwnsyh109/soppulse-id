@@ -99,7 +99,7 @@ try{
   assert.equal(forwarded.uid,'spv-user-12345678');
   assert.equal(forwarded.event.eventId,ledgerEvent.eventId);
   assert.equal(forwarded.event.type,'pop_quiz_session');
-  assert.deepEqual(forwarded.quizRules,{quizPass:7,quizFail:-4},'server must read the current rules from Firebase instead of accepting browser-supplied point values');
+  assert.deepEqual(forwarded.quizRules,{quizPass:7,quizFail:0},'server must read Firebase rules but enforce zero deduction for incorrect answers');
   const forwardsBeforeMissingConfig=forwardedCount;
   const noDatabaseConfig=await worker.fetch(new Request('https://worker.example/api/spv/ledger/commit',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({sessionId:'a'.repeat(32),generation:7,event:ledgerEvent})}),{...env,FIREBASE_DATABASE_URL:''});
   assert.equal(noDatabaseConfig.status,503,'Pop Quiz commits must fail closed when authoritative Firebase rules cannot be read');
