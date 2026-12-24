@@ -75,6 +75,15 @@ try{
   assert.equal(ledgerAdmin.status,200);
   assert.equal(forwarded.operation,'ledger-outbox-status','Admin Ledger endpoint must read the Durable Object queue');
   assert.equal(forwarded.uid,'admin-user-12345678');
+
+  forwarded=null;
+  const operationsStatusDenied=await worker.fetch(new Request('https://worker.example/api/admin/operations/status',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),env);
+  assert.equal(operationsStatusDenied.status,403,'ordinary SPV must not inspect Admin operational projection status');
+  assert.equal(forwarded,null,'denied SPV Admin-status requests must not reach the Durable Object');
+  const operationsStatusAdmin=await worker.fetch(new Request('https://worker.example/api/admin/operations/status',{method:'POST',headers:{authorization:'Bearer '+adminToken,'content-type':'application/json'},body:'{}'}),{...env,ADMIN_UID_ALLOWLIST:'admin-user-12345678'});
+  assert.equal(operationsStatusAdmin.status,200,'verified Admin may inspect operational projection status');
+  assert.equal(forwarded.operation,'operations-outbox-status','Admin operational status must read the Durable Object queue');
+  assert.equal(forwarded.uid,'admin-user-12345678');
   const preflight=await worker.fetch(new Request('https://worker.example/api/spv/session/claim',{method:'OPTIONS',headers:{origin:env.APP_ORIGIN}}),env);
   assert.equal(preflight.status,204);
   assert.match(preflight.headers.get('access-control-allow-methods'),/POST/);
