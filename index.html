@@ -2151,6 +2151,7 @@ const P_PENDING = 'soppulse_pending_v11';
 const P_MEMBERS = 'soppulse_members_v11';
 const P_EMP_REQUESTS = 'soppulse_employee_requests_v11';
 const P_ANNOUNCEMENTS = 'soppulse_announcements_v1';
+const P_EMP_ANNOUNCEMENTS = 'soppulse_employee_announcements_v1';
 const P_NOTIFICATIONS = 'soppulse_notifications_v1';
 let personalNotifications = {}; let notificationCenterOpen = false; let notificationFilter = "all";
 const EMP_EMAIL_DOMAIN = 'karyawan.soppulse.app';
@@ -2257,10 +2258,17 @@ const FIREBASE_RULES = `{
       }
     },
     "soppulse_announcements_v1": {
-      ".read": "auth != null && (${OPERATOR_COND} || root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved')",
+      ".read": "auth != null && ${OPERATOR_COND}",
       "$id": {
         ".write": "${OPERATOR_COND}",
         ".validate": "newData.hasChildren(['id','title','body','ts','by']) && newData.child('id').val() === $id && newData.child('title').isString() && newData.child('title').val().length >= 1 && newData.child('title').val().length <= 100 && newData.child('body').isString() && newData.child('body').val().length >= 1 && newData.child('body').val().length <= 2000 && newData.child('ts').isNumber() && newData.child('ts').val() >= 0 && newData.child('by').isString() && newData.child('by').val().length <= 80 && (!newData.child('audience').exists() || newData.child('audience').val().matches(/^(all|employee|spv_admin)$/)) && (!newData.child('priority').exists() || newData.child('priority').val().matches(/^(normal|important)$/))"
+      }
+    },
+    "soppulse_employee_announcements_v1": {
+      ".read": "auth != null && (${OPERATOR_COND} || root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved')",
+      "$id": {
+        ".write": "${OPERATOR_COND}",
+        ".validate": "newData.hasChildren(['id','title','body','ts','by']) && newData.child('id').val() === $id && newData.child('title').isString() && newData.child('title').val().length >= 1 && newData.child('title').val().length <= 100 && newData.child('body').isString() && newData.child('body').val().length >= 1 && newData.child('body').val().length <= 2000 && newData.child('ts').isNumber() && newData.child('ts').val() >= 0 && newData.child('by').isString() && newData.child('by').val().length <= 80 && (!newData.child('audience').exists() || newData.child('audience').val().matches(/^(all|employee)$/)) && (!newData.child('priority').exists() || newData.child('priority').val().matches(/^(normal|important)$/))"
       }
     }
   }
@@ -3781,6 +3789,8 @@ async function saveAnnouncement() {
   try {
     const updates = {};
     updates[P_ANNOUNCEMENTS+'/'+id] = record;
+    // Employee only receives a separate, server-ruled safe mirror; SPV/Admin-only items are removed from it.
+    updates[P_EMP_ANNOUNCEMENTS+'/'+id] = audience === 'spv_admin' ? null : record;
     // Pengumuman baru untuk seluruh pengguna/karyawan juga masuk ke pusat notifikasi pribadi.
     if (!wasEditing && audience !== 'spv_admin') {
       const memberSnap = await withTimeout(firebaseDb.ref(P_MEMBERS).get(),12000);
@@ -5831,8 +5841,13 @@ function attachRealtimeListeners() {
   if (currentUser && !currentUser.isAnonymous) {
     on(P_NOTIFICATIONS + '/' + currentUser.uid, v => { personalNotifications = v && typeof v === 'object' && !Array.isArray(v) ? v : {}; renderNotificationCenter(); });
   } else { personalNotifications = {}; renderNotificationCenter(); }
-  if (currentUser && !currentUser.isAnonymous && (isAdminSession || isEmpUser(currentUser))) {
+  if (currentUser && !currentUser.isAnonymous && isAdminSession) {
     on(P_ANNOUNCEMENTS, v => {
+      announcements = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+      renderAnnouncementBoard();
+    });
+  } else if (currentUser && !currentUser.isAnonymous && isEmpUser(currentUser)) {
+    on(P_EMP_ANNOUNCEMENTS, v => {
       announcements = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
       renderAnnouncementBoard();
       notifyVisibleAnnouncements(announcements).catch(error=>console.warn('announcement notifications',error));
