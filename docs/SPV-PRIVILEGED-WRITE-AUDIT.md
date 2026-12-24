@@ -1,5 +1,7 @@
 # SPV privileged Firebase write-path audit
 
+> **HISTORICAL AUDIT — NOT CURRENT IMPLEMENTATION STATUS.** This snapshot describes `feature/session-lease-ledger-ui-v1` at the time of its original audit. Do not use its write-path inventory, attendance references, or completion statements as a description of current `main`. Employee attendance/check-in has been retired; QR is only a shareable application URL. The listed direct-write paths and migration status must be re-verified against current source before implementation or deployment. Historical records may be retained for audit/data preservation without keeping the attendance feature active.
+
 Audit target: `index.html` on `feature/session-lease-ledger-ui-v1` at the time of this commit.
 
 ## Why this audit exists
