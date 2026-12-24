@@ -79,7 +79,7 @@ assert.match(html,/async function publishOnlineQuiz\(\)\s*\{\s*if\s*\(!\(userRol
 assert.match(html,/onlineQuizApiRequest\('\/api\/spv\/online-quiz',\{action:'publish'/,'online quiz publishing must use the authenticated SPV Worker endpoint');
 assert.match(html,/\/api\/employee\/online-quiz',\{action:'submit'/,'employees must submit quiz answers through the employee Worker endpoint');
 assert.match(html,/\/api\/employee\/online-quiz',\{action:'submit',selectedOptionIndex:onlineQuizSelected/,'quiz submission must preserve selected option index for server-side scoring');
-assert.match(html,/\/\* Quiz rendering\/loading must not depend on whether the announcement list has rows\. \*\//,'empty announcement state must not prevent quiz rendering');
+assert.match(html,/if \(hasAccess\) ensureOnlineQuizLoaded\(\);\s*renderOnlineQuiz\(\);/,'quiz loading and rendering must run independently after the announcement list branch');
 assert.match(html,/async function notifyOwnAnnouncementOnce\s*\(/,'each signed-in role must be able to create a self-scoped announcement notification');
 assert.match(html,/notifyVisibleAnnouncements\(announcements\)/,'announcement snapshots must fan out eligible announcements to the current account inbox');
 assert.match(html,/\['all',isEmpUser\(user\)\?'employee':'spv_admin'\]\.includes\(String\(announcement\.audience\|\|'all'\)\)/,'self-notifications must respect the selected announcement audience');
