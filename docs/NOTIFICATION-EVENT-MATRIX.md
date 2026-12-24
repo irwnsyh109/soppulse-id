@@ -22,10 +22,11 @@ There are **12 agreed event groups**. Current source review finds **11 implement
 | 11 | Security/access event | Admin | Not implemented end-to-end | Add events for unauthorized access, role/access changes, and relevant security incidents. Avoid notifying on routine successful navigation. |
 | 12 | Sync failure requiring action | Responsible operator (`actorUid`) | Implemented in projector code | Trusted operational projector creates a deterministic self-scoped Inbox notice after 3 recorded failures. The notice names the affected workflow and recovery destination without exposing raw error details or credentials; retries preserve read state. |
 
-## Remaining work — 2 event groups
+## Remaining work — 1 event group
 
 1. Security/access incident → Admin.
-2. Actionable sync failure → responsible role.
+
+Actionable sync-failure notification is implemented in the trusted projector: it alerts only the initiating operator (`actorUid`) after three persisted failures.
 
 ## Implementation rules
 
