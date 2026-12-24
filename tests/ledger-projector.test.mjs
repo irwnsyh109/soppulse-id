@@ -470,6 +470,7 @@ try{
       if(target.pathname==='/soppulse_v11/employees/EMP015.json')return new Response(JSON.stringify({id:'EMP015',name:'Admin Edited Name',division:'Display'}),{status:200});
       if(target.pathname==='/soppulse_members_v11.json')return new Response(JSON.stringify({'employee-user-654321':{status:'approved',empId:'EMP015',ts:16000}}),{status:200});
       if(target.pathname==='/soppulse_employee_id_claims/EMP015.json')return new Response(JSON.stringify({uid:'employee-user-654321',empId:'EMP015',status:'approved',createdAt:16000}),{status:200});
+      if(target.pathname.startsWith('/soppulse_notifications_v1/')&&init.method==='PUT'){approvedReplayWrites++;return new Response('null',{status:200});}
       if(init.method==='PATCH')approvedReplayWrites++;
     }
     throw new Error('Unexpected approved-signup replay test fetch: '+url);
@@ -480,7 +481,7 @@ try{
   assert.equal(approvedReplayResult.acknowledged,1);
   assert.equal(approvedReplayAck,1,'completed approval replay must be acknowledged');
   assert.equal(approvedReplayFailure,0,'profile edits must not turn a completed approval into a projection failure');
-  assert.equal(approvedReplayWrites,0,'idempotent approval replay must not overwrite the newer Admin-edited profile');
+  assert.equal(approvedReplayWrites,1,'approval replay must ensure its deterministic notification exists without rewriting the newer employee profile');
 
   // A fresh Admin approval must atomically publish the approved membership and employee profile.
   const freshApprovalEvent={eventId:'signup-approved-live-0001',command:'approve_signup',actorUid:'admin-user-12345678',payload:{employeeId:'EMP016',employeeUid:'employee-user-abcdef',status:'approved',employee:{id:'EMP016',name:'Fresh Employee',division:'Kasir',ledgerBalance:0,ledgerVersion:0}},createdAt:17000,sessionId:'session-id-placeholder',generation:7};
@@ -505,6 +506,7 @@ try{
         freshApprovalClaim=JSON.parse(init.body);return new Response('null',{status:200});
       }
       if(target.pathname==='/.json'&&init.method==='PATCH'){freshApprovalPatch=JSON.parse(init.body);return new Response('null',{status:200});}
+      if(target.pathname.startsWith('/soppulse_notifications_v1/')&&init.method==='PUT'){writes.push({kind:'notification',value:JSON.parse(init.body)});return new Response('null',{status:200});}
     }
     throw new Error('Unexpected fresh approval test fetch: '+url);
   };
@@ -550,6 +552,7 @@ try{
         retryApprovalClaim=JSON.parse(init.body);
         return new Response('null',{status:200});
       }
+      if(target.pathname.startsWith('/soppulse_notifications_v1/')&&init.method==='PUT')return new Response('null',{status:200});
       if(target.pathname==='/.json'&&init.method==='PATCH'){
         retryAtomicWrites++;
         if(retryAtomicWrites===1)return new Response(JSON.stringify({error:'simulated transient Firebase outage'}),{status:503});
@@ -680,6 +683,7 @@ try{
           writes.push({kind:'claim',value:JSON.parse(init.body)});
           return new Response('null',{status:200});
         }
+        if(target.pathname.startsWith('/soppulse_notifications_v1/')&&init.method==='PUT')return new Response('null',{status:200});
         if(target.pathname==='/.json'&&init.method==='PATCH'){
           const patch=JSON.parse(init.body);writes.push({kind:'patch',value:patch});
           return new Response('null',{status:200});
@@ -697,6 +701,8 @@ try{
       assert.deepEqual(writes[1].value['soppulse_members_v11/employee-user-021'],{status:'approved',empId:'EMP021',ts:19000});
       assert.equal(writes[1].value['soppulse_pending_v11/EMP021'],null);
       assert.deepEqual(writes[1].value['soppulse_v11/employees/EMP021'],approvalEvent.payload.employee);
+      const signupNoticeWrite=writes.find(row=>row.kind==='notification');
+      assert.ok(signupNoticeWrite,'successful signup approval must write an employee notification');
     }finally{globalThis.fetch=restoreFetch;}
   }
 
