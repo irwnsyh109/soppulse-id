@@ -114,10 +114,10 @@ assert.equal((await call({operation:'outbox-ack',eventId:onlineQuizEventId})).st
 
 
 const event={eventId:'quiz-event-00000001',employeeId:'EMP001',type:'pop_quiz_session',scoreDate:'2026-12-12',passCount:1,failCount:2,question:'SOP kasir',delta:9999};
-const quizRules={quizPass:5,quizFail:-5};
+const quizRules={quizPass:5,quizFail:0};
 const commit=await call({operation:'ledger-commit',uid:uidA,sessionId:winner.sessionId,generation:winner.generation,event,quizRules});
-assert.equal(commit.status,200);assert.equal(commit.body.balance,-5);assert.equal(commit.body.event.delta,-5);assert.equal(commit.body.event.correctDelta,5);assert.equal(commit.body.event.wrongDelta,-10);
-assert.equal(commit.body.event.dailyBalanceAfter,-5,'dated quiz points must update the daily balance');assert.equal(commit.body.event.ledgerVersion,1,'first employee event must receive projection version one');assert.equal(commit.body.duplicate,false);
+assert.equal(commit.status,200);assert.equal(commit.body.balance,5);assert.equal(commit.body.event.delta,5);assert.equal(commit.body.event.correctDelta,5);assert.equal(commit.body.event.wrongDelta,0);
+assert.equal(commit.body.event.dailyBalanceAfter,5,'dated quiz points must update the daily balance');assert.equal(commit.body.event.ledgerVersion,1,'first employee event must receive projection version one');assert.equal(commit.body.duplicate,false);
 // Simulate a lost HTTP response: the server commits once, the browser retries after a fresh SPV session.
 const recoverySession=await call({operation:'claim',uid:uidA});
 assert.equal(recoverySession.status,200);
@@ -277,7 +277,7 @@ assert.equal(repeatedReset.body.alreadyReset,true,'reset is one-time and idempot
 assert.equal((await call({operation:'outbox-read'})).body.items.length,1,'repeated reset must preserve new transactions');
 
 
-const operationEvent={eventId:'rules-update-0000001',command:'update_point_rules',payload:{pts:{dirtyLight:-5,dirtyMedium:-10,dirtyHeavy:-15,remedial:5,quizPass:5,quizFail:-5}}};
+const operationEvent={eventId:'rules-update-0000001',command:'update_point_rules',payload:{pts:{dirtyLight:-5,dirtyMedium:-10,dirtyHeavy:-15,remedial:5,quizPass:5,quizFail:0}}};
 const queuedRules=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:operationEvent});
 assert.equal(queuedRules.status,200,'active SPV lease may enqueue an allowlisted point-rule mutation');
 assert.equal(queuedRules.body.event.command,'update_point_rules');
@@ -292,6 +292,8 @@ const reversedSeverityRules=await call({operation:'operational-commit',uid:uidA,
 assert.equal(reversedSeverityRules.status,400,'medium area deduction cannot be milder than light');
 const positiveQuizFail=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...operationEvent,eventId:'rules-update-0000004',payload:{pts:{...operationEvent.payload.pts,quizFail:5}}}});
 assert.equal(positiveQuizFail.status,400,'failed quiz rule cannot award positive points');
+const negativeQuizFail=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...operationEvent,eventId:'rules-update-0000006',payload:{pts:{...operationEvent.payload.pts,quizFail:-5}}}});
+assert.equal(negativeQuizFail.status,400,'failed quiz rule must be exactly zero; no penalty is allowed');
 const negativeQuizPass=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...operationEvent,eventId:'rules-update-0000005',payload:{pts:{...operationEvent.payload.pts,quizPass:-5}}}});
 assert.equal(negativeQuizPass.status,400,'passed quiz rule cannot deduct points');
 const staleRules=await call({operation:'operational-commit',uid:uidA,sessionId:stale.sessionId,generation:stale.generation,event:{...operationEvent,eventId:'rules-update-0000003'}});
