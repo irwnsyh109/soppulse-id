@@ -40,7 +40,7 @@ assert(memberRules['.write'].includes("newData.child('status').val() === 'pendin
 assert(memberRules['.validate'].includes('newData.numChildren() === 3') && memberRules['.validate'].includes("newData.child('status').val() === 'pending'") && memberRules['.validate'].includes("newData.child('empId').isString()"),'self-created membership must contain only the pending status, employee ID, and timestamp');
 
 assert.equal(rules.soppulse_disabled_employees_v1['.read'], adminCondition, 'disabled employee archive must remain Admin-only');
-assert.equal(rules.soppulse_announcements_v1['.read'], operatorCondition, 'the full announcement feed must be restricted to verified operators');
+assert.equal(rules.soppulse_announcements_v1['.read'], 'auth != null && ' + operatorCondition, 'the full announcement feed must be restricted to authenticated verified operators');
 assert.equal(rules.soppulse_announcements_v1['$id']['.write'], operatorCondition, 'verified operators may publish announcements');
 assert.equal(rules.soppulse_employee_announcements_v1['.read'], "auth != null && (" + operatorCondition + " || root.child('soppulse_members_v11').child(auth.uid).child('status').val() === 'approved')", 'approved employees may read only the employee-safe announcement mirror');
 assert.equal(rules.soppulse_employee_announcements_v1['$id']['.write'], operatorCondition, 'only verified operators may publish employee-safe announcements');
