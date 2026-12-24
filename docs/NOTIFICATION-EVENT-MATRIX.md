@@ -5,7 +5,7 @@ Scope: in-app notifications. Push notifications are a separate phase.
 
 ## Progress summary
 
-There are **12 agreed event groups**. Current source review finds **10 implemented in code** and **2 not yet implemented end-to-end**.
+There are **12 agreed event groups**. Current source review finds **11 implemented in code** and **1 not yet implemented end-to-end**.
 
 | # | Event | Recipient | Current status | Notes / remaining work |
 |---:|---|---|---|---|
@@ -20,7 +20,7 @@ There are **12 agreed event groups**. Current source review finds **10 implement
 | 9 | New online Pop Quiz published | Approved employees | Implemented in code | Triggered after quiz publication; verify delivery when Worker integration is enabled. |
 | 10 | Online Pop Quiz result / points posted | Relevant employee | Implemented in code | Ledger projector handles online quiz answer event; delivery depends on deployed Worker. |
 | 11 | Security/access event | Admin | Not implemented end-to-end | Add events for unauthorized access, role/access changes, and relevant security incidents. Avoid notifying on routine successful navigation. |
-| 12 | Sync failure requiring action | Responsible role | Not implemented end-to-end | Notify only actionable/repeated failures; include affected workflow and recovery destination, not raw tokens or secrets. |
+| 12 | Sync failure requiring action | Responsible operator (`actorUid`) | Implemented in projector code | Trusted operational projector creates a deterministic self-scoped Inbox notice after 3 recorded failures. The notice names the affected workflow and recovery destination without exposing raw error details or credentials; retries preserve read state. |
 
 ## Remaining work — 2 event groups
 
@@ -31,7 +31,7 @@ There are **12 agreed event groups**. Current source review finds **10 implement
 
 - Use trusted Worker / operational outbox for privileged or cross-user notifications. For request alerts, each verified SPV writes only to its own inbox after reading the authorized request feed; do not add cross-user writes or widen Firebase client rules.
 - Request alerts are eventual for active SPV sessions: the realtime listener catches up pending requests on login. They are not push notifications and cannot alert an offline SPV until the next session.
-- Every event needs a deterministic ID so retries and realtime listener replays do not create duplicates. Audit notices are delivered to the verified operator UID (`actorUid`) that submitted the audit; they are not broadcast to all SPV accounts. Brand-scoped notices must not reveal employee identity.
+- Every event needs a deterministic ID so retries and realtime listener replays do not create duplicates. Audit notices are delivered to the verified operator UID (`actorUid`) that submitted the audit; they are not broadcast to all SPV accounts. Brand-scoped notices must not reveal employee identity. Repeated sync-failure notices are delivered only to the initiating operator UID after the third persisted failure; they are not broadcast.
 - Notification payload must contain only the minimum necessary data; never include credentials, tokens, PINs, or sensitive request details.
 - Users may read and mark only their own notifications.
 - Every deep-link target must be validated against a small allowlist and the recipient's role.
