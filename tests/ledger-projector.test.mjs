@@ -8,7 +8,7 @@ const spvAuditEvent={eventId:'spv-area-audit-event-0001',employeeId:'EMP021',act
 let storedSpvAuditNotice=null;
 globalThis.fetch=async(url,init={})=>{
   const target=new URL(String(url));
-  assert.equal(target.pathname,'/soppulse_notifications_v1/spv-user-12345678/'+(storedSpvAuditNotice?.id||new URLSearchParams(target.search).get('id')||''));
+  assert.match(target.pathname,/^\\/soppulse_notifications_v1\\/spv-user-12345678\\/SPV_AUDIT_[a-f0-9]{32}\\.json$/,'notification must be written only to the acting SPV inbox');
   if(init.method==='PUT'){
     spvAuditWrites.push(JSON.parse(init.body));
     if(storedSpvAuditNotice)return new Response('precondition failed',{status:412});
