@@ -54,8 +54,12 @@ assert.equal(Object.hasOwn(rules, 'soppulse_attendance_v11'), false, 'attendance
 assert.equal(Object.hasOwn(rules, 'soppulse_employee_qr'), false, 'employee QR token database rules must be removed');
 
 const notificationWrite = rules.soppulse_notifications_v1['$uid']['$nid']['.write'];
-assert(notificationWrite.includes("newData.child('source').val() === 'announcement'") && notificationWrite.includes("newData.child('uid').val() === auth.uid"), 'users may create only their own announcement notifications');
-assert(notificationWrite.includes("newData.child('read').val() === true"), 'users may only mark their own existing notifications as read');
+assert(notificationWrite.includes(adminCondition), 'Admin must retain notification management access');
+assert(notificationWrite.includes(spvCondition) && notificationWrite.includes('!data.exists()'), 'SPV notification access must be create-only, never update or delete existing notifications');
+assert(notificationWrite.includes("root.child('soppulse_members_v11').child($uid).child('status').val() === 'approved'") && notificationWrite.includes("auth.uid === $uid"), 'SPV may create notifications only for approved employees or its own inbox');
+assert(notificationWrite.includes("matches(/^(announcement|system|operations)$/)"), 'SPV notification creation must use approved notification sources only');
+assert(notificationWrite.includes("newData.child('source').val() === 'announcement'") && notificationWrite.includes("newData.child('uid').val() === auth.uid"), 'employees may create only their own announcement notifications');
+assert(notificationWrite.includes("newData.child('read').val() === true"), 'employees may only mark their own existing notifications as read');
 
 assert(html.includes('async function checkWorkerRole(u)') && html.includes('/api/spv/auth-check'), 'SPV and Admin roles must be verified by the trusted Worker');
 assert(html.includes('async function checkSpvUidRecord(u)') && html.includes('soppulse_spv_uids'), 'SPV UID must exist in the read-only Firebase registry');
