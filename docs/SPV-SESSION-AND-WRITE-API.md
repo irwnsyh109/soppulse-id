@@ -5,7 +5,7 @@ Status: v13 client login/session integration, authenticated Worker routes, Opera
 ## Goals and non-negotiable compatibility
 
 - SPV signs in through the shared Firebase email/password dialog; the display name is a separate label. No PIN field, embedded master PIN, or PIN-only fallback is used.
-- Preserve role separation, employee QR sign-up, and trusted QR check-in.
+- Preserve role separation. Employees may sign up and sign in directly; QR is only a shareable link to the application.
 - Guest/local preview must remain read-only; it must never be represented as a verified SPV/Admin session.
 - Require a verified Firebase identity for synchronized SPV/Admin operations.
 - Enforce one active SPV session per Firebase UID across devices/tabs.
@@ -75,9 +75,9 @@ Every Ledger mutation request must:
 6. Return authoritative balance and transaction status. The client must not silently ignore failed writes.
 
 Initial operation boundaries:
-- Pop Quiz: server calculates correctness and negative point outcome from a trusted quiz definition; never accept a client-supplied score as authoritative.
-- Audit Individu: enforce the agreed per-session reward rule and server-side point limits.
-- Audit Area: team-scoped transaction, not an individual reward.
+- Pop Quiz: server derives +5 for each correct answer and 0 for each incorrect answer from trusted quiz results; never accept a client-supplied score/delta as authoritative.
+- Audit Individu: derive the session delta from validated aspect changes against the previous committed snapshot; require a reason for each changed aspect.
+- Audit Area: preserve team-scoped findings/history; do not post team points until a verified team identity and membership source exists.
 - Apresiasi SPV: require reason and evidence metadata.
 - Manual correction: Admin-only, reason required, unique event ID, immutable audit trail.
 - Daily/monthly leaderboards: derive from net ledger totals; preserve negative totals and do not use averages or per-session normalization.
@@ -86,7 +86,7 @@ Initial operation boundaries:
 
 - Do not delete or rewrite historic employee, audit, inbox, report, or attendance data during rollout.
 - Do not silently convert historical monthly averages into net totals when source daily ledger data is unavailable; retain the legacy/unknown marker.
-- Do not change the QR attendance model: approved employee scans SPV QR, signs in with employee ID/password, and receives one idempotent check-in per UID + WIB date.
+- QR is a public application link only. It must never gate signup/login or create attendance/check-in records.
 - Do not reintroduce manual check-in, check-out, shift controls, old +100 attendance rewards, or lateness penalties.
 - All date boundaries must use Asia/Jakarta / WIB and server-authoritative time for privileged operations.
 
@@ -110,9 +110,9 @@ Initial operation boundaries:
 - Duplicate event IDs do not change balance twice.
 - Concurrent positive/negative events preserve exact net total.
 - Failed transaction never produces a success toast or optimistic permanent balance.
-- Pop Quiz negative scoring, Audit Individu per-session reward, Audit Area team attribution, and SPV appreciation reason/evidence are validated server-side.
+- Pop Quiz correct-answer +5 / incorrect-answer 0, Individual Audit aspect-delta calculation and reasons, and Admin-only corrections are validated server-side. Audit Area team points remain disabled until team attribution is verified.
 - Monthly net totals exclude unverified/legacy-only records according to the existing beta policy.
-- Offline retry cannot duplicate attendance or ledger events.
+- Offline retry cannot duplicate Individual Audit or Pop Quiz Ledger events.
 
 ### Rollout gates
 1. Unit tests and Firebase Emulator tests pass.
