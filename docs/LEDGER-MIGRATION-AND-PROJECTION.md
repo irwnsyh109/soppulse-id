@@ -1,5 +1,7 @@
 # SOPPulse ledger migration and employee projection
 
+> **HISTORICAL DESIGN SNAPSHOT — POLICY SECTIONS SUPERSEDED.** This document records an earlier migration proposal. Its transaction architecture may remain useful as a design reference, but the scoring and attendance statements in older sections must not override current SOPPulse policy. Current policy: no attendance/check-in feature or attendance-based score gate; QR is only an app link; base score starts at 0; Pop Quiz correct = +5 and incorrect = 0; Audit Individu uses validated per-session aspect deltas with a reason for every changed aspect; Audit Area is team-scoped and must not award team points until team identity/membership is verified; rankings use net points without per-session averaging/normalization. Retaining historical attendance records is data preservation only, not an active feature.
+
 Status: architecture gate only. This document does not redirect HTML writes, create a production endpoint, or change Firebase data/rules.
 
 ## 1. Decision: one operational transaction authority
@@ -39,17 +41,19 @@ Projection rules:
 - Outbox delivery is at-least-once. Mark delivered only after Firebase confirms the projection. Retry transient errors with bounded exponential backoff; move repeated permanent failures to a visible dead-letter/quarantine state.
 - A projection failure never rolls back a committed ledger event. It raises lag and reconciliation signals.
 
-## 4. Do not collapse daily scoring into lifetime net points
+## 4. Current scoring policy and projection boundaries
+
+The bullets below supersede older scoring assumptions in this proposal. Do not implement historical attendance or quiz-negative rules from archived fixtures.
 
 The existing app has several distinct concepts: base score, daily score date, manual adjustment, area and individual audit deltas, Pop Quiz session totals, daily snapshots, monthly aggregates, attendance and closing score. The current UI derives scores through scoreBreakdown() and stores employee objects under soppulse_v11/employees/{empId}.
 
 The ledger migration must preserve those semantics rather than replacing every score field with one lifetime balance:
 - Point events retain their category, reason, actor, source/session reference and effective WIB business date.
-- Daily net score is a date-scoped projection of eligible events plus the existing base/attendance rules.
+- Daily net score is a date-scoped projection of eligible scoring events. Base score starts at 0; attendance is not a scoring input or eligibility gate.
 - Monthly leaderboard remains the sum of daily net snapshots for the month, with no average-per-session normalization.
-- Audit Individu rewards remain per-session events; Audit Area remains team-attributed; wrong Pop Quiz answers remain negative; SPV appreciation requires reason and evidence.
+- Audit Individu is a per-session delta derived from validated aspect changes against the previous committed snapshot, with a reason for each changed aspect. Audit Area remains team-scoped; do not post team points until team identity and membership are verified. Pop Quiz correct answers award +5 and incorrect answers award 0. SPV appreciation requires reason and evidence metadata.
 - Existing negative balances are valid. Do not clamp them to zero.
-- Attendance, QR check-in, employee profile, signup and employee-owned requests are not point-ledger events unless an explicit business rule says otherwise.
+- Attendance and QR check-in are retired and are not point-ledger events. QR is only a shareable application URL. Employee profile, signup and employee-owned requests remain separate from the scoring ledger.
 
 ## 5. Legacy migration sequence
 
