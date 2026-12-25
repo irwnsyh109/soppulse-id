@@ -47,7 +47,7 @@ for(const handler of new Set(inlineHandlers)){
 assert.match(html,/title:'Employee Workspace'/,'employee navigation must identify the Employee Workspace');
 assert.match(html,/title:'Supervisor Workspace'/,'SPV navigation must identify the Supervisor Workspace');
 assert.match(html,/title:'Management Workspace'/,'Admin navigation must identify the Management Workspace');
-for(const label of ['Performa Saya','Riwayat Audit','Apresiasi','Pengumuman','Audit Individu','Audit Area','Perbaikan Area','Pop-Quiz SOP','Manajemen Tim','Approval & Inbox','Laporan Performa','Executive Dashboard','Manajemen Pengguna','Manajemen Akses','Konfigurasi Penilaian','Analytics & Reports','Audit Log','Pengaturan Sistem']){
+for(const label of ['Performa Saya','Riwayat Audit','Pengumuman','Audit Individu','Audit Area','Perbaikan Area','Pop-Quiz SOP','Manajemen Tim','Approval & Inbox','Laporan Performa','Executive Dashboard','Manajemen Pengguna','Manajemen Akses','Konfigurasi Penilaian','Analytics & Reports','Audit Log','Pengaturan Sistem']){
   assert.ok(html.includes(label),'role workspace navigation must include '+label);
 }
 assert.match(html,/function getRoleNavConfig\s*\(/,'role navigation must resolve a role-specific workspace');
@@ -55,6 +55,8 @@ assert.match(html,/function openMoreMenu\s*\(/,'mobile navigation must expose th
 assert.match(html,/sp-nav-primary/,'mobile navigation must retain a compact primary destination bar');
 assert.doesNotMatch(html,/is-coming-soon|sp-nav-soon|Modul belum tersedia|Learning Center|Corrective Action|Manajemen Divisi|SOP Management/,'navigation must not expose inactive placeholder modules or duplicate non-functional actions');
 assert.match(html,/\['admin-audit-log','≡','Audit Log','history'\]/,'Admin Audit Log must route to the operational history view');
+assert.match(html,/if\(id==='admin-scoring'\)\{[\s\S]*?openRulesEditor\(\);/,'Admin scoring navigation must open the actual scoring rules editor');
+assert.doesNotMatch(html,/\['employee-appreciation'/,'employee navigation must not show an appreciation shortcut without a working destination');
 assert.match(html,/\['admin-analytics','▥','Analytics & Reports','monthly'\]/,'Admin Analytics & Reports must route to the monthly reporting view, not duplicate the executive dashboard');
 assert.match(html,/\['spv-announcements','▤','Pengumuman','leaderboard'\]/,'SPV announcements must open the announcement board instead of returning to the audit panel');
 for(const id of ['spv-audit-individual','spv-audit-area','spv-area-improvement','spv-pop-quiz']) assert.ok(html.includes('id="'+id+'"'),'SPV workspace section must have a navigation anchor: '+id);
