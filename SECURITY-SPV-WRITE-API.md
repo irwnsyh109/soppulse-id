@@ -31,7 +31,7 @@ Status: current architecture reference for the v13 application. This document su
 ## Canonical implementation references
 
 - `docs/SPV-SESSION-AND-WRITE-API.md`
-- `docs/SPV-SESSION-DEPLOYMENT.md`
+- `docs/PRODUCTION-WORKERS-SETUP.md`
 - `workers/spv-auth.mjs`
 - `workers/operational-store.mjs`
 - `workers/ledger-projector.mjs`
