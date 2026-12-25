@@ -1,38 +1,49 @@
-# SOPPulse v13 — Prototype handoff
+# SOPPulse v13 — Current Engineering Handoff
 
-Status: **v13 source merged into `main`; production service integration still requires staging validation**  
-Primary entrypoint: `index.html`  
-PR: #6 (merged)
+Status: v13 is the only application entrypoint on `main`. The frontend is published through GitHub Pages; Cloudflare Workers have a separate, manually confirmed production deployment workflow. Source CI does not prove live Firebase or Cloudflare integration.
 
-## 1. What this package contains
+## 1. Application scope
 
-- `index.html`: sole mobile-first v13 application entrypoint.
-- `workers/`: SPV authentication/session coordinator, operational store, Ledger projector, and daily rollover Workers.
-- `tests/`: unit, route, security-structure, Ledger reconciliation, shell, and responsive browser smoke tests.
-- `wrangler*.toml`: Worker configuration templates. The `*.staging.toml` files use distinct staging Worker names and Durable Object namespace; placeholders must be replaced only with dedicated test-environment values.
-- `docs/`: architecture, deployment gates, Ledger model, reconciliation, and security notes.
+- **Karyawan:** Beranda, Performa Saya, Riwayat Audit, Pengajuan, Apresiasi, Pengumuman, Profil.
+- **SPV:** Dashboard, Audit Individu, Audit Area, Perbaikan Area, Pop-Quiz SOP, Manajemen Tim, Approval & Inbox, Laporan Performa, Pengumuman.
+- **Admin:** Executive Dashboard, Manajemen Pengguna, Manajemen Akses, Konfigurasi Penilaian, Analytics & Reports, Audit Log, Keamanan, Pengaturan Sistem.
+- **Pengunjung:** read-only demo leaderboard.
 
-The primary `index.html` entrypoint on `main` is v13. The GitHub Pages build and deployment workflow succeeded for commit `3e2cfc045b05` on 2026-12-16. This confirms the Pages deployment job, not live Firebase or Cloudflare Worker integration.
+Navigation shortcuts open their corresponding workspace sections. Modules that do not yet exist are not shown as disabled placeholder menu items.
 
-## 2. Run the v13 UI locally
+## 2. Product rules
 
-Requires Node.js 22 for the repository CI checks. A local static server is sufficient for opening the UI:
+- Employee signup/login works directly; QR only shares the public application URL.
+- No attendance, check-in/check-out, shift, lateness, or attendance-point workflow exists in the active app.
+- Pop Quiz correct answer is +5; incorrect answer is 0.
+- Daily/monthly rankings use net positive-minus-negative points, without per-session averaging or normalization.
+- Individual Audit changes require a reason for every changed aspect and are committed through the server-owned Ledger.
+- Audit Area and Area Improvement retain history. Team point attribution requires a verified team identity and membership source.
+- SPV/Admin privileged operations require Firebase Auth identity verification and the server Session Lease.
+- Historical Firebase records are not deleted by source cleanup.
+
+## 3. Source layout
+
+- `index.html`: sole frontend entrypoint.
+- `workers/spv-auth.mjs`: token verification, UID role checks, Session Lease routes, and authenticated operational commands.
+- `workers/operational-store.mjs`: shared Durable Object transaction boundary for leases and Ledger operations.
+- `workers/ledger-projector.mjs`: idempotent projection of committed Ledger events to Firebase.
+- `workers/daily-rollover.mjs`: server-owned WIB daily rollover.
+- `workers/quiz-scoring.mjs`: server-owned Pop Quiz scoring rules.
+- `scripts/ledger-reconciliation.mjs`: read-only Ledger reconciliation utility.
+- `tests/`: automated unit, route, security-structure, shell, and responsive browser checks.
+
+## 4. Local preview and automated checks
+
+A local static server is sufficient for opening the UI:
 
 ```sh
 python3 -m http.server 4173
 ```
 
-Open:
+Open `http://127.0.0.1:4173/index.html`.
 
-```
-http://127.0.0.1:4173/index.html
-```
-
-The page loads Firebase compat SDKs and other front-end libraries from their public CDN URLs, so an internet connection is needed for those dependencies. Use only a dedicated test Firebase project and test accounts when exercising authenticated features. Do not paste credentials into source files or commit local environment files.
-
-## 3. Run automated checks
-
-Requires Node.js 22. The validation workflow runs the full repository test set; the commands below mirror its automated Node checks and do not require production credentials:
+The repository validation workflow runs the current Node test suite. The principal commands include:
 
 ```sh
 node tests/ledger-reconciliation.test.mjs
@@ -49,92 +60,19 @@ node tests/operational-store-model.test.mjs
 node tests/v13-shell.test.mjs
 node tests/security-rules.js
 node tests/daily-rollover.test.mjs
-node tests/staging-config.test.mjs
 ```
 
-The workflow also performs JavaScript syntax checks for the app and Workers, validates expected feature wiring, and runs the responsive browser smoke test against the primary `index.html` entrypoint. For the browser test, install Playwright and Chromium:
+The browser smoke test uses Playwright and checks the landing screen, employee gate, SPV login modal, page errors, and horizontal overflow at 360, 390, 768, and 1280 CSS pixels. It does not authenticate against real Firebase accounts.
 
-```sh
-npm install --no-save playwright
-npx playwright install chromium
-python3 -m http.server 4173
-```
+## 5. Release boundaries
 
-In a second terminal:
+- GitHub Pages deployment runs automatically from `main`.
+- Production Worker deployment is separate and requires the explicit confirmation `DEPLOY SOPPULSE PRODUCTION` in GitHub Actions.
+- Worker deployment does not publish Firebase Rules.
+- Worker deployment does not run the one-time zero-score migration or modify Firebase employee data.
+- Do not publish Rules, run a destructive migration, or change production data without a secure backup and explicit owner approval.
+- See [Production Worker deployment preparation](PRODUCTION-WORKERS-SETUP.md) and [SPV Session deployment](SPV-SESSION-DEPLOYMENT.md).
 
-```sh
-node tests/v13-browser-smoke.mjs
-```
+## 6. Deliberately excluded
 
-The browser smoke test checks landing, employee gate, the shared SPV email/password login modal (name, email, password; no PIN field), JavaScript page errors, and horizontal overflow at 360, 390, 768, and 1280 CSS pixels. It does not sign into Firebase or prove live Worker/RTDB integration.
-
-## 4. Environment and service configuration
-
-### Firebase
-
-- Use a dedicated non-production Firebase project for staging.
-- Configure Firebase Authentication providers and test users there.
-- Provision separate test UIDs for SPV and Admin; authorization lists use Firebase Authentication UIDs, not email addresses.
-- Review the embedded Firebase Rules in the v13 app before applying them. Never publish Rules from an unreviewed branch or as an automatic prototype step.
-- Do not run the zero-score reset or any destructive migration against production.
-
-### Cloudflare Workers
-
-The repository has separate configurations:
-- `wrangler.spv-auth.toml` — SPV identity/session and operational API.
-- `wrangler.ledger-projector.toml` — durable Ledger outbox projection.
-- `wrangler.toml` — daily rollover.
-
-The TOML files contain placeholders and are not ready to deploy unchanged. Use only `wrangler.spv-auth.staging.toml` and `wrangler.ledger-projector.staging.toml` for staging; these have distinct Worker names and Durable Object namespace. Replace the Firebase project/database and staging app-origin placeholders, provision staging-only UIDs, and configure required Worker variables and encrypted secrets as documented in `docs/SPV-SESSION-DEPLOYMENT.md`. The staging templates are checked by `tests/staging-config.test.mjs` in CI. Do not use the existing default deployment workflow for staging.
-
-Keep service-account JSON, API tokens, and private keys in encrypted Worker secrets or an approved secret manager. Never put them in Git, HTML, chat, or screenshots. Use dedicated least-privilege credentials per Worker; do not reuse the daily-rollover service account for the Ledger projector.
-
-**Deployment is intentionally not part of this prototype handoff.** No Worker, Firebase Rules, Firebase data migration, or production service is deployed by the commits in this branch.
-
-## 5. Known staging gates / limitations
-
-These are material gates, not cosmetic TODOs:
-
-1. Live Firebase + Cloudflare staging integration has not been established by repository CI. Automated mocks do not prove real credentials, Rules, network behavior, or Worker bindings.
-2. The Ledger projector/outbox and SPV session Worker must be deployed and tested together in a disposable staging environment before treating the server Ledger as a live score source.
-3. Audit Area / team attribution must remain disabled for point posting until a verified team membership source exists. Do not infer a team from an employee's division or award team findings to one employee.
-4. The active Individual Audit baseline and all new point outcomes must follow the v13 server-owned Ledger contract. Do not reintroduce legacy client-side scoring.
-5. The one-time zero-score reset is destructive. Require a full RTDB export, review, dedicated staging rehearsal, and explicit owner approval before any production use.
-6. The public repository has one application entrypoint: `index.html` (v13). Confirm GitHub Pages publication separately; a merged source commit is not proof of a completed Pages deployment.
-7. CSV/export, role-specific navigation, reports, and all device layouts have not been accepted with real test accounts and representative data. QR is only a shareable application URL; there is no QR attendance workflow.
-
-## 6. Deferred manual acceptance checklist
-
-Manual UAT is intentionally deferred in the current engineering sequence. This checklist is retained as a future pre-release reference only; it is not a task being run in this phase and its unchecked items must not be described as passed.
-
-### Access and identity
-- [ ] New employee can register using a test account.
-- [ ] Admin can review and approve/reject registration.
-- [ ] Approved employee can sign in; pending/rejected/disabled states show clear messages.
-- [ ] SPV login works with a provisioned test UID and configured session API.
-- [ ] A second SPV login for the same UID fences the previous session; stale device cannot commit privileged changes.
-- [ ] Guest access remains read-only.
-
-### Operational workflows
-- [ ] Guest QR/link opens the public app URL and never creates attendance, check-in, or scoring records.
-- [ ] Employee can sign up and sign in directly without scanning a QR; pending, rejected, disabled, and approved states are clear.
-- [ ] Admin can review signup requests and approve/reject accounts; employee lifecycle actions remain Admin-only.
-- [ ] SPV can open all divisions, run Individual Audit, provide a reason for each changed aspect, and see a saved history entry.
-- [ ] Pop Quiz accepts one daily quiz workflow; correct answers award +5 and incorrect answers award 0, with no deduction.
-- [ ] Area Audit and Area Improvement preserve their history; do not post team points until verified team attribution is configured.
-- [ ] Employee can view their own score and assessment history; guest leaderboard remains read-only.
-- [ ] SPV/Admin reports, monthly views, and CSV exports reconcile with the accepted test dataset.
-- [ ] Inbox, employee requests, announcements, and approval decisions work and respect role access.
-
-### Device and reliability
-- [ ] Repeat critical flows at 360/390 px, tablet, and desktop widths.
-- [ ] No horizontal page overflow or blocked touch targets.
-- [ ] Refresh/reconnect restores committed history and retries pending events without duplicate points.
-- [ ] Browser console has no uncaught page errors during the tested flows.
-- [ ] No test action modifies production Firebase data.
-
-## 7. Release gate
-
-Manual acceptance remains a separate pre-release decision and is not being performed in the current engineering phase. Do not describe unchecked items as passed. Production readiness still requires live staging evidence, security review, backup/restore rehearsal, and explicit approval.
-
-**Do not publish Firebase Rules, deploy Workers, run the score reset, or change production data merely because source CI is green.**
+Attendance/check-in, shift management, employee password reset from the SPV browser, remote device reset, placeholder Learning Center/Manajemen Divisi/SOP Management/Corrective Action modules, and nonfunctional point-history shortcuts are not part of the active UI.
