@@ -3114,7 +3114,8 @@ function spNavigate(id) {
     'spv-area-audit':'spv-audit-area',
     'spv-area-improvement':'spv-area-improvement',
     'spv-quiz':'spv-pop-quiz',
-    'spv-announcements':'announcement-board'
+    'spv-announcements':'announcement-board',
+    'employee-announcements':'announcement-board'
   };
   const destination=scrollTargets[id]?document.getElementById(scrollTargets[id]):null;
   const accordion=destination?.matches('details')?destination:destination?.closest('details');
