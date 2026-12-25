@@ -175,7 +175,7 @@ assert.ok(!saveRulesCode.includes('saveMeta()'),'point-rule save must not bypass
 
 
 const deleteEmployeeStart=html.indexOf('async function deleteEmployee(id) {');
-const deleteEmployeeEnd=html.indexOf('\nfunction resetEmployeePassword',deleteEmployeeStart);
+const deleteEmployeeEnd=html.indexOf('\n/* ---------- employee sign-in/up ---------- */',deleteEmployeeStart);
 assert.ok(deleteEmployeeStart>=0&&deleteEmployeeEnd>deleteEmployeeStart,'employee deletion handler must exist');
 const deleteEmployeeCode=html.slice(deleteEmployeeStart,deleteEmployeeEnd);
 assert.ok(deleteEmployeeCode.includes("command:'delete_employee'"),'employee roster deletion must use the lease-fenced server command');
@@ -261,7 +261,7 @@ assert.ok(!html.includes('toggleStoreClosing'), 'manual store toggle handler/exp
 
 // Manual point corrections are additive Ledger events, never employee profile writes.
 const correctionStart = html.indexOf('async function applyPointCorrection() {');
-const correctionEnd = html.indexOf('\nfunction openPointHistory()', correctionStart);
+const correctionEnd = html.indexOf('\nfunction openRulesEditor()', correctionStart);
 assert.ok(correctionStart >= 0 && correctionEnd > correctionStart, 'point correction handler must exist');
 const correctionCode = html.slice(correctionStart, correctionEnd);
 assert.ok(correctionCode.includes("type: 'point_adjustment'"), 'manual correction must use the server Ledger');
