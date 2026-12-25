@@ -44,8 +44,17 @@ for(const handler of new Set(inlineHandlers)){
   const assigned=new RegExp('(?:const|let|var)\s+'+handler+'\s*=').test(html);
   assert.ok(declaredHandlers.has(handler)||assigned,'inline action must resolve to a declared handler: '+handler);
 }
-assert.match(html,/\['leaderboard','⌂','Beranda'\],\['spv','✓','Audit'\],\['roster','♙','Tim'\],\['inbox','▣','Inbox'\],\['analytics','▥','Laporan'\]/,'SPV bottom navigation must include Beranda, Audit, Tim, Inbox, and Laporan');
-assert.match(html,/\['leaderboard','⌂','Beranda'\],\['employee','◎','Akun'\],\['performance','↗','Skor'\],\['requests','▤','Pengajuan'\],\['profile','◎','Profil'\]/,'employee bottom navigation must include all five operational destinations');
+assert.match(html,/title:'Employee Workspace'/,'employee navigation must identify the Employee Workspace');
+assert.match(html,/title:'Supervisor Workspace'/,'SPV navigation must identify the Supervisor Workspace');
+assert.match(html,/title:'Management Workspace'/,'Admin navigation must identify the Management Workspace');
+for(const label of ['Performa Saya','Riwayat Audit','Learning Center','Apresiasi','Pengumuman','Audit Individu','Audit Area','Perbaikan Area','Corrective Action','Pop-Quiz SOP','Manajemen Tim','Approval & Inbox','Laporan Performa','Executive Dashboard','Manajemen Pengguna','Manajemen Divisi','Manajemen Akses','Konfigurasi Penilaian','SOP Management','Analytics & Reports','Audit Log','Pengaturan Sistem']){
+  assert.ok(html.includes(label),'role workspace navigation must include '+label);
+}
+assert.match(html,/function getRoleNavConfig\s*\(/,'role navigation must resolve a role-specific workspace');
+assert.match(html,/function openMoreMenu\s*\(/,'mobile navigation must expose the complete menu in a grouped sheet');
+assert.match(html,/sp-nav-primary/,'mobile navigation must retain a compact primary destination bar');
+assert.match(html,/is-coming-soon/,'unavailable future modules must be visibly disabled instead of routing to unrelated screens');
+
 const authStart=html.indexOf('async function handleAuthState(u, epoch) {');
 const authEnd=html.indexOf('function reverifyAuth()',authStart);
 const authHandler=authStart>=0&&authEnd>authStart?html.slice(authStart,authEnd):'';
