@@ -56,6 +56,9 @@ assert.match(html,/sp-nav-primary/,'mobile navigation must retain a compact prim
 assert.doesNotMatch(html,/is-coming-soon|sp-nav-soon|Modul belum tersedia|Learning Center|Corrective Action|Manajemen Divisi|SOP Management/,'navigation must not expose inactive placeholder modules or duplicate non-functional actions');
 assert.match(html,/\['admin-audit-log','≡','Audit Log','history'\]/,'Admin Audit Log must route to the operational history view');
 assert.match(html,/\['admin-analytics','▥','Analytics & Reports','monthly'\]/,'Admin Analytics & Reports must route to the monthly reporting view, not duplicate the executive dashboard');
+assert.match(html,/\['spv-announcements','▤','Pengumuman','leaderboard'\]/,'SPV announcements must open the announcement board instead of returning to the audit panel');
+for(const id of ['spv-audit-individual','spv-audit-area','spv-area-improvement','spv-pop-quiz']) assert.ok(html.includes('id="'+id+'"'),'SPV workspace section must have a navigation anchor: '+id);
+assert.match(html,/const scrollTargets=\{[\s\S]*?'spv-individual-audit':'spv-audit-individual'[\s\S]*?'spv-area-audit':'spv-audit-area'[\s\S]*?'spv-area-improvement':'spv-area-improvement'[\s\S]*?'spv-quiz':'spv-pop-quiz'[\s\S]*?'spv-announcements':'announcement-board'/,'SPV navigation shortcuts must land on the matching workspace section');
 
 const authStart=html.indexOf('async function handleAuthState(u, epoch) {');
 const authEnd=html.indexOf('function reverifyAuth()',authStart);
