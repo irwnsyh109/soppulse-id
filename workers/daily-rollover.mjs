@@ -4,7 +4,6 @@ const LOCK_PATH = META_PATH + '/rolloverLock';
 const WIB_TZ = 'Asia/Jakarta';
 
 const num = (value, fallback=0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export function wibDateKey(timestamp=Date.now()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -12,11 +11,6 @@ export function wibDateKey(timestamp=Date.now()) {
   }).formatToParts(new Date(timestamp));
   const p = Object.fromEntries(parts.filter(x => x.type !== 'literal').map(x => [x.type,x.value]));
   return p.year + '-' + p.month + '-' + p.day;
-}
-
-function addDays(key, amount) {
-  const [year,month,day] = key.split('-').map(Number);
-  return new Date(Date.UTC(year, month-1, day+amount)).toISOString().slice(0,10);
 }
 
 export function calculateNetScore(emp={}, scoreDate='') {
