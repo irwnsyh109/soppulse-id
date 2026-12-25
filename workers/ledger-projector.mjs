@@ -392,7 +392,9 @@ function zeroScoreProjectionEmployee(raw,id){
   const snapshots=next.dailySnapshots&&typeof next.dailySnapshots==='object'&&!Array.isArray(next.dailySnapshots)?next.dailySnapshots:{};
   next.dailySnapshots=Object.fromEntries(Object.entries(snapshots).map(([day,row])=>[day,{...(row&&typeof row==='object'?row:{}),netScore:0}]));
   // Retired score/history aliases must never be restored from a pre-Ledger profile.
-  for(const key of ['pointlog','history','score','points','totalScore','totalPoints','scoreHistory','assessmentHistory'])delete next[key];
+  // Strip retired attendance/shift artifacts from archived legacy profiles; these are data-sanitization keys only, not active features.
+  for(const key of ['pointlog','history','score','points','totalScore','totalPoints','scoreHistory','assessmentHistory','attendancePoints','latePoints','attendanceHistory','checkOut','shift','lateWaivedOn'])delete next[key];
+  next.attendanceStatus='off';next.checkIn='';
   delete next.pwHash;delete next.firebaseEmail;
   next.updatedAt=Date.now();
   return next;
