@@ -1,4 +1,3 @@
-const META_PATH='soppulse_v11/meta';
 const MAX_PAGES=20;
 const MAX_EVENTS=500;
 const ID_RE=/^[A-Za-z0-9_-]{16,128}$/;
@@ -121,7 +120,6 @@ export function summarizeMembershipIntegrity({members={},claims={},employees={},
         payload.employee.division.trim().length>=2;
     });
     const event=matchingApproval.length===1?matchingApproval[0]:null;
-    const sourceVerified=identityMatches&&event;
     return {employeeId:issue.employeeId,uid:issue.uid,identityVerified:identityMatches,status:!identityMatches?'manual_review':event?'approval_event_pending':'manual_review',eventId:event?String(event.eventId||''):null,approvalEventCount:matchingApproval.length,nextStep:!identityMatches?'Resolve membership/claim conflicts before recovery.':event?'A matching durable approval event exists; let the scheduled projector retry it. Do not create a profile manually.':'No unique matching pending approval event was found; use manual review and an authoritative source.',automaticRepair:false};
   });
   return {ok:true,checked:{memberships:Object.keys(members||{}).length,claims:Object.keys(claims||{}).length,employees:Object.keys(employees||{}).length,pending:Object.keys(pending||{}).length,archives:Object.keys(archives||{}).length},issueCount:issues.length,counts,issues:issues.slice(0,200),truncated:issues.length>200,recovery:{profileRecoveryHints:recoveryHints,automaticWrites:0,readOnly:true},readOnly:true};
