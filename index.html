@@ -1611,6 +1611,56 @@ main label{color:#52657b}
 }
 @media(prefers-reduced-motion:reduce){main button{transition:none!important}}
 
+
+/* SOPPulse workspace navigation refresh */
+#soppulse-role-nav{width:236px!important;left:12px!important;top:12px!important;bottom:12px!important;padding:14px 10px!important;display:none;flex-direction:column;align-items:stretch;gap:14px!important;overflow-y:auto!important;background:#14243d!important;border:1px solid rgba(255,255,255,.1)!important;border-radius:20px!important;box-shadow:0 18px 42px rgba(15,35,64,.2)!important}
+body.sp-has-nav #soppulse-role-nav{display:flex!important}
+.sp-nav-brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px;border-bottom:1px solid rgba(226,232,240,.14);color:#fff}
+.sp-nav-mark{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;border-radius:12px;background:linear-gradient(145deg,#e6f0f8,#9dbbd5);color:#173b61;font-size:14px;font-weight:900;letter-spacing:-.04em}
+.sp-nav-brand b{display:block;font-size:14px;letter-spacing:.01em}
+.sp-nav-brand small{display:block;margin-top:3px;color:#aebfd2;font-size:10px;line-height:1.3}
+.sp-nav-groups{display:flex;flex:1;flex-direction:column;gap:15px;min-height:0}
+.sp-nav-group{display:flex;flex-direction:column;gap:3px}
+.sp-nav-group-label,.sp-menu-group-label{padding:0 10px 5px;color:#91a6bf;font-size:9px;font-weight:800;letter-spacing:.13em}
+#soppulse-role-nav button.sp-nav-item{display:flex;width:100%;min-width:0;min-height:42px;align-items:center;justify-content:flex-start;gap:11px;padding:9px 10px;border:1px solid transparent;border-radius:11px;background:transparent;color:#d8e3ef;font-size:11px;font-weight:650;text-align:left;white-space:normal}
+#soppulse-role-nav button.sp-nav-item:hover{background:rgba(255,255,255,.08);color:#fff}
+#soppulse-role-nav button.sp-nav-item[aria-current="page"]{background:#29496e;color:#fff;border-color:rgba(255,255,255,.1);box-shadow:inset 3px 0 #a8c8e3}
+#soppulse-role-nav .sp-nav-icon{width:20px;flex:0 0 20px;font-size:16px;text-align:center}
+.sp-nav-label{min-width:0;flex:1;line-height:1.25}
+#soppulse-role-nav .sp-nav-soon{padding:3px 5px;border-radius:6px;background:rgba(255,255,255,.09);color:#aebfd2;font-size:8px;font-weight:700}
+#soppulse-role-nav button.is-coming-soon{opacity:.68;cursor:not-allowed}
+#soppulse-role-nav button.sp-nav-more{display:none}
+#sp-more-sheet{z-index:160!important;align-items:flex-end!important;justify-content:center;background:rgba(12,25,43,.58)!important;backdrop-filter:blur(5px)}
+#sp-more-sheet>.sp-menu-dialog{width:min(100%,620px);max-height:min(82dvh,760px);overflow-y:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border:1px solid #dce5ef;border-radius:22px 22px 0 0;background:#f7f9fc;box-shadow:0 -16px 48px rgba(15,35,64,.2)}
+.sp-menu-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:14px;border-bottom:1px solid #e1e8f0}
+.sp-menu-heading b{display:block;color:#172b45;font-size:16px}
+.sp-menu-heading small{display:block;margin-top:4px;color:#64778e;font-size:11px}
+.sp-menu-heading>button{width:42px;height:42px;border:1px solid #dce5ef;border-radius:12px;background:#fff;color:#263b55;font-weight:800}
+.sp-menu-groups{display:grid;gap:18px;padding-top:16px}
+.sp-menu-group-label{padding:0 2px 8px;color:#6c8098}
+#sp-more-sheet .sp-more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#sp-more-sheet button.sp-menu-item{display:flex;align-items:center;justify-content:flex-start;gap:9px;min-width:0;min-height:52px;padding:10px;border:1px solid #e0e7ef;border-radius:13px;background:#fff;color:#203650;font-size:11px;font-weight:700;text-align:left}
+#sp-more-sheet button.sp-menu-item[aria-current="page"]{border-color:#9fb5cc;background:#edf3f9;color:#163b60}
+#sp-more-sheet button.sp-menu-item .sp-nav-icon{width:20px;flex:0 0 20px;text-align:center}
+#sp-more-sheet button.sp-menu-item .sp-nav-soon{padding:3px 5px;border-radius:6px;background:#f1f4f8;color:#718096;font-size:8px}
+#sp-more-sheet button.sp-menu-item:disabled{opacity:.62}
+.sp-menu-share{width:100%;min-height:48px;margin-top:14px;border:1px dashed #9aadc2;border-radius:12px;background:#edf3f9;color:#1d456c;font-size:12px;font-weight:800}
+@media(max-width:767px){
+ body.sp-has-nav{padding-bottom:calc(90px + env(safe-area-inset-bottom))!important}
+ #soppulse-role-nav{left:10px!important;right:10px!important;top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom))!important;width:auto!important;height:68px!important;min-height:68px;padding:6px!important;flex-direction:row!important;align-items:stretch!important;justify-content:space-around!important;gap:3px!important;overflow:visible!important;border:1px solid #dfe7ef!important;border-radius:18px!important;background:rgba(255,255,255,.97)!important;box-shadow:0 8px 30px rgba(16,35,58,.15)!important;backdrop-filter:blur(18px)}
+ .sp-nav-brand,.sp-nav-groups{display:none!important}
+ #soppulse-role-nav button.sp-nav-item{display:none!important}
+ #soppulse-role-nav button.sp-nav-item.sp-nav-primary{display:flex!important;flex:1 1 0;width:auto;min-width:0;min-height:52px;flex-direction:column;justify-content:center;gap:3px;padding:5px 2px;border:0;border-radius:12px;background:transparent;color:#60748b;font-size:9px;text-align:center}
+ #soppulse-role-nav button.sp-nav-item.sp-nav-primary[aria-current="page"]{background:#edf3f9;color:#183e64;box-shadow:none}
+ #soppulse-role-nav button.sp-nav-item.sp-nav-primary .sp-nav-icon{width:auto;flex:0 0 auto;font-size:17px}
+ #soppulse-role-nav button.sp-nav-item.sp-nav-primary .sp-nav-label{flex:0 1 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #soppulse-role-nav button.sp-nav-more{display:flex!important;flex:1 1 0;min-width:0;min-height:52px;flex-direction:column;justify-content:center;gap:3px;padding:5px 2px;border:0;border-radius:12px;background:transparent;color:#60748b;font-size:9px}
+ #soppulse-role-nav button.sp-nav-more .sp-nav-icon{font-size:17px}
+ #sp-more-sheet>.sp-menu-dialog{width:100%;max-height:84dvh;padding:17px 14px calc(18px + env(safe-area-inset-bottom))}
+ #sp-more-sheet .sp-more-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:768px){body.sp-has-nav{padding-left:260px!important}body.sp-has-nav main{min-width:0}}
+
 </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col">
@@ -2983,64 +3033,133 @@ function setupAdminSettingsPanel() {
   const resetButton=$('btn-zero-score-reset');
   if(resetButton)resetButton.addEventListener('click',runZeroScoreResetMigration);
 }
-function buildRoleNav() {
-  let nav = $('soppulse-role-nav');
-  if (!nav) {
-    nav = document.createElement('nav');
-    nav.id = 'soppulse-role-nav';
-    nav.setAttribute('aria-label', 'Navigasi utama');
-    document.body.appendChild(nav);
+const SOP_NAV_WORKSPACES = {
+  employee: {
+    title:'Employee Workspace', subtitle:'Ruang kerja karyawan',
+    groups:[
+      {label:'WORKSPACE',items:[
+        ['employee-home','⌂','Beranda','leaderboard',true],
+        ['employee-performance','↗','Performa Saya','performance',true],
+        ['employee-history','▤','Riwayat Audit','history',true],
+        ['employee-learning','▱','Learning Center','',false]
+      ]},
+      {label:'AKTIVITAS',items:[
+        ['employee-requests','✉','Pengajuan','requests',true],
+        ['employee-appreciation','★','Apresiasi','performance',true],
+        ['employee-announcements','▣','Pengumuman','leaderboard',true],
+        ['employee-profile','◎','Profil','profile',true]
+      ]}
+    ],
+    primary:['employee-home','employee-performance','employee-requests','employee-profile']
+  },
+  spv: {
+    title:'Supervisor Workspace', subtitle:'Kontrol operasional & tim',
+    groups:[
+      {label:'OPERASIONAL',items:[
+        ['spv-dashboard','⌂','Dashboard','leaderboard',true],
+        ['spv-individual-audit','✓','Audit Individu','spv',true],
+        ['spv-area-audit','▦','Audit Area','spv',true],
+        ['spv-area-improvement','↗','Perbaikan Area','spv',true],
+        ['spv-corrective','⚑','Corrective Action','spv',true],
+        ['spv-quiz','?','Pop-Quiz SOP','spv',true]
+      ]},
+      {label:'MANAJEMEN',items:[
+        ['spv-team','♙','Manajemen Tim','roster',true],
+        ['spv-inbox','▣','Approval & Inbox','inbox',true],
+        ['spv-reports','▥','Laporan Performa','analytics',true],
+        ['spv-announcements','▤','Pengumuman','spv',true]
+      ]}
+    ],
+    primary:['spv-dashboard','spv-individual-audit','spv-team','spv-inbox']
+  },
+  admin: {
+    title:'Management Workspace', subtitle:'Administrasi & tata kelola',
+    groups:[
+      {label:'MANAJEMEN',items:[
+        ['admin-executive','⌂','Executive Dashboard','admin-dashboard',true],
+        ['admin-users','♙','Manajemen Pengguna','admin-users',true],
+        ['admin-divisions','▦','Manajemen Divisi','',false],
+        ['admin-access','▣','Manajemen Akses','admin-access',true]
+      ]},
+      {label:'KONFIGURASI & KONTROL',items:[
+        ['admin-scoring','⚖','Konfigurasi Penilaian','admin-settings',true],
+        ['admin-sop','▤','SOP Management','',false],
+        ['admin-analytics','▥','Analytics & Reports','admin-dashboard',true],
+        ['admin-audit-log','≡','Audit Log','admin-dashboard',true],
+        ['admin-security','🔒','Keamanan','admin-security',true],
+        ['admin-settings','⚙','Pengaturan Sistem','admin-settings',true]
+      ]}
+    ],
+    primary:['admin-executive','admin-users','admin-access','admin-analytics']
   }
-  document.body.dataset.soppulseRole = userRole || '';
-  const isEmployee = userRole === 'employee';
-  const ready = isEmployee ? !!selfEmpId : (userRole === 'spv' && isSpvUnlocked);
-  document.body.classList.toggle('sp-has-nav', ready);
-  if (!ready) { nav.style.display = 'none'; nav.innerHTML = ''; closeMoreMenu(); return; }
-  nav.style.display = '';
-  const isAdmin = userRole === 'spv' && isSpvUnlocked && isAdminRole();
-  if (!isAdmin && String(spViewOverride).startsWith('admin-')) { spViewOverride=''; currentMode='leaderboard'; }
-  const items = isEmployee ? [
-    ['leaderboard','⌂','Beranda'],['employee','◎','Akun'],['performance','↗','Skor'],['requests','▤','Pengajuan'],['profile','◎','Profil']
-  ] : isAdmin ? [
-    ['admin-dashboard','⌂','Dashboard'],['admin-users','♙','Pengguna'],['admin-access','▣','Manajemen Akses'],['admin-settings','⚙','Pengaturan'],['admin-security','🔒','Keamanan']
-  ] : [
-    ['leaderboard','⌂','Beranda'],['spv','✓','Audit'],['roster','♙','Tim'],['inbox','▣','Inbox'],['analytics','▥','Laporan']
-  ];
-  const extra = isEmployee || isAdmin ? [] : SPV_MORE_ITEMS;
-  const active = spViewOverride || currentMode;
-  const btn = ([mode,icon,label], cls) =>
-    `<button type="button" class="${cls}" data-sp-nav="${mode}" aria-current="${active===mode?'page':'false'}" onclick="spNavigate('${mode}')"><span class="sp-nav-icon" aria-hidden="true">${icon}</span><span>${label}</span></button>`;
-  const html = items.map(i => btn(i,'')).join('') + extra.map(i => btn(i,'sp-nav-extra')).join('') +
-    (extra.length ? `<button type="button" class="sp-nav-more" aria-current="${extra.some(i=>i[0]===active)?'page':'false'}" onclick="openMoreMenu()"><span class="sp-nav-icon" aria-hidden="true">☰</span><span>Lainnya</span></button>` : '');
-  if (nav.dataset.html !== html) { nav.innerHTML = html; nav.dataset.html = html; }
-}
-const SPV_MORE_ITEMS = [
-  ['monthly','▦','Bulanan'],['performance','↗','Timeline'],
-  ['history','🗂','Riwayat']
-];
+};
 let spViewOverride = '';
-function spNavigate(mode) {
-  if (mode === 'split') mode = 'spv';
+function getRoleNavConfig() {
+  const isEmployee=userRole==='employee';
+  const isAdmin=userRole==='spv' && isSpvUnlocked && isAdminRole();
+  return SOP_NAV_WORKSPACES[isEmployee?'employee':isAdmin?'admin':'spv'];
+}
+function navItemButton(item,active,extraClass='') {
+  const [id,icon,label,target,available]=item;
+  const disabled=!available;
+  return `<button type="button" class="sp-nav-item ${extraClass} ${disabled?'is-coming-soon':''}" data-sp-nav="${id}" aria-current="${active===id?'page':'false'}" ${disabled?'disabled aria-disabled="true" title="Modul belum tersedia"':`onclick="spNavigate('${id}')"`}><span class="sp-nav-icon" aria-hidden="true">${icon}</span><span class="sp-nav-label">${label}</span>${disabled?'<span class="sp-nav-soon">Segera</span>':''}</button>`;
+}
+function buildRoleNav() {
+  let nav=$('soppulse-role-nav');
+  if(!nav){nav=document.createElement('nav');nav.id='soppulse-role-nav';nav.setAttribute('aria-label','Navigasi utama');document.body.appendChild(nav);}
+  document.body.dataset.soppulseRole=userRole||'';
+  const isEmployee=userRole==='employee';
+  const ready=isEmployee?!!selfEmpId:(userRole==='spv'&&isSpvUnlocked);
+  document.body.classList.toggle('sp-has-nav',ready);
+  if(!ready){nav.style.display='none';nav.innerHTML='';closeMoreMenu();return;}
+  nav.style.display='';
+  const isAdmin=userRole==='spv'&&isSpvUnlocked&&isAdminRole();
+  if(!isAdmin&&String(spViewOverride).startsWith('admin-')){spViewOverride='';currentMode='leaderboard';}
+  const config=getRoleNavConfig();
+  const active=spViewOverride||currentMode;
+  const primaryItems=config.groups.flatMap(g=>g.items).filter(i=>config.primary.includes(i[0]));
+  const html=`<div class="sp-nav-brand"><span class="sp-nav-mark">SP</span><span><b>SOPPulse</b><small>${config.title}</small></span></div><div class="sp-nav-groups">`+
+    config.groups.map(group=>`<section class="sp-nav-group"><div class="sp-nav-group-label">${group.label}</div>${group.items.map(item=>navItemButton(item,active,config.primary.includes(item[0])?'sp-nav-primary':'sp-nav-secondary')).join('')}</section>`).join('')+
+    `</div><button type="button" class="sp-nav-more" aria-expanded="false" onclick="openMoreMenu()"><span class="sp-nav-icon" aria-hidden="true">☰</span><span class="sp-nav-label">Semua Menu</span></button>`;
+  if(nav.dataset.html!==html){nav.innerHTML=html;nav.dataset.html=html;}
+}
+function getNavItem(id) {
+  const config=getRoleNavConfig();
+  return config.groups.flatMap(g=>g.items).find(item=>item[0]===id);
+}
+function spNavigate(id) {
+  const item=getNavItem(id);
+  if(!item)return;
   closeMoreMenu();
-  if (mode === 'history') { spViewOverride = 'history'; window.SOPPulseHistory?.open(); buildRoleNav(); return; }
-  window.setMode(mode);
-  window.scrollTo({ top: 0 });
+  const [, , label,target,available]=item;
+  if(!available){showToast(label+' belum tersedia pada versi ini.','info');return;}
+  if(target==='history'){
+    spViewOverride=id;
+    window.SOPPulseHistory?.open();
+    buildRoleNav();
+    return;
+  }
+  window.setMode(target);
+  spViewOverride=id;
+  buildRoleNav();
+  window.scrollTo({top:0,behavior:'smooth'});
 }
 function openMoreMenu() {
-  let sheet = $('sp-more-sheet');
-  if (!sheet) {
-    sheet = document.createElement('div');
-    sheet.id = 'sp-more-sheet';
-    sheet.addEventListener('click', ev => { if (ev.target === sheet) closeMoreMenu(); });
+  let sheet=$('sp-more-sheet');
+  if(!sheet){
+    sheet=document.createElement('div');sheet.id='sp-more-sheet';
+    sheet.addEventListener('click',ev=>{if(ev.target===sheet)closeMoreMenu();});
     document.body.appendChild(sheet);
   }
-  sheet.innerHTML = '<div role="dialog" aria-label="Menu lainnya"><div class="flex justify-between items-center mb-3"><b>Menu lainnya</b><button type="button" onclick="closeMoreMenu()" style="min-width:52px">✕</button></div><div class="sp-more-grid">' +
-    SPV_MORE_ITEMS.map(([m,i,l]) => `<button type="button" data-sp-more="${m}" onclick="spNavigate('${m}')">${i} ${l}</button>`).join('') +
-    '<button type="button" onclick="closeMoreMenu();openShareEmployeeModal()">👤 Bagikan Link Karyawan</button></div></div>';
+  const config=getRoleNavConfig(),active=spViewOverride||currentMode;
+  sheet.innerHTML=`<div class="sp-menu-dialog" role="dialog" aria-modal="true" aria-label="${config.title}"><div class="sp-menu-heading"><div><b>${config.title}</b><small>${config.subtitle}</small></div><button type="button" aria-label="Tutup menu" onclick="closeMoreMenu()">✕</button></div><div class="sp-menu-groups">`+
+    config.groups.map(group=>`<section><div class="sp-menu-group-label">${group.label}</div><div class="sp-more-grid">${group.items.map(item=>navItemButton(item,active,'sp-menu-item')).join('')}</div></section>`).join('')+
+    (userRole==='spv'&&!isAdminRole()?'<button type="button" class="sp-menu-share" onclick="closeMoreMenu();openShareEmployeeModal()">↗ Bagikan Link Karyawan</button>':'')+
+    `</div></div>`;
   sheet.classList.remove('hidden');
+  sheet.querySelector('button:not(:disabled)')?.focus();
 }
-function closeMoreMenu() { $('sp-more-sheet')?.classList.add('hidden'); }
-
+function closeMoreMenu() {$('sp-more-sheet')?.classList.add('hidden');}
 function setupUnifiedPanels() {
   const grid = $('workspace-grid');
   if (!grid) return;
