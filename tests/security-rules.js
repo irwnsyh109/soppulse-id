@@ -125,6 +125,7 @@ assert(!rolloverWorker.includes("getJson(base,EMP_PATH+'/'+id,token,true)"), 'ro
 assert(!html.includes('function selfCheckIn()') && !html.includes('function selfCheckOut()'), 'manual attendance functions must be absent');
 assert(!html.includes('DEFAULT_SHIFTS') && !html.includes('shift-management-p1.js'), 'shift management must remain retired');
 
+assert(!/qr_attendance_v2|attendanceStatus|checkIn|attendancePoints|latePoints|attendanceHistory|checkOut|lateWaivedOn/.test(scoreResetProjector), 'Ledger projector must not contain retired attendance or shift fields');
 assert(scoreResetProjector.includes('function zeroScoreProjectionEmployee(raw,id)'), 'trusted score reset projection must exist');
 assert(scoreResetProjector.includes('completeScoreResetProjection'), 'server projector must own the reset completion marker');
 assert(html.includes('function runZeroScoreResetMigration()'), 'Admin score reset workflow must remain present');
