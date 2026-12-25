@@ -60,6 +60,8 @@ jobs:
           node tests/ledger-transaction-model.test.mjs
           node --check workers/operational-store-model.mjs
           node tests/operational-store-model.test.mjs
+          node --check workers/corrective-action-model.mjs
+          node tests/corrective-action-model.test.mjs
       - name: Check canonical SOPPulse v13 entrypoint
         run: node tests/v13-shell.test.mjs
       - name: Run v13 responsive browser smoke test
