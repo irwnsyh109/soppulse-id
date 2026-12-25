@@ -2144,13 +2144,6 @@ body.sp-has-nav #soppulse-role-nav{display:flex!important}
         <button onclick="copyEmployeeLink()" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">📋</button>
       </div>
     </div>
-    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
-      <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Reset perangkat</p>
-      <div class="flex gap-2">
-        <input id="emp-reset-id" type="text" placeholder="EMP-005" autocapitalize="characters" class="flex-1 min-w-0 px-3 py-2 text-xs rounded-xl border border-slate-300 outline-none font-mono uppercase" />
-        <button onclick="resetEmpDevice()" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shrink-0">Reset</button>
-      </div>
-    </div>
     <div class="flex justify-end pt-2 border-t border-slate-100">
       <button onclick="closeShareEmployeeModal()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">Selesai</button>
     </div>
@@ -3982,7 +3975,6 @@ function renderSelectedEmployee() {
     <button type="button" onclick="auditTab('person')" class="text-[11px] font-bold text-indigo-700 hover:underline">👤 Profil</button>
     <button type="button" onclick="openPointCorrection()" class="text-[11px] font-bold text-emerald-700 hover:underline">✏️ Koreksi poin</button>
     <button type="button" onclick="openRulesEditor()" class="text-[11px] font-bold text-amber-700 hover:underline">⚙️ Aturan poin</button>
-    <button type="button" onclick="resetEmployeePassword('${escapeHtml(e.id)}')" class="text-[11px] font-bold text-indigo-700 hover:underline">🗝 Reset password</button>
     <button type="button" onclick="deleteEmployee('${escapeHtml(e.id)}')" class="text-[11px] font-bold text-rose-600 hover:underline">🗑 Hapus</button>
   </div>`;
   const set = (id, v) => { const el = $(id); if (el) el.checked = !!v; };
@@ -4872,31 +4864,6 @@ async function deleteEmployee(id) {
   renderApp();
   showToast('Penghapusan profil dan penonaktifan membership diterima server. Akun Firebase Authentication tetap ada, akses SOPPulse dinonaktifkan.', 'info');
 }
-function resetEmployeePassword(id) {
-  const box = $('modal-content'); if (!box) return;
-  box.innerHTML = `<div class="flex justify-between items-start gap-2 mb-3">
-    <h3 class="text-lg font-extrabold">🗝 Reset Password — ${escapeHtml(id)}</h3>
-    <button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
-  </div>
-  <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-    Reset password login karyawan belum dapat dilakukan dengan aman dari browser SPV. Akun SOPPulse menggunakan Firebase Authentication, sehingga mengganti hash lokal tidak mengubah password login.
-    <br><br>Reset ini memerlukan backend tepercaya (Firebase Cloud Function/Admin SDK). Fitur reset lokal dinonaktifkan agar tidak memberi kesan password sudah berubah.
-  </div>
-  <div class="flex justify-end mt-3">
-    <button onclick="closeEmployeeModal()" class="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">Mengerti</button>
-  </div>`;
-  $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
-}
-async function applyResetPw(id) {
-  showToast('Reset password Firebase memerlukan backend tepercaya. Tidak ada perubahan password yang dilakukan.', 'warning');
-}
-function resetEmpDevice() {
-  const id = ($('emp-reset-id')?.value || '').trim().toUpperCase();
-  if (!id || !EMP_ID_RE.test(id)) { showToast('ID tidak valid.', 'warning'); return; }
-  ['emp_identity','emp_token_'].forEach(k => localStorage.removeItem(LS + k));
-  showToast('Data sesi lokal browser dibersihkan. Password dan akun Firebase tidak diubah.', 'info');
-}
-
 /* ---------- employee sign-in/up ---------- */
 function showEmpSignup(show) {
   $('emp-gate-form')?.classList.toggle('hidden', show);
@@ -6443,8 +6410,7 @@ Object.assign(window, {
   changeLbPage, changeMonth, changeMonthlyPage,
   exportLeaderboardCsv, exportMonthlyCsv, exportArchivesJson, exportTeamLedgerCsv, exportTeamLedgerHistoryCsv, loadTeamLedgerReports, openExportHub,
   openAuditHub, auditTab, openClaimsList, openPointCorrection, applyPointCorrection,
-  openRulesEditor, saveRules, deleteEmployee, resetEmployeePassword,
-  applyResetPw, resetEmpDevice, showEmpSignup, submitEmployeeId, submitEmployeeSignup,
+  openRulesEditor, saveRules, deleteEmployee, showEmpSignup, submitEmployeeId, submitEmployeeSignup,
   submitSelfRequest, openShareEmployeeModal, closeShareEmployeeModal,
   copyEmployeeLink, copySpvLink,
   printEmpQr, regenerateEmpQr, saveFirebaseConfig,
