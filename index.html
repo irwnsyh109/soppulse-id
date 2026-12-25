@@ -3012,7 +3012,6 @@ const SOP_NAV_WORKSPACES = {
       ]},
       {label:'AKTIVITAS',items:[
         ['employee-requests','✉','Pengajuan','requests'],
-        ['employee-appreciation','★','Apresiasi','performance'],
         ['employee-announcements','▣','Pengumuman','leaderboard'],
         ['employee-profile','◎','Profil','profile']
       ]}
@@ -3047,7 +3046,7 @@ const SOP_NAV_WORKSPACES = {
         ['admin-access','▣','Manajemen Akses','admin-access']
       ]},
       {label:'KONFIGURASI & KONTROL',items:[
-        ['admin-scoring','⚖','Konfigurasi Penilaian','admin-settings'],
+        ['admin-scoring','⚖','Konfigurasi Penilaian','spv'],
         ['admin-analytics','▥','Analytics & Reports','monthly'],
         ['admin-audit-log','≡','Audit Log','history'],
         ['admin-security','🔒','Keamanan','admin-security'],
@@ -3098,6 +3097,13 @@ function spNavigate(id) {
     spViewOverride=id;
     window.SOPPulseHistory?.open();
     buildRoleNav();
+    return;
+  }
+  if(id==='admin-scoring'){
+    window.setMode('spv');
+    spViewOverride=id;
+    buildRoleNav();
+    openRulesEditor();
     return;
   }
   window.setMode(target);
