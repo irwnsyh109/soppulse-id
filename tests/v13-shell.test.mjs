@@ -47,13 +47,15 @@ for(const handler of new Set(inlineHandlers)){
 assert.match(html,/title:'Employee Workspace'/,'employee navigation must identify the Employee Workspace');
 assert.match(html,/title:'Supervisor Workspace'/,'SPV navigation must identify the Supervisor Workspace');
 assert.match(html,/title:'Management Workspace'/,'Admin navigation must identify the Management Workspace');
-for(const label of ['Performa Saya','Riwayat Audit','Learning Center','Apresiasi','Pengumuman','Audit Individu','Audit Area','Perbaikan Area','Corrective Action','Pop-Quiz SOP','Manajemen Tim','Approval & Inbox','Laporan Performa','Executive Dashboard','Manajemen Pengguna','Manajemen Divisi','Manajemen Akses','Konfigurasi Penilaian','SOP Management','Analytics & Reports','Audit Log','Pengaturan Sistem']){
+for(const label of ['Performa Saya','Riwayat Audit','Apresiasi','Pengumuman','Audit Individu','Audit Area','Perbaikan Area','Pop-Quiz SOP','Manajemen Tim','Approval & Inbox','Laporan Performa','Executive Dashboard','Manajemen Pengguna','Manajemen Akses','Konfigurasi Penilaian','Analytics & Reports','Audit Log','Pengaturan Sistem']){
   assert.ok(html.includes(label),'role workspace navigation must include '+label);
 }
 assert.match(html,/function getRoleNavConfig\s*\(/,'role navigation must resolve a role-specific workspace');
 assert.match(html,/function openMoreMenu\s*\(/,'mobile navigation must expose the complete menu in a grouped sheet');
 assert.match(html,/sp-nav-primary/,'mobile navigation must retain a compact primary destination bar');
-assert.match(html,/is-coming-soon/,'unavailable future modules must be visibly disabled instead of routing to unrelated screens');
+assert.doesNotMatch(html,/is-coming-soon|sp-nav-soon|Modul belum tersedia|Learning Center|Corrective Action|Manajemen Divisi|SOP Management/,'navigation must not expose inactive placeholder modules or duplicate non-functional actions');
+assert.match(html,/\['admin-audit-log','≡','Audit Log','history'\]/,'Admin Audit Log must route to the operational history view');
+assert.match(html,/\['admin-analytics','▥','Analytics & Reports','monthly'\]/,'Admin Analytics & Reports must route to the monthly reporting view, not duplicate the executive dashboard');
 
 const authStart=html.indexOf('async function handleAuthState(u, epoch) {');
 const authEnd=html.indexOf('function reverifyAuth()',authStart);
@@ -64,6 +66,9 @@ assert.match(html,/function applyLayoutMode\s*\(/,'existing panel routing must r
 assert.match(html,/const guestModes = \['leaderboard'\]/,'guest mode must be restricted to the read-only demo leaderboard');
 assert.match(html,/const mode = userRole === 'guest' \? 'leaderboard'/,'guest panel rendering must clamp every requested route back to the leaderboard');
 assert.match(html,/function runZeroScoreResetMigration\s*\(/,'admin reset workflow must remain present');
+assert.doesNotMatch(html,/function (?:nowHHMM|isSelectedEmployeeCheckedIn|recallAdminUid|openPointHistory)\s*\(|const (?:toMin|mergeById|hashPw|LS_ARCHIVES|LS_EMP_TOKEN|LS_EMP_HASH|LS_GUEST_LOG|soppulseNavReady|primaryItems|oldFinal)\s*=/,'retired or unreferenced helpers must not return to the active entrypoint');
+assert.doesNotMatch(html,/function sha256\s*\(/,'obsolete client-side password hashing must not be reintroduced');
+assert.doesNotMatch(html,/onclick="openPointHistory\(\)"/,'placeholder point-history button must not be shown without a working destination');
 assert.doesNotMatch(html,/function closeMonth\s*\(/,'manual month close workflow must be removed for real-time reporting');
 const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
 assert.ok(scripts.length>=2,'v13 must retain its inline application scripts');
@@ -267,12 +272,11 @@ assert.match(html,/monthlyBalances/,'team Ledger projection must expose server-o
 assert.match(html,/report-team-leaderboard/,'team report must render a Brand/Team leaderboard');
 assert.doesNotMatch(html,/onclick="removeAreaFinding\('/,'committed Audit Area history must not expose a destructive delete action');
 assert.doesNotMatch(html,/onclick="removeAreaImprovement\('/,'committed Area Improvement history must not expose a destructive delete action');
-assert.match(html,/Catatan Audit Area tersimpan sebagai riwayat Ledger dan tidak dapat dihapus/,'Audit Area history must be immutable in the UI');
-assert.match(html,/Catatan Perbaikan Area tersimpan sebagai riwayat Ledger dan tidak dapat dihapus/,'Area Improvement history must be immutable in the UI');
+assert.doesNotMatch(html,/function removeAreaFinding\s*\(|function removeAreaImprovement\s*\(/,'immutable Ledger rows must not keep dead toast-only delete handlers');
 assert.match(html,/exportTeamMonthlyCsv/,'team report must export monthly Brand/Team totals');
 
 const improvementRetryStart=html.indexOf('async function retryAreaLedger(kind,id)');
-const improvementRetryEnd=html.indexOf('\nasync function removeAreaImprovement',improvementRetryStart);
+const improvementRetryEnd=html.indexOf('\nfunction openClaimsList',improvementRetryStart);
 assert.ok(improvementRetryStart>=0&&improvementRetryEnd>improvementRetryStart,'Area Ledger retry handler must exist');
 const areaRetryCode=html.slice(improvementRetryStart,improvementRetryEnd);
 assert.ok(areaRetryCode.indexOf('const pendingState=JSON.parse(JSON.stringify(e.checks))')<areaRetryCode.indexOf("row.ledgerStatus='committed'"),'retry must snapshot pending state before marking a row committed');
