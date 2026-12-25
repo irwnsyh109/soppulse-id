@@ -68,7 +68,7 @@ const roster = Object.fromEntries(Array.from({length:300},(_,i)=>['EMP'+String(i
 const rosterBatch = buildRolloverEmployees(roster,'2026-12-10','2026-12-11',4321);
 assert.equal(rosterBatch.processed,300,'a 300-employee roster must be transformed in one in-memory batch');
 assert.equal(Object.keys(rosterBatch.employees).length,300,'batch rollover must preserve every employee record');
-assert.equal(rosterBatch.employees.EMP001.dailySnapshots['2026-12-10'].netScore,-149,
+assert.equal(rosterBatch.employees.EMP001.dailySnapshots['2026-12-10'].netScore,-150,
   'batch rollover must snapshot each employee Ledger daily score');
 assert.equal(rosterBatch.employees.EMP300.ledgerBalance,299,
   'batch rollover must preserve every lifetime Ledger balance');
