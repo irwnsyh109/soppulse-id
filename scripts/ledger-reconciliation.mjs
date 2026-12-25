@@ -16,7 +16,6 @@ const dateKey = value => {
 const object = value => value && typeof value === 'object' && !Array.isArray(value) ? value : {};
 const arr = value => Array.isArray(value) ? value : [];
 const num = value => Number.isFinite(Number(value)) ? Number(value) : null;
-const sum = values => values.reduce((a,b)=>a+(Number(b)||0),0);
 const safeId = value => String(value ?? '');
 const round = value => Math.round(value*100)/100;
 
@@ -57,7 +56,6 @@ export function analyze(input) {
     const pointlog = Array.isArray(pointlogRaw)
       ? pointlogRaw.map((v,i)=>[safeId(v?.id || 'legacy_'+i),v])
       : Object.entries(object(pointlogRaw));
-    const pointMap = new Map(pointlog);
     const projectedEvents = Object.values(object(object(projection[employeeId]).events))
       .filter(x=>x && typeof x==='object');
     const localWarnings = [];
