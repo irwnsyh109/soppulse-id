@@ -9,20 +9,21 @@ Status: v13 is the sole application entrypoint on `main`. Continue implementatio
 - Retire old UI, duplicate snapshots, legacy score calculations, and inactive write paths when no active workflow depends on them.
 - Keep role workflows and accepted v13 behavior intact: Admin, SPV, Karyawan, and read-only Pengunjung.
 - Do not add compatibility with the retired score model merely to keep old code alive.
-- Do not delete live Firebase user profiles, memberships, attendance, requests, or other operational records as part of code cleanup. Any data migration/deletion is a separate reviewed operation with backup and explicit approval.
+- Do not delete live Firebase user profiles, memberships, requests, or other operational records as part of code cleanup. Any data migration/deletion is a separate reviewed operation with backup and explicit approval.
+- QR is only a shareable application URL. It does not gate employee signup/login or create attendance records.
 - Do not deploy Workers or Firebase Rules or run destructive data operations as part of a source-only cleanup.
 
 ## Product scope
 
-- SPV: dashboard, QR attendance supervision, Audit Individu, Audit Area, Area Improvement, Pop-Quiz, team management, Inbox, reports, exports, and operational history.
-- Karyawan: QR attendance, profile, score, requests, and attendance history.
-- Admin: users, access management, security, scoring rules, and system settings.
+- SPV: dashboard, Audit Individu, Audit Area, Perbaikan Area, Corrective Action, Pop-Quiz, team management, Inbox, reports, exports, announcements, and operational history.
+- Karyawan: profile, performance, audit history, Learning Center, requests, appreciation, and announcements.
+- Admin: users, access management, security, scoring rules, SOP management, analytics, and system settings.
 - Pengunjung: read-only demo leaderboard.
 - Mobile-first layout with bottom navigation on phones and sidebar navigation on desktop.
 
 ## Active architecture
 
-1. Firebase Authentication resolves identity; RTDB stores profiles, memberships, attendance, requests, and operational read models.
+1. Firebase Authentication resolves identity; RTDB stores profiles, memberships, requests, announcements, notifications, and operational read models.
 2. SPV/Admin privileged writes pass through authenticated server commands and a single active SPV session lease.
 3. The operational event store records accepted mutations and projects allowlisted RTDB paths.
 4. The server-owned Point Ledger is the sole source of truth for new score balances and daily point outcomes.
@@ -41,7 +42,7 @@ Status: v13 is the sole application entrypoint on `main`. Continue implementatio
 ## Acceptance requirements
 
 - Role navigation and access boundaries remain correct.
-- Attendance, audit, quiz, inbox, requests, reports, exports, and session lease flows remain wired.
+- Audit, quiz, inbox, requests, reports, exports, announcements, and session lease flows remain wired.
 - Ledger events are idempotent and server-derived.
 - No obsolete client-side score writer can overwrite Ledger projections.
 - Browser layout passes at 360, 390, 768, and 1280 CSS pixels.
