@@ -1,6 +1,6 @@
 # SOPPulse SPV session and operational-write API design
 
-Status: v13 client login/session integration, authenticated Worker routes, OperationalStore lease fencing, Ledger mutation handlers, and automated tests are present in source. Live Firebase/Cloudflare staging acceptance and production deployment status must be verified separately. This document does not authorize production deployment, Firebase Rules publication, or destructive data migration.
+Status: v13 client login/session integration, authenticated Worker routes, OperationalStore lease fencing, Ledger mutation handlers, and automated tests are present in source. Live production Firebase/Cloudflare integration and deployment status must be verified separately. This document does not authorize production deployment, Firebase Rules publication, or destructive data migration.
 
 ## Goals and non-negotiable compatibility
 
@@ -10,7 +10,7 @@ Status: v13 client login/session integration, authenticated Worker routes, Opera
 - Require a verified Firebase identity for synchronized SPV/Admin operations.
 - Enforce one active SPV session per Firebase UID across devices/tabs.
 - Preserve the net-point model: daily and monthly rankings use positive minus negative points; negative totals remain negative; no 0–500 clamp, per-session averaging, or normalization.
-- Automated tests do not prove live production integration. Do not publish Firebase Rules, deploy production Workers, or run a destructive migration without staging evidence and explicit owner approval.
+- Automated tests do not prove live production integration. Do not publish Firebase Rules, deploy production Workers, or run a destructive migration without a production preflight, secure backup, and explicit owner approval.
 
 ## Current verified state
 
@@ -90,7 +90,7 @@ Initial operation boundaries:
 - Do not reintroduce manual check-in, check-out, shift controls, old +100 attendance rewards, or lateness penalties.
 - All date boundaries must use Asia/Jakarta / WIB and server-authoritative time for privileged operations.
 
-## Required tests before any test deployment
+## Operational readiness checks before production deployment
 
 ### Token and role
 - Valid SPV/Admin token accepted; employee, anonymous, unknown UID, disabled user, revoked token, wrong project, expired token, malformed token rejected.
@@ -115,12 +115,11 @@ Initial operation boundaries:
 - Offline retry cannot duplicate Individual Audit or Pop Quiz Ledger events.
 
 ### Rollout gates
-1. Unit tests and Firebase Emulator tests pass.
-2. Dedicated Firebase test project and dedicated test Worker only.
-3. Manual two-device test and WIB midnight rollover test pass.
-4. Review Firebase Rules diff and least-privilege service-account permissions.
-5. Owner explicitly approves each test deployment and later production deployment.
-6. Keep PR draft and do not merge to `main` until explicit approval.
+1. Automated unit, route, security-structure, and browser checks pass.
+2. Verify production Firebase project ID, RTDB host, Cloudflare account, Worker names, bindings, and allowlists before dispatch.
+3. Export a secure production RTDB backup before any destructive migration; ordinary Worker deployment must not run that migration.
+4. Review Firebase Rules separately; Worker deployment does not publish Rules.
+5. Owner explicitly approves production deployment and each destructive data operation.
 
 ## Immediate next implementation sequence
 
@@ -128,5 +127,5 @@ Initial operation boundaries:
 2. Completed on beta branch: introduce shared `OperationalStore` Durable Object and route all authenticated SPV session operations through its single named instance; CI tests verify per-UID lease isolation and cross-request serialization.
 3. Completed: add authenticated session endpoints to the separate Worker module; the auth-check endpoint remains read-only.
 4. Completed in v13 source: the client uses the shared Firebase email/password dialog, Worker role verification, UID authorization, and Session Lease acquisition. The SPV PIN flow and embedded PIN verifier have been removed.
-5. Completed in source/tests: server-authoritative Ledger handlers, idempotency, and outbox are implemented inside the shared `OperationalStore`. Live staging integration, reconciliation, and real-account acceptance remain deployment gates.
+5. Completed in source/tests: server-authoritative Ledger handlers, idempotency, and outbox are implemented inside the shared `OperationalStore`. Live production integration, reconciliation, and real-account acceptance remain separate deployment gates.
 6. Audit remaining direct Firebase write paths individually; do not claim they are fenced by the Session Lease unless the write itself is validated at commit time. Run the full CI suite and review the complete diff before deployment approval.
