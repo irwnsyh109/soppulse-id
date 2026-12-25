@@ -69,6 +69,7 @@ assert.match(html,/function runZeroScoreResetMigration\s*\(/,'admin reset workfl
 assert.doesNotMatch(html,/function (?:nowHHMM|isSelectedEmployeeCheckedIn|recallAdminUid|openPointHistory)\s*\(|const (?:toMin|mergeById|hashPw|LS_ARCHIVES|LS_EMP_TOKEN|LS_EMP_HASH|LS_GUEST_LOG|soppulseNavReady|primaryItems|oldFinal)\s*=/,'retired or unreferenced helpers must not return to the active entrypoint');
 assert.doesNotMatch(html,/function sha256\s*\(/,'obsolete client-side password hashing must not be reintroduced');
 assert.doesNotMatch(html,/onclick="openPointHistory\(\)"/,'placeholder point-history button must not be shown without a working destination');
+assert.doesNotMatch(html,/emp-reset-id|resetEmpDevice|resetEmployeePassword|applyResetPw|Reset password login karyawan belum dapat dilakukan/,'unavailable password/device reset controls must not remain in the interface');
 assert.doesNotMatch(html,/function closeMonth\s*\(/,'manual month close workflow must be removed for real-time reporting');
 const scripts=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1]).filter(s=>s.trim());
 assert.ok(scripts.length>=2,'v13 must retain its inline application scripts');
