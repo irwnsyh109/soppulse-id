@@ -117,8 +117,11 @@ assert(rolloverWorker.includes("source:'daily_ledger_v3'"), 'server rollover mus
 assert(rolloverWorker.includes('calculateNetScore(emp,priorDate)'), 'rollover must snapshot the Ledger balance for the exact WIB date');
 assert(!/soppulse_attendance_v11|attendanceRead|validAttendance|attendanceDays|checkIn|attendanceStatus/.test(rolloverWorker), 'daily rollover must not read or store attendance data');
 assert(rolloverWorker.includes("const WIB_TZ = 'Asia/Jakarta'"), 'operational date must use WIB');
-assert(rolloverWorker.includes("getJson(base,EMP_PATH+'/'+id,token,true)"), 'employee rollover must use ETag reads');
-assert(rolloverWorker.includes("putJson(base,EMP_PATH+'/'+id,token,next,current.etag"), 'employee rollover writes must use ETag compare-and-set');
+assert(rolloverWorker.includes("getJson(base,EMP_PATH,token,true)"), 'employee collection rollover must read with an ETag');
+assert(rolloverWorker.includes("putJson(base,EMP_PATH,token,batch.employees,employeesRead.etag"), 'employee collection rollover must use conditional ETag compare-and-set');
+assert(rolloverWorker.includes('for(let attempt=0;attempt<5;attempt++)'), 'collection ETag conflicts must trigger bounded rebuild retries');
+assert(rolloverWorker.includes('buildRolloverEmployees(employeesRead.value || {},priorDate,today,now)'), 'roster must be rebuilt from the latest collection snapshot');
+assert(!rolloverWorker.includes("getJson(base,EMP_PATH+'/'+id,token,true)"), 'rollover must avoid one external read per employee');
 assert(!html.includes('function selfCheckIn()') && !html.includes('function selfCheckOut()'), 'manual attendance functions must be absent');
 assert(!html.includes('DEFAULT_SHIFTS') && !html.includes('shift-management-p1.js'), 'shift management must remain retired');
 
