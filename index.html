@@ -1627,8 +1627,6 @@ body.sp-has-nav #soppulse-role-nav{display:flex!important}
 #soppulse-role-nav button.sp-nav-item[aria-current="page"]{background:#29496e;color:#fff;border-color:rgba(255,255,255,.1);box-shadow:inset 3px 0 #a8c8e3}
 #soppulse-role-nav .sp-nav-icon{width:20px;flex:0 0 20px;font-size:16px;text-align:center}
 .sp-nav-label{min-width:0;flex:1;line-height:1.25}
-#soppulse-role-nav .sp-nav-soon{padding:3px 5px;border-radius:6px;background:rgba(255,255,255,.09);color:#aebfd2;font-size:8px;font-weight:700}
-#soppulse-role-nav button.is-coming-soon{opacity:.68;cursor:not-allowed}
 #soppulse-role-nav button.sp-nav-more{display:none}
 #sp-more-sheet{z-index:160!important;align-items:flex-end!important;justify-content:center;background:rgba(12,25,43,.58)!important;backdrop-filter:blur(5px)}
 #sp-more-sheet>.sp-menu-dialog{width:min(100%,620px);max-height:min(82dvh,760px);overflow-y:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border:1px solid #dce5ef;border-radius:22px 22px 0 0;background:#f7f9fc;box-shadow:0 -16px 48px rgba(15,35,64,.2)}
@@ -1642,7 +1640,6 @@ body.sp-has-nav #soppulse-role-nav{display:flex!important}
 #sp-more-sheet button.sp-menu-item{display:flex;align-items:center;justify-content:flex-start;gap:9px;min-width:0;min-height:52px;padding:10px;border:1px solid #e0e7ef;border-radius:13px;background:#fff;color:#203650;font-size:11px;font-weight:700;text-align:left}
 #sp-more-sheet button.sp-menu-item[aria-current="page"]{border-color:#9fb5cc;background:#edf3f9;color:#163b60}
 #sp-more-sheet button.sp-menu-item .sp-nav-icon{width:20px;flex:0 0 20px;text-align:center}
-#sp-more-sheet button.sp-menu-item .sp-nav-soon{padding:3px 5px;border-radius:6px;background:#f1f4f8;color:#718096;font-size:8px}
 #sp-more-sheet button.sp-menu-item:disabled{opacity:.62}
 .sp-menu-share{width:100%;min-height:48px;margin-top:14px;border:1px dashed #9aadc2;border-radius:12px;background:#edf3f9;color:#1d456c;font-size:12px;font-weight:800}
 @media(max-width:767px){
@@ -2172,20 +2169,16 @@ const LS = 'soppulse_v11_';
 const LS_META = LS + 'meta';
 const LS_EMP = id => LS + 'emp_' + id;
 const LS_LOGS = day => LS + 'logs_' + day;
-const LS_ARCHIVES = day => LS + 'arch_' + day;
 const LS_MONTH = mon => LS + 'month_' + mon;
 const LS_REQUESTS = day => LS + 'req_' + day;
 const LS_APPEALS = day => LS + 'appeal_' + day;
 const LS_SPV_AUTH = LS + 'spv_authed';
 const LS_ADMIN_AUTH = LS + 'admin_direct_authed';
-const LS_EMP_TOKEN = LS + 'emp_token_';
 const LS_EMP_IDENTITY = LS + 'emp_identity';
 const LS_FB_CONFIG = LS + 'fb_config';
 const DEFAULT_SPV_AUTH_API_URL = 'https://soppulse-spv-auth.soppulse.workers.dev';
 const LS_ADMIN_UID = LS + 'admin_uid_verified'; // hanya UID (bukan kredensial) untuk menjaga status admin saat offline
-const LS_EMP_HASH = id => LS + 'hash_' + id;
 const LS_EMP_IDS = LS + 'employee_ids';
-const LS_GUEST_LOG = LS + 'guest_log_';
 try { localStorage.removeItem(LS + 'pin_attempts'); localStorage.removeItem(LS + 'pin_lock'); localStorage.removeItem(LS + 'spv_pin_hash'); } catch(_) {}
 
 /* ---------- Firebase paths ---------- */
@@ -2330,23 +2323,11 @@ const WIB_TZ = 'Asia/Jakarta';
 let firebaseServerOffset = 0;
 const wibParts = (date = new Date(Date.now() + firebaseServerOffset)) => Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone:WIB_TZ, year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23' }).formatToParts(date).filter(p => p.type !== 'literal').map(p => [p.type,p.value]));
 const nowTime = () => { const p=wibParts(); return p.hour+':'+p.minute+':'+p.second; };
-const nowHHMM = () => { const p=wibParts(); return p.hour+':'+p.minute; };
 const todayKey = () => { const p=wibParts(); return p.year+'-'+p.month+'-'+p.day; };
 const thisMonth = () => todayKey().slice(0,7);
 const escapeHtml = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeNumber = (v, f=0) => Number.isFinite(Number(v)) ? Number(v) : f;
-const toMin = t => { const m=/^(\d{1,2}):(\d{2})$/.exec(String(t||'')); if(!m) return null; const h=Number(m[1]), mi=Number(m[2]); return (h>23||mi>59)?null:h*60+mi; };
 const uid = p => (p||'ID')+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
-
-async function sha256(text) {
-  if (window.crypto?.subtle) {
-    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
-  }
-  let h = 0; for (let i = 0; i < text.length; i++) { h = ((h<<5)-h) + text.charCodeAt(i); h |= 0; }
-  return 'fb' + Math.abs(h).toString(16);
-}
-const hashPw = (id, pw) => sha256('soppulse:' + id + ':' + pw);
 
 function lsGet(key, fallback) {
   try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch(_) { return fallback; }
@@ -2400,7 +2381,6 @@ let fbEpoch = 0, authSeq = 0, listenSig = '', probeSeq = 0, fbAnnounce = false;
 let spvLease = null, spvLeaseTimer = null, spvLeaseBusy = false, spvLeaseEnding = false;
 const SPV_LEASE_HEARTBEAT_MS = 60 * 1000;
 const sync = { pending: 0, lastOk: 0, lastErr: '' };
-const compare = { localOnly: 0, localAhead: 0 };
 let pointMeta = null, pointBusy = false, pointTx = null;
 let individualAuditDraft = null, individualAuditDraftReasons = {}, individualAuditDraftEmpId = null;
 let individualAuditDraftDirty = false, individualAuditSaving = false;
@@ -2409,7 +2389,6 @@ const emailFor = id => String(id).toLowerCase().replace(/[^a-z0-9]/g, '') + '@' 
 const isEmpUser = u => !!u && String(u.email || '').endsWith('@' + EMP_EMAIL_DOMAIN);
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('Timeout ' + ms / 1000 + ' detik')), ms))]);
 const toArr = v => v == null ? [] : (Array.isArray(v) ? v : Object.values(v)).filter(x => x && typeof x === 'object');
-const mergeById = (srv, loc) => { const m = new Map(); (loc || []).forEach(x => x && x.id && m.set(x.id, x)); (srv || []).forEach(x => x && x.id && m.set(x.id, x)); return [...m.values()].sort((a, b) => safeNumber(b.ts, 0) - safeNumber(a.ts, 0)); };
 const FB_ERR = {
   'auth/email-already-in-use': 'ID sudah terdaftar.', 'auth/invalid-email': 'Format ID/email tidak valid.',
   'auth/weak-password': 'Password terlalu lemah (minimal 6 karakter).', 'auth/network-request-failed': 'Koneksi internet bermasalah.',
@@ -2475,9 +2454,6 @@ function canPush(silent = false) {
   return false;
 }
 
-// Hak input penilaian hanya aktif setelah role SPV dibuka, role Worker terverifikasi,
-// registry Firebase sesuai, dan Session Lease server aktif.
-function isSelectedEmployeeCheckedIn() { return !!getSelectedEmployee(); }
 function canEditAuditInputs() { return userRole === 'spv' && isSpvUnlocked && canPush(true) && !!getSelectedEmployee(); }
 function applyAuditInputAccess() {
   const allowed = canEditAuditInputs();
@@ -3013,7 +2989,6 @@ function applyLayoutMode() {
 
 
 /* ---------- SOPPulse V13 role navigation ---------- */
-let soppulseNavReady = false;
 function setupAdminSettingsPanel() {
   if ($('panel-admin-settings')) return;
   const input = $('fb-api-key');
@@ -3038,16 +3013,15 @@ const SOP_NAV_WORKSPACES = {
     title:'Employee Workspace', subtitle:'Ruang kerja karyawan',
     groups:[
       {label:'WORKSPACE',items:[
-        ['employee-home','⌂','Beranda','leaderboard',true],
-        ['employee-performance','↗','Performa Saya','performance',true],
-        ['employee-history','▤','Riwayat Audit','history',true],
-        ['employee-learning','▱','Learning Center','',false]
+        ['employee-home','⌂','Beranda','leaderboard'],
+        ['employee-performance','↗','Performa Saya','performance'],
+        ['employee-history','▤','Riwayat Audit','history'],
       ]},
       {label:'AKTIVITAS',items:[
-        ['employee-requests','✉','Pengajuan','requests',true],
-        ['employee-appreciation','★','Apresiasi','performance',true],
-        ['employee-announcements','▣','Pengumuman','leaderboard',true],
-        ['employee-profile','◎','Profil','profile',true]
+        ['employee-requests','✉','Pengajuan','requests'],
+        ['employee-appreciation','★','Apresiasi','performance'],
+        ['employee-announcements','▣','Pengumuman','leaderboard'],
+        ['employee-profile','◎','Profil','profile']
       ]}
     ],
     primary:['employee-home','employee-performance','employee-requests','employee-profile']
@@ -3056,18 +3030,17 @@ const SOP_NAV_WORKSPACES = {
     title:'Supervisor Workspace', subtitle:'Kontrol operasional & tim',
     groups:[
       {label:'OPERASIONAL',items:[
-        ['spv-dashboard','⌂','Dashboard','leaderboard',true],
-        ['spv-individual-audit','✓','Audit Individu','spv',true],
-        ['spv-area-audit','▦','Audit Area','spv',true],
-        ['spv-area-improvement','↗','Perbaikan Area','spv',true],
-        ['spv-corrective','⚑','Corrective Action','spv',true],
-        ['spv-quiz','?','Pop-Quiz SOP','spv',true]
+        ['spv-dashboard','⌂','Dashboard','leaderboard'],
+        ['spv-individual-audit','✓','Audit Individu','spv'],
+        ['spv-area-audit','▦','Audit Area','spv'],
+        ['spv-area-improvement','↗','Perbaikan Area','spv'],
+        ['spv-quiz','?','Pop-Quiz SOP','spv']
       ]},
       {label:'MANAJEMEN',items:[
-        ['spv-team','♙','Manajemen Tim','roster',true],
-        ['spv-inbox','▣','Approval & Inbox','inbox',true],
-        ['spv-reports','▥','Laporan Performa','analytics',true],
-        ['spv-announcements','▤','Pengumuman','spv',true]
+        ['spv-team','♙','Manajemen Tim','roster'],
+        ['spv-inbox','▣','Approval & Inbox','inbox'],
+        ['spv-reports','▥','Laporan Performa','analytics'],
+        ['spv-announcements','▤','Pengumuman','spv']
       ]}
     ],
     primary:['spv-dashboard','spv-individual-audit','spv-team','spv-inbox']
@@ -3076,18 +3049,16 @@ const SOP_NAV_WORKSPACES = {
     title:'Management Workspace', subtitle:'Administrasi & tata kelola',
     groups:[
       {label:'MANAJEMEN',items:[
-        ['admin-executive','⌂','Executive Dashboard','admin-dashboard',true],
-        ['admin-users','♙','Manajemen Pengguna','admin-users',true],
-        ['admin-divisions','▦','Manajemen Divisi','',false],
-        ['admin-access','▣','Manajemen Akses','admin-access',true]
+        ['admin-executive','⌂','Executive Dashboard','admin-dashboard'],
+        ['admin-users','♙','Manajemen Pengguna','admin-users'],
+        ['admin-access','▣','Manajemen Akses','admin-access']
       ]},
       {label:'KONFIGURASI & KONTROL',items:[
-        ['admin-scoring','⚖','Konfigurasi Penilaian','admin-settings',true],
-        ['admin-sop','▤','SOP Management','',false],
-        ['admin-analytics','▥','Analytics & Reports','admin-dashboard',true],
-        ['admin-audit-log','≡','Audit Log','admin-dashboard',true],
-        ['admin-security','🔒','Keamanan','admin-security',true],
-        ['admin-settings','⚙','Pengaturan Sistem','admin-settings',true]
+        ['admin-scoring','⚖','Konfigurasi Penilaian','admin-settings'],
+        ['admin-analytics','▥','Analytics & Reports','monthly'],
+        ['admin-audit-log','≡','Audit Log','history'],
+        ['admin-security','🔒','Keamanan','admin-security'],
+        ['admin-settings','⚙','Pengaturan Sistem','admin-settings']
       ]}
     ],
     primary:['admin-executive','admin-users','admin-access','admin-analytics']
@@ -3100,9 +3071,8 @@ function getRoleNavConfig() {
   return SOP_NAV_WORKSPACES[isEmployee?'employee':isAdmin?'admin':'spv'];
 }
 function navItemButton(item,active,extraClass='') {
-  const [id,icon,label,target,available]=item;
-  const disabled=!available;
-  return `<button type="button" class="sp-nav-item ${extraClass} ${disabled?'is-coming-soon':''}" data-sp-nav="${id}" aria-current="${active===id?'page':'false'}" ${disabled?'disabled aria-disabled="true" title="Modul belum tersedia"':`onclick="spNavigate('${id}')"`}><span class="sp-nav-icon" aria-hidden="true">${icon}</span><span class="sp-nav-label">${label}</span>${disabled?'<span class="sp-nav-soon">Segera</span>':''}</button>`;
+  const [id,icon,label]=item;
+  return `<button type="button" class="sp-nav-item ${extraClass}" data-sp-nav="${id}" aria-current="${active===id?'page':'false'}" onclick="spNavigate('${id}')"><span class="sp-nav-icon" aria-hidden="true">${icon}</span><span class="sp-nav-label">${label}</span></button>`;
 }
 function buildRoleNav() {
   let nav=$('soppulse-role-nav');
@@ -3117,7 +3087,6 @@ function buildRoleNav() {
   if(!isAdmin&&String(spViewOverride).startsWith('admin-')){spViewOverride='';currentMode='leaderboard';}
   const config=getRoleNavConfig();
   const active=spViewOverride||currentMode;
-  const primaryItems=config.groups.flatMap(g=>g.items).filter(i=>config.primary.includes(i[0]));
   const html=`<div class="sp-nav-brand"><span class="sp-nav-mark">SP</span><span><b>SOPPulse</b><small>${config.title}</small></span></div><div class="sp-nav-groups">`+
     config.groups.map(group=>`<section class="sp-nav-group"><div class="sp-nav-group-label">${group.label}</div>${group.items.map(item=>navItemButton(item,active,config.primary.includes(item[0])?'sp-nav-primary':'sp-nav-secondary')).join('')}</section>`).join('')+
     `</div><button type="button" class="sp-nav-more" aria-expanded="false" onclick="openMoreMenu()"><span class="sp-nav-icon" aria-hidden="true">☰</span><span class="sp-nav-label">Semua Menu</span></button>`;
@@ -3131,8 +3100,7 @@ function spNavigate(id) {
   const item=getNavItem(id);
   if(!item)return;
   closeMoreMenu();
-  const [, , label,target,available]=item;
-  if(!available){showToast(label+' belum tersedia pada versi ini.','info');return;}
+  const [, , ,target]=item;
   if(target==='history'){
     spViewOverride=id;
     window.SOPPulseHistory?.open();
@@ -4013,7 +3981,6 @@ function renderSelectedEmployee() {
   <div class="mt-2 pt-2 border-t border-indigo-200 flex flex-wrap justify-end gap-2">
     <button type="button" onclick="auditTab('person')" class="text-[11px] font-bold text-indigo-700 hover:underline">👤 Profil</button>
     <button type="button" onclick="openPointCorrection()" class="text-[11px] font-bold text-emerald-700 hover:underline">✏️ Koreksi poin</button>
-    <button type="button" onclick="openPointHistory()" class="text-[11px] font-bold text-slate-700 hover:underline">📜 Riwayat poin</button>
     <button type="button" onclick="openRulesEditor()" class="text-[11px] font-bold text-amber-700 hover:underline">⚙️ Aturan poin</button>
     <button type="button" onclick="resetEmployeePassword('${escapeHtml(e.id)}')" class="text-[11px] font-bold text-indigo-700 hover:underline">🗝 Reset password</button>
     <button type="button" onclick="deleteEmployee('${escapeHtml(e.id)}')" class="text-[11px] font-bold text-rose-600 hover:underline">🗑 Hapus</button>
@@ -4744,7 +4711,6 @@ async function saveIndividualAuditDraft(){
     if(!reason){showToast('Isi alasan untuk aspek '+labels[k]+'.','warning');$('individual-reason-'+k)?.focus();return;}
   }
   const before=JSON.parse(JSON.stringify(e));
-  const oldFinal=Number(e.finalScore);
   e.checks=defaultChecks(e.checks);
   const values={}, reasons={};
   changes.forEach(k=>{
@@ -4795,8 +4761,6 @@ async function retryPendingIndividualAuditLedger(eventId){
 function renderAreaImprovements(emp=getSelectedEmployee()){const root=$('area-improvements');if(!root||!emp)return;const rows=defaultChecks(emp.checks).areaImprovements,canEdit=canEditAuditInputs();root.innerHTML=rows.length?rows.slice().reverse().map(x=>{const pending=x.ledgerStatus==='pending';return `<article class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 p-3 rounded-xl bg-white border border-slate-200 text-[11px]"><div class="min-w-0"><b class="block break-words text-slate-800">${escapeHtml(x.division)} • ${escapeHtml(x.brand)}</b><p class="mt-1 text-[10px] text-slate-500">${x.attributionScope==='brand'?'Brand/Tim':'Individu'} • ${escapeHtml(x.note||'Perbaikan selesai')}</p></div><b class="text-emerald-700 text-sm tabular-nums">+${Number(x.ledgerDelta??5)}</b><span class="text-[10px] ${pending?'text-amber-700':'text-emerald-700'} font-semibold">${pending?'Ledger menunggu':'Ledger tersimpan'}</span>${canEdit&&pending?`<button type="button" onclick="retryAreaLedger('area_improvement','${escapeHtml(x.id)}')" class="justify-self-end min-h-10 rounded-lg bg-amber-50 px-3 font-bold text-amber-800">Coba ulang</button>`:''}</article>`}).join(''):'<p class="text-[10px] text-slate-400">Belum ada perbaikan tercatat.</p>';}
 async function addAreaImprovement(){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;const division=($('improve-division')?.value||'').trim(),brand=($('improve-brand')?.value||'').trim(),note=($('improve-note')?.value||'').trim(),attributionScope=$('improve-attribution')?.value||'individual';if(!division||!brand){showToast('Isi divisi dan brand.','warning');return;}const previousChecks=JSON.parse(JSON.stringify(e.checks||{})),row={id:uid('FIX'),division,brand,note,attributionScope,ledgerStatus:'pending',ledgerDelta:null,ts:Date.now()};e.checks=defaultChecks(e.checks);e.checks.areaImprovements.push(row);try{await commitEmployeeAuditState(e,previousChecks);}catch(error){renderApp();showToast('Perbaikan gagal disimpan: '+fbErr(error),'warning');return;}try{const scoreDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(row.ts));const pendingState=JSON.parse(JSON.stringify(e.checks));const result=await commitSpvLedgerEvent({eventId:row.id,employeeId:String(e.id),type:'area_improvement',scoreDate,division,brand,attributionScope});row.ledgerStatus='committed';row.ledgerDelta=Number(result.event?.delta)||0;await commitEmployeeAuditState(e,pendingState);showToast('Perbaikan tersimpan; reward masuk ke '+(attributionScope==='brand'?'saldo Brand/Tim.':'saldo Individu.'),'success');}catch(error){row.ledgerStatus='pending';showToast('Perbaikan tersimpan, tetapi Ledger pending. Gunakan Coba ulang: '+fbErr(error),'warning');}addLog('AREA_IMPROVEMENT',e.id,division+' / '+brand+' • '+(attributionScope==='brand'?'Brand/Tim':'Individu'));renderApp();}
 async function retryAreaLedger(kind,id){if(!canEditAuditInputs()||!canPush())return;const e=getSelectedEmployee();if(!e)return;e.checks=defaultChecks(e.checks);const rows=kind==='audit_area'?e.checks.areaFindings:e.checks.areaImprovements,row=rows.find(item=>String(item.id)===String(id));if(!row||row.ledgerStatus==='committed')return;const pendingState=JSON.parse(JSON.stringify(e.checks));try{const scoreDate=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Number(row.ts)||Date.now()));const result=await commitSpvLedgerEvent({eventId:row.id,employeeId:String(e.id),type:kind,scoreDate,division:row.division,brand:row.brand,severity:row.severity,attributionScope:row.attributionScope||'individual'});row.ledgerStatus='committed';row.ledgerDelta=Number(result.event?.delta)||0;await commitEmployeeAuditState(e,pendingState);renderApp();showToast('Transaksi Area berhasil direkonsiliasi ke Ledger.','success');}catch(error){e.checks=pendingState;lsSet(LS_EMP(e.id),e);renderApp();showToast('Rekonsiliasi belum selesai. Status dikembalikan ke pending; coba ulang aman: '+fbErr(error),'warning');}}
-async function removeAreaImprovement(){showToast('Catatan Perbaikan Area tersimpan sebagai riwayat Ledger dan tidak dapat dihapus.','warning');}
-function removeAreaFinding(){showToast('Catatan Audit Area tersimpan sebagai riwayat Ledger dan tidak dapat dihapus.','warning');}
 function openClaimsList() {
   const box = $('modal-content');
   if (!box) return;
@@ -4852,16 +4816,6 @@ async function applyPointCorrection() {
   } catch (error) {
     showToast('Koreksi poin gagal disimpan: ' + error.message, 'error');
   }
-}
-function openPointHistory() {
-  const e = getSelectedEmployee(); if (!e) return;
-  const box = $('modal-content'); if (!box) return;
-  box.innerHTML = `<div class="flex justify-between items-start gap-2 mb-3">
-    <h3 class="text-lg font-extrabold">📜 Riwayat Poin — ${escapeHtml(e.name)}</h3>
-    <button onclick="closeEmployeeModal()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-bold">✕</button>
-  </div>
-  <p class="text-xs text-slate-500">Riwayat poin lengkap tersedia jika Firebase terhubung & admin login.</p>`;
-  $('employee-modal')?.classList.remove('hidden'); $('employee-modal')?.classList.add('flex');
 }
 function openRulesEditor() {
   const R = getRules();
@@ -5498,7 +5452,6 @@ function updateFbBadge() {
 }
 const anonPending = () => !!firebaseAuth && !firebaseAuth.currentUser && !anonBlocked; // menunggu login anonim, jangan tandai 'ditolak' dulu
 const rememberAdminUid = uid => { try { localStorage.setItem(LS_ADMIN_UID, uid); } catch(_) {} };
-const recallAdminUid = () => { try { return localStorage.getItem(LS_ADMIN_UID) || ''; } catch(_) { return ''; } };
 const forgetAdminUid = () => { try { localStorage.removeItem(LS_ADMIN_UID); } catch(_) {} };
 
 function teardownFirebaseSession() {
@@ -6484,13 +6437,13 @@ Object.assign(window, {
   renderLeaderboard, renderMonthly, renderRoster, renderSignupQueue, onLbFilter, onMonthlyFilter,
   openEmployeeTabDemo, showRoleLanding, requestSpvLogin, closeLoginModal, doLogin,
   openLoginModal, closeLoginModal, doLogin, openConfirm, closeConfirm,
-  copyText, showToast, adjustDirtyCount, addAreaFinding,retryAreaLedger, removeAreaFinding, addAreaImprovement, removeAreaImprovement, openIndividualAudit, adjustQuizPassCount,
+  copyText, showToast, adjustDirtyCount, addAreaFinding,retryAreaLedger, addAreaImprovement, openIndividualAudit, adjustQuizPassCount,
   adjustQuizFailCount, updateQuizQuestion, retryPendingPopQuizLedger, retryPendingIndividualAuditLedger, approveAppeal,
   approveSignup, approveAllSignups, openEmployeeModal, closeEmployeeModal,
   changeLbPage, changeMonth, changeMonthlyPage,
   exportLeaderboardCsv, exportMonthlyCsv, exportArchivesJson, exportTeamLedgerCsv, exportTeamLedgerHistoryCsv, loadTeamLedgerReports, openExportHub,
   openAuditHub, auditTab, openClaimsList, openPointCorrection, applyPointCorrection,
-  openPointHistory, openRulesEditor, saveRules, deleteEmployee, resetEmployeePassword,
+  openRulesEditor, saveRules, deleteEmployee, resetEmployeePassword,
   applyResetPw, resetEmpDevice, showEmpSignup, submitEmployeeId, submitEmployeeSignup,
   submitSelfRequest, openShareEmployeeModal, closeShareEmployeeModal,
   copyEmployeeLink, copySpvLink,
