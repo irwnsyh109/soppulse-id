@@ -165,7 +165,7 @@ assert.match(html,/admin-access-signup-host[\s\S]*appendChild\(legacy\)/,'existi
 assert.match(html,/onclick="openEmployeeModal\('/,'employee directory rows must open the existing employee detail view');
 assert.equal((html.match(/id="signup-list"/g)||[]).length,1,'employee signup list must not be duplicated in DOM source');
 assert.match(html,/userRole === 'spv' && isSpvUnlocked && isAdminRole\(\)/,'Admin menu must require the explicit verified Admin role');
-assert.match(html,/\['admin-executive','⌂','Executive Dashboard'\][\s\S]*?\['admin-security','🔒','Keamanan'\]/,'Admin navigation must expose Executive Dashboard, Manajemen Pengguna, Manajemen Akses, Pengaturan Sistem, and Keamanan');
+assert.ok(html.includes("['admin-executive','⌂','Executive Dashboard','admin-dashboard',true]") && html.includes("['admin-security','🔒','Keamanan','admin-security',true]"),'Admin navigation must expose Executive Dashboard and Keamanan');
 assert.match(html,/function setupAdminSecurityPanel\s*\(/,'Admin security status panel must be created');
 assert.match(html,/\['admin-users','♙','Pengguna'\]/,'Admin navigation must expose a dedicated employee directory');
 assert.match(html,/function setupAdminUsersPanel\s*\(/,'Admin employee directory panel must be created');
