@@ -59,6 +59,7 @@ assert.match(html,/if\(id==='admin-scoring'\)\{[\s\S]*?openRulesEditor\(\);/,'Ad
 assert.doesNotMatch(html,/\['employee-appreciation'/,'employee navigation must not show an appreciation shortcut without a working destination');
 assert.match(html,/\['admin-analytics','▥','Analytics & Reports','monthly'\]/,'Admin Analytics & Reports must route to the monthly reporting view, not duplicate the executive dashboard');
 assert.match(html,/\['spv-announcements','▤','Pengumuman','leaderboard'\]/,'SPV announcements must open the announcement board instead of returning to the audit panel');
+assert.match(html,/'employee-announcements':'announcement-board'/,'Employee announcements must open the announcement board, not duplicate the home shortcut');
 for(const id of ['spv-audit-individual','spv-audit-area','spv-area-improvement','spv-pop-quiz']) assert.ok(html.includes('id="'+id+'"'),'SPV workspace section must have a navigation anchor: '+id);
 assert.match(html,/const scrollTargets=\{[\s\S]*?'spv-individual-audit':'spv-audit-individual'[\s\S]*?'spv-area-audit':'spv-audit-area'[\s\S]*?'spv-area-improvement':'spv-area-improvement'[\s\S]*?'spv-quiz':'spv-pop-quiz'[\s\S]*?'spv-announcements':'announcement-board'/,'SPV navigation shortcuts must land on the matching workspace section');
 
