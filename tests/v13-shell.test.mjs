@@ -167,7 +167,7 @@ assert.equal((html.match(/id="signup-list"/g)||[]).length,1,'employee signup lis
 assert.match(html,/userRole === 'spv' && isSpvUnlocked && isAdminRole\(\)/,'Admin menu must require the explicit verified Admin role');
 assert.ok(html.includes("['admin-executive','⌂','Executive Dashboard','admin-dashboard',true]") && html.includes("['admin-security','🔒','Keamanan','admin-security',true]"),'Admin navigation must expose Executive Dashboard and Keamanan');
 assert.match(html,/function setupAdminSecurityPanel\s*\(/,'Admin security status panel must be created');
-assert.match(html,/\['admin-users','♙','Pengguna'\]/,'Admin navigation must expose a dedicated employee directory');
+assert.ok(html.includes("['admin-users','♙','Manajemen Pengguna','admin-users',true]"),'Admin navigation must expose a dedicated employee directory');
 assert.match(html,/function setupAdminUsersPanel\s*\(/,'Admin employee directory panel must be created');
 assert.match(html,/function renderAdminUsersPanel\s*\(/,'Admin employee directory must render current employee data');
 assert.match(html,/admin-users-search[\s\S]*renderAdminUsersPanel/,'Admin employee directory must support live search');
