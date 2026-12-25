@@ -41,7 +41,7 @@ Publishing Rules is separate from deploying Workers. It does not delete legacy a
 
 ## Deployment gate
 
-After the environment variables/secrets have been added and independently checked against the production Firebase project, open GitHub Actions → **Deploy SOPPulse production Workers** → Run workflow on `main`. The required confirmation is exactly `DEPLOY SOPPULSE PRODUCTION`. This deploys SPV Auth, Ledger Projector, and the daily rollover Worker. It does not execute the zero-score reset or publish Firebase Rules.
+After the environment variables/secrets have been added and independently checked against the production Firebase project, confirm the production backup and exact Worker targets, then open GitHub Actions → **Deploy SOPPulse production Workers** → Run workflow on `main`. The required confirmation is exactly `DEPLOY SOPPULSE PRODUCTION`. This deploys SPV Auth, Ledger Projector, and the daily rollover Worker. It does not execute the zero-score reset or publish Firebase Rules.
  
 ## Before the zero-score migration
 
@@ -49,7 +49,7 @@ Do not click the Admin reset yet. First:
 1. Export a read-only backup of the production RTDB and retain it securely outside the repository.
 2. Verify the app origin, Firebase project ID, RTDB host, Cloudflare Worker URLs, and allowlists.
 3. Verify Worker health, Firebase authentication/account lookup, and the SPV lease flow.
-4. Do not run the zero-score migration as part of attendance removal. It is a separate one-time operation that clears historical scoring data and requires separate explicit approval.
+4. Do not run the zero-score migration as part of source cleanup. It is a separate destructive one-time operation that clears historical scoring data and requires a separate explicit approval.
 
 ## Cost note
 
