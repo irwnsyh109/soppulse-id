@@ -119,7 +119,7 @@ assert(!/soppulse_attendance_v11|attendanceRead|validAttendance|attendanceDays|c
 assert(rolloverWorker.includes("const WIB_TZ = 'Asia/Jakarta'"), 'operational date must use WIB');
 assert(rolloverWorker.includes("getJson(base,EMP_PATH,token,true)"), 'employee collection rollover must read with an ETag');
 assert(rolloverWorker.includes("putJson(base,EMP_PATH,token,batch.employees,employeesRead.etag"), 'employee collection rollover must use conditional ETag compare-and-set');
-assert(rolloverWorker.includes('for(let attempt=0;attempt<5;attempt++)'), 'collection ETag conflicts must trigger bounded rebuild retries');
+assert(/for\s*\(let attempt=0;attempt<5;attempt\+\+\)/.test(rolloverWorker), 'collection ETag conflicts must trigger bounded rebuild retries');
 assert(rolloverWorker.includes('buildRolloverEmployees(employeesRead.value || {},priorDate,today,now)'), 'roster must be rebuilt from the latest collection snapshot');
 assert(!rolloverWorker.includes("getJson(base,EMP_PATH+'/'+id,token,true)"), 'rollover must avoid one external read per employee');
 assert(!html.includes('function selfCheckIn()') && !html.includes('function selfCheckOut()'), 'manual attendance functions must be absent');
