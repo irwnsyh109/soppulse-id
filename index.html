@@ -3057,14 +3057,20 @@ const SOP_NAV_WORKSPACES = {
   }
 };
 let spViewOverride = '';
+function getActiveWorkspaceKey() {
+  if(userRole==='employee' && selfEmpId)return 'employee';
+  if(userRole==='spv' && isSpvUnlocked && isAdminRole())return 'admin';
+  if(userRole==='spv' && isSpvUnlocked)return 'spv';
+  return '';
+}
 function getRoleNavConfig() {
-  const isEmployee=userRole==='employee';
-  const isAdmin=userRole==='spv' && isSpvUnlocked && isAdminRole();
-  return SOP_NAV_WORKSPACES[isEmployee?'employee':isAdmin?'admin':'spv'];
+  const key=getActiveWorkspaceKey();
+  return key?SOP_NAV_WORKSPACES[key]:null;
 }
 function navItemButton(item,active,extraClass='') {
   const [id,icon,label]=item;
-  return `<button type="button" class="sp-nav-item ${extraClass}" data-sp-nav="${id}" aria-current="${active===id?'page':'false'}" onclick="spNavigate('${id}')"><span class="sp-nav-icon" aria-hidden="true">${icon}</span><span class="sp-nav-label">${label}</span></button>`;
+  const selected=active===id;
+  return `<button type="button" class="sp-nav-item ${extraClass}${selected?' is-active':''}" data-sp-nav="${id}" aria-current="${selected?'page':'false'}" aria-pressed="${selected?'true':'false'}" onclick="spNavigate('${id}')"><span class="sp-nav-icon" aria-hidden="true">${icon}</span><span class="sp-nav-label">${label}</span></button>`;
 }
 function buildRoleNav() {
   let nav=$('soppulse-role-nav');
@@ -3078,6 +3084,7 @@ function buildRoleNav() {
   const isAdmin=userRole==='spv'&&isSpvUnlocked&&isAdminRole();
   if(!isAdmin&&String(spViewOverride).startsWith('admin-')){spViewOverride='';currentMode='leaderboard';}
   const config=getRoleNavConfig();
+  if(!config){nav.style.display='none';nav.innerHTML='';closeMoreMenu();return;}
   const active=spViewOverride||currentMode;
   const html=`<div class="sp-nav-brand"><span class="sp-nav-mark">SP</span><span><b>SOPPulse</b><small>${config.title}</small></span></div><div class="sp-nav-groups">`+
     config.groups.map(group=>`<section class="sp-nav-group"><div class="sp-nav-group-label">${group.label}</div>${group.items.map(item=>navItemButton(item,active,config.primary.includes(item[0])?'sp-nav-primary':'sp-nav-secondary')).join('')}</section>`).join('')+
@@ -3086,11 +3093,17 @@ function buildRoleNav() {
 }
 function getNavItem(id) {
   const config=getRoleNavConfig();
-  return config.groups.flatMap(g=>g.items).find(item=>item[0]===id);
+  if(!config || !getActiveWorkspaceKey())return null;
+  return config.groups.flatMap(g=>g.items).find(item=>item[0]===id)||null;
 }
 function spNavigate(id) {
-  const item=getNavItem(id);
-  if(!item)return;
+  const workspace=getActiveWorkspaceKey();
+  const item=workspace?getNavItem(id):null;
+  if(!item){
+    showToast('Menu tidak tersedia untuk workspace atau sesi ini.','warning');
+    buildRoleNav();
+    return;
+  }
   closeMoreMenu();
   const [, , ,target]=item;
   if(target==='history'){
@@ -3130,15 +3143,22 @@ function openMoreMenu() {
     sheet.addEventListener('click',ev=>{if(ev.target===sheet)closeMoreMenu();});
     document.body.appendChild(sheet);
   }
-  const config=getRoleNavConfig(),active=spViewOverride||currentMode;
+  const config=getRoleNavConfig();
+  if(!config || !getActiveWorkspaceKey())return;
+  const active=spViewOverride||currentMode;
   sheet.innerHTML=`<div class="sp-menu-dialog" role="dialog" aria-modal="true" aria-label="${config.title}"><div class="sp-menu-heading"><div><b>${config.title}</b><small>${config.subtitle}</small></div><button type="button" aria-label="Tutup menu" onclick="closeMoreMenu()">✕</button></div><div class="sp-menu-groups">`+
     config.groups.map(group=>`<section><div class="sp-menu-group-label">${group.label}</div><div class="sp-more-grid">${group.items.map(item=>navItemButton(item,active,'sp-menu-item')).join('')}</div></section>`).join('')+
     (userRole==='spv'&&!isAdminRole()?'<button type="button" class="sp-menu-share" onclick="closeMoreMenu();openShareEmployeeModal()">↗ Bagikan Link Karyawan</button>':'')+
     `</div></div>`;
   sheet.classList.remove('hidden');
+  document.querySelector('#soppulse-role-nav .sp-nav-more')?.setAttribute('aria-expanded','true');
   sheet.querySelector('button:not(:disabled)')?.focus();
 }
-function closeMoreMenu() {$('sp-more-sheet')?.classList.add('hidden');}
+function closeMoreMenu() {
+  $('sp-more-sheet')?.classList.add('hidden');
+  document.querySelector('#soppulse-role-nav .sp-nav-more')?.setAttribute('aria-expanded','false');
+}
+
 function setupUnifiedPanels() {
   const grid = $('workspace-grid');
   if (!grid) return;
