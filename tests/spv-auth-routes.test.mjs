@@ -87,6 +87,16 @@ try{
   const preflight=await worker.fetch(new Request('https://worker.example/api/spv/session/claim',{method:'OPTIONS',headers:{origin:env.APP_ORIGIN}}),env);
   assert.equal(preflight.status,204);
   assert.match(preflight.headers.get('access-control-allow-methods'),/POST/);
+  const evidencePreflight=await worker.fetch(new Request('https://worker.example/api/spv/audit-evidence/upload',{method:'OPTIONS',headers:{origin:env.APP_ORIGIN}}),env);
+  assert.equal(evidencePreflight.status,204);
+  assert.match(evidencePreflight.headers.get('access-control-allow-headers'),/X-SOPPulse-Event-Id/);
+  const evidenceNoAuth=await worker.fetch(new Request('https://worker.example/api/spv/audit-evidence/upload',{method:'POST',headers:{'content-type':'image/jpeg','x-soppulse-session-id':'a'.repeat(32),'x-soppulse-session-generation':'7','x-soppulse-employee-id':'EMP001','x-soppulse-event-id':'AREA-finding-000001','x-soppulse-evidence-stage':'before'},body:new Uint8Array([0xff,0xd8,0xff])}),env);
+  assert.equal(evidenceNoAuth.status,401,'evidence upload must reject unauthenticated callers');
+  const employeeEvidenceToken=await makeToken('employee-user-12345678');
+  const evidenceWrongRole=await worker.fetch(new Request('https://worker.example/api/spv/audit-evidence/upload',{method:'POST',headers:{authorization:'Bearer '+employeeEvidenceToken,'content-type':'image/jpeg','x-soppulse-session-id':'a'.repeat(32),'x-soppulse-session-generation':'7','x-soppulse-employee-id':'EMP001','x-soppulse-event-id':'AREA-finding-000001','x-soppulse-evidence-stage':'before'},body:new Uint8Array([0xff,0xd8,0xff])}),env);
+  assert.equal(evidenceWrongRole.status,403,'employee accounts must not upload SPV audit evidence');
+  const evidenceNoBucket=await worker.fetch(new Request('https://worker.example/api/spv/audit-evidence/upload',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'image/jpeg','x-soppulse-session-id':'a'.repeat(32),'x-soppulse-session-generation':'7','x-soppulse-employee-id':'EMP001','x-soppulse-event-id':'AREA-finding-000001','x-soppulse-evidence-stage':'before'},body:new Uint8Array([0xff,0xd8,0xff])}),env);
+  assert.equal(evidenceNoBucket.status,503,'evidence upload must fail closed until private R2 storage is configured');
 
   const claim=await worker.fetch(new Request('https://worker.example/api/spv/session/claim',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:'{}'}),env);
   assert.equal(claim.status,200);

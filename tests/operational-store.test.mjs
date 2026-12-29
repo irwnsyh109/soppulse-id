@@ -390,6 +390,18 @@ assert.equal(badQuizHistory.status,400,'assessment history must reject malformed
 const auditHistoryMutation={eventId:'audit-history-save-0001',command:'save_assessment_history',payload:{employeeId:'EMP001',kind:'individual_audit',assessment:{history:[{id:'IAUD-session-0001',scoreDate:'2026-12-13',previousValues:{grooming:0,uniform:0,hygiene:0,posture:0},values:{grooming:-5,uniform:0,hygiene:0,posture:0},reasons:{grooming:'Kerapian kurang',uniform:'',hygiene:'',posture:''},ts:Date.now(),ledgerStatus:'pending'}],values:{grooming:-5,uniform:0,hygiene:0,posture:0}}}};
 const auditHistoryQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:auditHistoryMutation});
 assert.equal(auditHistoryQueued.status,200,'active lease may enqueue validated Individual Audit history');
+const individualReservation='reservation-individual-00000001';
+const individualReserved=await call({operation:'audit-evidence-reserve',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeId:'EMP001',eventId:'IAUD-session-0001',stage:'before',reservationId:individualReservation});
+assert.equal(individualReserved.status,200,'Individual Audit history event may reserve a before-evidence stage');
+const individualEvidence={objectPath:'audit-evidence/EMP001/IAUD-session-0001/before.jpg',contentType:'image/jpeg',sizeBytes:128,sha256:'f'.repeat(64)};
+const individualAttached=await call({operation:'audit-evidence-attach',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeId:'EMP001',eventId:'IAUD-session-0001',stage:'before',reservationId:individualReservation,evidence:individualEvidence});
+assert.equal(individualAttached.status,200,'Individual Audit history may receive immutable evidence metadata');
+const individualEvidenceRead=await call({operation:'audit-evidence-read',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeId:'EMP001',eventId:'IAUD-session-0001',stage:'before'});
+assert.equal(individualEvidenceRead.status,200);
+assert.equal(individualEvidenceRead.body.evidence.sha256,individualEvidence.sha256);
+const individualHistoryRetry={eventId:'audit-history-save-0002',command:'save_assessment_history',payload:{...auditHistoryMutation.payload,assessment:{...auditHistoryMutation.payload.assessment,history:[{...auditHistoryMutation.payload.assessment.history[0]}]}}};
+const individualHistoryRetryResult=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:individualHistoryRetry});
+assert.equal(individualHistoryRetryResult.status,200,'normal Individual Audit history saves must preserve server-owned evidence metadata');
 
 const operationalLogMutation={eventId:'operational-log-save-0001',command:'append_operational_log',payload:{day:'2026-12-13',entry:{id:'LOG-entry-00000001',ts:Date.now(),time:'18:30',actor:'SPV',action:'AUDIT_INDIVIDU',target:'EMP001',detail:'Pemeriksaan selesai'}}};
 const operationalLogQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:operationalLogMutation});
@@ -419,7 +431,7 @@ const badLegacyAppeal=await call({operation:'operational-commit',uid:uidA,sessio
 assert.equal(badLegacyAppeal.status,400,'legacy appeal command must reject non-final decision statuses');
 
 const operationsAfterDelete=await call({operation:'operations-outbox-read'});
-assert.equal(operationsAfterDelete.body.items.length,10,'all unacknowledged operational commands must remain durable; deactivation and restoration were already projected');
+assert.equal(operationsAfterDelete.body.items.length,11,'all unacknowledged operational commands must remain durable, including the Individual Audit evidence-preservation retry');
 
 const operationAck=await call({operation:'operations-outbox-ack',eventId:operationEvent.eventId});
 assert.equal(operationAck.status,200);
@@ -443,7 +455,7 @@ assert.equal((await call({operation:'operations-outbox-read'})).body.items.lengt
 
 console.log('OperationalStore Durable Object tests passed: shared coordinator, per-UID leases, simultaneous claims, stale fencing and release isolation.');
 
-const auditStateMutation={eventId:'employee-audit-state-0001',command:'update_employee_audit_state',payload:{employeeId:'EMP001',expectedRevision:0,state:{dirtyCount:2,areaFindings:[{id:'AREA-finding-000001',division:'Fashion',brand:'Brand A',note:'Rak berantakan',severity:'sedang',ts:Date.now()}],areaImprovements:[{id:'FIX-improve-000001',division:'Fashion',brand:'Brand B',note:'Display dirapikan',ts:Date.now()}]}}};
+const auditStateMutation={eventId:'employee-audit-state-0001',command:'update_employee_audit_state',payload:{employeeId:'EMP001',expectedRevision:0,state:{dirtyCount:2,areaFindings:[{id:'AREA-finding-000001',division:'Fashion',brand:'Brand A',note:'Rak berantakan',severity:'sedang',ts:Date.now(),evidence:{before:{objectPath:'audit-evidence/EMP001/AREA-finding-000001/before.jpg',contentType:'image/jpeg',sizeBytes:184320,sha256:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'}}}],areaImprovements:[{id:'FIX-improve-000001',division:'Fashion',brand:'Brand B',note:'Display dirapikan',ts:Date.now()}]}}};
 const auditStateQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:auditStateMutation});
 assert.equal(auditStateQueued.status,200,'active lease may enqueue a revisioned employee audit-state mutation');
 assert.equal(auditStateQueued.body.event.payload.revision,1,'server must assign the next audit-state revision');
@@ -452,6 +464,17 @@ assert.equal(recoveredAuditState.status,200,'active SPV lease may recover author
 assert.equal(recoveredAuditState.body.records.EMP001.revision,1);
 assert.equal(recoveredAuditState.body.records.EMP001.state.areaFindings[0].id,auditStateMutation.payload.state.areaFindings[0].id);
 assert.equal(recoveredAuditState.body.records.EMP001.state.areaFindings[0].ledgerStatus,'pending','pending Ledger retry state must survive a new client session');
+assert.equal(recoveredAuditState.body.records.EMP001.state.areaFindings[0].evidence.before.objectPath,'audit-evidence/EMP001/AREA-finding-000001/before.jpg','audit evidence object metadata must survive server-side recovery');
+assert.equal(recoveredAuditState.body.records.EMP001.state.areaFindings[0].createdByUid,uidA,'new audit rows must record the authenticated actor UID on the server');
+assert.ok(Number.isSafeInteger(recoveredAuditState.body.records.EMP001.state.areaFindings[0].createdAt),'new audit rows must use a server timestamp');
+assert.equal(recoveredAuditState.body.records.EMP001.state.areaFindings[0].evidenceUploadedByUid,uidA,'evidence attachment must record the authenticated uploader UID');
+assert.ok(Number.isSafeInteger(recoveredAuditState.body.records.EMP001.state.areaFindings[0].evidenceUploadedAt),'evidence attachment must use a server timestamp');
+const replacedEvidenceMutation=structuredClone(auditStateMutation);
+replacedEvidenceMutation.eventId='employee-audit-evidence-replace-0001';
+replacedEvidenceMutation.payload.expectedRevision=1;
+replacedEvidenceMutation.payload.state.areaFindings[0].evidence.before.sha256='b'.repeat(64);
+const replacedEvidence=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:replacedEvidenceMutation});
+assert.equal(replacedEvidence.status,409,'an existing evidence attachment must not be silently replaced');
 assert.equal(recoveredAuditState.body.records.EMP001.state.areaImprovements[0].ledgerStatus,'pending');
 assert.equal(recoveredAuditState.body.records.EMP002,undefined,'unknown employee IDs must not disclose another record');
 const assessmentPending={id:'QUIZcrossdevice0001',scoreDate:'2026-12-14',question:'Standar display?',passCount:3,failCount:1,points:0,ts:Date.now(),ledgerStatus:'pending'};
@@ -480,6 +503,25 @@ assert.equal(badAuditStateRead.status,400,'audit-state recovery must enforce a b
 const auditStateReplay=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:auditStateMutation});
 assert.equal(auditStateReplay.status,200,'identical employee audit-state retry must be idempotent');
 assert.equal(auditStateReplay.body.duplicate,true);
+const afterEvidence={objectPath:'audit-evidence/EMP001/AREA-finding-000001/after.jpg',contentType:'image/jpeg',sizeBytes:128,sha256:'c'.repeat(64)};
+const reservationId='reservation-0000000000000001';
+const evidenceReserved=await call({operation:'audit-evidence-reserve',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeId:'EMP001',eventId:'AREA-finding-000001',stage:'after',reservationId});
+assert.equal(evidenceReserved.status,200,'active lease may atomically reserve an empty evidence stage');
+const competingReservation=await call({operation:'audit-evidence-reserve',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeId:'EMP001',eventId:'AREA-finding-000001',stage:'after',reservationId:'reservation-0000000000000002'});
+assert.equal(competingReservation.status,409,'only one concurrent uploader may reserve an evidence stage');
+const evidenceAttached=await call({operation:'audit-evidence-attach',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeId:'EMP001',eventId:'AREA-finding-000001',stage:'after',reservationId,evidence:afterEvidence});
+assert.equal(evidenceAttached.status,200,'only the reservation owner may attach evidence to an existing employee audit event');
+assert.equal(evidenceAttached.body.evidence.objectPath,afterEvidence.objectPath);
+const evidenceRead=await call({operation:'audit-evidence-read',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeId:'EMP001',eventId:'AREA-finding-000001',stage:'after'});
+assert.equal(evidenceRead.status,200);
+assert.equal(evidenceRead.body.evidence.sha256,afterEvidence.sha256,'evidence metadata must be read only through the active lease');
+const staleEvidenceRead=await call({operation:'audit-evidence-read',uid:uidA,sessionId:stale.sessionId,generation:stale.generation,employeeId:'EMP001',eventId:'AREA-finding-000001',stage:'after'});
+assert.equal(staleEvidenceRead.status,409,'stale SPV lease cannot read evidence metadata');
+const replacedStage=await call({operation:'audit-evidence-attach',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeId:'EMP001',eventId:'AREA-finding-000001',stage:'after',reservationId,evidence:{...afterEvidence,sha256:'d'.repeat(64)}});
+assert.equal(replacedStage.status,409,'evidence stage must remain immutable after first attachment');
+const unknownEventEvidence=await call({operation:'audit-evidence-attach',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeId:'EMP001',eventId:'AREA-missing-000001',stage:'before',reservationId:'reservation-0000000000000003',evidence:{objectPath:'audit-evidence/EMP001/AREA-missing-000001/before.jpg',contentType:'image/jpeg',sizeBytes:128,sha256:'e'.repeat(64)}});
+assert.equal(unknownEventEvidence.status,404,'evidence cannot be attached to an event that does not exist');
+auditStateMutation.payload.state.areaFindings[0].evidence.after=afterEvidence;
 
 const forgedCommittedTransition=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:{...auditStateMutation,eventId:'employee-audit-forge-0001',payload:{...auditStateMutation.payload,expectedRevision:1,state:{...auditStateMutation.payload.state,areaFindings:[{...auditStateMutation.payload.state.areaFindings[0],ledgerStatus:'committed',ledgerDelta:-10}]}}}});
 assert.equal(forgedCommittedTransition.status,409,'client must not mark an audit row committed without its authoritative Ledger event');
