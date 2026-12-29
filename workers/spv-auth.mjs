@@ -173,7 +173,7 @@ export default {
       return new Response(null,{status:204,headers:{
         'access-control-allow-origin': allowedOrigin,
         'access-control-allow-methods':'GET, POST, OPTIONS',
-        'access-control-allow-headers':'Authorization, Content-Type',
+        'access-control-allow-headers':'Authorization, Content-Type, X-SOPPulse-Session-Id, X-SOPPulse-Session-Generation, X-SOPPulse-Employee-Id, X-SOPPulse-Event-Id, X-SOPPulse-Evidence-Stage',
         'access-control-max-age':'600',
         'vary':'Origin'
       }});
