@@ -1,4 +1,5 @@
 import {deriveQuizDelta,normalizeQuizRules,normalizeOnlineQuiz} from './quiz-scoring.mjs';
+import {normalizeAuditEvidence} from './audit-evidence-model.mjs';
 const LEASE_TTL_MS=5*60*1000;
 const UID_RE=/^[A-Za-z0-9_-]{8,128}$/;
 const SESSION_RE=/^[A-Za-z0-9_-]{20,128}$/;
@@ -521,7 +522,7 @@ export class OperationalStore {
           return rows.map(row=>{
             if(!row||typeof row!=='object'||Array.isArray(row)||!/^[A-Za-z0-9_-]{8,128}$/.test(String(row.id||''))||typeof row.division!=='string'||!row.division.trim()||row.division.length>80||typeof row.brand!=='string'||!row.brand.trim()||row.brand.length>80||typeof row.note!=='string'||row.note.length>240||!Number.isSafeInteger(Number(row.ts))||Number(row.ts)<0)throw Object.assign(new Error('Employee '+kind+' row is invalid'),{status:400});
             if(kind==='areaFindings'&&!['ringan','sedang','berat'].includes(String(row.severity||'')))throw Object.assign(new Error('Employee area finding severity is invalid'),{status:400});
-            const attributionScope=row.attributionScope==='brand'?'brand':'individual',ledgerStatus=row.ledgerStatus==='committed'?'committed':'pending',ledgerDelta=row.ledgerDelta==null?null:Number(row.ledgerDelta);if(ledgerDelta!==null&&!Number.isSafeInteger(ledgerDelta))throw Object.assign(new Error('Employee '+kind+' Ledger delta is invalid'),{status:400});return kind==='areaFindings'?{id:String(row.id),division:row.division.trim(),brand:row.brand.trim(),note:row.note,severity:row.severity,attributionScope,ledgerStatus,ledgerDelta,ts:Number(row.ts)}:{id:String(row.id),division:row.division.trim(),brand:row.brand.trim(),note:row.note,attributionScope,ledgerStatus,ledgerDelta,ts:Number(row.ts)};
+            const attributionScope=row.attributionScope==='brand'?'brand':'individual',ledgerStatus=row.ledgerStatus==='committed'?'committed':'pending',ledgerDelta=row.ledgerDelta==null?null:Number(row.ledgerDelta);if(ledgerDelta!==null&&!Number.isSafeInteger(ledgerDelta))throw Object.assign(new Error('Employee '+kind+' Ledger delta is invalid'),{status:400});let evidence;try{evidence=normalizeAuditEvidence(row.evidence,employeeId,String(row.id));}catch(error){throw Object.assign(new Error('Employee '+kind+' evidence is invalid: '+(error.message||'invalid metadata')),{status:400});}const normalized=kind==='areaFindings'?{id:String(row.id),division:row.division.trim(),brand:row.brand.trim(),note:row.note,severity:row.severity,attributionScope,ledgerStatus,ledgerDelta,ts:Number(row.ts)}:{id:String(row.id),division:row.division.trim(),brand:row.brand.trim(),note:row.note,attributionScope,ledgerStatus,ledgerDelta,ts:Number(row.ts)};if(evidence)normalized.evidence=evidence;return normalized;
           });
         };
         let areaFindings,areaImprovements;
@@ -608,9 +609,14 @@ export class OperationalStore {
                 const prior=priorById.get(next.id);
                 if(!prior){
                   if(next.ledgerStatus!=='pending'||next.ledgerDelta!==null)return {conflict:true,auditHistoryConflict:true};
+                  next.createdAt=now;next.createdByUid=uid;
+                  if(next.evidence){next.evidenceUploadedAt=now;next.evidenceUploadedByUid=uid;}
                   continue;
                 }
                 for(const immutableField of ['id','division','brand','note','severity','attributionScope','ts'])if((prior[immutableField]??null)!==(next[immutableField]??null))return {conflict:true,auditHistoryConflict:true};
+                if(prior.evidence&&JSON.stringify(prior.evidence)!==JSON.stringify(next.evidence))return {conflict:true,auditEvidenceConflict:true};
+                if(prior.createdAt!=null){next.createdAt=prior.createdAt;next.createdByUid=prior.createdByUid||null;}else if(next.createdAt==null){next.createdAt=now;next.createdByUid=uid;}
+                if(prior.evidence){next.evidenceUploadedAt=prior.evidenceUploadedAt||null;next.evidenceUploadedByUid=prior.evidenceUploadedByUid||null;}else if(next.evidence){next.evidenceUploadedAt=now;next.evidenceUploadedByUid=uid;}
                 if(prior.ledgerStatus==='committed'&&(next.ledgerStatus!=='committed'||next.ledgerDelta!==prior.ledgerDelta))return {conflict:true,auditHistoryConflict:true};
                 if(prior.ledgerStatus==='pending'&&next.ledgerStatus==='committed'){
                   const ledgerEvent=await txn.get('ledger:event:'+prior.id);
