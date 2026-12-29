@@ -443,7 +443,7 @@ assert.equal((await call({operation:'operations-outbox-read'})).body.items.lengt
 
 console.log('OperationalStore Durable Object tests passed: shared coordinator, per-UID leases, simultaneous claims, stale fencing and release isolation.');
 
-const auditStateMutation={eventId:'employee-audit-state-0001',command:'update_employee_audit_state',payload:{employeeId:'EMP001',expectedRevision:0,state:{dirtyCount:2,areaFindings:[{id:'AREA-finding-000001',division:'Fashion',brand:'Brand A',note:'Rak berantakan',severity:'sedang',ts:Date.now()}],areaImprovements:[{id:'FIX-improve-000001',division:'Fashion',brand:'Brand B',note:'Display dirapikan',ts:Date.now()}]}}};
+const auditStateMutation={eventId:'employee-audit-state-0001',command:'update_employee_audit_state',payload:{employeeId:'EMP001',expectedRevision:0,state:{dirtyCount:2,areaFindings:[{id:'AREA-finding-000001',division:'Fashion',brand:'Brand A',note:'Rak berantakan',severity:'sedang',ts:Date.now(),evidence:{before:{objectPath:'audit-evidence/EMP001/AREA-finding-000001/before.jpg',contentType:'image/jpeg',sizeBytes:184320,sha256:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'}}}],areaImprovements:[{id:'FIX-improve-000001',division:'Fashion',brand:'Brand B',note:'Display dirapikan',ts:Date.now()}]}}};
 const auditStateQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:auditStateMutation});
 assert.equal(auditStateQueued.status,200,'active lease may enqueue a revisioned employee audit-state mutation');
 assert.equal(auditStateQueued.body.event.payload.revision,1,'server must assign the next audit-state revision');
@@ -452,6 +452,11 @@ assert.equal(recoveredAuditState.status,200,'active SPV lease may recover author
 assert.equal(recoveredAuditState.body.records.EMP001.revision,1);
 assert.equal(recoveredAuditState.body.records.EMP001.state.areaFindings[0].id,auditStateMutation.payload.state.areaFindings[0].id);
 assert.equal(recoveredAuditState.body.records.EMP001.state.areaFindings[0].ledgerStatus,'pending','pending Ledger retry state must survive a new client session');
+assert.equal(recoveredAuditState.body.records.EMP001.state.areaFindings[0].evidence.before.objectPath,'audit-evidence/EMP001/AREA-finding-000001/before.jpg','audit evidence object metadata must survive server-side recovery');
+assert.equal(recoveredAuditState.body.records.EMP001.state.areaFindings[0].createdByUid,uidA,'new audit rows must record the authenticated actor UID on the server');
+assert.ok(Number.isSafeInteger(recoveredAuditState.body.records.EMP001.state.areaFindings[0].createdAt),'new audit rows must use a server timestamp');
+assert.equal(recoveredAuditState.body.records.EMP001.state.areaFindings[0].evidenceUploadedByUid,uidA,'evidence attachment must record the authenticated uploader UID');
+assert.ok(Number.isSafeInteger(recoveredAuditState.body.records.EMP001.state.areaFindings[0].evidenceUploadedAt),'evidence attachment must use a server timestamp');
 assert.equal(recoveredAuditState.body.records.EMP001.state.areaImprovements[0].ledgerStatus,'pending');
 assert.equal(recoveredAuditState.body.records.EMP002,undefined,'unknown employee IDs must not disclose another record');
 const assessmentPending={id:'QUIZcrossdevice0001',scoreDate:'2026-12-14',question:'Standar display?',passCount:3,failCount:1,points:0,ts:Date.now(),ledgerStatus:'pending'};
