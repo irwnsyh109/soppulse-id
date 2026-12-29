@@ -325,6 +325,8 @@ export default {
       if(!SESSION_ID_RE.test(sessionId)||!Number.isSafeInteger(generation)||generation<1||!['before','after'].includes(stage)||!/^([A-Za-z0-9_-]{3,20})$/.test(employeeId)||!/^([A-Za-z0-9_-]{8,128})$/.test(eventId))return json({ok:false,error:'Invalid audit evidence identity or active session tuple'},400,origin||allowedOrigin);
       if(!['image/jpeg','image/png','image/webp'].includes(contentType))return json({ok:false,error:'Only JPEG, PNG, or WebP evidence is accepted'},415,origin||allowedOrigin);
       if(!env.AUDIT_EVIDENCE_BUCKET)return json({ok:false,error:'Private audit evidence bucket is not configured'},503,origin||allowedOrigin);
+      const leaseCheck=await sessionRequest(env,auth.uid,{operation:'check',sessionId,generation});
+      if(!leaseCheck.ok)return json({ok:false,error:leaseCheck.error||'Active SPV Session Lease required'},leaseCheck.status||409,origin||allowedOrigin);
       const length=Number(request.headers.get('content-length')||0);
       if(length>5*1024*1024)return json({ok:false,error:'Evidence image exceeds 5 MiB'},413,origin||allowedOrigin);
       let chunks=[],total=0;
@@ -352,7 +354,7 @@ export default {
       if(!lookup.evidence)return json({ok:false,error:'Evidence image not found'},404,origin||allowedOrigin);
       try{
         const object=await readAuditEvidenceObject(env.AUDIT_EVIDENCE_BUCKET,{employeeId:input.employeeId,eventId:input.eventId,stage:input.stage,metadata:lookup.evidence});
-        return new Response(object.body,{status:200,headers:{'content-type':object.contentType,'content-length':String(object.sizeBytes),'cache-control':'private, no-store, max-age=0','x-content-type-options':'nosniff','content-disposition':'inline'}});
+        return new Response(object.body,{status:200,headers:{'content-type':object.contentType,'content-length':String(object.sizeBytes),'cache-control':'private, no-store, max-age=0','x-content-type-options':'nosniff','content-disposition':'inline','access-control-allow-origin':allowedOrigin,'vary':'Origin'}});
       }catch(error){return json({ok:false,error:error.message||'Evidence image could not be read'},error.status||503,origin||allowedOrigin);}
     }
     if(url.pathname==='/api/spv/operations/employee-audit-state'&&request.method==='POST'){
