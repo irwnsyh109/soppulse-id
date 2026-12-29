@@ -297,12 +297,20 @@ export class OperationalStore {
       const result=await this.ctx.storage.transaction(async txn=>{
         const lease=await txn.get(key);if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
         const historyKey='operation:employee-audit-state:'+employeeId,state=await txn.get(historyKey);
-        if(!state)return {missing:true};
-        let target=null,targetField='';
-        for(const field of ['areaFindings','areaImprovements']){
-          const rows=Array.isArray(state[field])?state[field]:[];
+        let target=null,targetField='',targetStoreKey=historyKey,targetCollection='state',assessment=null;
+        if(state){
+          for(const field of ['areaFindings','areaImprovements']){
+            const rows=Array.isArray(state[field])?state[field]:[];
+            const found=rows.find(row=>row.id===eventId);
+            if(found){target=found;targetField=field;break;}
+          }
+        }
+        if(!target){
+          targetStoreKey='operation:employee-assessment:'+employeeId+':individual_audit';
+          assessment=await txn.get(targetStoreKey);
+          const rows=Array.isArray(assessment?.history)?assessment.history:[];
           const found=rows.find(row=>row.id===eventId);
-          if(found){target=found;targetField=field;break;}
+          if(found){target=found;targetField='history';targetCollection='assessment';}
         }
         if(!target)return {missing:true};
         const reservationKey='audit-evidence-reservation:'+employeeId+':'+eventId+':'+stage;
@@ -325,8 +333,14 @@ export class OperationalStore {
         if(target.evidence?.[stage]&&JSON.stringify(target.evidence[stage])!==JSON.stringify(normalized[stage]))return {evidenceConflict:true};
         target.evidence=normalized;
         if(!target.evidenceUploadedAt){target.evidenceUploadedAt=now;target.evidenceUploadedByUid=uid;}
-        state[targetField]=state[targetField].map(row=>row.id===eventId?target:row);
-        await txn.put(historyKey,state);await txn.delete(reservationKey);
+        if(targetCollection==='assessment'){
+          assessment.history=assessment.history.map(row=>row.id===eventId?target:row);
+          await txn.put(targetStoreKey,assessment);
+        }else{
+          state[targetField]=state[targetField].map(row=>row.id===eventId?target:row);
+          await txn.put(targetStoreKey,state);
+        }
+        await txn.delete(reservationKey);
         return {evidence:normalized[stage],uploadedAt:target.evidenceUploadedAt,uploadedByUid:target.evidenceUploadedByUid};
       });
       if(result.conflict)return json({ok:false,error:'SPV session lease is no longer active'},409);
@@ -550,7 +564,8 @@ export class OperationalStore {
           const keys=['grooming','uniform','hygiene','posture'];
           if(!values||typeof values!=='object'||Array.isArray(values)||keys.some(key=>!Number.isSafeInteger(Number(values[key]))||Number(values[key])>0||Number(values[key])< -15||Number(values[key])%5!==0))return json({ok:false,error:'Individual Audit values are invalid'},400);
           if(rows.some(row=>!row.previousValues||!row.values||!row.reasons||keys.some(key=>!Number.isSafeInteger(Number(row.values[key]))||Number(row.values[key])>0||Number(row.values[key])< -15||Number(row.values[key])%5!==0||typeof row.reasons[key]!=='string'||row.reasons[key].length>240)))return json({ok:false,error:'Individual Audit history row is invalid'},400);
-          normalizedPayload={employeeId,kind,assessment:{history:rows,values:Object.fromEntries(keys.map(key=>[key,Number(values[key])]))}};
+          const history=rows.map(row=>{const clean={...row};delete clean.evidence;delete clean.evidenceUploadedAt;delete clean.evidenceUploadedByUid;return clean;});
+          normalizedPayload={employeeId,kind,assessment:{history,values:Object.fromEntries(keys.map(key=>[key,Number(values[key])]))}};
         }
       }else if(command==='decide_legacy_appeal'){
         const day=String(payload?.day||''),request=payload?.request||{};
@@ -692,6 +707,12 @@ export class OperationalStore {
           for(const prior of priorRows){
             const next=nextById.get(prior.id);
             if(!next)return {assessmentConflict:'Assessment history is immutable; rows cannot be deleted'};
+            // Evidence is server-owned: preserve it from the prior row, never trust client-supplied metadata.
+            if(normalizedPayload.kind==='individual_audit'&&prior.evidence){
+              next.evidence=prior.evidence;
+              if(prior.evidenceUploadedAt!=null)next.evidenceUploadedAt=prior.evidenceUploadedAt;
+              if(prior.evidenceUploadedByUid!=null)next.evidenceUploadedByUid=prior.evidenceUploadedByUid;
+            }
             if(prior.ledgerStatus==='committed'&&JSON.stringify(prior)!==JSON.stringify(next))return {assessmentConflict:'Committed assessment history cannot be changed'};
             if(prior.ledgerStatus==='pending'&&next.ledgerStatus==='committed'){
               const ledgerEvent=await txn.get('ledger:event:'+prior.id);
