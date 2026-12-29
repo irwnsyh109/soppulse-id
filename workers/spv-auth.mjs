@@ -1,3 +1,4 @@
+import {storeAuditEvidenceObject,readAuditEvidenceObject} from './audit-evidence-storage.mjs';
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const CLOCK_SKEW_SECONDS = 60;
 const MAX_TOKEN_LENGTH = 12000;
@@ -315,6 +316,44 @@ export default {
       else return json({ok:false,error:'Unknown SPV quiz action'},400,origin||allowedOrigin);
       if(!result.ok)return json({ok:false,error:result.error||'Online quiz unavailable'},result.status||503,origin||allowedOrigin);
       return json({ok:true,quiz:result.quiz??null,attempts:result.attempts??[],updated:result.updated===true,serverTime:result.serverTime},200,origin||allowedOrigin);
+    }
+    if(url.pathname==='/api/spv/audit-evidence/upload'&&request.method==='POST'){
+      const auth=await authorizeSpvRequest(request,env);
+      if(!auth.ok)return json({ok:false,error:auth.reason},auth.status,origin||allowedOrigin);
+      const sessionId=request.headers.get('x-soppulse-session-id')||'',generation=Number(request.headers.get('x-soppulse-session-generation'));
+      const employeeId=String(request.headers.get('x-soppulse-employee-id')||''),eventId=String(request.headers.get('x-soppulse-event-id')||''),stage=String(request.headers.get('x-soppulse-evidence-stage')||''),contentType=String(request.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+      if(!SESSION_ID_RE.test(sessionId)||!Number.isSafeInteger(generation)||generation<1||!['before','after'].includes(stage)||!/^([A-Za-z0-9_-]{3,20})$/.test(employeeId)||!/^([A-Za-z0-9_-]{8,128})$/.test(eventId))return json({ok:false,error:'Invalid audit evidence identity or active session tuple'},400,origin||allowedOrigin);
+      if(!['image/jpeg','image/png','image/webp'].includes(contentType))return json({ok:false,error:'Only JPEG, PNG, or WebP evidence is accepted'},415,origin||allowedOrigin);
+      if(!env.AUDIT_EVIDENCE_BUCKET)return json({ok:false,error:'Private audit evidence bucket is not configured'},503,origin||allowedOrigin);
+      const length=Number(request.headers.get('content-length')||0);
+      if(length>5*1024*1024)return json({ok:false,error:'Evidence image exceeds 5 MiB'},413,origin||allowedOrigin);
+      let chunks=[],total=0;
+      if(!request.body)return json({ok:false,error:'Evidence image body is required'},400,origin||allowedOrigin);
+      const reader=request.body.getReader();
+      try{
+        while(true){const part=await reader.read();if(part.done)break;total+=part.value.byteLength;if(total>5*1024*1024){await reader.cancel();return json({ok:false,error:'Evidence image exceeds 5 MiB'},413,origin||allowedOrigin);}chunks.push(part.value);}
+      }catch(_){return json({ok:false,error:'Unable to read evidence image body'},400,origin||allowedOrigin);}
+      const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+      let metadata;
+      try{metadata=await storeAuditEvidenceObject(env.AUDIT_EVIDENCE_BUCKET,{employeeId,eventId,stage,contentType,body:bytes});}
+      catch(error){return json({ok:false,error:error.message||'Evidence storage failed'},error.status||400,origin||allowedOrigin);}
+      const attached=await sessionRequest(env,auth.uid,{operation:'audit-evidence-attach',sessionId,generation,employeeId,eventId,stage,evidence:metadata});
+      if(!attached.ok)return json({ok:false,error:attached.error||'Evidence metadata could not be attached to the audit event'},attached.status||503,origin||allowedOrigin);
+      return json({ok:true,employeeId,eventId,stage,evidence:attached.evidence,uploadedAt:attached.uploadedAt,uploadedByUid:attached.uploadedByUid,serverTime:attached.serverTime},200,origin||allowedOrigin);
+    }
+    if(url.pathname==='/api/spv/audit-evidence/read'&&request.method==='POST'){
+      const auth=await authorizeSpvRequest(request,env);
+      if(!auth.ok)return json({ok:false,error:auth.reason},auth.status,origin||allowedOrigin);
+      if(!env.AUDIT_EVIDENCE_BUCKET)return json({ok:false,error:'Private audit evidence bucket is not configured'},503,origin||allowedOrigin);
+      let input;try{input=await jsonBody(request,1024);}catch(error){return json({ok:false,error:error.message},error.status||400,origin||allowedOrigin);}
+      if(!SESSION_ID_RE.test(String(input.sessionId||''))||!Number.isSafeInteger(Number(input.generation))||Number(input.generation)<1||!['before','after'].includes(String(input.stage||''))||!/^[A-Za-z0-9_-]{3,20}$/.test(String(input.employeeId||''))||!/^[A-Za-z0-9_-]{8,128}$/.test(String(input.eventId||'')))return json({ok:false,error:'Invalid audit evidence read identity or session tuple'},400,origin||allowedOrigin);
+      const lookup=await sessionRequest(env,auth.uid,{operation:'audit-evidence-read',sessionId:input.sessionId,generation:Number(input.generation),employeeId:input.employeeId,eventId:input.eventId,stage:input.stage});
+      if(!lookup.ok)return json({ok:false,error:lookup.error||'Audit evidence lookup failed'},lookup.status||503,origin||allowedOrigin);
+      if(!lookup.evidence)return json({ok:false,error:'Evidence image not found'},404,origin||allowedOrigin);
+      try{
+        const object=await readAuditEvidenceObject(env.AUDIT_EVIDENCE_BUCKET,{employeeId:input.employeeId,eventId:input.eventId,stage:input.stage,metadata:lookup.evidence});
+        return new Response(object.body,{status:200,headers:{'content-type':object.contentType,'content-length':String(object.sizeBytes),'cache-control':'private, no-store, max-age=0','x-content-type-options':'nosniff','content-disposition':'inline'}});
+      }catch(error){return json({ok:false,error:error.message||'Evidence image could not be read'},error.status||503,origin||allowedOrigin);}
     }
     if(url.pathname==='/api/spv/operations/employee-audit-state'&&request.method==='POST'){
       const auth=await authorizeSpvRequest(request,env);
