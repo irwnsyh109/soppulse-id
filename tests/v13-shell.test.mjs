@@ -51,6 +51,12 @@ for(const label of ['Performa Saya','Riwayat Audit','Pengumuman','Audit Individu
   assert.ok(html.includes(label),'role workspace navigation must include '+label);
 }
 assert.match(html,/function getRoleNavConfig\s*\(/,'role navigation must resolve a role-specific workspace');
+assert.match(html,/function getActiveWorkspaceKey\s*\(/,'workspace identity must be resolved from the authenticated role and session');
+assert.match(html,/if\(!config \|\| !getActiveWorkspaceKey\(\)\)return null/,'navigation item lookup must fail closed without an active workspace');
+assert.match(html,/const workspace=getActiveWorkspaceKey\(\);[\\s\\S]*?if\(!item\)\{/,'navigation actions must validate the active workspace before routing');
+assert.match(html,/aria-pressed="\\$\{selected\?'true':'false'\}"/,'navigation must expose its active state accessibly');
+assert.match(html,/setAttribute\('aria-expanded','true'\)/,'opening the mobile menu must update its expanded state');
+assert.match(html,/setAttribute\('aria-expanded','false'\)/,'closing the mobile menu must reset its expanded state');
 assert.match(html,/function openMoreMenu\s*\(/,'mobile navigation must expose the complete menu in a grouped sheet');
 assert.match(html,/sp-nav-primary/,'mobile navigation must retain a compact primary destination bar');
 assert.doesNotMatch(html,/is-coming-soon|sp-nav-soon|Modul belum tersedia|Learning Center|Corrective Action|Manajemen Divisi|SOP Management/,'navigation must not expose inactive placeholder modules or duplicate non-functional actions');
