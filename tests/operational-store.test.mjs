@@ -457,6 +457,12 @@ assert.equal(recoveredAuditState.body.records.EMP001.state.areaFindings[0].creat
 assert.ok(Number.isSafeInteger(recoveredAuditState.body.records.EMP001.state.areaFindings[0].createdAt),'new audit rows must use a server timestamp');
 assert.equal(recoveredAuditState.body.records.EMP001.state.areaFindings[0].evidenceUploadedByUid,uidA,'evidence attachment must record the authenticated uploader UID');
 assert.ok(Number.isSafeInteger(recoveredAuditState.body.records.EMP001.state.areaFindings[0].evidenceUploadedAt),'evidence attachment must use a server timestamp');
+const replacedEvidenceMutation=structuredClone(auditStateMutation);
+replacedEvidenceMutation.eventId='employee-audit-evidence-replace-0001';
+replacedEvidenceMutation.payload.expectedRevision=1;
+replacedEvidenceMutation.payload.state.areaFindings[0].evidence.before.sha256='b'.repeat(64);
+const replacedEvidence=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:replacedEvidenceMutation});
+assert.equal(replacedEvidence.status,409,'an existing evidence attachment must not be silently replaced');
 assert.equal(recoveredAuditState.body.records.EMP001.state.areaImprovements[0].ledgerStatus,'pending');
 assert.equal(recoveredAuditState.body.records.EMP002,undefined,'unknown employee IDs must not disclose another record');
 const assessmentPending={id:'QUIZcrossdevice0001',scoreDate:'2026-12-14',question:'Standar display?',passCount:3,failCount:1,points:0,ts:Date.now(),ledgerStatus:'pending'};
