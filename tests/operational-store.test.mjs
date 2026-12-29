@@ -390,6 +390,18 @@ assert.equal(badQuizHistory.status,400,'assessment history must reject malformed
 const auditHistoryMutation={eventId:'audit-history-save-0001',command:'save_assessment_history',payload:{employeeId:'EMP001',kind:'individual_audit',assessment:{history:[{id:'IAUD-session-0001',scoreDate:'2026-12-13',previousValues:{grooming:0,uniform:0,hygiene:0,posture:0},values:{grooming:-5,uniform:0,hygiene:0,posture:0},reasons:{grooming:'Kerapian kurang',uniform:'',hygiene:'',posture:''},ts:Date.now(),ledgerStatus:'pending'}],values:{grooming:-5,uniform:0,hygiene:0,posture:0}}}};
 const auditHistoryQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:auditHistoryMutation});
 assert.equal(auditHistoryQueued.status,200,'active lease may enqueue validated Individual Audit history');
+const individualReservation='reservation-individual-00000001';
+const individualReserved=await call({operation:'audit-evidence-reserve',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeId:'EMP001',eventId:'IAUD-session-0001',stage:'before',reservationId:individualReservation});
+assert.equal(individualReserved.status,200,'Individual Audit history event may reserve a before-evidence stage');
+const individualEvidence={objectPath:'audit-evidence/EMP001/IAUD-session-0001/before.jpg',contentType:'image/jpeg',sizeBytes:128,sha256:'f'.repeat(64)};
+const individualAttached=await call({operation:'audit-evidence-attach',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeId:'EMP001',eventId:'IAUD-session-0001',stage:'before',reservationId:individualReservation,evidence:individualEvidence});
+assert.equal(individualAttached.status,200,'Individual Audit history may receive immutable evidence metadata');
+const individualEvidenceRead=await call({operation:'audit-evidence-read',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeId:'EMP001',eventId:'IAUD-session-0001',stage:'before'});
+assert.equal(individualEvidenceRead.status,200);
+assert.equal(individualEvidenceRead.body.evidence.sha256,individualEvidence.sha256);
+const individualHistoryRetry={eventId:'audit-history-save-0002',command:'save_assessment_history',payload:{...auditHistoryMutation.payload,assessment:{...auditHistoryMutation.payload.assessment,history:[{...auditHistoryMutation.payload.assessment.history[0]}]}}};
+const individualHistoryRetryResult=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:individualHistoryRetry});
+assert.equal(individualHistoryRetryResult.status,200,'normal Individual Audit history saves must preserve server-owned evidence metadata');
 
 const operationalLogMutation={eventId:'operational-log-save-0001',command:'append_operational_log',payload:{day:'2026-12-13',entry:{id:'LOG-entry-00000001',ts:Date.now(),time:'18:30',actor:'SPV',action:'AUDIT_INDIVIDU',target:'EMP001',detail:'Pemeriksaan selesai'}}};
 const operationalLogQueued=await call({operation:'operational-commit',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,event:operationalLogMutation});
