@@ -327,6 +327,9 @@ export default {
       if(!env.AUDIT_EVIDENCE_BUCKET)return json({ok:false,error:'Private audit evidence bucket is not configured'},503,origin||allowedOrigin);
       const leaseCheck=await sessionRequest(env,auth.uid,{operation:'check',sessionId,generation});
       if(!leaseCheck.ok)return json({ok:false,error:leaseCheck.error||'Active SPV Session Lease required'},leaseCheck.status||409,origin||allowedOrigin);
+      const existing=await sessionRequest(env,auth.uid,{operation:'audit-evidence-read',sessionId,generation,employeeId,eventId,stage});
+      if(!existing.ok)return json({ok:false,error:existing.error||'Audit event could not be verified'},existing.status||503,origin||allowedOrigin);
+      if(existing.evidence)return json({ok:false,error:'Evidence stage is immutable once uploaded'},409,origin||allowedOrigin);
       const length=Number(request.headers.get('content-length')||0);
       if(length>5*1024*1024)return json({ok:false,error:'Evidence image exceeds 5 MiB'},413,origin||allowedOrigin);
       let chunks=[],total=0;
