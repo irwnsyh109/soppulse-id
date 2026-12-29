@@ -431,7 +431,7 @@ const badLegacyAppeal=await call({operation:'operational-commit',uid:uidA,sessio
 assert.equal(badLegacyAppeal.status,400,'legacy appeal command must reject non-final decision statuses');
 
 const operationsAfterDelete=await call({operation:'operations-outbox-read'});
-assert.equal(operationsAfterDelete.body.items.length,10,'all unacknowledged operational commands must remain durable; deactivation and restoration were already projected');
+assert.equal(operationsAfterDelete.body.items.length,11,'all unacknowledged operational commands must remain durable, including the Individual Audit evidence-preservation retry');
 
 const operationAck=await call({operation:'operations-outbox-ack',eventId:operationEvent.eventId});
 assert.equal(operationAck.status,200);
