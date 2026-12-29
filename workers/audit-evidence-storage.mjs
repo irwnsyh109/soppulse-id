@@ -42,6 +42,7 @@ export async function readAuditEvidenceObject(bucket,{employeeId,eventId,stage,m
   if(metadata.objectPath!==expectedPath||!Number.isSafeInteger(metadata.sizeBytes)||metadata.sizeBytes<1||metadata.sizeBytes>AUDIT_EVIDENCE_MAX_FILE_BYTES||!/^[a-f0-9]{64}$/.test(String(metadata.sha256||'')))throw invalid('Stored evidence metadata does not match the requested audit record');
   const object=await bucket.get(expectedPath);
   if(!object)throw invalid('Evidence object not found',404);
+  if(Number.isSafeInteger(object.size)&&(object.size!==metadata.sizeBytes||object.size>AUDIT_EVIDENCE_MAX_FILE_BYTES))throw invalid('Stored evidence object size does not match metadata',409);
   const bytes=new Uint8Array(await object.arrayBuffer());
   if(bytes.byteLength!==metadata.sizeBytes||bytes.byteLength>AUDIT_EVIDENCE_MAX_FILE_BYTES||sniffImageType(bytes)!==metadata.contentType)throw invalid('Stored evidence object failed integrity checks',409);
   const digest=await crypto.subtle.digest('SHA-256',bytes);
