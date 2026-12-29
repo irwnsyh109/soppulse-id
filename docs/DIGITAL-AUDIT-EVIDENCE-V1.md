@@ -1,10 +1,10 @@
 # SOPPulse — Digital Audit Evidence v1
 
-Status: Stage 2 backend foundation. This change introduces a validated, immutable evidence-reference contract and lease-protected media endpoints for existing Audit Area and Area Improvement records. It does not expose photo controls in the UI.
+Status: Stage 2 backend foundation. This change introduces a validated, immutable evidence-reference contract and lease-protected private media endpoints for Audit Individu, Audit Area, and Area Improvement records. It does not expose photo controls in the UI.
 
 ## Evidence lifecycle
 
-1. An SPV creates an Audit Area finding or an Area Improvement record.
+1. An SPV creates an Individual Audit history event, Audit Area finding, or Area Improvement record.
 2. The evidence workflow may attach a **before** image, an **after** image, or both.
 3. Binary image objects live in private object storage, not inside Realtime Database.
 4. The audit record stores only the object path, MIME type, byte size, and SHA-256 digest.
@@ -27,15 +27,20 @@ External URLs, arbitrary paths, SVG, unknown metadata fields, and cross-employee
 
 ## Audit identity and history
 
-New area audit records receive server-owned `createdAt` and `createdByUid` fields. The first evidence attachment receives server-owned `evidenceUploadedAt` and `evidenceUploadedByUid` fields. Existing rows without these fields remain readable and are not rewritten retroactively.
+New area audit records receive server-owned `createdAt` and `createdByUid` fields. The first evidence attachment receives server-owned `evidenceUploadedAt` and `evidenceUploadedByUid` fields. Individual Audit history entries use the same evidence uploader fields. Existing rows without these fields remain readable and are not rewritten retroactively.
 
-Evidence may be attached once to an existing row. A later mutation cannot remove or replace previously attached evidence metadata. Existing finding/improvement immutability and Ledger retry behavior remain in force.
+Evidence may be attached once to an existing row. A Durable Object transaction atomically reserves each employee/event/stage before object creation; competing uploads are rejected. R2 writes use conditional create and never overwrite an existing object. Failed attachment attempts release their reservation and attempt owner-checked cleanup. A later mutation cannot remove or replace previously attached evidence metadata. Individual Audit history saves preserve server-owned evidence fields and do not trust client-supplied metadata.
 
-## Storage authorization gate
+## Private media endpoints and activation gate
 
-Binary upload/download is deliberately not enabled in this foundation slice. The current SPV authorization system verifies Firebase role membership and Session Lease in the SPV Worker, while Firebase Storage SDK initialization alone does not enforce those controls. A safe media endpoint must verify the Firebase ID token, verified SPV/Admin role, active Session Lease, exact employee/event ownership, MIME type, file size, and object path before issuing or proxying storage operations.
+- `POST /api/spv/audit-evidence/upload` verifies Firebase ID token, SPV/Admin role, active Session Lease, employee/event ownership, and image bytes before writing to the private R2 binding.
+- `POST /api/spv/audit-evidence/read` verifies the same role and active lease, reads metadata from the Durable Object, then proxies the private object with no-store and no-sniff headers.
+- Only JPEG, PNG, and WebP are accepted, up to 5 MiB per image. No public URL or download token is returned.
+- Upload stages are reserved atomically in the Durable Object. R2 object creation is conditional and cannot overwrite an existing key. Cleanup only deletes an object whose reservation identity matches the failed upload.
+- The routes fail closed with HTTP 503 until `AUDIT_EVIDENCE_BUCKET` is bound to a private R2 bucket.
+- No photo controls are exposed in the app until route-level integration tests and storage configuration review are complete.
 
-Do not add permissive Firebase Storage Rules or public download tokens as a shortcut. Do not place service-account credentials in the browser. The upload/download endpoint and its secret/bucket configuration must be implemented and tested before photo controls become visible in the app.
+Do not add permissive Firebase Storage Rules or public download tokens as a shortcut. Do not place service-account credentials in the browser.
 
 ## Compatibility and non-goals
 
