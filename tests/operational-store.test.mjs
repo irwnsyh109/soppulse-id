@@ -507,7 +507,7 @@ const staleEvidenceRead=await call({operation:'audit-evidence-read',uid:uidA,ses
 assert.equal(staleEvidenceRead.status,409,'stale SPV lease cannot read evidence metadata');
 const replacedStage=await call({operation:'audit-evidence-attach',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeId:'EMP001',eventId:'AREA-finding-000001',stage:'after',reservationId,evidence:{...afterEvidence,sha256:'d'.repeat(64)}});
 assert.equal(replacedStage.status,409,'evidence stage must remain immutable after first attachment');
-const unknownEventEvidence=await call({operation:'audit-evidence-attach',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeId:'EMP001',eventId:'AREA-missing-000001',stage:'before',evidence:{objectPath:'audit-evidence/EMP001/AREA-missing-000001/before.jpg',contentType:'image/jpeg',sizeBytes:128,sha256:'e'.repeat(64)}});
+const unknownEventEvidence=await call({operation:'audit-evidence-attach',uid:uidA,sessionId:afterResetLease.body.sessionId,generation:afterResetLease.body.generation,employeeId:'EMP001',eventId:'AREA-missing-000001',stage:'before',reservationId:'reservation-0000000000000003',evidence:{objectPath:'audit-evidence/EMP001/AREA-missing-000001/before.jpg',contentType:'image/jpeg',sizeBytes:128,sha256:'e'.repeat(64)}});
 assert.equal(unknownEventEvidence.status,404,'evidence cannot be attached to an event that does not exist');
 auditStateMutation.payload.state.areaFindings[0].evidence.after=afterEvidence;
 
