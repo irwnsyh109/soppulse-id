@@ -23,16 +23,18 @@ export function auditEvidenceObjectPath(employeeId,eventId,stage,contentType){
   if(!EMPLOYEE_ID_RE.test(employee)||!EVENT_ID_RE.test(event)||!STAGES.has(stage)||!MIME_EXT[mime])throw invalid('Evidence identity, stage, or MIME type is invalid');
   return 'audit-evidence/'+employee+'/'+event+'/'+stage+'.'+MIME_EXT[mime];
 }
-export async function storeAuditEvidenceObject(bucket,{employeeId,eventId,stage,contentType,body}={}){
+export async function storeAuditEvidenceObject(bucket,{employeeId,eventId,stage,contentType,body,reservationId}={}){
   if(!bucket||typeof bucket.put!=='function')throw invalid('Private audit evidence bucket is not configured',503);
   const bytes=bytesOf(body);
   if(bytes.byteLength<1||bytes.byteLength>AUDIT_EVIDENCE_MAX_FILE_BYTES)throw invalid('Evidence image must be between 1 byte and 5 MiB',413);
   const detected=sniffImageType(bytes);
   if(!detected||detected!==contentType)throw invalid('Evidence bytes do not match the declared JPEG, PNG, or WebP content type');
+  if(!/^[A-Za-z0-9_-]{20,80}$/.test(String(reservationId||'')))throw invalid('Evidence reservation identity is required');
   const objectPath=auditEvidenceObjectPath(employeeId,eventId,stage,detected);
   const digest=await crypto.subtle.digest('SHA-256',bytes);
   const sha256=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
-  await bucket.put(objectPath,bytes,{httpMetadata:{contentType:detected,cacheControl:'private, no-store, max-age=0'},customMetadata:{employeeId:String(employeeId),eventId:String(eventId),stage,sha256}});
+  const stored=await bucket.put(objectPath,bytes,{onlyIf:{etagDoesNotMatch:'*'},httpMetadata:{contentType:detected,cacheControl:'private, no-store, max-age=0'},customMetadata:{employeeId:String(employeeId),eventId:String(eventId),stage,sha256,reservationId:String(reservationId)}});
+  if(stored===null)throw invalid('Evidence object already exists and cannot be overwritten',409);
   return {objectPath,contentType:detected,sizeBytes:bytes.byteLength,sha256};
 }
 export async function readAuditEvidenceObject(bucket,{employeeId,eventId,stage,metadata}={}){
@@ -49,4 +51,14 @@ export async function readAuditEvidenceObject(bucket,{employeeId,eventId,stage,m
   const actual=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
   if(actual!==metadata.sha256||object.customMetadata?.sha256!==metadata.sha256||object.customMetadata?.employeeId!==String(employeeId)||object.customMetadata?.eventId!==String(eventId)||object.customMetadata?.stage!==stage)throw invalid('Stored evidence object identity or checksum mismatch',409);
   return {body:bytes,contentType:metadata.contentType,sizeBytes:bytes.byteLength};
+}
+
+export async function deleteAuditEvidenceObjectIfOwned(bucket,{employeeId,eventId,stage,metadata,reservationId}={}){
+  if(!bucket||typeof bucket.get!=='function'||typeof bucket.delete!=='function'||!metadata)return false;
+  const expectedPath=auditEvidenceObjectPath(employeeId,eventId,stage,metadata.contentType);
+  if(metadata.objectPath!==expectedPath)return false;
+  const object=await bucket.get(expectedPath);
+  if(!object||object.customMetadata?.reservationId!==String(reservationId||''))return false;
+  await bucket.delete(expectedPath);
+  return true;
 }
