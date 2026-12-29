@@ -3067,6 +3067,13 @@ function getRoleNavConfig() {
   const key=getActiveWorkspaceKey();
   return key?SOP_NAV_WORKSPACES[key]:null;
 }
+function getActiveNavId(config=getRoleNavConfig()) {
+  if(!config)return '';
+  if(spViewOverride && config.groups.some(group=>group.items.some(item=>item[0]===spViewOverride)))return spViewOverride;
+  const items=config.groups.flatMap(group=>group.items);
+  const preferred=items.find(item=>item[3]===currentMode && config.primary.includes(item[0]));
+  return preferred?preferred[0]:currentMode;
+}
 function navItemButton(item,active,extraClass='') {
   const [id,icon,label]=item;
   const selected=active===id;
@@ -3085,7 +3092,7 @@ function buildRoleNav() {
   if(!isAdmin&&String(spViewOverride).startsWith('admin-')){spViewOverride='';currentMode='leaderboard';}
   const config=getRoleNavConfig();
   if(!config){nav.style.display='none';nav.innerHTML='';closeMoreMenu();return;}
-  const active=spViewOverride||currentMode;
+  const active=getActiveNavId(config);
   const html=`<div class="sp-nav-brand"><span class="sp-nav-mark">SP</span><span><b>SOPPulse</b><small>${config.title}</small></span></div><div class="sp-nav-groups">`+
     config.groups.map(group=>`<section class="sp-nav-group"><div class="sp-nav-group-label">${group.label}</div>${group.items.map(item=>navItemButton(item,active,config.primary.includes(item[0])?'sp-nav-primary':'sp-nav-secondary')).join('')}</section>`).join('')+
     `</div><button type="button" class="sp-nav-more" aria-expanded="false" onclick="openMoreMenu()"><span class="sp-nav-icon" aria-hidden="true">☰</span><span class="sp-nav-label">Semua Menu</span></button>`;
@@ -3145,7 +3152,7 @@ function openMoreMenu() {
   }
   const config=getRoleNavConfig();
   if(!config || !getActiveWorkspaceKey())return;
-  const active=spViewOverride||currentMode;
+  const active=getActiveNavId(config);
   sheet.innerHTML=`<div class="sp-menu-dialog" role="dialog" aria-modal="true" aria-label="${config.title}"><div class="sp-menu-heading"><div><b>${config.title}</b><small>${config.subtitle}</small></div><button type="button" aria-label="Tutup menu" onclick="closeMoreMenu()">✕</button></div><div class="sp-menu-groups">`+
     config.groups.map(group=>`<section><div class="sp-menu-group-label">${group.label}</div><div class="sp-more-grid">${group.items.map(item=>navItemButton(item,active,'sp-menu-item')).join('')}</div></section>`).join('')+
     (userRole==='spv'&&!isAdminRole()?'<button type="button" class="sp-menu-share" onclick="closeMoreMenu();openShareEmployeeModal()">↗ Bagikan Link Karyawan</button>':'')+
