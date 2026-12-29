@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
 import {auditEvidenceObjectPath,storeAuditEvidenceObject,readAuditEvidenceObject} from '../workers/audit-evidence-storage.mjs';
-globalThis.crypto=webcrypto;
 class Bucket{
   objects=new Map();
   async put(key,value,options){this.objects.set(key,{bytes:new Uint8Array(value),httpMetadata:options.httpMetadata,customMetadata:options.customMetadata});}
