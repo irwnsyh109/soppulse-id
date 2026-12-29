@@ -1,6 +1,6 @@
 # SOPPulse — Digital Audit Evidence v1
 
-Status: Stage 2 foundation. This change introduces a validated, immutable evidence-reference contract for existing Audit Area and Area Improvement records. It does not yet enable binary uploads or expose a new UI.
+Status: Stage 2 backend foundation. This change introduces a validated, immutable evidence-reference contract and lease-protected media endpoints for existing Audit Area and Area Improvement records. It does not expose photo controls in the UI.
 
 ## Evidence lifecycle
 
