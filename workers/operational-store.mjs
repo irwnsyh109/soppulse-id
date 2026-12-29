@@ -615,7 +615,7 @@ export class OperationalStore {
                 }
                 for(const immutableField of ['id','division','brand','note','severity','attributionScope','ts'])if((prior[immutableField]??null)!==(next[immutableField]??null))return {conflict:true,auditHistoryConflict:true};
                 if(prior.evidence&&JSON.stringify(prior.evidence)!==JSON.stringify(next.evidence))return {conflict:true,auditEvidenceConflict:true};
-                if(prior.createdAt!=null){next.createdAt=prior.createdAt;next.createdByUid=prior.createdByUid||null;}else if(next.createdAt==null){next.createdAt=now;next.createdByUid=uid;}
+                if(prior.createdAt!=null){next.createdAt=prior.createdAt;next.createdByUid=prior.createdByUid||null;}
                 if(prior.evidence){next.evidenceUploadedAt=prior.evidenceUploadedAt||null;next.evidenceUploadedByUid=prior.evidenceUploadedByUid||null;}else if(next.evidence){next.evidenceUploadedAt=now;next.evidenceUploadedByUid=uid;}
                 if(prior.ledgerStatus==='committed'&&(next.ledgerStatus!=='committed'||next.ledgerDelta!==prior.ledgerDelta))return {conflict:true,auditHistoryConflict:true};
                 if(prior.ledgerStatus==='pending'&&next.ledgerStatus==='committed'){
