@@ -3077,7 +3077,7 @@ function getActiveNavId(config=getRoleNavConfig()) {
 function navItemButton(item,active,extraClass='') {
   const [id,icon,label]=item;
   const selected=active===id;
-  return `<button type="button" class="sp-nav-item ${extraClass}${selected?' is-active':''}" data-sp-nav="${id}" aria-current="${selected?'page':'false'}" aria-pressed="${selected?'true':'false'}" onclick="spNavigate('${id}')"><span class="sp-nav-icon" aria-hidden="true">${icon}</span><span class="sp-nav-label">${label}</span></button>`;
+  return `<button type="button" class="sp-nav-item ${extraClass}${selected?' is-active':''}" data-sp-nav="${id}" aria-current="${selected?'page':'false'}" onclick="spNavigate('${id}')"><span class="sp-nav-icon" aria-hidden="true">${icon}</span><span class="sp-nav-label">${label}</span></button>`;
 }
 function buildRoleNav() {
   let nav=$('soppulse-role-nav');
