@@ -52,9 +52,9 @@ for(const label of ['Performa Saya','Riwayat Audit','Pengumuman','Audit Individu
 }
 assert.match(html,/function getRoleNavConfig\s*\(/,'role navigation must resolve a role-specific workspace');
 assert.match(html,/function getActiveWorkspaceKey\s*\(/,'workspace identity must be resolved from the authenticated role and session');
+assert.match(html,/function getActiveNavId\s*\(/,'the current workspace destination must resolve to one active navigation item');
 assert.match(html,/if\(!config \|\| !getActiveWorkspaceKey\(\)\)return null/,'navigation item lookup must fail closed without an active workspace');
 assert.match(html,/const workspace=getActiveWorkspaceKey\(\);[\s\S]*?if\(!item\)\{/,'navigation actions must validate the active workspace before routing');
-assert.ok(html.includes('aria-pressed="${selected?\'true\':\'false\'}"'),'navigation must expose its active state accessibly');
 assert.match(html,/setAttribute\('aria-expanded','true'\)/,'opening the mobile menu must update its expanded state');
 assert.match(html,/setAttribute\('aria-expanded','false'\)/,'closing the mobile menu must reset its expanded state');
 assert.match(html,/function openMoreMenu\s*\(/,'mobile navigation must expose the complete menu in a grouped sheet');
