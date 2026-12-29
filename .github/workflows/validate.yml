@@ -48,6 +48,8 @@ jobs:
           node tests/ledger-reconciliation.test.mjs
           node tests/ledger-projector.test.mjs
           node tests/operational-store.test.mjs
+          node --check workers/audit-evidence-model.mjs
+          node tests/audit-evidence-model.test.mjs
           node tests/spv-auth.test.mjs
           node tests/spv-auth-routes.test.mjs
           node tests/quiz-scoring.test.mjs
