@@ -290,9 +290,10 @@ export class OperationalStore {
     }
     if(!UID_RE.test(uid))return json({ok:false,error:'Invalid verified UID'},400);
     const key='lease:'+uid;
-    if(operation==='audit-evidence-attach'||operation==='audit-evidence-read'){
-      const sessionId=String(input.sessionId||''),generation=Number(input.generation),employeeId=String(input.employeeId||''),eventId=String(input.eventId||''),stage=String(input.stage||'');
+    if(['audit-evidence-reserve','audit-evidence-release','audit-evidence-attach','audit-evidence-read'].includes(operation)){
+      const sessionId=String(input.sessionId||''),generation=Number(input.generation),employeeId=String(input.employeeId||''),eventId=String(input.eventId||''),stage=String(input.stage||''),reservationId=String(input.reservationId||'');
       if(!SESSION_RE.test(sessionId)||!Number.isSafeInteger(generation)||generation<1||!/^[A-Za-z0-9_-]{3,20}$/.test(employeeId)||!/^[A-Za-z0-9_-]{8,128}$/.test(eventId)||!['before','after'].includes(stage))return json({ok:false,error:'Invalid audit evidence identity or session tuple'},400);
+      if(['audit-evidence-reserve','audit-evidence-release','audit-evidence-attach'].includes(operation)&&!/^[A-Za-z0-9_-]{20,80}$/.test(reservationId))return json({ok:false,error:'Invalid evidence reservation identity'},400);
       const result=await this.ctx.storage.transaction(async txn=>{
         const lease=await txn.get(key);if(!validTuple(lease,{sessionId,generation},now))return {conflict:true};
         const historyKey='operation:employee-audit-state:'+employeeId,state=await txn.get(historyKey);
@@ -304,20 +305,35 @@ export class OperationalStore {
           if(found){target=found;targetField=field;break;}
         }
         if(!target)return {missing:true};
+        const reservationKey='audit-evidence-reservation:'+employeeId+':'+eventId+':'+stage;
+        const currentReservation=await txn.get(reservationKey);
         if(operation==='audit-evidence-read')return {evidence:target.evidence?.[stage]||null,uploadedAt:target.evidenceUploadedAt||null,uploadedByUid:target.evidenceUploadedByUid||null};
+        if(operation==='audit-evidence-reserve'){
+          if(target.evidence?.[stage])return {evidenceConflict:true};
+          if(currentReservation&&currentReservation.expiresAt>now)return {reservationConflict:true};
+          const reservation={reservationId,uid,expiresAt:now+120000};
+          await txn.put(reservationKey,reservation);
+          return {reserved:true,expiresAt:reservation.expiresAt};
+        }
+        if(operation==='audit-evidence-release'){
+          if(currentReservation?.reservationId===reservationId)await txn.delete(reservationKey);
+          return {released:true};
+        }
+        if(!currentReservation||currentReservation.reservationId!==reservationId||currentReservation.uid!==uid||currentReservation.expiresAt<=now)return {reservationConflict:true};
         let normalized;
         try{normalized=normalizeAuditEvidence({...((target.evidence&&typeof target.evidence==='object')?target.evidence:{}),[stage]:input.evidence},employeeId,eventId);}catch(error){return {invalid:error.message};}
         if(target.evidence?.[stage]&&JSON.stringify(target.evidence[stage])!==JSON.stringify(normalized[stage]))return {evidenceConflict:true};
         target.evidence=normalized;
         if(!target.evidenceUploadedAt){target.evidenceUploadedAt=now;target.evidenceUploadedByUid=uid;}
         state[targetField]=state[targetField].map(row=>row.id===eventId?target:row);
-        await txn.put(historyKey,state);
+        await txn.put(historyKey,state);await txn.delete(reservationKey);
         return {evidence:normalized[stage],uploadedAt:target.evidenceUploadedAt,uploadedByUid:target.evidenceUploadedByUid};
       });
       if(result.conflict)return json({ok:false,error:'SPV session lease is no longer active'},409);
       if(result.missing)return json({ok:false,error:'Audit event not found for this employee'},404);
       if(result.invalid)return json({ok:false,error:result.invalid},400);
       if(result.evidenceConflict)return json({ok:false,error:'Evidence stage is immutable once attached'},409);
+      if(result.reservationConflict)return json({ok:false,error:'Evidence stage is already reserved or reservation expired'},409);
       return json({ok:true,...result,serverTime:now});
     }
     if(operation==='claim'){
