@@ -1,4 +1,4 @@
-import {storeAuditEvidenceObject,readAuditEvidenceObject} from './audit-evidence-storage.mjs';
+import {storeAuditEvidenceObject,readAuditEvidenceObject,deleteAuditEvidenceObjectIfOwned} from './audit-evidence-storage.mjs';
 const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 const CLOCK_SKEW_SECONDS = 60;
 const MAX_TOKEN_LENGTH = 12000;
@@ -339,11 +339,21 @@ export default {
         while(true){const part=await reader.read();if(part.done)break;total+=part.value.byteLength;if(total>5*1024*1024){await reader.cancel();return json({ok:false,error:'Evidence image exceeds 5 MiB'},413,origin||allowedOrigin);}chunks.push(part.value);}
       }catch(_){return json({ok:false,error:'Unable to read evidence image body'},400,origin||allowedOrigin);}
       const bytes=new Uint8Array(total);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+      const reservationId=crypto.randomUUID().replace(/-/g,'');
+      const reserved=await sessionRequest(env,auth.uid,{operation:'audit-evidence-reserve',sessionId,generation,employeeId,eventId,stage,reservationId});
+      if(!reserved.ok)return json({ok:false,error:reserved.error||'Evidence stage could not be reserved'},reserved.status||409,origin||allowedOrigin);
       let metadata;
-      try{metadata=await storeAuditEvidenceObject(env.AUDIT_EVIDENCE_BUCKET,{employeeId,eventId,stage,contentType,body:bytes});}
-      catch(error){return json({ok:false,error:error.message||'Evidence storage failed'},error.status||400,origin||allowedOrigin);}
-      const attached=await sessionRequest(env,auth.uid,{operation:'audit-evidence-attach',sessionId,generation,employeeId,eventId,stage,evidence:metadata});
-      if(!attached.ok)return json({ok:false,error:attached.error||'Evidence metadata could not be attached to the audit event'},attached.status||503,origin||allowedOrigin);
+      try{metadata=await storeAuditEvidenceObject(env.AUDIT_EVIDENCE_BUCKET,{employeeId,eventId,stage,contentType,body:bytes,reservationId});}
+      catch(error){
+        await sessionRequest(env,auth.uid,{operation:'audit-evidence-release',sessionId,generation,employeeId,eventId,stage,reservationId});
+        return json({ok:false,error:error.message||'Evidence storage failed'},error.status||400,origin||allowedOrigin);
+      }
+      const attached=await sessionRequest(env,auth.uid,{operation:'audit-evidence-attach',sessionId,generation,employeeId,eventId,stage,reservationId,evidence:metadata});
+      if(!attached.ok){
+        try{await deleteAuditEvidenceObjectIfOwned(env.AUDIT_EVIDENCE_BUCKET,{employeeId,eventId,stage,metadata,reservationId});}catch(_){}
+        await sessionRequest(env,auth.uid,{operation:'audit-evidence-release',sessionId,generation,employeeId,eventId,stage,reservationId});
+        return json({ok:false,error:attached.error||'Evidence metadata could not be attached to the audit event'},attached.status||503,origin||allowedOrigin);
+      }
       return json({ok:true,employeeId,eventId,stage,evidence:attached.evidence,uploadedAt:attached.uploadedAt,uploadedByUid:attached.uploadedByUid,serverTime:attached.serverTime},200,origin||allowedOrigin);
     }
     if(url.pathname==='/api/spv/audit-evidence/read'&&request.method==='POST'){
