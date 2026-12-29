@@ -547,6 +547,12 @@ export class OperationalStore {
         const eventKey='operation:event:'+eventId,prior=await txn.get(eventKey);
         if(prior){
           const priorPayload={...(prior.payload||{})};
+          // Server-owned audit actor/time fields must not make an identical client retry look different.
+          if(command==='update_employee_audit_state'&&priorPayload.state){
+            for(const field of ['areaFindings','areaImprovements'])for(const row of Array.isArray(priorPayload.state[field])?priorPayload.state[field]:[]){
+              delete row.createdAt;delete row.createdByUid;delete row.evidenceUploadedAt;delete row.evidenceUploadedByUid;
+            }
+          }
           // Ledger reset metadata is server-derived; compare restore retries against the caller's original identity only.
           if(command==='restore_employee')delete priorPayload.ledgerReset;
           const same=prior.command===event.command&&prior.actorUid===uid&&JSON.stringify(priorPayload)===JSON.stringify(normalizedPayload);
